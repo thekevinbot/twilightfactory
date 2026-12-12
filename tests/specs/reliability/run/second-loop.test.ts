@@ -13,7 +13,7 @@ const inode = (folder: string) => {
 /** A second `tf run` unlinked the live loop's socket, and `tf status` stopped answering (#1635). The second loop may give up or take the socket, but `tf status` must still answer after. */
 test('A second tf run for the same repository leaves the running loop answering tf status', async () => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_second_loop' });
   const folder = path.join(env.XDG_RUNTIME_DIR ?? '', 'twilightfactory');
   const first = inode(folder);

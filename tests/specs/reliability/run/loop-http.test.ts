@@ -27,7 +27,7 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 
 /** /api/status on the review site answers the lines `tf status` reads over the socket, and an unknown route is a 404 (#1959). */
 test("tf's loop answers on an HTTP port with the same routes as its socket", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_loop_http' });

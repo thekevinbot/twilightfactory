@@ -18,7 +18,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  */
 test('The mod refuses gh to an issue agent of any type, and leaves it to the main session', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.claude'));
   writeFileSync(
     path.join(cwd, '.claude/settings.json'),

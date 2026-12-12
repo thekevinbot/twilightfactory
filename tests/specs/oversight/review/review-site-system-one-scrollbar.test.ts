@@ -51,7 +51,7 @@ const SYSTEM = { lanes: Array.from({ length: 12 }, (_, index) => lane(index)), a
 describe('The system tab scrolls only its lanes', () => {
   /** With more lanes than fit, the lanes column scrolls and the page does not. */
   test('The page fits a 700 px tall window while twelve lanes scroll in their column', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
     const page = await browser.newPage({ viewport: { width: 1280, height: 700 }, reducedMotion: 'reduce' });

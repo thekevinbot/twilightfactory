@@ -89,8 +89,8 @@ const run = (sha: string, status: string, conclusion: string | null) => ({
 // Open pull requests #11 to #14: #11 and #12 ride train, whose tests run, and #13 rides split-19-a, a half of failed
 // train #19, whose tests failed. Every answer carries an ETag, as GitHub's do, so an unchanged REST read answers 304 and costs nothing.
 // With `mainMoved`, main gains a commit after both trains were built, so #13's lone failed fix train is behind it.
-const setUp = (mainMoved: boolean) => {
-  const cwd = gitRepo(REPO);
+const setUp = async (mainMoved: boolean) => {
+  const cwd = await gitRepo(REPO);
   const heads = Object.fromEntries([11, 12, 13, 14].map(number => [number, head(cwd, number)]));
   const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
   const fix = trainBranch(cwd, 'split-19-a', [heads[13] ?? '']);
@@ -169,7 +169,7 @@ test.each([
   { when: 'with main at the trains base', mainMoved: false },
   { when: 'once main moved past the failed fix train', mainMoved: true },
 ])(`an open system tab costs no GitHub calls and answers within ${P95_MS} ms $when`, { timeout: 120_000 }, async ({ mainMoved }) => {
-  const { cwd, fixture } = setUp(mainMoved);
+  const { cwd, fixture } = await setUp(mainMoved);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_system_tab' });
   process.env.XDG_RUNTIME_DIR = env.XDG_RUNTIME_DIR;

@@ -17,7 +17,7 @@ const headOf = (heads: Map<number, string>, pull: number) => heads.get(pull) ?? 
 describe('A pull request that keeps conflicting with main', () => {
   /** A newer pull request that would conflict with it stays off the train, and one that wouldn't rides (#2844). */
   test('It holds a newer clashing pull request off the train while an older one that merged main in conflicts', async ({ terminal }) => {
-    const { cwd, origin, heads } = trainRepo([12], { clash: [12] });
+    const { cwd, origin, heads } = await trainRepo([12], { clash: [12] });
     const between = moveMain(cwd);
     git(cwd, 'checkout', '-q', '--detach', headOf(heads, 12));
     git(cwd, 'merge', '-q', '--no-ff', '-m', 'Merge main into issue-12', between);

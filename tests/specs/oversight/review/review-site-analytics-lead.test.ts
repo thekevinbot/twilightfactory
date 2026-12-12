@@ -57,7 +57,7 @@ describe('Issue-to-merge times on the system tab', () => {
    * hour zoom the lead chart has one bar, at that hour, holding the minutes from its opening to that merge.
    */
   test('The lead chart holds the minutes from an issue opening to its merge', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const hour = new Date();
     hour.setMinutes(0, 0, 0);
     const at = hour.getTime() - 30 * MINUTE;

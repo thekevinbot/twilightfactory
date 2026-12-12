@@ -40,7 +40,7 @@ const opening = (sent: Sent[], head: string) =>
 describe('Under merge = train, a pull request left out of a second train', () => {
   /** The second train's pull request lists what it carries, so nobody reads #14 as aboard. */
   test("is not listed in the second train's pull request body", async () => {
-    const { origin, author, checkout, heads } = setUp();
+    const { origin, author, checkout, heads } = await setUp();
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));
@@ -58,7 +58,7 @@ describe('Under merge = train, a pull request left out of a second train', () =>
    * second train, so nothing holds it back.
    */
   test('rides the next regular train', async () => {
-    const { origin, author, checkout, heads } = setUp();
+    const { origin, author, checkout, heads } = await setUp();
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));

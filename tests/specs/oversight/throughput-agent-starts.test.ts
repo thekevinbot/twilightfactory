@@ -34,7 +34,7 @@ const throughput = async (cwd: string, config: string, ...args: string[]) =>
  * the target's first.
  */
 test('tf throughput counts the agent starts and restarts of each issue and pull request', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
   started(config, cwd, 'issue #5', '2026-12-06T09:00:00Z');
   started(config, cwd, 'issue #5', '2026-12-07T10:00:00Z');

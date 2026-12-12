@@ -24,7 +24,7 @@ const dependencies = (dir: string) => JSON.parse(readFileSync(path.join(dir, 'pa
  * lets an agent add dependencies to its own worktree, nowhere else.
  */
 test("The mod lets an issue agent's pnpm add run in its own worktree", async ({ terminal }) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   packageDir(cwd, 'worktree');
   const scratch = mkdtempSync(path.join(tmpdir(), 'tf-pnpm-add-'));
   const dep = packageDir(path.join(scratch, 'dep'), 'tf-dep');

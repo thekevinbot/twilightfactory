@@ -45,7 +45,7 @@ const SNAPSHOT = {
 
 // Opens one of the site's pages first, with the loop's /pane stubbed at the browser.
 const openPage = async (pagePath: string) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });

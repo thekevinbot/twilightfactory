@@ -39,7 +39,7 @@ const until = (check: () => boolean) =>
  */
 test('/ opens a search field that narrows the list to matching issues, and Esc shows the full list again', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#90 Open since last week/)).toBeVisible();
   await expectTerminal(term.getByText('Search')).notToBeVisible();

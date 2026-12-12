@@ -23,7 +23,12 @@ const column = (term: ReturnType<typeof startClaude>, text: string) => term.getB
  */
 test('It keeps the robot row title in the column of the other rows when the terminal draws the robot narrow', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: 84, cwd: gitRepo() });
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' },
+    cols: 84,
+    cwd: await gitRepo(),
+  });
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall sets the width table on its private emulator only.
   (term as unknown as { _screen: { unicode: { activeVersion: string } } })._screen.unicode.activeVersion = '6';
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

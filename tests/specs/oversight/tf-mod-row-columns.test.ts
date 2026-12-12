@@ -22,7 +22,7 @@ const column = (term: ReturnType<typeof startClaude>, text: string | RegExp) => 
 const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', TF_SPIN_FRAME: '0' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#90 Open since last week/)).toBeVisible({ timeout: 15_000 });
   return term;
 };

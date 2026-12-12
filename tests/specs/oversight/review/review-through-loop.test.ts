@@ -40,7 +40,7 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
  * the server starts, and the log must stay empty.
  */
 test("With tf's loop running, the review server answers /api/reviews without opening a dirsql instance of its own", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'eeee');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');
@@ -60,7 +60,7 @@ test("With tf's loop running, the review server answers /api/reviews without ope
  * frontend should be down too".
  */
 test("With no loop running, the review server answers /api/reviews that tf isn't running, without opening a dirsql instance", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'ffff');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');

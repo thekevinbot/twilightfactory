@@ -10,8 +10,8 @@ import { expect, test } from 'vitest';
 const STATE_FILE = '.worktrees/agent-nightly/.state/scheduled/agent.json';
 
 // A checkout with one scheduled agent that ran already and is due again next year.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, 'agents', 'nightly'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 3 * * *' }));
   mkdirSync(path.dirname(path.join(cwd, STATE_FILE)), { recursive: true });
@@ -24,7 +24,7 @@ const setUp = () => {
  * loop's answer for the mod's toast. A name with no agent changes nothing and says so.
  */
 test("tf run-agent asks the loop to run a scheduled agent on its next tick and prints the loop's answer", async () => {
-  const cwd = setUp();
+  const cwd = await setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_run_agent' });
   const ask = (name: string) => JSON.parse(execFileSync(cli[0], [...cli.slice(1), 'run-agent', name, '--json'], { cwd, env, encoding: 'utf8' }));

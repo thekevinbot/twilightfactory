@@ -38,7 +38,7 @@ type Term = ReturnType<typeof startClaude>;
 const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod: tfAnsweringPane(), env, cols: COLS, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod: tfAnsweringPane(), env, cols: COLS, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   return term;
 };

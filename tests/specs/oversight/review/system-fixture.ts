@@ -93,8 +93,8 @@ export const write = (dir: string, file: string, body: unknown) => {
 
 // Open pull requests: #11 and #12 ride train, #13 came after it was built, #14 conflicts with main, #15 was left out
 // of the last build, and #16 rides split-19-a alone, a half of failed train #19, whose tests failed.
-export const setUp = () => {
-  const cwd = gitRepo();
+export const setUp = async () => {
+  const cwd = await gitRepo();
   const heads = Object.fromEntries([11, 12, 13, 14, 15, 16].map(number => [number, head(cwd, number)]));
   const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
   const fix = trainBranch(cwd, 'split-19-a', [heads[16] ?? '']);

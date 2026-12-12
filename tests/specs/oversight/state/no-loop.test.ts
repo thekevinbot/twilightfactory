@@ -12,7 +12,7 @@ import { expect, test } from 'vitest';
 const withoutLoop = async (...args: string[]) => {
   const { log } = await proxyRequests();
   const env = { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_no_loop', XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')) };
-  await promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd: gitRepo(), env, encoding: 'utf8' }).catch(() => undefined);
+  await promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd: await gitRepo(), env, encoding: 'utf8' }).catch(() => undefined);
   return requestLog(log);
 };
 

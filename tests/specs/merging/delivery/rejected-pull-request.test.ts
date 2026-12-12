@@ -23,8 +23,8 @@ import {
 const subjects = (dir: string) => git(dir, 'log', '--format=%s', 'origin/main..HEAD').split('\n').filter(Boolean);
 
 // The agent's commit, pushed, in pull request #40, which Kevin closed unmerged.
-const rejected = () => {
-  const world = delivery({ issue: issueEntry() });
+const rejected = async () => {
+  const world = await delivery({ issue: issueEntry() });
   const dir = worktree(world.checkout);
   const head = change(dir, 'fix.txt', 'wrong\n', 'Fix the thing the wrong way');
   git(dir, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
@@ -38,7 +38,7 @@ const rejected = () => {
  * new work and open a new pull request.
  */
 test('A branch whose pull request closed unmerged is reset to main and its agent starts again, and its new commits open a new pull request', async () => {
-  const { origin, checkout, fixture, dir } = rejected();
+  const { origin, checkout, fixture, dir } = await rejected();
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(() => loop.starts(12), poll).toBe(1);
@@ -54,7 +54,7 @@ test('A branch whose pull request closed unmerged is reset to main and its agent
 
 /** Resetting a rejected branch used to drop every commit on it, including new work never pushed. Only the rejected commits leave (#1518). */
 test("A branch whose pull request closed keeps the agent's undelivered commits through the reset and the next start", async () => {
-  const { origin, checkout, fixture, dir } = rejected();
+  const { origin, checkout, fixture, dir } = await rejected();
   git(dir, 'push', '-q', 'origin', '--delete', BRANCH);
   git(dir, 'fetch', '-q', '--prune', 'origin');
   change(dir, 'other.txt', 'right\n', 'Fix the thing the right way');

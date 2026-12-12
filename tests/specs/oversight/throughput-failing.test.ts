@@ -56,7 +56,7 @@ test('tf throughput counts the time main spends failing per day', async () => {
       ],
     }),
   );
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_throughput', TZ: 'UTC' });
 

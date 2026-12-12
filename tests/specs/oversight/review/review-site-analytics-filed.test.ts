@@ -66,7 +66,7 @@ describe('Issues filed by source on the system tab', () => {
    * chart read from GitHub would be empty (#3273).
    */
   test('The filed chart splits each minute by failing main, each scheduled agent and the author of the rest', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     mkdirSync(path.join(cwd, 'agents/tests-speed'), { recursive: true });
     writeFileSync(path.join(cwd, 'agents/tests-speed/agent.json'), JSON.stringify({ cron: '0 4 * * *', label: 'speed', active: false }));
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');

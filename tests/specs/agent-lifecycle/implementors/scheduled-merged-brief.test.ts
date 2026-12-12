@@ -32,8 +32,8 @@ const flag = (level: number, comment: string) =>
   `target = "file"\ncommit = "abc"\nfile = "packages/a.ts"\nline = 1\ncolumn = 1\nlevel = ${level}\ncomment = "${comment}"\nsource = "issue #101"\ncreated = 2026-12-07T00:00:00Z\n`;
 
 // main's history, with each merge dated where the brief's window needs it. origin/main is main, as a fetch would leave it.
-const history = ({ later = false } = {}) => {
-  const cwd = realpathSync(buildFixture(`scheduled-merged-brief.test:${later}`, () => buildHistory(later)));
+const history = async ({ later = false } = {}) => {
+  const cwd = realpathSync(await buildFixture('scheduled-merged-brief', () => buildHistory(later)));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
   return { cwd, git };
 };
@@ -161,7 +161,7 @@ const stateOf = (cwd: string) => {
 
 // The brief of the review agent's first run, once its run has started.
 const firstBrief = async () => {
-  const { cwd } = history();
+  const { cwd } = await history();
   await loop(cwd);
   await vi.waitFor(
     () => {
@@ -223,7 +223,7 @@ test('The brief marks a pull request that landed without a train, and ranks docs
 
 /** The window starts where the last run was due, so no merge falls between two runs. */
 test("The next run's brief starts where the last run's fire was due", async () => {
-  const { cwd, git } = history({ later: true });
+  const { cwd, git } = await history({ later: true });
   const dir = worktree(cwd);
   git('worktree', 'add', '-q', '--no-track', dir, '-b', 'agent-review', 'origin/main');
   mkdirSync(path.join(dir, '.state/scheduled'), { recursive: true });

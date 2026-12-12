@@ -54,7 +54,7 @@ const mergedPullRequest = (cwd: string) => {
  * from tf's store through the loop (#3276).
  */
 test("The review server answers a pr card's pull request body as HTML, its GitHub images inline", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mergedPullRequest(cwd);
   storePullRequest(cwd, 77, {
     title: 'Cards show the PR',

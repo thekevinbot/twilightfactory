@@ -20,7 +20,7 @@ const AT_WORK = /🤖 +[◐◓◑◒] #91 Open and in review/;
  */
 test('An issue row shows its agent within a second of the start request and drops it within a second of the stop', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const journal = loopJournal();
   const env = { ...proxyEnv('tf-mod/agent-shown-at-once', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });

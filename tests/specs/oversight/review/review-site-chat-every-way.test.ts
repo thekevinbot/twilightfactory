@@ -45,7 +45,7 @@ const stopLoops = (cwd: string) => {
 };
 
 const startSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'aaaa');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 0\ncomment = "Changes a machine."\nsource = "issue #2736"\n');

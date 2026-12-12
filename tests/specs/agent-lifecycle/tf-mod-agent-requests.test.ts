@@ -26,7 +26,7 @@ const isAgent = ({ url, body }: Request) => url.includes('/v1/messages') && body
 // is a pipe the spec keeps open, so it can write a line at any time.
 const start = async (terminal: Parameters<typeof startClaude>[0], fixture: string) => {
   const requests = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');

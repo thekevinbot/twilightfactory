@@ -19,6 +19,6 @@ test("It starts tf's loop again when its unit exited but stays loaded", async ({
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd, TF_LOOP_LOADED: '1' };
-  startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expect.poll(() => systemdCalls(systemd), { timeout: 15_000 }).toContainEqual(['--user', 'start', 'tf-run-thekevinscott-twilightfactory.service']);
 });

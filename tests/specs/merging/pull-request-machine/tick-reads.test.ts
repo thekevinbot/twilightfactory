@@ -65,7 +65,7 @@ const disables = ({ url, body }: Sent) => url.endsWith('/graphql') && String(bod
  */
 test('Ticking every open pull request reads their conflicts in one query, not one read each', async () => {
   const { log } = await proxyRequests();
-  startLoop(gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_tick_reads' });
+  startLoop(await gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_tick_reads' });
   const sent = () => requestLog(loopLog(log)) as Sent[];
   await expect.poll(() => sent().filter(disables).length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(

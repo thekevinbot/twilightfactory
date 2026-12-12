@@ -68,7 +68,7 @@ describe('Dragging queued pull requests onto the trains on the system tab', () =
    * come back. Dropped on it, they start `train-2` on main holding #13 and #14 only.
    */
   test('Picked pull requests dropped on the New train zone start a train holding only them', async () => {
-    const { origin, author, checkout, heads } = repos([12, 13, 14, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 13, 14, 15]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14, 15].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);

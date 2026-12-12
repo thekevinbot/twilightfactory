@@ -12,7 +12,7 @@ import { buildFixture } from '../../../fixture.ts';
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
-const repoWithMerged = (branch: string) => buildFixture(`git-output.test:${branch}`, () => buildRepoWithMerged(branch));
+const repoWithMerged = (branch: string) => buildFixture('git-output', () => buildRepoWithMerged(branch));
 
 const buildRepoWithMerged = (branch: string) => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-'));
@@ -28,7 +28,7 @@ const buildRepoWithMerged = (branch: string) => {
 
 /** A locked worktree can't be removed. tf keeps it and shows git's own error after `git failed: `. */
 test("It marks git's error as git output when it cannot remove a merged worktree", async ({ terminal }) => {
-  const repo = repoWithMerged('locked');
+  const repo = await repoWithMerged('locked');
   git(repo, 'worktree', 'lock', '--reason', 'held', '.worktrees/locked');
   const { term } = await startTf(terminal, {
     fixture: 'worktrees/none',

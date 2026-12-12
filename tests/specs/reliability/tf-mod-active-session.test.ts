@@ -26,7 +26,7 @@ const startWithLoop = async (terminal: Parameters<typeof startClaude>[0], others
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, others.map(pid => `--user\n--unit=tf-session-thekevinscott-twilightfactory-${pid}\n\n`).join(''));
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = {
     ...proxyEnv('pr-pane/recent', log),
     GH_TOKEN: 'gho_mod',

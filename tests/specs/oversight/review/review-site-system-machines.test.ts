@@ -107,8 +107,8 @@ const write = (dir: string, file: string, body: unknown) => {
 
 // #11 and #12 ride train, whose run is testing; #13 came after it was built; #14 conflicts with main; #16 rides
 // train-fix-16 alone, whose run failed.
-const fixture = () => {
-  const cwd = gitRepo();
+const fixture = async () => {
+  const cwd = await gitRepo();
   const heads = Object.fromEntries([11, 12, 13, 14, 16].map(number => [number, head(cwd, number)]));
   const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
   const fix = trainBranch(cwd, 'train-fix-16', [heads[16] ?? '']);
@@ -168,7 +168,7 @@ const count = (page: Page, kind: string, state: string) => page.locator(`#system
  * The pull requests are counted by where they stand: on a testing train, on a failed one, or waiting with a reason.
  */
 test('The system tab draws the system and train machines with their current states and counts pull requests by state, and the trains tab does not', async () => {
-  const { cwd, dir } = fixture();
+  const { cwd, dir } = await fixture();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
   const url = await serve(cwd, env);

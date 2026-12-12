@@ -40,7 +40,7 @@ const run = async (fixture: string, cwd: string) => {
  * tf comment doesn't count as new work.
  */
 test('START_AGENT asks the mod for a subagent for the target, with its worktree and seen, and no prompt', async () => {
-  const cwd = realpathSync(gitRepo());
+  const cwd = realpathSync(await gitRepo());
   const output = await run('agent-requests/start', cwd);
   await expect.poll(output, { timeout: 20_000, interval: 200 }).toMatch(/^agent: start /m);
   const line = output().match(/^agent: start .*\n/m)?.[0] ?? '';
@@ -57,7 +57,7 @@ test('START_AGENT asks the mod for a subagent for the target, with its worktree 
 
 /** Subagents are named `issue #N` or `pr #N`, so the stop request names the one to end. An iceboxed issue's working agent gets one. */
 test('STOP_AGENT asks the mod to stop the subagent by name', async () => {
-  const cwd = realpathSync(gitRepo());
+  const cwd = realpathSync(await gitRepo());
   const dir = path.join(cwd, '.worktrees', 'issue-12');
   execFileSync('git', ['worktree', 'add', '-q', dir, '-b', 'issue-12'], { cwd });
   const stateFile = path.join(dir, '.state', 'agent', 'agent.json');

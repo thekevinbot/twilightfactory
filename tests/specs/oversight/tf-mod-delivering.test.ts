@@ -15,7 +15,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  */
 test('An issue whose finished agent left commits with no pull request yet shows delivering', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.worktrees/issue-91');
   execFileSync('git', ['worktree', 'add', '-q', dir, '-b', 'issue-91', 'origin/main'], { cwd, stdio: 'ignore' });
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', 'commit', '-q', '--allow-empty', '-m', 'fix'], { cwd: dir, stdio: 'ignore' });

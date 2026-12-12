@@ -30,7 +30,7 @@ const click = (term: Term, text: string) => {
 test('One click on an issue row while the prompt has the keys puts the ring on it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', CLAUDE_CODE_NO_FLICKER: '1' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible({ timeout: 15_000 });
   await clickable(Date.now());

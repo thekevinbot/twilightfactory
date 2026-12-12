@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 
 // The scheduled agent's task, as the loop gives it, from a repo whose agents/<name>/ holds it.
 const prompt = async (name: string) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, cron: '0 3 * * *', label: name }));
   writeFileSync(path.join(cwd, 'agents', name, 'system.md'), 'Check the pane.\n');

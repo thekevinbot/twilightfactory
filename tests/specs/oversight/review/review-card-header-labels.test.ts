@@ -24,7 +24,7 @@ let browser: Browser;
 let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   site = await serveReview(cwd);
 }, 60_000);

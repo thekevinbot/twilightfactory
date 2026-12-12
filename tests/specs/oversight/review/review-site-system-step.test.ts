@@ -135,7 +135,7 @@ const fixture = (cwd: string, steps: string[], step: string) => {
  * "setting up" (#2918).
  */
 test('A train whose run is in its spec prose step shows that step, not "setting up"', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const { log } = await proxyRequests();
   const dir = fixture(cwd, ['Set up job', 'Specs', 'Timing budgets', 'Spec prose', 'Complete job'], 'Spec prose');
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });

@@ -20,7 +20,7 @@ const startWith = async (terminal: Parameters<typeof startClaude>[0], lines: str
   const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   writeFileSync(journal, [...lines, ''].join('\n'));
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal };
-  return startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  return startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
 };
 
 const rowOf = (term: Awaited<ReturnType<typeof startWith>>, text: string) => term.getByText(text).cells[0]?.row ?? -1;
@@ -53,7 +53,7 @@ test('A later successful pull of main clears the label, even when main had nothi
   const { log } = await proxyRequests();
   const journal = loopJournal();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   journal.write('main: STOP');
   journal.write('notice: did not pull main: ERROR: Repository is disabled. GIT_SAYS_THIS');
   await expectTerminal(term.getByText("couldn't pull main")).toBeVisible({ timeout: 15_000 });

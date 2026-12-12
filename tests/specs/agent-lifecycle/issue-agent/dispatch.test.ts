@@ -45,7 +45,8 @@ const highlighted = (term: Term) =>
   });
 
 // #91 is the newest open issue, so Up from the input box selects it.
-const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: string, log: string, token: string, cwd = gitRepo()) => {
+const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: string, log: string, token: string, given?: string) => {
+  const cwd = given ?? (await gitRepo());
   const { term } = await startTf(terminal, {
     fixture,
     log,
@@ -97,7 +98,7 @@ test('The bottom rule shows the a key while an issue row is selected', async ({ 
 /** Each agent works in its own worktree named after the issue, so agents on different issues never share files. */
 test('a starts the agent in its own worktree, .worktrees/issue-<N> on branch issue-<N>', async ({ terminal }) => {
   const requests = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const term = await selectNewest(terminal, 'issue-agent/working', requests.log, 'gho_issue_agent_worktree', cwd);
   term.write('a');
   await requests.next(isAgent);
@@ -121,7 +122,7 @@ test('When the agent ends without a PR that fixes the issue, tf starts a new age
 /** The worktree outlives tf, so an agent tf no longer runs is replaced without a second `a`. The new one is told to take over. */
 test('On start, tf starts a new agent in an issue worktree it finds with no agent at work', async ({ terminal }) => {
   const requests = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
   await selectNewest(terminal, 'issue-agent/no-pr', requests.log, 'gho_issue_agent_found', cwd);
   const first = await requests.next(isAgent);
@@ -169,7 +170,7 @@ test('After three new agents without a green PR, tf comments on the issue and st
 /** The issue list shows an issue whose agents ran out of tries as needing Kevin (#514). #91's comments already hold tf's ask, so tf finds its worktree and starts no agent. */
 test('Once tf asks Kevin about an issue whose agents got no green PR, its row shows 🙋', async ({ terminal }) => {
   const requests = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
   const { term } = await startTf(terminal, {
     fixture: 'issue-agent/asked',

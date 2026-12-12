@@ -20,7 +20,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
  */
 test('The dot spins on a row whose pull request has an agent at work, though the row shows no robot', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');

@@ -23,7 +23,7 @@ const claims = (log: string, issue: number) =>
  */
 test("a on an epic's row adds claim to the epic", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' }, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

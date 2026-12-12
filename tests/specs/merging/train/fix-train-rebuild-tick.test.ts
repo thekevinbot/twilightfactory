@@ -7,8 +7,8 @@ import { expect, test } from 'vitest';
 import { branchHead, buildBranch, contains, feeder, fixTrains, github, landOnMain, repos, runLoop, trainRun } from './train-loop.ts';
 
 // A green fix train split-40-a of #12 and #15, open as pull request #41, and whether GitHub says #41 conflicts with main.
-const greenFixTrain = (conflicting = false) => {
-  const { origin, author, checkout, heads } = repos([12, 15]);
+const greenFixTrain = async (conflicting = false) => {
+  const { origin, author, checkout, heads } = await repos([12, 15]);
   const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
   const fixture = github([
     feeder(12, heads[12] ?? ''),
@@ -24,7 +24,7 @@ const greenFixTrain = (conflicting = false) => {
  * for nothing: its passed run stands and it lands as it is (#2462).
  */
 test('Under merge = train, ticks leave a green fix train behind main as it is', async () => {
-  const { origin, author, checkout, fixTrain, fixture } = greenFixTrain();
+  const { origin, author, checkout, fixTrain, fixture } = await greenFixTrain();
   landOnMain(author);
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
@@ -36,7 +36,7 @@ test('Under merge = train, ticks leave a green fix train behind main as it is', 
  * or it sits blocked and its members stay off every regular train (#2462).
  */
 test('Under merge = train, a tick rebuilds a fix train that conflicts with main on the new main with the same pull requests', async () => {
-  const { origin, author, checkout, heads, fixture } = greenFixTrain(true);
+  const { origin, author, checkout, heads, fixture } = await greenFixTrain(true);
   const main = landOnMain(author);
   await runLoop(checkout, fixture.dir);
   await expect.poll(() => contains(origin, main, 'refs/heads/split-40-a'), { timeout: 30_000 }).toBe(true);
@@ -50,7 +50,7 @@ test('Under merge = train, a tick rebuilds a fix train that conflicts with main 
  * throw away its passed run and test it again for nothing.
  */
 test('Under merge = train, ticks leave a green fix train on the current main as it is', async () => {
-  const { origin, checkout, fixTrain, fixture } = greenFixTrain();
+  const { origin, checkout, fixTrain, fixture } = await greenFixTrain();
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
   expect(branchHead(origin, 'split-40-a')).toBe(fixTrain);
@@ -62,7 +62,7 @@ test('Under merge = train, ticks leave a green fix train on the current main as 
  * sat on no train at all. No other train branch appears. It conflicts with main, since one merely behind main isn't rebuilt (#2462).
  */
 test('Under merge = train, a fix train rebuilt after its lowest member leaves keeps its branch and holds the rest', async () => {
-  const { origin, author, checkout, heads, fixTrain, fixture } = greenFixTrain(true);
+  const { origin, author, checkout, heads, fixTrain, fixture } = await greenFixTrain(true);
   const main = landOnMain(author);
   fixture.listPulls([feeder(15, heads[15] ?? ''), { number: 41, ref: 'split-40-a', sha: fixTrain, autoMerge: true, conflicting: true }]);
   await runLoop(checkout, fixture.dir);

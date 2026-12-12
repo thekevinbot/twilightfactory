@@ -23,9 +23,9 @@ const commit = (dir: string, file: string) => {
 };
 
 // The worktree a dead agent left: issue-12 holds one commit past main that tf never pushed.
-const deadAgentWorktree = () =>
+const deadAgentWorktree = async () =>
   join(
-    buildFixture('tf-worker-unpushed:dead-agent', () => {
+    await buildFixture('tf-worker-unpushed', () => {
       const base = mkdtempSync(join(tmpdir(), 'tf-worker-unpushed-'));
       const origin = join(base, 'origin.git');
       const dir = join(base, 'work');
@@ -53,8 +53,8 @@ test.each([
   'git reset HEAD~1',
   'git reset --soft HEAD^',
   'git fetch -q origin && git reset --hard origin/main',
-])('A restarted agent keeps the commit its dead run left unpushed: %s', command => {
-  const { status, stderr } = run(deadAgentWorktree(), command);
+])('A restarted agent keeps the commit its dead run left unpushed: %s', async command => {
+  const { status, stderr } = run(await deadAgentWorktree(), command);
   expect(stderr).toContain('not pushed yet');
   expect(status).toBe(2);
 });
@@ -62,7 +62,7 @@ test.each([
 /** Resets that keep the commit, an amend, or a rebase that carries it along still pass. */
 test.each(['git reset --hard', 'git reset HEAD spec.test.ts', 'git reset -- spec.test.ts', 'git commit --amend --no-edit', 'git rebase origin/main'])(
   'The guard lets %s through on a branch with an unpushed commit',
-  command => {
-    expect(run(deadAgentWorktree(), command).status).toBe(0);
+  async command => {
+    expect(run(await deadAgentWorktree(), command).status).toBe(0);
   },
 );

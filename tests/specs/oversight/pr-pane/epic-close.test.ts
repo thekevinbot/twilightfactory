@@ -33,7 +33,7 @@ test('It closes an open epic once every sub-issue is closed, and leaves the othe
     TF_WATCH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   const close = await requests.next(isClose);
   expect(close.url).toMatch(/\/issues\/130$/);

@@ -77,8 +77,8 @@ const pull = (number: number, title: string, ref: string, sha: string) => ({
 });
 
 // Pull request #16 rode split-19-a alone, a half of failed train #19, and its tests failed.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const failed = commit(cwd, 'refs/remotes/origin/main', 'pr-16.txt');
   git(cwd, 'checkout', '-q', '--detach', 'refs/remotes/origin/main');
   git(cwd, 'merge', '-q', '--no-ff', '-m', 'Fix train: pull request #16', failed);
@@ -153,7 +153,7 @@ const openSystem = async (page: Page, url: string) => {
  * opens the agent's own messages in the chat.
  */
 test("A failed split's card shows its culprit's agent, not started and then working, and clicking it opens the agent", async () => {
-  const { cwd, dir } = setUp();
+  const { cwd, dir } = await setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review', ...sessionEnv() });
   const session = chatSession(cwd, env, [{ role: 'user', text: 'Watch the trains.' }]);

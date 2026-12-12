@@ -25,7 +25,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  */
 test('It shows the keys for the ringed issue row on the pane bottom row, and hides them off the list', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   expect(term.getByText(BAR).cells).toEqual([]);
   term.write('\x18');
@@ -40,7 +40,12 @@ test('It shows the keys for the ringed issue row on the pane bottom row, and hid
 /** Pull request #92 closes #91, so no agent can start on it and the bar must not offer a (#978). */
 test('It leaves a off the bar for an issue row an agent cannot start on', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' },
+    cols: 160,
+    cwd: await gitRepo(),
+  });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

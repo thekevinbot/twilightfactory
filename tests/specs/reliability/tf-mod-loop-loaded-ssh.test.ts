@@ -27,7 +27,7 @@ test("It gives a loaded loop unit the session's SSH command, so systemd's restar
     TF_LOOP_LOADED: '1',
     XDG_RUNTIME_DIR: runtime,
   };
-  startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   const start = ['--user', 'start', 'tf-run-thekevinscott-twilightfactory.service'];
   await expect.poll(() => systemdCalls(systemd), { timeout: 15_000 }).toContainEqual(start);
   const dropIn = path.join(runtime, 'systemd/user/tf-run-thekevinscott-twilightfactory.service.d/ssh.conf');

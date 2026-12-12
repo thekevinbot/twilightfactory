@@ -36,7 +36,8 @@ const rateLimited = (reset: number) => {
   return dir;
 };
 
-const start = async (terminal: Parameters<typeof startClaude>[0], fixture: string, cwd = gitRepo()) => {
+const start = async (terminal: Parameters<typeof startClaude>[0], fixture: string, given?: string) => {
+  const cwd = given ?? (await gitRepo());
   const { log } = await proxyRequests();
   const env = { ...proxyEnv(fixture, log), GH_TOKEN: 'gho_mod', TZ: 'UTC' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
@@ -57,7 +58,7 @@ test("It shows tf's pause on a GitHub rate limit in the status row", async ({ te
 
 /** An unknown key in .twilightfactory.toml shows as a ⚠ beside main's state rather than failing silently. */
 test("It shows a warning from tf's config after the state of main", async ({ terminal }) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'colour = "blue"\n');
   const term = await start(terminal, 'pr-pane/recent', cwd);
   await expectTerminal(term.getByText(/tests running \(plain\) · ⚠ \.twilightfactory\.toml: unknown key colour/)).toBeVisible({ timeout: 15_000 });

@@ -23,7 +23,7 @@ test('Clicking the Esc back hint in the issue view goes back to the list (#874)'
     mod,
     env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_NO_FLICKER: '1' },
     cols: 160,
-    cwd: gitRepo(),
+    cwd: await gitRepo(),
   });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });

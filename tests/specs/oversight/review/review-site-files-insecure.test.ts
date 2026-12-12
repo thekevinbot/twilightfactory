@@ -44,7 +44,7 @@ const git = (cwd: string, ...args: string[]) =>
 
 /** A markdown file opened through a hostname over http shows rendered, with no error on the page. */
 test('A markdown file opens rendered on a non-loopback hostname over plain http', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, 'docs'), { recursive: true });
   writeFileSync(path.join(cwd, 'docs', 'guide.md'), '# Guide\n\nSome *words*.\n');
   git(cwd, 'add', '.');

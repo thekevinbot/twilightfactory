@@ -28,7 +28,7 @@ const fastClock = (rate: number) => ({
  */
 test('a sped-up clock makes tf refresh sooner', async () => {
   const requests = await proxyRequests();
-  runTf({ fixture: 'state/tests-due', log: requests.log, cwd: repo(), env: { GH_TOKEN: 'gho_footer', ...fastClock(10) } });
+  await runTf({ fixture: 'state/tests-due', log: requests.log, cwd: repo(), env: { GH_TOKEN: 'gho_footer', ...fastClock(10) } });
   let reads = 0;
   await requests.next(({ method, url }) => {
     if (method === 'GET' && url.includes('/commits/bbb/statuses')) {

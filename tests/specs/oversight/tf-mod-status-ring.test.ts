@@ -28,7 +28,7 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
 test('Up from the first issue rings a passing status where it can be seen', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/status-ring-green', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: COLS, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: COLS, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/🟢.*release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

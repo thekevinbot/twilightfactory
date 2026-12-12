@@ -93,7 +93,7 @@ const drawnAt = async (url: string, tab: string, selector: string) => {
  * appears, so a main thread busy with the chat counts against it. Soft asserts report both numbers when one fails.
  */
 test('The review site draws the pane and the first card within 500 ms however long the chat is', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   const url = await serve(cwd);
   const row = await drawnAt(url, 'mod/', '.mod-pane .issue-row[data-number="5"]');

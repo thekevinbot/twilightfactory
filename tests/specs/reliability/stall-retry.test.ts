@@ -23,7 +23,7 @@ const close = async (files: Record<string, string>, token: string) => {
   const { log } = await proxyRequests();
   const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: token };
   // Async: the proxy answers in this process, so a sync spawn would block its answers.
-  const child = spawn(cli[0], [...cli.slice(1), 'close', '91'], { cwd: gitRepo(), env, stdio: ['ignore', 'ignore', 'ignore'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'close', '91'], { cwd: await gitRepo(), env, stdio: ['ignore', 'ignore', 'ignore'] });
   const [status] = await once(child, 'close');
   return {
     status,

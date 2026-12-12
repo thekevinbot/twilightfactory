@@ -27,7 +27,7 @@ const runOnce = async (fixture: string, token: string) => {
     TF_POLL_MS: HOUR_MS,
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {

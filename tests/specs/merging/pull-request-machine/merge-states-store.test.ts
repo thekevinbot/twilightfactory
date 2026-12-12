@@ -64,7 +64,7 @@ const mergeStateReads = ({ url, body }: Sent) => url.endsWith('/graphql') && Str
  */
 test("A pull request's merge state comes from tf's local copy, which only gh's poll asks GitHub for", async () => {
   const { log } = await proxyRequests();
-  startLoop(gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_merge_states_store', TF_REFRESH_MS: '200' });
+  startLoop(await gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_merge_states_store', TF_REFRESH_MS: '200' });
   const sent = () => requestLog(loopLog(log)) as Sent[];
   await expect.poll(() => sent().filter(disables).length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(

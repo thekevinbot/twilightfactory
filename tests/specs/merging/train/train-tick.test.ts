@@ -10,7 +10,7 @@ import { bodyOf, branchHead, contains, feeder, git, github, mutation, pathOf, re
  * own pull request gets auto-merge, since a green train is the only thing that moves main.
  */
 test('Under merge = train, a tick with two open pull requests builds train from main with both heads and opens its pull request with auto-merge on', async () => {
-  const { origin, checkout, main, heads } = repos([12, 15]);
+  const { origin, checkout, main, heads } = await repos([12, 15]);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(() => loop.sent().some(request => mutation(request, 'enablePullRequestAutoMerge')), { timeout: 30_000 }).toBe(true);
@@ -31,7 +31,7 @@ test('Under merge = train, a tick with two open pull requests builds train from 
 
 /** Without trains, the train tick must do nothing at all: no branch, and no call to GitHub about a train. */
 test('Under merge = main, a tick builds no train and sends nothing about one', async () => {
-  const { origin, checkout, heads } = repos([12, 15], 'main');
+  const { origin, checkout, heads } = await repos([12, 15], 'main');
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
   const loop = await runLoop(checkout, fixture.dir);
   const polls = () => loop.sent().filter(request => pathOf(request) === '/pulls').length;

@@ -82,7 +82,7 @@ const copied = (cwd: string, plugin: string) => expect.poll(() => copiedNumbers(
 
 // A repo whose loop has copied pane-issues/list's issues, and `tf issue create` there against a GitHub that files #120.
 const setup = async (answer: 'yes' | 'no') => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const { bin, plugin, claudeLog } = stubs(answer);
   const shared = startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issue_duplicates' });
   await copied(cwd, plugin);

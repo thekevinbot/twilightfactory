@@ -35,14 +35,14 @@ const buildBehindUpstream = () => {
   return root;
 };
 
-const behindUpstream = () => {
-  const root = buildFixture('pull-main-level.test:behind', buildBehindUpstream);
+const behindUpstream = async () => {
+  const root = await buildFixture('pull-main-level', buildBehindUpstream);
   return { repo: path.join(root, 'repo'), sha: git(path.join(root, 'upstream.git'), 'rev-parse', '--short', 'main') };
 };
 
 /** A commit merged while tf was down still lands in the checkout, so the loop doesn't run old code until the next merge. */
 test('It fast-forwards a main that fell behind while tf was not running, with no merge since it started', async ({ terminal }) => {
-  const { repo, sha } = behindUpstream();
+  const { repo, sha } = await behindUpstream();
   const { term } = await startTf(terminal, { fixture: 'worktrees/none', cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
   await waitForStatus(term, `tf: pulled main to ${sha}`);
   expect(git(repo, 'rev-parse', '--short', 'main')).toBe(sha);

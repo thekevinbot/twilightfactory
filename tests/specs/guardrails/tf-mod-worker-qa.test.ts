@@ -25,7 +25,7 @@ const sampleClone = (cwd: string) => {
  * `cd` into it pass (#2013), and so does a note that only names a push (#2011).
  */
 test('The mod lets the QA agent use gh and push on the sample repo only', async ({ terminal }) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const sample = sampleClone(cwd);
   const refused = [
     'git push -q origin qa-draft; gh pr create -R thekevinbot/sample-repo --fill',

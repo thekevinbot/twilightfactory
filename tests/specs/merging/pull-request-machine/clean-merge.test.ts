@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
 const pullRequestPrompt = async (token: string) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('prompts/pr-thread'), GH_TOKEN: token });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'pr', '40'], { cwd, env, encoding: 'utf8' });
   return stdout;

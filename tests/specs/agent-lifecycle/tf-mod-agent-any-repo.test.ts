@@ -22,7 +22,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  */
 test('a starts a tf-worker in a repository with no agent types of its own', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });

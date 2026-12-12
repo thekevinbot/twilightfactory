@@ -21,7 +21,7 @@ const log = [' FAIL  tests/specs/fails.test.ts > it fails on purpose', 'Assertio
  * its ref itself, so an agent isn't stuck until the loop restarts (#1873).
  */
 test('tf test runs the specs on Actions itself when the running loop does not serve POST /test', async () => {
-  const { cwd, origin: bare } = originRepo();
+  const { cwd, origin: bare } = await originRepo();
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim();
 
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-test-old-loop-'));

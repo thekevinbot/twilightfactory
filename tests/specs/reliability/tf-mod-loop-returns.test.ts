@@ -35,7 +35,7 @@ test("It picks tf's loop back up within seconds of it answering, not at the next
   const { log } = await proxyRequests();
   const { pkg, back } = tfWithLoop();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod: path.join(pkg, 'mod'), env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod: path.join(pkg, 'mod'), env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText('tf crashed')).toBeVisible({ timeout: 15_000 });
   back();
   await expectTerminal(term.getByText(/#\d+ /)).toBeVisible({ timeout: 20_000 });

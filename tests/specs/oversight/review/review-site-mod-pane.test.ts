@@ -26,7 +26,7 @@ const FADE_ENV = { TF_FADE_HOLD_MS: '1000', TF_FADE_MS: '500' };
 
 let url: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   url = await serveReview(cwd, { ...process.env, ...FADE_ENV });
 });

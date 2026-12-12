@@ -102,7 +102,7 @@ const pickInMenu = async (term: ReturnType<typeof startClaude>, items: string[])
 const session = claudeSession(async terminal => {
   const { log } = await proxyRequests();
   const { systemd, env } = clock();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env }, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   return { term, log, systemd };
 });
@@ -118,7 +118,7 @@ const backToPrompt = async (term: ReturnType<typeof startClaude>) => {
 /** Picking trigger plain run posts a `tests.yml` dispatch on main with kind plain, and the chat confirms it. */
 test('The status row opens a menu, and picking a run dispatches tests.yml on main', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
   await openMenu(term);
   await pickInMenu(term, ['trigger plain run']);
   const dispatch = await next(isDispatch);
@@ -157,7 +157,7 @@ test('Esc closes the status row menu without a dispatch, and the ring goes back 
  */
 test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
@@ -202,7 +202,7 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
     mod,
     env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
     cols: 160,
-    cwd: gitRepo(),
+    cwd: await gitRepo(),
     loaded: true,
   });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
@@ -226,7 +226,7 @@ test('Up from the first issue rings the status, not the settings button, on a lo
     mod,
     env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env },
     cols: 160,
-    cwd: gitRepo(),
+    cwd: await gitRepo(),
     loaded: true,
   });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });

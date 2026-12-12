@@ -84,8 +84,8 @@ const write = (dir: string, file: string, body: unknown) => {
 // In the last day: train #20 passed with #11 and #12; train #21 failed with #13 and #14, and split into
 // split-21-a (#13, failed: the culprit) and split-21-b (#14, passed). A day and more ago, train #19 failed with #15
 // alone; and a feeder's own run, which skips every job, is no train.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const heads = Object.fromEntries([11, 12, 13, 14, 15].map(number => [number, head(cwd, number)]));
   const passed = built(cwd, heads, [11, 12], false);
   const failed = built(cwd, heads, [13, 14], false);
@@ -121,7 +121,7 @@ describe('How often pull requests break trains, on the system tab', () => {
    * before the day and the feeder's own run don't count. tf reads no list of finished train runs of its own (#2827).
    */
   test('The system answer counts how many pull requests rode trains, were culprits and failed trains in the last 24 hours, and main shows none of it', async () => {
-    const { cwd, dir } = setUp();
+    const { cwd, dir } = await setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);

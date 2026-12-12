@@ -146,7 +146,7 @@ describe('Actions runs in dirsql', () => {
    */
   test("Each Actions run, its jobs and its failing tests can be queried with dirsql from tf's checkout", async () => {
     const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     loop(cwd, fixture(GITHUB), log);
 
     await expect
@@ -188,7 +188,7 @@ describe('Actions runs in dirsql', () => {
   /** Jobs and logs are read once per finished run, never on every poll, and not at all for a run still going: they share tf's rate limit. */
   test("tf reads a finished run's jobs once, and none of a run still going", async () => {
     const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     loop(cwd, fixture(GITHUB), log);
     const reads = (part: string) => requestLog(log).filter(({ url }) => new URL(url).pathname.endsWith(part)).length;
 
@@ -242,7 +242,7 @@ describe('Failed tests of past runs', () => {
   /** A failed run that ended long before tf started, and is not among the newest runs, still lands in `run_failures`. */
   test('A failed run that ended before tf started has its failing tests in dirsql', async () => {
     const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     loop(cwd, fixture(PAST), log);
 
     await expect
@@ -254,7 +254,7 @@ describe('Failed tests of past runs', () => {
   /** The backfill happens once: a restarted tf finds the failures on disk and reads no past run's jobs or logs again. */
   test("A restarted tf reads a past run's jobs no more", async () => {
     const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const github = fixture(PAST);
     loop(cwd, github, log);
     const reads = (part: string) => requestLog(log).filter(({ url }) => new URL(url).pathname.endsWith(part)).length;

@@ -33,7 +33,12 @@ const closes = (log: string, part: string) =>
 /** Pull request #92 closes #91, so closing only the issue would leave its pull request open to land (#1057). */
 test('x on an issue row closes the issue and the pull request that closes it, and the bar names the key', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' },
+    cols: 160,
+    cwd: await gitRepo(),
+  });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
@@ -51,7 +56,7 @@ test('x on an issue row closes the issue and the pull request that closes it, an
  */
 test("x closes the issue and its pull request while tf's loop runs", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, '');
   const env = {

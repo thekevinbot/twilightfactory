@@ -31,8 +31,8 @@ export const pushPull = (author: string, number: number, head: string) => {
 };
 
 // origin's path ends in github.com/<repo>.git, so tf reads its repo from the remote as it does from GitHub's.
-export const repos = (pulls: number[], merge = 'train') => {
-  const { root, main, heads } = buildFixture('train-loop', () => buildRepos(pulls, merge));
+export const repos = async (pulls: number[], merge = 'train') => {
+  const { root, main, heads } = await buildFixture('train-loop', () => buildRepos(pulls, merge));
   const origin = path.join(root, 'github.com', `${repo}.git`);
   return { root, origin, author: path.join(root, 'author'), checkout: path.join(root, 'checkout'), main, heads: { ...heads } };
 };

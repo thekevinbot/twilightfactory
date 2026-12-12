@@ -13,7 +13,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 test('The mod registers no /flakes command', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   term.submit('/flakes');
   await expectTerminal(term.getByText(/Unknown (?:skill|command): \/?flakes/)).toBeVisible({ timeout: 15_000 });

@@ -23,9 +23,9 @@ const answered = (socketPath: string) =>
   });
 
 // A plain `tf run`, as a real repository's, not the harness's startLoop, which sets its loops up to share a port.
-const runLoop = (repo: string, runtime: string) => {
+const runLoop = async (repo: string, runtime: string) => {
   const loop = spawn(cli[0], [...cli.slice(1), 'run'], {
-    cwd: gitRepo(repo),
+    cwd: await gitRepo(repo),
     env: { ...process.env, ...proxyEnv('chat-context/repo'), GH_TOKEN: 'gho_loop_port', XDG_RUNTIME_DIR: runtime },
     stdio: 'ignore',
   });
@@ -81,7 +81,7 @@ const shareAttempt = (port: number) =>
 test("A repository's loop never shares its port", { timeout: 45_000 }, async () => {
   const repo = 'thekevinscott/twilightfactory';
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-ports-'));
-  const pid = runLoop(repo, runtime);
+  const pid = await runLoop(repo, runtime);
   await expect.poll(() => answered(socketIn(runtime, repo)), { timeout: 15_000 }).toBe(true);
   await expect.poll(() => portsOf(pid), { timeout: 15_000 }).toHaveLength(1);
   const [port = 0] = portsOf(pid);

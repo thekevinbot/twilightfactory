@@ -23,7 +23,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 const startOn91 = async (terminal: Parameters<typeof startClaude>[0], modDir: string) => {
   const { log, next } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
-  return { term: startClaude(terminal, { mod: modDir, env, cols: 160, cwd: gitRepo() }), next };
+  return { term: startClaude(terminal, { mod: modDir, env, cols: 160, cwd: await gitRepo() }), next };
 };
 
 /**

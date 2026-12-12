@@ -12,7 +12,7 @@ import { bodyOf, buildBranch, contains, feeder, github, listed, mutation, pathOf
 // An origin with #12 and #15 on the regular train, its pull request #40 in the middle of its run, and `tf fork 15`
 // run in tf's checkout. GitHub answers the new pull request as #41.
 const forked = async () => {
-  const { origin, author, checkout, heads } = repos([12, 15]);
+  const { origin, author, checkout, heads } = await repos([12, 15]);
   const train = buildBranch(author, 'train', [12, 15], heads);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
   fixture.runs(train, trainRun(9, train, null, 'in_progress'));

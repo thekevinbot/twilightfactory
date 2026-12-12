@@ -36,7 +36,12 @@ const rowOf = (term: ReturnType<typeof startClaude>, text: RegExp) => () => {
  */
 test('It keeps the status text in its column when the terminal draws the status emoji narrow', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: gitRepo() });
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' },
+    cols: COLS,
+    cwd: await gitRepo(),
+  });
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall sets the width table on its private emulator only.
   (term as unknown as { _screen: { unicode: { activeVersion: string } } })._screen.unicode.activeVersion = '6';
   await expectTerminal(term.getByText(/tests running/)).toBeVisible({ timeout: 15_000 });

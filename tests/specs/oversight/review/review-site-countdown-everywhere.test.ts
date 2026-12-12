@@ -91,8 +91,8 @@ const apiRun = (id: number, branch: string, sha: string, status: string, conclus
 });
 
 // #11 rides a train whose run started 10 minutes ago. Recent green train runs took 40 minutes, so about 30 are left.
-const withTrain = () => {
-  const cwd = gitRepo();
+const withTrain = async () => {
+  const cwd = await gitRepo();
   const rider = head(cwd, 11);
   git(cwd, ['checkout', '-q', '--detach', 'refs/remotes/origin/main']);
   git(cwd, ['merge', '-q', '--no-ff', '-m', `Train: ${rider}`, rider]);
@@ -142,7 +142,7 @@ describe("The countdown clock on a testing train's run", () => {
    * run's text no longer says it too.
    */
   test("A testing train's lane shows a clock with the time left against recent green train runs", async () => {
-    const { cwd, dir } = withTrain();
+    const { cwd, dir } = await withTrain();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);
@@ -164,8 +164,8 @@ describe("The countdown clock on a testing train's run", () => {
 });
 
 // One scheduled agent, daily at 03:00 UTC, that ran already and is due again next year; one turned off.
-const withAgents = () => {
-  const cwd = gitRepo();
+const withAgents = async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   for (const [name, active] of [
     ['nightly', true],
@@ -195,7 +195,7 @@ describe("The countdown clock on a scheduled agent's next run", () => {
    * run, so it has no clock.
    */
   test("The review site's scheduled agents list shows a clock to each active agent's next run", async () => {
-    const cwd = withAgents();
+    const cwd = await withAgents();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);

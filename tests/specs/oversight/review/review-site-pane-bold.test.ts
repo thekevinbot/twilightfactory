@@ -18,7 +18,7 @@ afterAll(async () => {
 const serve = (cwd: string) => serveReview(cwd);
 
 const openSite = async (release: { due: boolean }) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });

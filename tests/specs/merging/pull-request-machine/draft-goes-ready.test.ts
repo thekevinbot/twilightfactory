@@ -15,7 +15,7 @@ const isEnable = ({ url, body }: Sent) => url.endsWith('/graphql') && String(bod
 
 const loopRequests = async (token: string) => {
   const { log } = await proxyRequests();
-  startLoop(gitRepo(), { ...process.env, ...proxyEnv('pull-request-machine/draft', log), GH_TOKEN: token });
+  startLoop(await gitRepo(), { ...process.env, ...proxyEnv('pull-request-machine/draft', log), GH_TOKEN: token });
   await vi.waitFor(
     () => {
       if (!requestLog(loopLog(log)).some(isEnable)) {

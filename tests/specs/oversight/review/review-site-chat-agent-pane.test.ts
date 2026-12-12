@@ -72,7 +72,7 @@ const dragTo = async (page: Page, from: { x: number; y: number; width: number; h
  * agent back in the list.
  */
 test('An agent dragged out of the list opens its chat in a resizable pane, and collapsing the pane puts it back', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });

@@ -26,7 +26,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  */
 test('d on a row where tf asked Kevin sends the session a prompt to explain the question, with links', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '-b', 'issue-90', '.worktrees/issue-90'], { cwd, stdio: 'ignore' });
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/needs-kevin', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd });
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
@@ -61,7 +61,12 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
 /** #91 has an open pull request and no question on it, so d has nothing to discuss there (#1167). */
 test('It leaves d off the bar for a row where nobody is asking a question', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' },
+    cols: 160,
+    cwd: await gitRepo(),
+  });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

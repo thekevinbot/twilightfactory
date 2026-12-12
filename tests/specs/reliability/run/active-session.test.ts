@@ -22,7 +22,7 @@ const loop = async () => {
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, session(1) + session(process.pid));
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = {
     ...process.env,
     ...proxyEnv('pr-pane/recent', log),

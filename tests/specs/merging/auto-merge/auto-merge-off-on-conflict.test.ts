@@ -13,7 +13,7 @@ const isDisable = ({ method, url, body }: { method: string; url: string; body: s
  */
 test('It turns auto-merge off on a pull request that conflicts with main', async () => {
   const requests = await proxyRequests();
-  runTf({ fixture: 'auto-merge/conflicted', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_conflicted', TF_POLL_MS: '50' } });
+  await runTf({ fixture: 'auto-merge/conflicted', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_conflicted', TF_POLL_MS: '50' } });
   const mutation = await requests.next(isDisable);
   expect(JSON.parse(mutation.body as string).variables).toEqual({ pullRequestId: 'PR_node33' });
   expect(requestLog(requests.log).some(({ body }) => String(body).includes('enablePullRequestAutoMerge'))).toBe(false);

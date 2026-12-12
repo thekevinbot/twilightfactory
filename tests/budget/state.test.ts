@@ -23,7 +23,7 @@ const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floo
 
 /** The fixture is a failed run on main with new commits, the longest chain of reads. The median of five reads after a warm-up must stay under the budget, and each read must still return the right state. */
 test(`tf state --json reads main's state within ${STATE_MS}ms`, { timeout: 60_000 }, async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/fix-passed'), GH_TOKEN: 'gho_budget' });
   const { elapsed: warmUp } = await read(cwd, env);
   const reads: number[] = [];

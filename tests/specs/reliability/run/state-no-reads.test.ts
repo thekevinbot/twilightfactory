@@ -30,7 +30,7 @@ const answered = (ready: () => boolean) =>
 const loopWithScreen = async (timers: Record<string, string>) => {
   const { log: loopLog } = await proxyRequests();
   const { log: commandLog } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...timers,

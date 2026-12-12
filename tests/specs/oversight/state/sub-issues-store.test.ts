@@ -15,7 +15,7 @@ interface Row {
  * them only in the copy it keeps from its issue reads and sub-issue events, and still shows each under its epic.
  */
 test('It lists an epic’s sub-issues from the local store, without reading them from GitHub', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/sub-issues-store'), GH_TOKEN: 'gho_sub_issues_store' });
   const subIssues = async () => {
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });

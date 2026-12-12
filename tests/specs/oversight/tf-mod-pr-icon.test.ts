@@ -54,7 +54,7 @@ const dotStyle = (term: Term, text: string) => () => {
  */
 test('It shows 🏷️ on an issue with an open pull request, its title in the column of the other rows', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/🏷️? +● #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => cellOf(term, '#91 Open and in review')?.col).toBe(cellOf(term, '#90 Open since last week')?.col);
 }, 60_000);
@@ -63,7 +63,7 @@ test('It shows 🏷️ on an issue with an open pull request, its title in the c
 test('It dims the dot of an issue with an open pull request as it dims an unclaimed one', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/◯ #90 Open since last week/)).toBeVisible();
   const { chars: _empty, ...unclaimed } = dotStyle(term, '#90 Open since last week')() ?? {};

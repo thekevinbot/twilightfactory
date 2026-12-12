@@ -23,7 +23,7 @@ const startWithSsh = async (terminal: Parameters<typeof startClaude>[0], loaded:
     TF_SYSTEMD_LOG: calls,
     ...(loaded ? { TF_LOOP_LOADED: '1' } : {}),
   };
-  startClaude(terminal, { mod, env, cwd: gitRepo() });
+  startClaude(terminal, { mod, env, cwd: await gitRepo() });
   const sequence = () =>
     systemdCalls(calls)
       .filter(call => call.includes('--unit=tf-run-thekevinscott-twilightfactory') || ['start', 'set-environment', 'unset-environment'].includes(call[1] ?? ''))

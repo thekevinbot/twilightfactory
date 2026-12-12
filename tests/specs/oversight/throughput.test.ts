@@ -30,7 +30,7 @@ const throughput = (cwd: string, ...args: string[]) => throughputIn(cwd, process
  * counts with no issue. With no trains, the day's train counts are zero and it has no pass rate (#3212).
  */
 test('tf throughput counts merges, issues, lines and the gap between merges on main per day', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
   merged(cwd, 'agent-tests-speed', 8, 4, '2026-12-07T11:30:00Z');
   merged(cwd, 'issue-6', 9, 1, '2026-12-08T09:30:00Z');
@@ -79,7 +79,7 @@ test('tf throughput counts merges, issues, lines and the gap between merges on m
  * issue #2 opened on 2026-01-01, so its merge two days later took 48 hours; a merge with no issue has no time.
  */
 test('tf throughput times each issue from its opening to its merge on main', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   merged(cwd, 'issue-2', 7, 1, '2026-01-03T00:00:00Z');
   merged(cwd, 'agent-tests-speed', 8, 1, '2026-01-03T01:00:00Z');
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_throughput' });
@@ -98,7 +98,7 @@ test('tf throughput times each issue from its opening to its merge on main', asy
 
 /** Without `--json`, each day prints as one aligned row, with the gap in minutes. */
 test('tf throughput prints a row per day', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   merged(cwd, 'issue-5', 7, 10, '2026-12-07T10:00:00Z');
   merged(cwd, 'issue-6', 8, 2, '2026-12-07T10:30:00Z');
 
@@ -110,7 +110,7 @@ test('tf throughput prints a row per day', async () => {
  * the train (#1937).
  */
 test('tf throughput counts each pull request a train lands as one merge', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const at = '2026-12-07T10:00:00Z';
   const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, env, stdio: 'ignore' });
@@ -142,7 +142,7 @@ test('tf throughput counts each pull request a train lands as one merge', async 
  * Throughput counts each pull request on them, not the train (#2723).
  */
 test('tf throughput counts the pull requests every kind of train lands', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const at = '2026-12-07T10:00:00Z';
   const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, env, stdio: 'ignore' });
@@ -175,7 +175,7 @@ test('tf throughput counts the pull requests every kind of train lands', async (
  * throughput counts the issue of a pull request a fix train lands (#2727).
  */
 test('tf throughput counts the issue of a pull request a fix train lands', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const at = '2026-12-07T10:00:00Z';
   const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, env, stdio: 'ignore' });
@@ -200,7 +200,7 @@ test('tf throughput counts the issue of a pull request a fix train lands', async
  * the pull request's head commit, and reports the wait per merge and its median per day (#3217).
  */
 test('tf throughput tracks how long each pull request waited for the train that landed it', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const git = (at: string, ...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], {
       cwd,
@@ -240,7 +240,7 @@ test('tf throughput tracks how long each pull request waited for the train that 
  * belongs to the 10th, though it is already the 11th in UTC, and `--since` names a local day (#3206).
  */
 test('tf throughput groups merges by day in the local time zone', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   merged(cwd, 'issue-5', 7, 1, '2026-12-10T02:00:00-05:00');
   merged(cwd, 'issue-6', 8, 1, '2026-12-10T21:00:00-05:00');
   merged(cwd, 'issue-7', 9, 1, '2026-12-11T09:00:00-05:00');
@@ -260,7 +260,7 @@ test('tf throughput groups merges by day in the local time zone', async () => {
  * a merge on it into `issue-<N>`, read from git alone (#3208).
  */
 test('tf throughput counts the issue of a rider whose subject names no branch', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const at = '2026-12-07T10:00:00Z';
   const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, env, stdio: 'ignore' });

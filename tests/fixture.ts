@@ -1,16 +1,20 @@
-import { appendFileSync } from 'node:fs';
-import { inject } from 'vitest';
+import { afterAll } from 'vitest';
 
 declare module 'vitest' {
-  export interface ProvidedContext {
-    fixtureTimes: string;
+  export interface TaskMeta {
+    fixtureMs?: Record<string, number[]>;
   }
 }
 
-// Every test builds its own fixtures. Each build's time goes to a file fixture-report.ts sums at the end of the run.
-export const buildFixture = <T>(name: string, build: () => T): T => {
+const fixtureMs: Record<string, number[]> = {};
+// biome-ignore lint/style/noDoneCallback: vitest passes afterAll the suite, not a done callback.
+afterAll(file => {
+  file.meta.fixtureMs = fixtureMs;
+});
+
+export const buildFixture = async <T>(name: string, build: () => T | Promise<T>): Promise<T> => {
   const started = performance.now();
-  const built = build();
-  appendFileSync(inject('fixtureTimes'), `${JSON.stringify({ name: name.replace(/:.*/s, ''), ms: performance.now() - started })}\n`);
+  const built = await build();
+  fixtureMs[name] = [...(fixtureMs[name] ?? []), performance.now() - started];
   return built;
 };

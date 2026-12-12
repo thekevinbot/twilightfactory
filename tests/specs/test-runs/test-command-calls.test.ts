@@ -27,7 +27,7 @@ const runsList = /\/actions\/(?:workflows\/pr-tests\.yml\/)?runs(?:\?|$)/;
  * loop's watch ticks (#2932).
  */
 test('waiting tf tests read no runs list beyond the loop’s own poll', async () => {
-  const { cwd } = originRepo();
+  const { cwd } = await originRepo();
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim();
 
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-test-calls-'));

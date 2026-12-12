@@ -25,7 +25,7 @@ const worktrees = (cwd: string) => (existsSync(path.join(cwd, '.worktrees')) ? r
  */
 test('A read-only session starts no new agent in an issue worktree whose agent stopped, and counts none', async ({ terminal }) => {
   const journal = loopJournal();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
   const { log, systemd } = await startReadOnly(terminal, { mod, fixture: 'tf-mod/follow-up', cwd, env: { TF_JOURNAL: journal.file } });
   await afterRefreshes(journal, systemd);

@@ -34,7 +34,7 @@ const AGENTS = ['qa', 'refactor', 'review', 'tests-coverage', 'tests-flaky', 'te
 
 let url: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   url = await serveReview(cwd);
 });

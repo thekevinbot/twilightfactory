@@ -24,7 +24,7 @@ afterAll(async () => {
 
 let site: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   site = await serveReview(cwd);
 });
@@ -197,7 +197,7 @@ test("POST /issues/<N>/close on tf's loop closes that issue", async () => {
     mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     writeFileSync(path.join(repo, file), JSON.stringify(answer));
   }
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_close_loop' });

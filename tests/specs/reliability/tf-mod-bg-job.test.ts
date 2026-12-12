@@ -17,7 +17,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 test('It registers no session and starts no agents in a Claude Code background job', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: calls };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd, parent: 'claude bg-pty-host' });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });

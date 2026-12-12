@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 /** The socket listens before the loop's first read, and a state built then failed with "not held", so `tf state` right after start said it could not read GitHub (#1667). State and issue reads now wait for the first read. */
 test("a state read that arrives before the loop's first read waits for it", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_state_before_first_read' });
   const tf = (...args: string[]) => promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' });

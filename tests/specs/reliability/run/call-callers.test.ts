@@ -61,7 +61,7 @@ test('tf run prints its GitHub calls by caller and route', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
   const requests = await proxyRequests();
   const child = spawn('node', [cli, 'run'], {
-    cwd: gitRepo(),
+    cwd: await gitRepo(),
     env: { ...process.env, ...proxyEnv(rateLimited(reset), requests.log), GH_TOKEN: 'gho_callers_limit', XDG_RUNTIME_DIR: runtimeDir() },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

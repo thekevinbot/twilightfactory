@@ -34,7 +34,7 @@ const SNAPSHOT = {
  * loop and the button reads "releasing…" while the loop works, as the mod's busy label does.
  */
 test('The review site cuts a release from the mod pane status row once confirmed', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });

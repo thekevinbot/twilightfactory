@@ -42,7 +42,7 @@ const until = async (term: Terminal, ready: (screen: string) => boolean) => {
 };
 
 const launch = async (terminal: TerminalFactory) => {
-  const command = ['env', '-C', gitRepo(), ...cli, 'pi'].join(' ');
+  const command = ['env', '-C', await gitRepo(), ...cli, 'pi'].join(' ');
   const env = { ...proxyEnv('state/waiting'), GH_TOKEN: 'gho_budget' };
   const started = performance.now();
   const term = terminal(command, { env });

@@ -25,7 +25,7 @@ const isOpenList = ({ url }: { url: string }) => {
 test('tf run folds a burst of open issue list changes into a few changed: issues lines', async () => {
   const { log } = await proxyRequests();
   const env = { ...process.env, ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_run_burst', TF_WATCH_MS: String(WATCH_MS), XDG_RUNTIME_DIR: runtimeDir() };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {

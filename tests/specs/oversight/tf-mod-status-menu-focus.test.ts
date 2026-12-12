@@ -38,7 +38,7 @@ const until = (check: () => boolean) =>
 // The pr-pane/status-menu fixture: its last run is in progress, so the status row reads tests running (plain).
 const start = async (terminal: TerminalFactory, env: Record<string, string> = {}) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env }, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   return term;
 };

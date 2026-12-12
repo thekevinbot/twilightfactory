@@ -46,8 +46,8 @@ const followTrain = (origin: string, fixture: ReturnType<typeof github>, feeders
 };
 
 // Train pull request #40 holds only #12, and its run 7 failed. The other pull requests wait behind it.
-const held = (pulls: number[]) => {
-  const setup = repos(pulls);
+const held = async (pulls: number[]) => {
+  const setup = await repos(pulls);
   const train = buildBranch(setup.author, 'train', [12], setup.heads);
   const fixture = github([]);
   fixture.runs(train, trainRun(7, train, 'failure'));
@@ -61,7 +61,7 @@ const held = (pulls: number[]) => {
 describe('A held culprit', () => {
   /** The next train is built from the waiting pull requests, and the culprit is left off it. */
   test("Under merge = train, a failed one-rider train whose culprit hasn't pushed is rebuilt with the waiting pull requests and without the culprit", async () => {
-    const { origin, checkout, heads, train, fixture } = held([12, 15]);
+    const { origin, checkout, heads, train, fixture } = await held([12, 15]);
     await runLoop(checkout, fixture.dir);
     await expect.poll(() => branchHead(origin, 'train'), { timeout: 30_000 }).not.toBe(train);
     await expect.poll(() => contains(origin, heads[15] ?? '', 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
@@ -73,7 +73,7 @@ describe('A held culprit', () => {
    * stays named the culprit until it pushes: its agent's task still carries the failed run (#2580).
    */
   test("Under merge = train, a failed one-rider train's culprit is held off train without a fix train pull request, so its failed head isn't tested again, and stays the culprit", async () => {
-    const { origin, checkout, heads, fixture } = held([12, 15]);
+    const { origin, checkout, heads, fixture } = await held([12, 15]);
     const loop = await runLoop(checkout, fixture.dir, { mod: true });
     await expect.poll(() => contains(origin, heads[15] ?? '', 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
     const settled = loop.ticks();
@@ -93,7 +93,7 @@ describe('Releasing a held culprit', () => {
    * isn't rebuilt for it when main moves (#2462), so it rides the train after that one lands.
    */
   test('Under merge = train, a held culprit whose agent pushed nothing rides a later train once main gains a commit', async () => {
-    const { origin, author, checkout, heads, fixture } = held([12, 15]);
+    const { origin, author, checkout, heads, fixture } = await held([12, 15]);
     await runLoop(checkout, fixture.dir);
     await expect.poll(() => branchHead(origin, 'culprit-12'), { timeout: 30_000 }).not.toBe('');
     await expect.poll(() => contains(origin, heads[15] ?? '', 'refs/heads/train'), { timeout: 30_000 }).toBe(true);
@@ -114,7 +114,7 @@ describe('Releasing a held culprit', () => {
    * built without #12, and #12 would wait for that one to land.
    */
   test('Under merge = train, a held culprit whose agent pushes a fix is released and rides the next train', async () => {
-    const { origin, author, checkout, heads, fixture, list } = held([12]);
+    const { origin, author, checkout, heads, fixture, list } = await held([12]);
     await runLoop(checkout, fixture.dir);
     await expect.poll(() => branchHead(origin, 'culprit-12'), { timeout: 30_000 }).not.toBe('');
     git(author, 'checkout', '-q', '-B', 'issue-12', heads[12] ?? '');

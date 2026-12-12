@@ -13,7 +13,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 test("It loads tf's hooks module, so the pane draws the issues", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('hooks module did not load')).notToBeVisible();

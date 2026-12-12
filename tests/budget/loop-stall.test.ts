@@ -67,7 +67,7 @@ const tf = async (cwd: string, env: NodeJS.ProcessEnv, args: string[]) => {
 test(`tf's idle loop starts at most ${GIT_PER_SECOND} git processes a second and answers every command within ${SLOWEST_MS}ms`, {
   timeout: 60_000,
 }, async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const git = countingGit();
   const env = {
     ...process.env,

@@ -30,7 +30,7 @@ const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '6000
 test('tf prompt sends nothing to GitHub of its own', async () => {
   const { log: loopLog } = await proxyRequests();
   const { log: commandLog } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...slow,

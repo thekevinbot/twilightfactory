@@ -9,7 +9,7 @@ import { expect, test } from 'vitest';
 
 /** The popover lists only agents the loop will run, so a disabled one doesn't look scheduled. */
 test('The robot popover hides a disabled agent, as the loop never runs it', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const configs = { on: { cron: '0 3 * * *', label: 'on' }, off: { cron: '0 3 * * *', label: 'off', disabled: true } };
   for (const [name, config] of Object.entries(configs)) {
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
@@ -23,7 +23,7 @@ test('The robot popover hides a disabled agent, as the loop never runs it', asyn
 
 /** `tf agents` and the robot popover list an inactive agent as off rather than hide it, so Kevin sees what he can turn on (#2347). */
 test('An agent is active unless its agent.json sets active to false, and the list says which', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const configs = { off: { cron: '0 3 * * *', active: false }, on: { cron: '0 4 * * *', active: true }, bare: { cron: '0 5 * * *' } };
   for (const [name, config] of Object.entries(configs)) {
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });

@@ -16,7 +16,7 @@ const idOf = (request: { body?: unknown }) => JSON.parse(request.body as string)
  */
 test('It turns on auto-merge for an open pull request that was opened before tf started', async () => {
   const requests = await proxyRequests();
-  runTf({ fixture: 'auto-merge/before-start', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_level', TF_WATCH_MS: '200' } });
+  await runTf({ fixture: 'auto-merge/before-start', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_level', TF_WATCH_MS: '200' } });
   const mutation = await requests.next(isEnable);
   expect(JSON.parse(mutation.body as string).variables).toEqual({ pullRequestId: 'PR_node35', mergeMethod: 'MERGE' });
   const isList = ({ method, url }: { method: string; url: string }) => method === 'GET' && url.includes('/pulls?') && url.includes('state=open');

@@ -37,8 +37,8 @@ const serve = (cwd: string) => {
   });
 };
 
-const checkout = (github: boolean) => {
-  const cwd = github ? gitRepo() : mkdtempSync(path.join(tmpdir(), 'tf-plain-'));
+const checkout = async (github: boolean) => {
+  const cwd = github ? await gitRepo() : mkdtempSync(path.join(tmpdir(), 'tf-plain-'));
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   return cwd;
 };
@@ -67,7 +67,7 @@ describe('Review servers side by side', () => {
   test('Each page reads the pane', async () => {
     const seen: string[] = [];
     for (const _ of [1, 2]) {
-      const urls = await Promise.all([true, false, true, false].map(github => serve(checkout(github))));
+      const urls = await Promise.all([true, false, true, false].map(async github => serve(await checkout(github))));
       seen.push(...(await Promise.all(urls.map(reads))));
     }
     expect(seen).toEqual(seen.map(() => 'read the pane'));

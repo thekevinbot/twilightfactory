@@ -11,7 +11,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // A worktree on branch `merged`, not yet pushed, so tf keeps it until a pull request on it closes.
-const repoWithWorktree = () => buildFixture('merge-event.test:merged', buildRepoWithWorktree);
+const repoWithWorktree = () => buildFixture('merge-event', buildRepoWithWorktree);
 
 const buildRepoWithWorktree = () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-merge-event-'));
@@ -25,7 +25,7 @@ const buildRepoWithWorktree = () => {
 
 /** The poll is set far past the test's end, so only the change in the pull request list can start the sweep (#670). TF_HUNG_MS is 1ms, so the fresh worktree doesn't look like an agent is still working in it (#687). */
 test('It removes the worktree of a pull request that merges while tf runs, without waiting for a poll', async ({ terminal }) => {
-  const repo = repoWithWorktree();
+  const repo = await repoWithWorktree();
   const { term, log } = await startTf(terminal, {
     fixture: 'worktrees/none',
     cwd: repo,

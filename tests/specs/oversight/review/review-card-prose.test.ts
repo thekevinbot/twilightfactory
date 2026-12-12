@@ -59,7 +59,7 @@ const flag = (level: number) => ({
  * normal weight, and a width capped near 70 characters of its own font.
  */
 test("Every level's card body reads as prose: proportional, normal weight, about 70 characters wide", async () => {
-  const url = await serve(gitRepo());
+  const url = await serve(await gitRepo());
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

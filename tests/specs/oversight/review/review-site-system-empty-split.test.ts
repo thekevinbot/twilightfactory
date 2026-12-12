@@ -107,7 +107,7 @@ const lanes = (page: Page) => page.locator('section.lane').evaluateAll(found => 
  * split's branch. The split's pull request is still open, but the tab shows no lane for it and #16 waits apart.
  */
 test('A split none of whose pull requests still ride it shows no lane, and its old culprit waits apart', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const first = commit(cwd, 'pr-11.txt', 'refs/remotes/origin/main');
   const broken = commit(cwd, 'pr-16.txt', 'refs/remotes/origin/main');
   const fixed = commit(cwd, 'pr-16-fix.txt', broken);

@@ -7,7 +7,7 @@ const isMark = ({ method, url }: { method: string; url: string }) => method === 
 /** tf marks the head's `tf/tests` status as an error, so the pane can show the refusal instead of a silent stall (#1343). */
 test("When GitHub refuses tf's dispatch of tests on main, tf marks the head's tf/tests status as an error", async () => {
   const requests = await proxyRequests();
-  runTf({ fixture: 'run/dispatch-refused', log: requests.log, env: { GH_TOKEN: 'gho_refused', TF_REFRESH_MS: '200' } });
+  await runTf({ fixture: 'run/dispatch-refused', log: requests.log, env: { GH_TOKEN: 'gho_refused', TF_REFRESH_MS: '200' } });
   await vi.waitFor(
     () => {
       if (requestLog(requests.log).filter(isDispatch).length < 2) {

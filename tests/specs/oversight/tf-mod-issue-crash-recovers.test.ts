@@ -40,7 +40,7 @@ test('An issue view that shows a tf crash reads the issue again once tf answers'
   const { log } = await proxyRequests();
   const tf = tfRebuilding();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', TF_REFRESH_MS: '500' };
-  const term = startClaude(terminal, { mod: tf.mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod: tf.mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

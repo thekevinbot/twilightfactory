@@ -76,7 +76,7 @@ const review = {
  * title shows once, and the level's meaning is out of sight until the details are opened.
  */
 test('A review card leads with what changed and what to check, shows the title once, and folds the level meaning', async () => {
-  const url = await serve(gitRepo());
+  const url = await serve(await gitRepo());
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

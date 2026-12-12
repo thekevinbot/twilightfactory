@@ -77,8 +77,8 @@ const fixture = () => {
 
 // A checkout whose origin is a bare repo at `.../github.com/thekevinscott/twilightfactory.git`, with the issue's worktree
 // pushed and one commit ahead of origin.
-const checkout = () => {
-  const root = buildFixture('shared-worktree-delivery:checkout', buildCheckout);
+const checkout = async () => {
+  const root = await buildFixture('shared-worktree-delivery', buildCheckout);
   return { cwd: path.join(root, 'checkout'), origin: path.join(root, 'github.com', 'thekevinscott', 'twilightfactory.git') };
 };
 
@@ -113,7 +113,7 @@ const poll = { timeout: 30_000, interval: 50 };
  * commits". Now the issue side pushes nothing, and the PR's machine delivers its own agent's commits without a comment (#1768).
  */
 test("A pull request agent's finished commits are pushed by its own machine, which posts no comment", async () => {
-  const { cwd, origin } = checkout();
+  const { cwd, origin } = await checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');
   write(path.join(dir, '.state/.gitignore'), '*\n');
   write(path.join(dir, '.state/agent/agent.json'), { state: 'complete', tries: 1 });

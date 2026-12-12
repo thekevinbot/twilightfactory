@@ -69,8 +69,8 @@ const fixture = ({ flaky, ci }: { flaky: number; ci: number }) => {
 };
 
 // origin/main holds a tests-flaky agent that has tf dispatch flaky.yml with n = 10, and no cron.
-const repo = () => {
-  const cwd = realpathSync(gitRepo());
+const repo = async () => {
+  const cwd = realpathSync(await gitRepo());
   mkdirSync(path.join(cwd, 'agents', 'tests-flaky'), { recursive: true });
   writeFileSync(
     path.join(cwd, 'agents', 'tests-flaky', 'agent.json'),

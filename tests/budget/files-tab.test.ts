@@ -43,7 +43,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' });
 
 const serve = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   for (const [name, text] of Object.entries(FILES)) {
     mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true });
     writeFileSync(path.join(cwd, name), text);

@@ -20,8 +20,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = () => {
-  const cwd = gitRepo();
+const serve = async () => {
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   return serveReview(cwd);
 };

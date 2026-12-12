@@ -21,7 +21,7 @@ test("The mod's clock reads nothing from GitHub; a changed line in the loop's jo
   const journal = loopJournal();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   const ticked = clockTicks(systemd);
   await expect.poll(() => clockTicks(systemd), { timeout: 15_000 }).toBeGreaterThan(ticked + 1);

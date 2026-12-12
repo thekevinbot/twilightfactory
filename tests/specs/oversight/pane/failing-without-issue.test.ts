@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 
 /** Main failed and no failing-main issue is open, so nothing is fixing it. The label says only failing, not fixing (#1576). */
 test('Main failing with no failing-main issue open does not read as fixing', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_failing' });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
   const { label } = JSON.parse(stdout).main;

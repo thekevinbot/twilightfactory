@@ -33,7 +33,7 @@ test('tf close closes the issue and the open pull request from its branch', asyn
   writeFileSync(path.join(repo, 'issues', '91.json'), JSON.stringify({ number: 91, state: 'closed' }));
   const { log } = await proxyRequests();
   const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_close' };
-  const close = spawn(cli[0], [...cli.slice(1), 'close', '91'], { cwd: gitRepo(), env, stdio: ['ignore', 'ignore', 'pipe'] });
+  const close = spawn(cli[0], [...cli.slice(1), 'close', '91'], { cwd: await gitRepo(), env, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   close.stderr.on('data', (chunk: Buffer) => {
     stderr += chunk.toString();

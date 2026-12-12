@@ -49,7 +49,7 @@ const openPane = async (issues: Issue[]) => {
 /** The pane's rows carry whether an open issue still blocks each one. */
 describe('A blocked issue in the pane', () => {
   beforeAll(async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     freeReviewPort(cwd);
     url = await serveReview(cwd);
   });
@@ -59,7 +59,7 @@ describe('A blocked issue in the pane', () => {
    * and #4's only blocker has closed.
    */
   test('tf state marks an issue an open issue blocks', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_blocked' });
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
     const rows: { number: number; blocked?: true }[] = JSON.parse(stdout).issues;

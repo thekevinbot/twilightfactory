@@ -9,8 +9,8 @@ import { branchHead, buildBranch, contains, feeder, github, landOnMain, repo, re
 
 // `split-40-b`, a half of failed train #40, built from main with #12, its pull request #41 and its run 900 failed;
 // then main moved on by one commit.
-const failedBehindMain = () => {
-  const setup = repos([12]);
+const failedBehindMain = async () => {
+  const setup = await repos([12]);
   const failed = buildBranch(setup.author, 'split-40-b', [12], setup.heads);
   const fixture = github([feeder(12, setup.heads[12] ?? ''), { number: 41, ref: 'split-40-b', sha: failed, autoMerge: true }]);
   fixture.runs(failed, trainRun(900, failed, 'failure'));
@@ -24,7 +24,7 @@ const failedBehindMain = () => {
  * that failed, since testing it again on the newer main would retry a failed run.
  */
 test('Under merge = train, a failed one-member fix train behind main is not rebuilt before its culprit is answered', async () => {
-  const { origin, checkout, failed, fixture } = failedBehindMain();
+  const { origin, checkout, failed, fixture } = await failedBehindMain();
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(4);
   expect(branchHead(origin, 'split-40-b')).toBe(failed);
@@ -32,7 +32,7 @@ test('Under merge = train, a failed one-member fix train behind main is not rebu
 
 /** The same fix train names #12 the culprit with its failed run, so the pull request's agent starts with it. */
 test("Under merge = train, a failed one-member fix train behind main starts its pull request's agent with the failed run", async () => {
-  const { checkout, fixture } = failedBehindMain();
+  const { checkout, fixture } = await failedBehindMain();
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(() => loop.starts(12), { timeout: 30_000 }).toBe(1);
   expect(await loop.prompt(12)).toContain(`https://github.com/${repo}/actions/runs/900`);
@@ -43,7 +43,7 @@ test("Under merge = train, a failed one-member fix train behind main starts its 
  * frees the culprit: the fix train is rebuilt on the newer main, as a held culprit rides again (#1992).
  */
 test('Under merge = train, a failed one-member fix train behind main is rebuilt once its agent answered the run', async () => {
-  const { origin, checkout, heads, fixture, main } = failedBehindMain();
+  const { origin, checkout, heads, fixture, main } = await failedBehindMain();
   fixture.tfComment(12, '2026-12-02T00:20:00Z');
   await runLoop(checkout, fixture.dir);
   await expect.poll(() => contains(origin, main, 'refs/heads/split-40-b') || contains(origin, main, 'refs/heads/train'), { timeout: 30_000 }).toBe(true);

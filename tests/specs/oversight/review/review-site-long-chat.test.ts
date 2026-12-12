@@ -80,7 +80,7 @@ const drawn = async (url: string, tab: string, selector: string) => {
  * (#2293).
  */
 test('The review site draws the pane and the first card while a long chat streams in', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   const url = await serve(cwd);
   const mod = await drawn(url, 'mod/', '.mod-pane .issue-row[data-number="6"]');

@@ -79,8 +79,8 @@ const write = (dir: string, file: string, body: unknown) => {
 };
 
 // #11 rides a train still testing; #13, pushed 10 minutes ago, waits for the next one; #14 conflicts with main.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const heads: Record<number, string> = {
     11: head(cwd, 11),
     13: head(cwd, 13, new Date(Date.now() - 10 * 60_000)),
@@ -141,7 +141,7 @@ describe('The countdown clock on a pull request waiting for the next train', () 
    * showing how much time is left till departure." One pushed 10 minutes ago has about 20 of its 30 minutes left.
    */
   test('A waiting pull request shows a clock with the time left until the next train, and no other circle does', async () => {
-    const { cwd, dir } = setUp();
+    const { cwd, dir } = await setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);

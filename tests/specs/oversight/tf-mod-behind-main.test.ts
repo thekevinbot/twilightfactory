@@ -8,8 +8,8 @@ import { claudeVersion, startClaude } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 // origin/main is `ahead` commits past main, the last made `minutes` ago. The repo tracks no branch, so tf can't pull.
-const behindRepo = (ahead: number, minutes: number) => {
-  const dir = gitRepo();
+const behindRepo = async (ahead: number, minutes: number) => {
+  const dir = await gitRepo();
   const date = new Date(Date.now() - minutes * 60_000).toISOString();
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], {
@@ -36,7 +36,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0], cwd: string) =
 
 /** Commits made a while ago that main still lacks mean tf could not pull, which Kevin should see (#706). */
 test('It shows on the status row that main is behind origin/main once tf has had time to pull it', async ({ terminal }) => {
-  const term = await start(terminal, behindRepo(3, 30));
+  const term = await start(terminal, await behindRepo(3, 30));
   await expectTerminal(term.getByText(/tests running \(plain\) · ⚠ main is 3 commits behind origin\/main/)).toBeVisible({ timeout: 15_000 });
 });
 
@@ -45,7 +45,7 @@ test('It shows on the status row that main is behind origin/main once tf has had
  * (#706).
  */
 test("It doesn't flag main behind origin/main while tf may still be pulling it", async ({ terminal }) => {
-  const term = await start(terminal, behindRepo(1, 0));
+  const term = await start(terminal, await behindRepo(1, 0));
   await expectTerminal(term.getByText(/tests running \(plain\)/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('behind origin/main')).notToBeVisible();
 });

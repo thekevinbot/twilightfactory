@@ -16,7 +16,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  */
 test("An agent tf starts on an issue shows in Claude Code's agent list as issue #N, not tf:tf-worker", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const journal = loopJournal();
   const env = { ...proxyEnv('tf-mod/agent-shown-at-once', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });

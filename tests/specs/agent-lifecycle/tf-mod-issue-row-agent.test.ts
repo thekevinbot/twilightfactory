@@ -22,7 +22,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  */
 test('It starts an agent on the ringed issue row when a is pressed in the list, in a worktree of its own', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

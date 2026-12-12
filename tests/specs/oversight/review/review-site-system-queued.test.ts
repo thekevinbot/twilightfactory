@@ -60,7 +60,7 @@ describe('The queued pull requests on the system canvas', () => {
    * column: "These should wrap to two columns." (#2882)
    */
   test('Queued circles sit two to a row left of the trains, with no card around them', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
     const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' });

@@ -17,7 +17,7 @@ const git = (cwd: string, ...args: string[]) =>
 
 // `old` is pushed and in main, so the sweep's line for it shows the sweep has run. issue-18 is fresh, at main, and
 // origin's issue-18 holds a commit main lacks.
-const repoWith = () => buildFixture('pushed-by-someone-else.test:issue-18', buildRepoWith);
+const repoWith = () => buildFixture('pushed-by-someone-else', buildRepoWith);
 
 const buildRepoWith = () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-pushed-'));
@@ -37,7 +37,7 @@ const buildRepoWith = () => {
 
 /** Between agent runs nothing else keeps the worktree, so a wrong "merged" would remove it and log a merge that never happened. */
 test('The sweep keeps a fresh worktree whose branch on origin holds a commit main lacks, and says nothing merged', async ({ terminal }) => {
-  const repo = repoWith();
+  const repo = await repoWith();
   // No agent counts as at work in a worktree, as between agent runs.
   const { term } = await startTf(terminal, {
     fixture: 'worktrees/none',

@@ -73,7 +73,12 @@ const ticked = async (systemd: string) => {
 const startTable = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const { systemd, env } = clock();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-table', log), GH_TOKEN: 'gho_mod', ...env }, cols: COLS, cwd: gitRepo() });
+  const term = startClaude(terminal, {
+    mod,
+    env: { ...proxyEnv('claude-code/issue-table', log), GH_TOKEN: 'gho_mod', ...env },
+    cols: COLS,
+    cwd: await gitRepo(),
+  });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#89 Open with a pull request')).toBeVisible({ timeout: 15_000 });
   await giveKeys(term, FIRST);
@@ -115,7 +120,7 @@ const shared = () => {
 const startEpics = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const { systemd, env } = clock();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', ...env }, cols: COLS, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', ...env }, cols: COLS, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#120 Nest the pane (1/3)')).toBeVisible({ timeout: 15_000 });
   await giveKeys(term, /#120 Nest the pane/);

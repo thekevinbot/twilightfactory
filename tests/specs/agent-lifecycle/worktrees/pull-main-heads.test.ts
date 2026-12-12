@@ -37,14 +37,14 @@ const buildBehindWithSeveralHeads = () => {
   return root;
 };
 
-const behindWithSeveralHeads = () => {
-  const root = buildFixture('pull-main-heads.test:behind', buildBehindWithSeveralHeads);
+const behindWithSeveralHeads = async () => {
+  const root = await buildFixture('pull-main-heads', buildBehindWithSeveralHeads);
   return { repo: path.join(root, 'repo'), sha: git(path.join(root, 'upstream.git'), 'rev-parse', '--short', 'main') };
 };
 
 /** A second merge entry on main makes every fetch mark two heads. tf must still fast-forward main to its upstream. */
 test('It fast-forwards main when a fetch marks several heads for merge', async ({ terminal }) => {
-  const { repo, sha } = behindWithSeveralHeads();
+  const { repo, sha } = await behindWithSeveralHeads();
   const { term } = await startTf(terminal, { fixture: 'worktrees/none', cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
   await waitForStatus(term, `tf: pulled main to ${sha}`);
   expect(git(repo, 'rev-parse', '--short', 'main')).toBe(sha);

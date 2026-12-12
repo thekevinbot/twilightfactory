@@ -32,7 +32,7 @@ test('One GO dispatches one run per commit, though the loop reruns main before G
     TF_LISTED_WAIT_MS: '1000',
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {

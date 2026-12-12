@@ -47,7 +47,7 @@ const followUntil = async (url: string, wanted: (machines: Machine[]) => boolean
 
 let site: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('machine-states/repo', log), GH_TOKEN: 'gho_machine_states' });

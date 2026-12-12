@@ -77,8 +77,8 @@ const write = (dir: string, file: string, body: unknown) => {
 };
 
 // Open pull requests waiting for a train, and no train.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const heads = Object.fromEntries([13, 14].map(number => [number, head(cwd, number)]));
   git(cwd, 'checkout', '-q', 'main');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
@@ -137,7 +137,7 @@ describe('The live system tab', () => {
    * for the view at most once: it listens rather than polls.
    */
   test('A new pull request shows in the open system tab with no reload and no polling', async () => {
-    const { cwd, fixture } = setUp();
+    const { cwd, fixture } = await setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture([13]), log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);
@@ -161,7 +161,7 @@ describe('The live system tab', () => {
    * on a GitHub that changed. The open tab shows the change with no reload.
    */
   test('The system tab picks its stream up again after tf loop restarts, without a reload', async () => {
-    const { cwd, fixture } = setUp();
+    const { cwd, fixture } = await setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture([13]), log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);

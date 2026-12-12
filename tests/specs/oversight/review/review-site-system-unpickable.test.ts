@@ -66,7 +66,7 @@ describe('A queued pull request the tab cannot pick for a train', () => {
    * train, which can be picked, shows none.
    */
   test('Each circle that cannot be picked says why on the circle, and a waiting one says nothing', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
     const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' });

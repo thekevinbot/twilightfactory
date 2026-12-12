@@ -43,8 +43,8 @@ const until = (check: () => boolean) =>
     { timeout: 15_000 },
   );
 
-const withSettings = (settings?: Record<string, unknown>) => {
-  const cwd = gitRepo();
+const withSettings = async (settings?: Record<string, unknown>) => {
+  const cwd = await gitRepo();
   if (settings) {
     mkdirSync(path.join(cwd, '.twilightfactory'));
     writeFileSync(path.join(cwd, '.twilightfactory/state.json'), JSON.stringify(settings));
@@ -75,7 +75,7 @@ const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: st
 const sessionWith = (settings?: Record<string, unknown>) =>
   claudeSession(async terminal => {
     const { log } = await proxyRequests();
-    const cwd = withSettings(settings);
+    const cwd = await withSettings(settings);
     const term = start(terminal, cwd, log);
     await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
     return { term, cwd };
@@ -105,7 +105,7 @@ test('The status row ends in a settings button, right of release and the robot b
 /** The popover draws over the list, so #90 stays on its row, and Esc hands the ring back to ⚙. */
 test('Enter on the settings button opens a popover of each setting over the list, and Esc in it closes it and rings ⚙', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = start(terminal, withSettings({ theme: 'light' }), log);
+  const term = start(terminal, await withSettings({ theme: 'light' }), log);
   await expectTerminal(term.getByText('#90 Open since last week')).toBeVisible({ timeout: 15_000 });
   const before = rowOf(term, '#90 Open since last week');
   await openSettings(term);
@@ -148,7 +148,7 @@ const popoverRow = (term: Term, row: number, text: string) =>
  */
 test('The settings popover draws auto-pickup as a toggle at the right edge, over the row beneath', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = start(terminal, withSettings({ 'auto-pickup': true }), log);
+  const term = start(terminal, await withSettings({ 'auto-pickup': true }), log);
   await openSettings(term);
   await expectTerminal(term.getByText('auto-pickup')).toBeVisible({ timeout: 15_000 });
   const row = rowOf(term, 'auto-pickup');
@@ -158,7 +158,7 @@ test('The settings popover draws auto-pickup as a toggle at the right edge, over
 /** Left and right move the input's cursor: "drak" is fixed to "dark" in place. Enter saves the edited value. */
 test('A value edited in the settings popover is written to state.json', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = withSettings({ theme: 'light' });
+  const cwd = await withSettings({ theme: 'light' });
   const term = start(terminal, cwd, log);
   await openSettings(term);
   await expectTerminal(term.getByText('light')).toBeVisible({ timeout: 15_000 });

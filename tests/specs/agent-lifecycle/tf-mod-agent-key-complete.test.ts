@@ -24,8 +24,8 @@ const claims = (log: string, issue: number) =>
   requestLog(log).some(({ method, url, body }) => method === 'POST' && url.endsWith(`/issues/${issue}/labels`) && body.includes('"claim"'));
 
 // #91 is labeled claim and complete: its agent ended, and its worktree's state file says so.
-const finishedRepo = () => {
-  const cwd = gitRepo();
+const finishedRepo = async () => {
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.worktrees/issue-91');
   execFileSync('git', ['worktree', 'add', '-q', dir, '-b', 'issue-91', 'origin/main'], { cwd, stdio: 'ignore' });
   const stateFile = path.join(dir, '.state/agent/agent.json');
@@ -37,7 +37,7 @@ const finishedRepo = () => {
 /** An open issue always gets an agent, so a finished one has no "done" to guard. One press starts it (#1463, #1250). */
 test('a on an issue whose agent finished starts a new agent on one press', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const { cwd } = finishedRepo();
+  const { cwd } = await finishedRepo();
   const env = { ...proxyEnv('claude-code/issue-view-complete', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
@@ -51,7 +51,7 @@ test('a on an issue whose agent finished starts a new agent on one press', async
 /** A session reset (/clear) leaves a finished agent alone, so a reset never restarts work that is done (#1461). */
 test('After /clear the mod starts no agent on an issue whose agent finished', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const { cwd, stateFile } = finishedRepo();
+  const { cwd, stateFile } = await finishedRepo();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = {
     ...proxyEnv('claude-code/issue-view-complete', log),

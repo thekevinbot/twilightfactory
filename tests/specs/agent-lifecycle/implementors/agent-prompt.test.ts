@@ -24,7 +24,7 @@ afterEach(() => {
 const prompt = async (kind: 'issue' | 'pr', number: number) => {
   const { log: loopLog } = await proxyRequests();
   const { log: commandLog } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...slow,

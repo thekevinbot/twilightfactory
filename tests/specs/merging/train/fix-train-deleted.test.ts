@@ -12,7 +12,7 @@ import { branchHead, buildBranch, commit, contains, feeder, git, github, pushPul
  * the culprit would stay a suspect forever and never land.
  */
 test("Under merge = train, a fix train whose culprit pushed a fix is deleted, and the culprit's new head rides the regular train", async () => {
-  const { origin, author, checkout, heads } = repos([12, 15]);
+  const { origin, author, checkout, heads } = await repos([12, 15]);
   const fixTrain = buildBranch(author, 'split-40-a', [12], heads);
   git(author, 'checkout', '-q', 'issue-12');
   const fixed = commit(author, 'pull-12-fix.txt');

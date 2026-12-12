@@ -125,7 +125,7 @@ describe('The local runs copy', () => {
   /** A run older than the newest hundred, which ended months before tf started, is copied with its jobs and failing tests. */
   test('holds runs older than the newest hundred, with the failing tests of one that ended long before tf started', async () => {
     const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     loop(cwd, fixture(GITHUB), log);
 
     await expect
@@ -141,7 +141,7 @@ describe('The local runs copy', () => {
    */
   test('lists only runs newer than the newest run on disk', async () => {
     const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const dir = path.join(cwd, '.twilightfactory/runs');
     mkdirSync(dir, { recursive: true });
     const known = run(250, { status: 'completed', conclusion: 'success' });

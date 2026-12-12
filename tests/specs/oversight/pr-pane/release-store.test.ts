@@ -16,7 +16,7 @@ const state = async (cwd: string, env: NodeJS.ProcessEnv) => {
  * offers counts its commits since that tag, without ever asking GitHub for its latest release.
  */
 test("The release on offer counts from the store's newest release, with no read of GitHub's latest release", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/release-due', log), GH_TOKEN: 'gho_release_store' });
   await expect

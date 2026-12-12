@@ -17,7 +17,7 @@ const startWith = async (terminal: Parameters<typeof startClaude>[0], lines: str
   const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   writeFileSync(journal, [...lines, ''].join('\n'));
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal };
-  return startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  return startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
 };
 
 const rowOf = (term: Awaited<ReturnType<typeof startWith>>, text: string) => term.getByText(text).cells[0]?.row ?? -1;

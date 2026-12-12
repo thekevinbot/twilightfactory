@@ -85,7 +85,8 @@ const originRepo = (repo = 'thekevinscott/twilightfactory') =>
     return { cwd, origin };
   });
 
-const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, cwd = gitRepo() }: StartOptions) => {
+const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, ...options }: StartOptions) => {
+  const cwd = options.cwd ?? (await gitRepo());
   const session = proxy.session(fixtures(fixture), log);
   const term = launch(terminal, ['env', '-C', cwd, ...cli, 'pi'], session, { env, cols, rows });
   await waitForStatus(term, /\srelease(?: due)?\s*$/);
@@ -97,7 +98,8 @@ const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols
 const runtimeDir = () => mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
 
 // `ticks` counts the ticks a machine has finished, from the loop's own tick lines (#2757).
-const runTf = ({ fixture, log, env = {}, cwd = gitRepo() }: Omit<StartOptions, 'cols' | 'rows'>) => {
+const runTf = async ({ fixture, log, env = {}, ...options }: Omit<StartOptions, 'cols' | 'rows'>) => {
+  const cwd = options.cwd ?? (await gitRepo());
   const session = proxy.session(fixtures(fixture), log);
   const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], {
     cwd,

@@ -48,8 +48,8 @@ export const pushed = (origin: string, name: string) =>
 
 // tf's checkout with merge = "train" on main, and per pull request one commit past main at refs/pull/<n>/head on
 // origin, as GitHub keeps them.
-export const trainRepo = (pulls: number[]) => {
-  const { cwd, origin } = originRepo(repo);
+export const trainRepo = async (pulls: number[]) => {
+  const { cwd, origin } = await originRepo(repo);
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n');
   git(cwd, 'add', '.twilightfactory.toml');
   git(cwd, 'commit', '-q', '-m', 'trains');

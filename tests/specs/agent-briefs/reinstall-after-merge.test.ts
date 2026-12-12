@@ -10,7 +10,7 @@ const execFileAsync = promisify(execFile);
 
 // tf's loop builds each agent's task, and `tf prompt` prints it, as the mod reads it on every agent start.
 const prompts = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('prompts/issue-and-pr'), GH_TOKEN: 'gho_prompts' });
   const ask = async (kind: 'issue' | 'pr', number: number) =>
     (await execFileAsync(cli[0], [...cli.slice(1), 'prompt', kind, String(number)], { cwd, env, encoding: 'utf8' })).stdout;

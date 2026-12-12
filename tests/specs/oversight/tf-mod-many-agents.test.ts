@@ -18,7 +18,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  */
 test('With agents running, the status row holds only status, review and release', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.claude'));
   writeFileSync(path.join(cwd, '.claude/settings.local.json'), JSON.stringify({ permissions: { defaultMode: 'default' } }));
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');

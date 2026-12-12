@@ -22,7 +22,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 /** The agent a started ran as general-purpose, so it never got tf-worker's brief or its guard (#1187). */
 test("a on an issue's row starts the agent as a tf-worker", async ({ terminal }) => {
   const { log, next } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });

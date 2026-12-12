@@ -24,7 +24,7 @@ const tfCopy = () => {
 test('tf run that fails to load its code runs after_pull before it exits', async () => {
   const copy = tfCopy();
   writeFileSync(path.join(copy, 'dist/run.js'), 'import { notBuiltYet } from "twilight-gh";\nexport const run = () => notBuiltYet;\n');
-  const repo = gitRepo();
+  const repo = await gitRepo();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "touch rebuilt"\n');
   const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: repo, env: { ...process.env, GH_TOKEN: 'gho_run' }, stdio: 'ignore' });
   const code = await new Promise<number | null>(resolve => {
@@ -41,7 +41,7 @@ test('tf run that crashes on its first tick runs after_pull before it exits', as
     path.join(copy, 'dist/run.js'),
     'import * as gh from "twilight-gh";\nexport const run = () => {\n  setInterval(() => undefined, 1000);\n  void (async () => { await Promise.resolve(); gh.notBuiltYet(); })();\n};\n',
   );
-  const repo = gitRepo();
+  const repo = await gitRepo();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), 'after_pull = "touch rebuilt"\n');
   const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: repo, env: { ...process.env, GH_TOKEN: 'gho_run' }, stdio: 'ignore' });
   const code = await new Promise<number | null>(resolve => {

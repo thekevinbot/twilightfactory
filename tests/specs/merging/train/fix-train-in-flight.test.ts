@@ -10,8 +10,8 @@ import { branchHead, buildBranch, feeder, github, landOnMain, repos, runLoop, tr
 
 // split-40-a, a half of failed train #40 with #12 and #15, open as pull request #41 with one run on its head, then
 // main moves under it, as when another fix train lands.
-const leftBehind = (status: 'in_progress' | 'completed') => {
-  const { origin, author, checkout, heads } = repos([12, 15]);
+const leftBehind = async (status: 'in_progress' | 'completed') => {
+  const { origin, author, checkout, heads } = await repos([12, 15]);
   const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 41, ref: 'split-40-a', sha: fixTrain, autoMerge: true }]);
   fixture.runs(fixTrain, trainRun(9, fixTrain, status === 'completed' ? 'success' : null, status));
@@ -26,7 +26,7 @@ describe('Under merge = train, a fix train left behind main by another landing',
    * fix train still testing. Its branch stays where it is until the run ends.
    */
   test('keeps its run in progress: ticks leave its branch as it is', async () => {
-    const { origin, checkout, fixTrain, fixture } = leftBehind('in_progress');
+    const { origin, checkout, fixTrain, fixture } = await leftBehind('in_progress');
     const loop = await runLoop(checkout, fixture.dir);
     await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
     expect(branchHead(origin, 'split-40-a')).toBe(fixTrain);
@@ -37,7 +37,7 @@ describe('Under merge = train, a fix train left behind main by another landing',
    * Rebuilding it would retest it for nothing (#2462).
    */
   test('is not rebuilt once its run has passed: ticks leave its branch as it is', async () => {
-    const { origin, checkout, fixTrain, fixture } = leftBehind('completed');
+    const { origin, checkout, fixTrain, fixture } = await leftBehind('completed');
     const loop = await runLoop(checkout, fixture.dir);
     await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
     expect(branchHead(origin, 'split-40-a')).toBe(fixTrain);

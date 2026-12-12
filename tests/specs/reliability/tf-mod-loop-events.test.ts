@@ -22,7 +22,7 @@ test("The pane refreshes when tf's loop says GitHub changed, not on its clock", 
   const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   execFileSync('mkfifo', [journal]);
   const env = { ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal, TF_REFRESH_MS: '600000' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   proxyEnv('pr-pane/fading-merged', log);
   await writeFile(journal, 'changed: issues\n');

@@ -12,7 +12,7 @@ import { expect, test } from 'vitest';
  * clock runs from (#2952), at 03:00 UTC, not 03:00 local.
  */
 test("A scheduled agent's next fire is read in UTC, not the machine's time zone", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, 'agents', 'nightly'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 3 * * *' }));
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files'), GH_TOKEN: 'gho_cron_utc', TZ: 'Pacific/Kiritimati' });

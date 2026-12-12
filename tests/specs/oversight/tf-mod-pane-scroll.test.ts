@@ -69,7 +69,7 @@ const ringOn = (term: Term, text: string) =>
 // ctrl+x tab (#985, #2915).
 const session = claudeSession(async terminal => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv(tallFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv(tallFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(label(COUNT))).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

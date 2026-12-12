@@ -85,7 +85,7 @@ describe('The queue chart on the system tab', () => {
     ].toSorted((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
     writeFileSync(path.join(fixture, 'api.github.com/repos/thekevinscott/twilightfactory/pulls?state=all.json'), JSON.stringify(pulls));
 
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);

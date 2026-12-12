@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 
 // A checkout with `stored` in its state file, when given, and a loop running on it.
 const checkout = async (stored?: object) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   if (stored) {
     mkdirSync(path.join(cwd, '.twilightfactory'));
     writeFileSync(path.join(cwd, '.twilightfactory/state.json'), JSON.stringify(stored));

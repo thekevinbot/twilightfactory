@@ -47,7 +47,7 @@ const command =
 const withLoop = async () => {
   const { log: loopLog } = await proxyRequests();
   const { log: commandLog } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const shared = runtime();
   started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv('pr-pane/recent', loopLog) }, stdio: 'ignore' }));
   const env = { ...shared, ...proxyEnv('pr-pane/recent', commandLog) };
@@ -107,7 +107,7 @@ describe('tf issue create', () => {
     );
     const { log } = await proxyRequests();
     const env = { ...runtime(), ...proxyEnv(dir, log) };
-    const tf = command(gitRepo(), env);
+    const tf = command(await gitRepo(), env);
     const filed = await tf('issue', 'create', '--title', 'A new issue', '--body', 'What it is.', '--label', 'icebox', '--json');
     expect(filed).toEqual({ number: 120, url: 'https://github.com/thekevinscott/twilightfactory/issues/120' });
     const posts = requestLog(log).filter(({ method }) => method === 'POST');

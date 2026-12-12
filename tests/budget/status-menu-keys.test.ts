@@ -71,7 +71,7 @@ test('Escape and Left reach the status row menu on a loaded runner', async ({ te
     mod,
     env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
     cols: 160,
-    cwd: gitRepo(),
+    cwd: await gitRepo(),
     loaded: true,
   });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });

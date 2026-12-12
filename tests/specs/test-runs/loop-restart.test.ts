@@ -32,7 +32,7 @@ next();
 
 // A loop on the fixture whose open tests run reports progress, its repo, and the path of the socket the commands read it on.
 const loopOn = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/progress', log), GH_TOKEN: 'gho_state' });
   const sockets = path.join(env.XDG_RUNTIME_DIR ?? '', 'twilightfactory');
@@ -142,7 +142,7 @@ const loopsIn = (cwd: string) =>
  * The swap returns only once the old loop's check has let go of the shared port, and settles once the old loop has exited.
  */
 test('The new loop keeps running once a spec says GitHub changed', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const { log } = await proxyRequests();
   startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_harness' });
   const before = new Set(loopsIn(cwd));

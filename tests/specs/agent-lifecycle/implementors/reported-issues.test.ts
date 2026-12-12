@@ -42,8 +42,8 @@ const fixture = (answers: Record<string, unknown> = {}) => {
 };
 
 // origin/main holds each agent's folder.
-const repoWith = (agents: Record<string, object>) => {
-  const cwd = realpathSync(gitRepo());
+const repoWith = async (agents: Record<string, object>) => {
+  const cwd = realpathSync(await gitRepo());
   for (const [name, config] of Object.entries(agents)) {
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
     writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, label: name, ...config }));
@@ -96,8 +96,8 @@ const poll = { timeout: 30_000, interval: 50 };
 const RUN = `the scheduled agent \`qa\`, on its run due ${DUE}`;
 
 // qa finished this year's run with these files in .state/issues/.
-const reported = (files: Record<string, string>) => {
-  const cwd = repoWith({ qa: { cron: YEARLY, label: 'qa' } });
+const reported = async (files: Record<string, string>) => {
+  const cwd = await repoWith({ qa: { cron: YEARLY, label: 'qa' } });
   const dir = ranBefore(cwd, 'qa', { state: 'complete', tries: 1, due: DUE });
   mkdirSync(path.join(dir, '.state/issues'), { recursive: true });
   for (const [name, text] of Object.entries(files)) {
@@ -120,7 +120,7 @@ const filed = (log: string) =>
  */
 test('It files each issue an agent reports, with its label and a link back to the run, and posts no comment', async () => {
   const { log } = await proxyRequests();
-  const { cwd } = reported({
+  const { cwd } = await reported({
     'slow-start.md': '# Start takes ten seconds\n\n`tf` waits on the network before it draws.\n',
     'typo.md': 'A typo in the README\n\nIt says "teh".\n',
   });
@@ -138,7 +138,7 @@ test('It files each issue an agent reports, with its label and a link back to th
 /** A scheduled agent can find the same problem every run. Matching on title keeps it from filing a duplicate of an open issue. */
 test('It skips a reported issue whose title matches an open issue', async () => {
   const { log } = await proxyRequests();
-  const { cwd } = reported({ 'stale.md': '# Help text is stale\n\nAgain.\n', 'new.md': '# Something new\n\nBody.\n' });
+  const { cwd } = await reported({ 'stale.md': '# Help text is stale\n\nAgain.\n', 'new.md': '# Something new\n\nBody.\n' });
   loop(cwd, fixture({ [`${API}/issues.json`]: [openIssue] }), log);
   await expect.poll(() => filed(log).length, poll).toBe(1);
   expect(filed(log)).toEqual([{ title: 'Something new', body: `Body.\n\nReported by ${RUN}`, labels: ['qa'] }]);
@@ -147,7 +147,7 @@ test('It skips a reported issue whose title matches an open issue', async () => 
 /** Reports are deleted after filing, so a restarted step or the next tick can't file them again. */
 test('It removes each report once it is filed or skipped, so the next run files nothing twice', async () => {
   const { log } = await proxyRequests();
-  const { cwd, dir } = reported({ 'stale.md': '# Help text is stale\n', 'new.md': '# Something new\n\nBody.\n' });
+  const { cwd, dir } = await reported({ 'stale.md': '# Help text is stale\n', 'new.md': '# Something new\n\nBody.\n' });
   loop(cwd, fixture({ [`${API}/issues.json`]: [openIssue] }), log);
   await expect.poll(() => stateOf(cwd, 'qa')?.finished, poll).toBe(true);
   expect(existsSync(path.join(dir, '.state/issues/stale.md'))).toBe(false);

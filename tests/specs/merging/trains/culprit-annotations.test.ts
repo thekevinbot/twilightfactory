@@ -98,7 +98,7 @@ describe("A culprit's task reads its failed jobs' annotations from tf's copy of 
    * reading GitHub (#3394).
    */
   test("It lists the failed job's annotation from the local copy in the culprit's task", async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const train = pushTrain(cwd, main, heads);
     pushBranches(cwd, heads);
     storeRun(cwd, train);

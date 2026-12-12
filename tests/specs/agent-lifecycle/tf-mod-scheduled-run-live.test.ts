@@ -44,8 +44,8 @@ const until = (check: () => boolean) =>
   );
 
 // origin/main holds qa, daily at 03:00 UTC, and the session's settings allow no tools, so its subagent does nothing.
-const withAgent = () => {
-  const cwd = gitRepo();
+const withAgent = async () => {
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, 'agents', 'qa'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'qa', 'agent.json'), JSON.stringify({ name: 'qa', cron: '0 3 * * *', label: 'qa' }));
   writeFileSync(path.join(cwd, 'agents', 'qa', 'system.md'), '# qa\n\nSpec brief: read README.md and report what is stale.\n');
@@ -75,7 +75,7 @@ const lastFire = () => {
  */
 test('Run now on a scheduled agent whose subagent is live says it is already running and leaves its state file alone', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = withAgent();
+  const cwd = await withAgent();
   const journal = loopJournal();
   const env = { ...proxyEnv('tf-mod/scheduled-run-live', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
   const term = startClaude(terminal, { mod, env, cols: COLS, cwd });

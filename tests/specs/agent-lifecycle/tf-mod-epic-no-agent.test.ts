@@ -24,7 +24,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
  */
 test("It leaves a off the bar on an epic's row, and a there starts no agent", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' }, cols: 160, cwd });
   await expectTerminal(term.getByText(/#120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

@@ -19,7 +19,7 @@ let browser: Browser;
 let cardsUrl: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  cardsUrl = await serve(gitRepo());
+  cardsUrl = await serve(await gitRepo());
 });
 afterAll(async () => {
   await browser?.close();
@@ -107,7 +107,7 @@ const review = (cwd: string, hash: string, target: string, commit: string) => {
  * commit no merge reached gets no subject and no pull request.
  */
 test('Listed review files carry the repository, the commit subject and the pull request that merged the commit', async () => {
-  const cwd = gitRepo(REPO);
+  const cwd = await gitRepo(REPO);
   git(cwd, 'checkout', '-q', '-b', 'issue-12');
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'Add the failing spec');
   const first = git(cwd, 'rev-parse', 'HEAD');

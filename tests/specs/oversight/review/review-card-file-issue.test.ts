@@ -28,7 +28,7 @@ const git = (cwd: string, ...args: string[]) =>
 
 // The flag is on origin/main, and origin pushes to a bare repo of the test's own, as Mark reviewed needs.
 const serve = async () => {
-  const { cwd } = pushingCheckout('review-card-file-issue', template => {
+  const { cwd } = await pushingCheckout(template => {
     git(template, 'config', 'user.name', 'tf');
     git(template, 'config', 'user.email', 'tf@example.com');
     const dir = path.join(template, '.tf', 'review', HASH);

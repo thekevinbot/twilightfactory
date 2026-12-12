@@ -100,8 +100,8 @@ const apiRun = (id: number, branch: string, sha: string, status: string, created
 });
 
 // Three trains, one rider each. split-30-a's run has waited for a runner 10 minutes and train's 5; split-30-b's runs.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const riders = { 11: head(cwd, 11), 12: head(cwd, 12), 13: head(cwd, 13) };
   const trains = {
     train: { number: 20, sha: trainOf(cwd, 'train', riders[11]), rider: 11 },
@@ -158,7 +158,7 @@ describe("A waiting train's place in line", () => {
    * its position in the queue." The train that has waited longest is first. A train whose run has a runner has no place.
    */
   test('Each train waiting for a runner shows its place in line, oldest first, and a running train shows none', async () => {
-    const { cwd, dir } = setUp();
+    const { cwd, dir } = await setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);

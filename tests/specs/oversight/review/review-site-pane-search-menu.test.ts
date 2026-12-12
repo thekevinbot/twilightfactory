@@ -80,7 +80,7 @@ const takePane = async (page: Page) => {
 /** The pane's search, menu and toasts, each as the terminal pane has it. */
 describe("The browser pane has the mod pane's search, menu and toasts", () => {
   beforeAll(async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     freeReviewPort(cwd);
     site = await serveReview(cwd);
   }, 60_000);
@@ -161,7 +161,7 @@ test("tf's loop starts a plain run", async () => {
     mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     writeFileSync(path.join(repo, file), JSON.stringify(answer));
   }
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n\n[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, {

@@ -18,7 +18,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  */
 test("The mod adds a premise check to an issue agent's report", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.claude'));
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Agent'] } }));
   const env = { ...proxyEnv('tf-mod/issue-agent-report', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };

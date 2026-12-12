@@ -88,7 +88,7 @@ const drawn = (debugFile: string) =>
 test('With thousands of issues and pull requests, the pane draws and no render is skipped', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const debugFile = path.join(mkdtempSync(path.join(tmpdir(), 'tf-large-repo-debug-')), 'debug.log');
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv(largeFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo(), debugFile });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv(largeFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo(), debugFile });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#\d+ Issue number \d+/)).toBeVisible({ timeout: 15_000 });

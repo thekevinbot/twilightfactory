@@ -11,7 +11,7 @@ import { remoteBranch, standInAgents } from '../../../stand-in-agents.ts';
  */
 test('A new comment on a pull request starts an agent on it', async () => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   remoteBranch(cwd, 'fix-widget');
   const agents = standInAgents(cwd, { ...proxyEnv('agent-starts/commented-pr', log), GH_TOKEN: 'gho_pr_comment' });
   await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #95']), { timeout: 20_000, interval: 200 });

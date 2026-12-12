@@ -37,7 +37,7 @@ describe("A spec's loop socket", () => {
    */
   test('A restart leaves only the new loop running', async () => {
     const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_spec_loop' });
     await githubChanged(log);
     expect(loopsIn(cwd)).toHaveLength(1);
@@ -49,7 +49,7 @@ describe("A spec's loop socket", () => {
    */
   test('A loop takes back a socket the spec removed', async () => {
     const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_spec_loop' });
     const folder = path.join(env.XDG_RUNTIME_DIR ?? '', 'twilightfactory');
     for (const socket of sockets(folder)) {

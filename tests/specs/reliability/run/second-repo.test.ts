@@ -15,7 +15,7 @@ afterEach(() => {
 const run = async (fixture: string) => {
   const requests = await proxyRequests();
   const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_sample_repo' };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo('thekevinbot/sample-repo'), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo('thekevinbot/sample-repo'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   return requests;
 };

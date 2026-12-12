@@ -41,7 +41,7 @@ test('The status row menu opens as a popover over the list, and the rows under i
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

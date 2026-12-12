@@ -19,9 +19,9 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // #85 merges after tf starts. Its main tracks no branch, so tf says in chat that it did not pull main.
-const repoWithMergedWorktree = () =>
+const repoWithMergedWorktree = async () =>
   path.join(
-    buildFixture('pr-pane:merged-worktree', () => {
+    await buildFixture('pr-pane', () => {
       const root = mkdtempSync(path.join(tmpdir(), 'tf-pr-pane-'));
       const repo = path.join(root, 'repo');
       const upstream = path.join(root, 'upstream.git');

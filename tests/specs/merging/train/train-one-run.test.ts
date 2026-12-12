@@ -7,7 +7,7 @@ import { buildBranch, feeder, fixTrains, github, pathOf, repos, runLoop, trainRu
 
 /** tf opens the train's pull request and dispatches no tests.yml run of its own. */
 test('Building a train dispatches no tests.yml run: its pull request runs "Train tests"', async () => {
-  const { checkout, heads } = repos([12, 15]);
+  const { checkout, heads } = await repos([12, 15]);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
   const loop = await runLoop(checkout, fixture.dir, { refresh: 500 });
   await expect.poll(() => loop.sent().some(request => request.method === 'POST' && pathOf(request) === '/pulls'), { timeout: 30_000 }).toBe(true);
@@ -24,7 +24,7 @@ test('Building a train dispatches no tests.yml run: its pull request runs "Train
 
 /** tf judges a train by its "Train tests" run alone, so a passing tests.yml run on the same head doesn't land it. */
 test('A train whose "Train tests" run failed splits, though a tests.yml run on its head passed', async () => {
-  const { origin, author, checkout, heads } = repos([12, 15]);
+  const { origin, author, checkout, heads } = await repos([12, 15]);
   const train = buildBranch(author, 'train', [12, 15], heads);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
   fixture.runs(train, trainRun(902, train, 'failure'));

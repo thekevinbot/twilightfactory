@@ -60,7 +60,7 @@ const served = (url: string) =>
  */
 test('A rebuild of tf moves its running review server onto the new build, at the same URL', async () => {
   const dist = copyBuild();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${await freePort()}\n`);
   const url = await firstLine(path.join(dist, 'cli.js'), cwd);
   // Where the dev server hands the page what the build defines, such as the fade times pane-motion.js reads.

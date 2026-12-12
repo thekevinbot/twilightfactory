@@ -16,9 +16,9 @@ const git = (cwd: string, ...args: string[]) =>
 
 // Pull request #85 closes issue #91 and merges after tf starts; its worktree's commit is already on origin/main, so tf removes it.
 // TF_HUNG_MS is 1 ms, so the fresh worktree doesn't look like an agent is still working in it (#687).
-const repoWithMergedWorktree = () =>
+const repoWithMergedWorktree = async () =>
   path.join(
-    buildFixture('notices:merged-worktree', () => {
+    await buildFixture('notices', () => {
       const root = mkdtempSync(path.join(tmpdir(), 'tf-notices-'));
       const repo = path.join(root, 'repo');
       const upstream = path.join(root, 'upstream.git');
@@ -74,7 +74,7 @@ test("The issue's drilldown lists its notices with their times", async ({ termin
  * since neither has an issue row, and the second must not overwrite the first.
  */
 test('Notices that stay in chat do not replace each other', async ({ terminal }) => {
-  const repo = repoWithMergedWorktree();
+  const repo = await repoWithMergedWorktree();
   git(repo, 'worktree', 'add', '-q', '.worktrees/old', '-b', 'old', 'main');
   git(repo, 'update-ref', 'refs/remotes/origin/old', 'old');
   const { term } = await startTf(terminal, {

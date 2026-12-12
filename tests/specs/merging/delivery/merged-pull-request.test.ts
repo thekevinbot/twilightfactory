@@ -23,8 +23,8 @@ import {
 
 // Pull request #40 from issue-12 merged at its pushed head; the agent's worktree holds one more commit. Only tf's store
 // says it merged: GitHub's recent list is empty, so a tick that read it would never learn of the merge (#3388).
-const merged = (state: object) => {
-  const world = delivery();
+const merged = async (state: object) => {
+  const world = await delivery();
   const dir = worktree(world.checkout);
   const mergedHead = change(dir, 'fix.txt', 'fix\n', 'Fix the thing');
   git(dir, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
@@ -48,7 +48,7 @@ const followUps = (loop: Awaited<ReturnType<typeof runLoop>>) => sentTo(loop.sen
  * named after the merged one and linking the issue. The merged branch is not pushed to (#1883, #1894).
  */
 test('An agent that finished after its pull request merged has its commits go to a new pull request into main', async () => {
-  const { origin, checkout, fixture, mergedHead, head } = merged({ state: 'complete', tries: 1 });
+  const { origin, checkout, fixture, mergedHead, head } = await merged({ state: 'complete', tries: 1 });
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(() => followUps(loop).length, poll).toBe(1);
   const [pull] = followUps(loop);
@@ -69,7 +69,7 @@ test('An agent that finished after its pull request merged has its commits go to
  * was down counts too (#1859, #3388).
  */
 test('A pull request that merged while its agent works has the agent stopped and its commits sent to a new pull request', async () => {
-  const { origin, checkout, fixture, dir, mergedHead, head } = merged({ state: 'working', tries: 1, pid: process.pid });
+  const { origin, checkout, fixture, dir, mergedHead, head } = await merged({ state: 'working', tries: 1, pid: process.pid });
   const loop = await runLoop(checkout, fixture.dir);
   await expect.poll(() => readState(dir, PR_STATE)?.state, poll).toBe('stopped');
   expect(loop.output()).toMatch(/^agent: stop \{"name":"pr #40"\}$/m);

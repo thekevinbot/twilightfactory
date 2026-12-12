@@ -21,8 +21,8 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: 'utf8',
   }).stdout.trim();
 
-const repo = () => {
-  const dir = buildFixture('unsigned-push-refused:repo', () => {
+const repo = async () => {
+  const dir = await buildFixture('unsigned-push-refused', () => {
     const base = mkdtempSync(join(tmpdir(), 'pre-push-'));
     const remote = join(base, 'remote.git');
     const work = join(base, 'work');
@@ -54,31 +54,31 @@ test('lefthook runs the signed-commits check on pre-push, with the pushed refs o
 });
 
 /** The ruleset on this repo rejects unsigned commits, so a push carrying one blocks its pull request (#1270). */
-test('The pre-push hook rejects a push that carries an unsigned commit', () => {
-  const { work, head } = repo();
+test('The pre-push hook rejects a push that carries an unsigned commit', async () => {
+  const { work, head } = await repo();
   const result = prePush(work, `refs/heads/main ${head} refs/heads/main ${zero}\n`);
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain(head);
 });
 
 /** Commits the remote already has were checked when first pushed, so a new branch on old commits passes. */
-test('The pre-push hook passes a push whose commits are all on the remote already', () => {
-  const { work, head } = repo();
+test('The pre-push hook passes a push whose commits are all on the remote already', async () => {
+  const { work, head } = await repo();
   git(work, 'push', '--no-verify', 'origin', 'main');
   const result = prePush(work, `refs/heads/issue ${head} refs/heads/issue ${zero}\n`);
   expect(result.status).toBe(0);
 });
 
 /** A delete pushes no commits, so there is nothing to check. */
-test('The pre-push hook passes a branch delete', () => {
-  const { work, head } = repo();
+test('The pre-push hook passes a branch delete', async () => {
+  const { work, head } = await repo();
   const result = prePush(work, `(delete) ${zero} refs/heads/main ${head}\n`);
   expect(result.status).toBe(0);
 });
 
 /** A branch that edits the check can't loosen it for its own push: the hook runs main's copy (#1270). */
-test("The pre-push hook runs origin/main's copy of the check, with the pushed refs on stdin", () => {
-  const { work } = repo();
+test("The pre-push hook runs origin/main's copy of the check, with the pushed refs on stdin", async () => {
+  const { work } = await repo();
   git(work, 'checkout', '-q', '-b', 'scratch');
   writeFileSync(join(work, '.lefthook/signed-commits.sh'), 'cat >&2\necho from-main >&2\nexit 3\n');
   git(work, 'add', '.lefthook');
@@ -93,8 +93,8 @@ test("The pre-push hook runs origin/main's copy of the check, with the pushed re
 });
 
 /** The redirect to main's copy can't live in the script itself, or a branch could delete it (#1272). */
-test("The pre-push hook ignores a branch's edit to the check while origin/main has one", () => {
-  const { work } = repo();
+test("The pre-push hook ignores a branch's edit to the check while origin/main has one", async () => {
+  const { work } = await repo();
   writeFileSync(join(work, '.lefthook/signed-commits.sh'), 'echo from-main >&2\nexit 3\n');
   git(work, 'add', '.lefthook');
   git(work, 'commit', '-m', 'main check');

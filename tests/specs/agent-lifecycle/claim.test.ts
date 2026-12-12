@@ -13,7 +13,7 @@ const TF_MARKER = '<!-- tf:';
 
 // `tf claim 12` in a checkout whose issue-12 agent left `state`, and the comments it posted, as `<number>/comments` and body.
 const claimWith = async (fixture: string, state: object | undefined) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   if (state) {
     const file = path.join(cwd, '.worktrees', 'issue-12', '.state', 'agent', 'agent.json');
     mkdirSync(path.dirname(file), { recursive: true });

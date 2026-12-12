@@ -28,7 +28,7 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
 test('Up from an empty prompt with no open issues rings the status row', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/up-empty', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: COLS, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: COLS, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/🟢.*release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x1b[A');
   await expect.poll(ringed(term)).toEqual([expect.stringMatching(/passing/)]);

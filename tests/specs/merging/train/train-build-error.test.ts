@@ -11,7 +11,7 @@ import { branchHead, feeder, git, github, pathOf, repos, runLoop } from './train
  * has, must fail loudly with git's reason. Pushing a train without the pull request would hide the problem.
  */
 test('A feeder that merges cleanly but whose merge commit git refuses to write fails the tick with git’s reason and pushes no train', async () => {
-  const { origin, checkout, heads } = repos([12]);
+  const { origin, checkout, heads } = await repos([12]);
   git(checkout, 'config', 'commit.gpgsign', 'true');
   git(checkout, 'config', 'gpg.program', 'false');
   git(checkout, 'config', 'gpg.format', 'openpgp');

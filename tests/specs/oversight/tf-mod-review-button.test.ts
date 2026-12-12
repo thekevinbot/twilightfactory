@@ -13,8 +13,8 @@ import { startClaude } from '../../claude-code.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 // An old reviews/ record with 1500 lines on origin/main past it: what the review meter used to count.
-const oldRecordRepo = () => {
-  const cwd = gitRepo();
+const oldRecordRepo = async () => {
+  const cwd = await gitRepo();
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
   const covered = git('rev-parse', 'HEAD');
   mkdirSync(path.join(cwd, 'reviews'));

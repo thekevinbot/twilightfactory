@@ -282,6 +282,7 @@
         "packages/twilight-factory/src/agent-tools.ts",
         "**/vitest.config.ts",
         "tests/progress-reporter.ts",
+        "tests/fixture-report.ts",
         "packages/docs/.vitepress/config.ts",
         "packages/twilight-factory/review-workbench.config.js"
       ],

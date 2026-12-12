@@ -21,7 +21,7 @@ const TICK_MS = 1000;
  */
 test('Several ticks asking for an issue agent that is starting or working start only one subagent', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const journal = loopJournal();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = {

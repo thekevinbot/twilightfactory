@@ -13,8 +13,8 @@ const git = (cwd: string, ...args: string[]) =>
 
 // Main's upstream is a local bare repo two commits past it, so a fetch works without a network. The first of them is
 // green, the second untested.
-const behind = (config: string) => {
-  const root = buildFixture(`run-from.test:${config}`, () => buildBehind(config));
+const behind = async (config: string) => {
+  const root = await buildFixture('run-from', () => buildBehind(config));
   const [green, head] = git(path.join(root, 'upstream.git'), 'rev-parse', 'main~1', 'main').split('\n');
   return { repo: path.join(root, 'repo'), green, head };
 };
@@ -56,7 +56,7 @@ const refWrites = (requests: { method: string; url: string }[]) => requests.filt
 
 /** tf runs from main now that main only moves on a passing train (#1810). An old config must not bring back the green worktree or its ref writes on GitHub. */
 test('With run_from = "green" left in the config, tf moves no green branch and makes no green worktree', async ({ terminal }) => {
-  const { repo, green, head } = behind('run_from = "green"\n');
+  const { repo, green, head } = await behind('run_from = "green"\n');
   const { term, requests } = await startIn(terminal, repo, green);
   await waitForStatus(term, `tf: pulled main to ${head.slice(0, 7)}`);
   expect(existsSync(path.join(repo, '.worktrees/green'))).toBe(false);
@@ -65,7 +65,7 @@ test('With run_from = "green" left in the config, tf moves no green branch and m
 
 /** Loading the config warns about `run_from`, so a repository with the old key learns it does nothing. */
 test('run_from is an unknown key in the config', async ({ terminal }) => {
-  const { repo, green } = behind('run_from = "green"\n');
+  const { repo, green } = await behind('run_from = "green"\n');
   const { term } = await startIn(terminal, repo, green);
   await waitForStatus(term, /⚠ \.twilightfactory\.toml: unknown key run_from/);
 });

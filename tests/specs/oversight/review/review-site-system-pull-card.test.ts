@@ -92,8 +92,8 @@ const write = (dir: string, file: string, body: unknown) => {
 
 // Train #50 carries #31 from branch issue-30: two commits that add three lines to a.ts, then take one back and add
 // two to b.ts. #32 rides beside it.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const heads = {
     31: head(cwd, 31, [{ 'a.ts': ['one', 'two', 'three'] }, { 'a.ts': ['one', 'two'], 'b.ts': ['four', 'five'] }]),
     32: head(cwd, 32, [{ 'c.ts': ['six'] }]),
@@ -141,7 +141,7 @@ const setUp = () => {
  * two commits, a.ts +2 and b.ts +2, and links to the pull request's files and to the pull request.
  */
 test('Pointing at a circle on a train shows its pull request card with status, branch, size, commits and files', async () => {
-  const { cwd, dir } = setUp();
+  const { cwd, dir } = await setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
   const url = await serve(cwd, env);

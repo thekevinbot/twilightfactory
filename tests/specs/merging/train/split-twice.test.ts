@@ -16,7 +16,7 @@ describe('Under merge = train, a train that fails twice splits into new halves e
    * again. The second split opens two new branches, and split-40-a and split-40-b still carry #12 and #15.
    */
   test('A second failure of train #40 splits #18 and #21 onto new branches and keeps #12 and #15 on split-40-a and split-40-b', async () => {
-    const { origin, author, checkout, heads } = repos([12, 15, 18, 21]);
+    const { origin, author, checkout, heads } = await repos([12, 15, 18, 21]);
     const halfA = buildBranch(author, 'split-40-a', [12], heads);
     const halfB = buildBranch(author, 'split-40-b', [15], heads);
     const train = buildBranch(author, 'train', [18, 21], heads);

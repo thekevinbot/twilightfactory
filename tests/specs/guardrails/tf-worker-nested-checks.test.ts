@@ -25,9 +25,9 @@ const commit = (dir: string, file: string) => {
 };
 
 // A clone on issue-12 with one commit past main that tf has not pushed, and a spec staged for the next commit.
-const worktree = () =>
+const worktree = async () =>
   join(
-    buildFixture('tf-worker-nested-checks:worktree', () => {
+    await buildFixture('tf-worker-nested-checks', () => {
       const base = mkdtempSync(join(tmpdir(), 'tf-worker-nested-'));
       const origin = join(base, 'origin.git');
       const dir = join(base, 'work');

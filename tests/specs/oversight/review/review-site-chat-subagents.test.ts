@@ -67,7 +67,7 @@ const subagent = (transcript: string, id: string, description: string) => {
  * on. Opening it shows the agent's own messages. Once Claude Code marks it finished, it leaves the list.
  */
 test('The chat lists a running subagent with its latest activity, opens its messages, and drops it once it finishes', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });

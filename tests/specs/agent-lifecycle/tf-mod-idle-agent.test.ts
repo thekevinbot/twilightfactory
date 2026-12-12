@@ -20,7 +20,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
  */
 test('It stops a tf-worker subagent idle for longer than TF_HUNG_MS, leaving the state working with no live agent', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');

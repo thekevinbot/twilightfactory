@@ -30,8 +30,8 @@ const commit = (cwd: string, file: string, text = `${file}\n`) => {
 };
 
 // A local origin whose path names the GitHub repository, so tf reads the fixture's repo from it and pushes to it.
-const repos = () => {
-  const dir = buildFixture('train-tick-late:repos', buildRepos);
+const repos = async () => {
+  const dir = await buildFixture('train-tick-late', buildRepos);
   return {
     dir,
     origin: path.join(dir, 'github.com', `${NAME}.git`),
@@ -100,7 +100,7 @@ const branchHead = (cwd: string, branch: string) => {
  * `train` stays the one the newer tick built.
  */
 test("A train tick whose ruleset read answers after its bound pushes nothing, and origin keeps the newer tick's train", async () => {
-  const { dir, origin, checkout, head } = repos();
+  const { dir, origin, checkout, head } = await repos();
   const requests = await proxyRequests();
   const env = {
     ...process.env,

@@ -11,7 +11,7 @@ import { standInAgents } from '../../../stand-in-agents.ts';
  */
 test('Closing an issue stops the agent working on it', async () => {
   const { log } = await proxyRequests();
-  const agents = standInAgents(gitRepo(), { ...proxyEnv('agent-starts/claimed-issue', log), GH_TOKEN: 'gho_issue_closed' });
+  const agents = standInAgents(await gitRepo(), { ...proxyEnv('agent-starts/claimed-issue', log), GH_TOKEN: 'gho_issue_closed' });
   await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['issue #91']), { timeout: 20_000, interval: 200 });
   expect(agents.started[0]?.task).toContain('https://github.com/thekevinscott/twilightfactory/issues/91');
   proxyEnv('agent-starts/closed-issue', log);

@@ -15,7 +15,7 @@ import { buildBranch, contains, feeder, git, github, repos, runLoop, trainRun } 
  * it merged only #13. #12 merges onto main alone. #15 was never on a train and rides, so the regular train gets built.
  */
 test('A suspect a split left out for conflicting with another member stays off the regular train', async () => {
-  const { origin, author, checkout, heads } = repos([12, 13, 14, 15]);
+  const { origin, author, checkout, heads } = await repos([12, 13, 14, 15]);
   for (const number of [12, 13]) {
     git(author, 'checkout', '-q', `issue-${number}`);
     writeFileSync(path.join(author, 'shared.txt'), `from #${number}\n`);

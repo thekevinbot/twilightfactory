@@ -40,9 +40,9 @@ const headOf = (heads: Map<number, string>, pull: number) => heads.get(pull) ?? 
 describe('A feeder that conflicts with main', () => {
   /** With another feeder open, tf builds the train from that one alone and never names the conflicting one (#2379, #1799). */
   test('It leaves a feeder GitHub marks as conflicting off the train it builds', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { conflicting: [15] }), log: requests.log, cwd, env });
+    await runTf({ fixture: fixture(heads, { conflicting: [15] }), log: requests.log, cwd, env });
 
     const train = await pushed(origin, 'train');
     expect([contains(origin, main, train), contains(origin, headOf(heads, 12), train), contains(origin, headOf(heads, 15), train)]).toEqual([
@@ -58,9 +58,9 @@ describe('A feeder that conflicts with main', () => {
 
   /** With only the conflicting feeder open there is nothing to ride, so tf pushes no train and opens no pull request (#2379, #1799). */
   test('It opens no train when the only feeder conflicts with main', async () => {
-    const { cwd, origin, heads } = trainRepo([12]);
+    const { cwd, origin, heads } = await trainRepo([12]);
     const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { conflicting: [12] }), log: requests.log, cwd, env });
+    await runTf({ fixture: fixture(heads, { conflicting: [12] }), log: requests.log, cwd, env });
 
     await ticks(requests.log, isConflictsRead, 5);
     expect(branch(origin, 'train')).toBe('');
@@ -75,9 +75,9 @@ describe('A feeder that conflicts with main', () => {
 describe('A feeder that conflicts with another feeder', () => {
   /** The lower pull request rides; the other is aborted, left off `train` and listed under "Left out" (#2379, #2053). */
   test('It merges the first of two clashing feeders and lists the second as left out in the train body', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15], { clash: [12, 15] });
+    const { cwd, origin, main, heads } = await trainRepo([12, 15], { clash: [12, 15] });
     const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads), log: requests.log, cwd, env });
+    await runTf({ fixture: fixture(heads), log: requests.log, cwd, env });
 
     const train = await pushed(origin, 'train');
     expect([contains(origin, main, train), contains(origin, headOf(heads, 12), train), contains(origin, headOf(heads, 15), train)]).toEqual([
@@ -99,10 +99,10 @@ describe('A feeder that conflicts with another feeder', () => {
    * drift between the body tf writes and the one it reads rebuilds the train every tick.
    */
   test('It does not rebuild a failed train for a feeder its last build left out', async () => {
-    const { cwd, origin, heads } = trainRepo([15], { clash: [15] });
+    const { cwd, origin, heads } = await trainRepo([15], { clash: [15] });
     const main = moveMain(cwd, 'clash.txt');
     const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads), log: requests.log, cwd, env });
+    await runTf({ fixture: fixture(heads), log: requests.log, cwd, env });
 
     const first = await requests.next(({ method, url }) => method === 'POST' && new URL(url).pathname === `/repos/${repo}/pulls`);
     const trainBody = (JSON.parse(first.body) as { body: string }).body;
@@ -125,11 +125,11 @@ describe('A feeder that conflicts with another feeder', () => {
 describe('A feeder pushed mid-train', () => {
   /** A rider's new head waits for the next train: `train` stays where it is while its run is in progress (#2379, #1799). */
   test('It leaves the train alone while its run is in progress when a rider pushes', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const pushedHeads = new Map(heads).set(15, commitOn(cwd, headOf(heads, 15), 'refs/pull/15/head', 'pr-15.txt', '15 again\n'));
     const requests = await proxyRequests();
-    runTf({ fixture: fixture(pushedHeads, { train, runs: { [train]: { status: 'in_progress' } } }), log: requests.log, cwd, env });
+    await runTf({ fixture: fixture(pushedHeads, { train, runs: { [train]: { status: 'in_progress' } } }), log: requests.log, cwd, env });
 
     await ticks(requests.log, isRunsRead(train), 5);
     expect(branch(origin, 'train')).toBe(train);
@@ -142,11 +142,11 @@ describe('A feeder pushed mid-train', () => {
    * carries #15. Only then is `train` rebuilt from main with #15's new head alone (#2379, #1975).
    */
   test('It still splits the other riders of a failed train when one pushes, then rebuilds with the pushed one', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15, 18]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15, 18]);
     const train = pushTrain(cwd, main, heads);
     const moved = commitOn(cwd, headOf(heads, 15), 'refs/pull/15/head', 'pr-15.txt', '15 again\n');
     const requests = await proxyRequests();
-    runTf({
+    await runTf({
       fixture: fixture(new Map(heads).set(15, moved), { train, failed: '2099-01-01T01:00:00Z' }),
       log: requests.log,
       cwd,
@@ -187,11 +187,11 @@ describe('A feeder closed mid-train', () => {
    * no train holds #15, and `train` is then rebuilt from main with only #21, which waited off it (#2379, #1975).
    */
   test('It splits a failed train without its closed rider and rebuilds once every rider has left', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15, 18, 21]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15, 18, 21]);
     const riding = new Map([...heads].filter(([pull]) => pull !== 21));
     const train = pushTrain(cwd, main, riding);
     const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z', closed: [15] }), log: requests.log, cwd, env });
+    await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z', closed: [15] }), log: requests.log, cwd, env });
 
     const twelve = await pushed(origin, 'split-40-a');
     const eighteen = await pushed(origin, 'split-40-b');

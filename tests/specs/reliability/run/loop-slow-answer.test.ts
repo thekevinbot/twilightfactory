@@ -20,7 +20,7 @@ afterEach(() => {
 test('tf state waits for a running loop that answers slowly and shows its answer, with no error', async () => {
   const runtime = runtimeDir();
   const repo = 'thekevinscott/loop-slow-answer';
-  const cwd = gitRepo(repo);
+  const cwd = await gitRepo(repo);
   // The loop's socket: one per repository, named after it, in the runtime folder's twilightfactory/.
   const file = path.join(runtime, 'twilightfactory', `${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}.sock`);
   mkdirSync(path.dirname(file), { recursive: true });

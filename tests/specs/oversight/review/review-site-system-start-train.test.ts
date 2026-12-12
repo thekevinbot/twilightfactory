@@ -154,7 +154,7 @@ describe('The system tab under merge = train', () => {
    * The button starts it at once, as `train-2` on main, holding both and not #12.
    */
   test('With a train in flight and two pull requests waiting under 30 minutes, Start a train now starts a second train holding both', async () => {
-    const { origin, author, checkout, heads } = repos([12, 13, 14]);
+    const { origin, author, checkout, heads } = await repos([12, 13, 14]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
@@ -185,7 +185,7 @@ describe('The system tab under merge = train', () => {
    * did nothing (#3147, #3104, #3110).
    */
   test('A review server started before the loop still starts a train when Start a train now is clicked', async () => {
-    const { checkout, author, heads } = repos([12, 13, 14]);
+    const { checkout, author, heads } = await repos([12, 13, 14]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
@@ -219,7 +219,7 @@ describe('The system tab under merge = train', () => {
    * says where the click was lost: the pointer, the ask or the loop (#3104).
    */
   test('A redraw between pressing and releasing Start a train now still starts the train', async () => {
-    const { checkout, author, heads } = repos([12, 13, 14, 15]);
+    const { checkout, author, heads } = await repos([12, 13, 14, 15]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const train = buildBranch(author, 'train', [12], heads);
     const open = [...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }];

@@ -124,7 +124,7 @@ describe('Flaky tests become bugs', () => {
   /** The bug names the spec, quotes the failure, and links the run and the job, so whoever fixes it can find the log. */
   test('A test that failed and then passed on a retry in a train gets a bug with its name, message and links', async () => {
     const { log } = await proxyRequests();
-    loop(gitRepo(), fixture(GITHUB), log);
+    loop(await gitRepo(), fixture(GITHUB), log);
 
     await expect.poll(() => sent(log, 'POST', '/issues').length, poll).toBe(1);
     const issue = bodyOf(sent(log, 'POST', '/issues')[0]);
@@ -149,7 +149,7 @@ describe('Flaky tests become bugs', () => {
       updated_at: now,
       closed_at: null,
     };
-    loop(gitRepo(), fixture({ ...GITHUB, [`${API}/issues.json`]: [open], [`${API}/issues/90/comments.json`]: [] }), log);
+    loop(await gitRepo(), fixture({ ...GITHUB, [`${API}/issues.json`]: [open], [`${API}/issues/90/comments.json`]: [] }), log);
 
     await expect.poll(() => sent(log, 'POST', '/issues/90/comments').length, poll).toBe(1);
     const comment = bodyOf(sent(log, 'POST', '/issues/90/comments')[0]);

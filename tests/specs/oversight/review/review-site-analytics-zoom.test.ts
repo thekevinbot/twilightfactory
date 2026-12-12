@@ -61,7 +61,7 @@ describe('Zoomable throughput charts on the system tab', () => {
    * no hand-drawn SVG chart is left; the machines' flowcharts beside them are drawn by mermaid as SVG (#3764).
    */
   test('Zoomed in a bar per minute holds each merge; zoomed out to hours one bar sums them', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const hour = new Date();
     hour.setMinutes(0, 0, 0);
     const first = hour.getTime() - 30 * MINUTE;

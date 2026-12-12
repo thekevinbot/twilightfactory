@@ -52,7 +52,7 @@ const transcript = (config: string, cwd: string, agent: string, description: str
 describe("the tokens tf's agents spent on the analytics tab", () => {
   /** Yesterday the agents of issue #5 and pull request #9 each spent one turn: the day adds both up, and each agent shows its own. */
   test('Analytics shows the tokens agents spent per day and per issue or pull request', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
     const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     transcript(config, cwd, 'a1', 'issue #5', `${day}T10:00:00Z`);

@@ -38,7 +38,7 @@ const opened = (sent: Sent[]) =>
  * and #14 on the New train zone. Once a runner is free, tf opens the train holding those two and not #12.
  */
 test('With no train in flight, picked pull requests dropped on the New train zone start a train holding only them', async () => {
-  const { origin, author, checkout, heads } = repos([12, 13, 14, 15]);
+  const { origin, author, checkout, heads } = await repos([12, 13, 14, 15]);
   appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
   const queued = buildBranch(author, 'split-40-b', [15], heads);
   const fixture = github([

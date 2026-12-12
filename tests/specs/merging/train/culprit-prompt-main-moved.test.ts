@@ -12,7 +12,7 @@ import { buildBranch, feeder, github, landOnMain, repo, repos, runLoop, trainRun
  * another train lands. The task must still carry the failed run, or the agent has nothing to fix (#2211).
  */
 test("A culprit's agent task carries its failed train run though main moved after it was named", async () => {
-  const { author, checkout, heads } = repos([12]);
+  const { author, checkout, heads } = await repos([12]);
   const fix = buildBranch(author, 'split-40-a', [12], heads);
   const fixture = github([feeder(12, heads[12] ?? ''), { number: 41, ref: 'split-40-a', sha: fix, autoMerge: true }]);
   fixture.runs(fix, trainRun(900, fix, 'failure'));

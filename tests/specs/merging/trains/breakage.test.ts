@@ -93,7 +93,7 @@ describe('A train build git cannot finish', () => {
    * git can sign again.
    */
   test('A merge that fails without a conflict pushes no train, opens no pull request, shows the error, and builds once it merges', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const { pushes } = watchPushes(origin);
     git(cwd, 'config', 'commit.gpgsign', 'true');
     git(cwd, 'config', 'gpg.format', 'openpgp');
@@ -116,7 +116,7 @@ describe('A train build git cannot finish', () => {
    * since it would test nothing tf built, show the refusal in its pane, and push and open the train once it's allowed.
    */
   test('A refused push of train opens no pull request, shows the error, and the train lands on origin once pushes are allowed', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const { pushes, lock, unlock } = watchPushes(origin);
     lock('refs/heads/train');
     const requests = await proxyRequests();
@@ -141,7 +141,7 @@ describe('A train removed by hand', () => {
    * open, so tf must build a new train from main with them and open a new pull request, not wait on the gone one.
    */
   test('With train deleted and its pull request closed mid-run, it builds a new train from main and opens a new pull request', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const requests = await proxyRequests();
     await startTf(terminal, {
@@ -168,7 +168,7 @@ describe('A train removed by hand', () => {
    * branch as a train: it builds a new one on the current main and opens a new pull request for it.
    */
   test('With the train pull request closed and train left behind, it builds a new train on the current main and opens a pull request', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const stale = pushTrain(cwd, main, heads);
     const current = moveMain(cwd);
     const requests = await proxyRequests();
@@ -193,7 +193,7 @@ describe('GitHub failing mid-tick', () => {
    * `split-40-b`.
    */
   test('With the open pull request list answering 500 twice, it splits the failed train once GitHub answers, pushing no train first', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const { pushes } = watchPushes(origin);
     const pulls = [...[...heads].map(([number, sha]) => listed(number, `issue-${number}`, sha)), listed(TRAIN_PR, 'train', train, true)];
@@ -226,7 +226,7 @@ describe('GitHub failing mid-tick', () => {
    * `train`. tf must wait out the limit, then split the failed train, pushing fix trains first.
    */
   test('With the train run read rate limited twice, it waits and splits the failed train once GitHub answers, pushing no train first', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const { pushes } = watchPushes(origin);
     const reset = String(Math.ceil(Date.now() / 1000) + 4);
@@ -261,7 +261,7 @@ describe('GitHub failing mid-tick', () => {
    * word (#2383). With a short tick bound, tf must say the tick did not finish and build the train on a later tick.
    */
   test('A tick hung on a GitHub read shows that the tick did not finish, and a later tick builds the train', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const rules = `repos/${repo}/rulesets`;
     const requests = await proxyRequests();
     const { term } = await startTf(terminal, {
@@ -291,7 +291,7 @@ describe('tf restarting mid-train', () => {
    * no push to origin, no new pull request, no second auto-merge, while it ticks.
    */
   test('A tf started again while the train tests neither rebuilds the train nor opens or arms a pull request', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const { pushes } = watchPushes(origin);
     const runs = runsPath(train);

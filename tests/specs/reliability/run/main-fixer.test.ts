@@ -18,7 +18,7 @@ const isFiled = ({ method, url }: { method: string; url: string }) => method ===
 const runTf = async (fixture: string, token: string) => {
   const requests = await proxyRequests();
   const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: token, XDG_RUNTIME_DIR: runtimeDir() };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {

@@ -55,7 +55,7 @@ const loop = async (cwd: string) => {
 
 /** One read of the pane answers the session's live agents beside the state, settings and scheduled agents (#2144). */
 test("tf's loop serves the session's live agents in the pane's one read", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   withAgent(cwd, 'nightly');
   stateFile(cwd, 'issue-5', 'agent', { state: 'working', pid: process.pid, agent: 'a5' });
   const { pane } = await loop(cwd);
@@ -73,7 +73,7 @@ test("tf's loop serves the session's live agents in the pane's one read", async 
  * With a session running tf, only its own agents count, as only they are in the mod's list (#2144).
  */
 test('The live agents are the working state files of the session that runs tf', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   stateFile(cwd, 'issue-5', 'agent', { state: 'working', pid: process.pid, agent: 'a5' });
   stateFile(cwd, 'issue-8', 'pr', { state: 'working', pid: process.pid, agent: 'a8' });
   stateFile(cwd, 'issue-6', 'agent', { state: 'working', pid: GONE_PID, agent: 'a6' });

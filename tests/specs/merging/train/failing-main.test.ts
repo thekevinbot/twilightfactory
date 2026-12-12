@@ -38,7 +38,7 @@ const cancels = (loop: Awaited<ReturnType<typeof runLoop>>, id: number) =>
 describe('Under merge = train, while main fails', () => {
   /** The regular train built on the failing commit tests nothing useful, so its run is cancelled and nothing rebuilds it yet. */
   test('It cancels the run of a train built on the failing main and leaves the train as it is', async () => {
-    const { origin, author, checkout, main, heads } = repos([12, 15]);
+    const { origin, author, checkout, main, heads } = await repos([12, 15]);
     const train = buildBranch(author, 'train', [12, 15], heads);
     const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));
@@ -53,7 +53,7 @@ describe('Under merge = train, while main fails', () => {
 
   /** A train built before main broke was tested on a good main, so its run goes on and it lands as usual (#2462). */
   test('It leaves the run of a train built before main broke', async () => {
-    const { origin, author, checkout, heads } = repos([12]);
+    const { origin, author, checkout, heads } = await repos([12]);
     const train = buildBranch(author, 'train', [12], heads);
     const broken = landOnMain(author, 'broken.txt');
     const fixture = github([feeder(12, heads[12] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
@@ -69,7 +69,7 @@ describe('Under merge = train, while main fails', () => {
 
   /** A split built on the failing main is dropped: its run is cancelled and its branch deleted, so its pull requests rejoin one train later. */
   test('It cancels and drops a split built on the failing main', async () => {
-    const { origin, author, checkout, main, heads } = repos([12, 15]);
+    const { origin, author, checkout, main, heads } = await repos([12, 15]);
     const split = buildBranch(author, 'split-39-a', [12, 15], heads);
     const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'split-39-a', sha: split, autoMerge: true }]);
     fixture.runs(split, trainRun(9, split, null, 'in_progress'));
@@ -84,7 +84,7 @@ describe('Under merge = train, while main fails', () => {
 
   /** No new train starts until the fixer's change lands: one built now would sit on the failing main. */
   test('It builds no train for waiting pull requests', async () => {
-    const { origin, checkout, main, heads } = repos([12]);
+    const { origin, checkout, main, heads } = await repos([12]);
     const fixture = github([feeder(12, heads[12] ?? '')]);
     failingAt(fixture, main);
     const loop = await runLoop(checkout, fixture.dir);
@@ -98,7 +98,7 @@ describe('Under merge = train, while main fails', () => {
    * fixer rides its own fork either way (#3650).
    */
   test('It builds a train once a run on a later main passes, while the red issue is still open', async () => {
-    const { origin, author, checkout, main, heads } = repos([12]);
+    const { origin, author, checkout, main, heads } = await repos([12]);
     const later = landOnMain(author, 'later.txt');
     const fixture = github([feeder(12, heads[12] ?? '')]);
     fixture.mainHead(later);

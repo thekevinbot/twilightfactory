@@ -85,8 +85,8 @@ const write = (dir: string, file: string, body: unknown) => {
 };
 
 // Train #50 carries #31, which fixes issue #30 from branch issue-30, and #32, from a branch with no issue.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const heads = { 31: head(cwd, 31), 32: head(cwd, 32) };
   const train = trainBranch(cwd, [heads[31], heads[32]]);
   git(cwd, 'checkout', '-q', 'main');
@@ -130,7 +130,7 @@ const setUp = () => {
  * request. One with no issue keeps its pull request's number.
  */
 test('A system tab circle shows its issue number, hides the pull request number and links the pull request with a PR button', async () => {
-  const { cwd, dir } = setUp();
+  const { cwd, dir } = await setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
   const url = await serve(cwd, env);

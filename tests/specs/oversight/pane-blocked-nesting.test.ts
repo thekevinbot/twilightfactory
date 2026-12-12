@@ -62,7 +62,7 @@ const drawn = async (issues: ReturnType<typeof issue>[]) => {
 /** The tree order the terminal pane and its browser copy both draw. */
 describe('A blocked issue in the pane', () => {
   beforeAll(async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     freeReviewPort(cwd);
     url = await serveReview(cwd);
   });
@@ -100,7 +100,7 @@ describe("The pane's issue list", () => {
    * closed one; #4's only blocker has closed.
    */
   test('It names the open blockers of each blocked issue', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_blockers' });
     const state = async () => {
       const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });

@@ -47,7 +47,7 @@ describe('The system tab fits the window', () => {
   ])(
     'Every card and button sits inside a $width px wide page with no train open',
     async viewport => {
-      const cwd = gitRepo();
+      const cwd = await gitRepo();
       writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
       const url = await serve(cwd);
       const page = await browser.newPage({ viewport });

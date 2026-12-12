@@ -96,8 +96,8 @@ const QUEUED_BEHIND: Runs = { flaky: { status: 'in_progress', ago: 50 * MINUTE_M
 
 // origin/main holds a tests-flaky agent that has tf dispatch flaky.yml. tf dispatched run 8 an hour ago, so run 9 is the
 // one it asked for.
-const repo = () => {
-  const cwd = realpathSync(gitRepo());
+const repo = async () => {
+  const cwd = realpathSync(await gitRepo());
   mkdirSync(path.join(cwd, 'agents', 'tests-flaky'), { recursive: true });
   writeFileSync(
     path.join(cwd, 'agents', 'tests-flaky', 'agent.json'),

@@ -8,7 +8,7 @@ import { BRANCH, change, delivery, git, PR_STATE, poll, readState, remoteHead, r
 
 /** Marking the state file complete is enough for the commit to reach origin within seconds, so a fix doesn't sit for a minute. */
 test('A pull request agent that finishes with commits is pushed without waiting for the next tick', async () => {
-  const { origin, checkout, fixture, openPulls } = delivery();
+  const { origin, checkout, fixture, openPulls } = await delivery();
   const dir = worktree(checkout);
   git(dir, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
   openPulls([{ number: 40, ref: BRANCH, sha: git(dir, 'rev-parse', 'HEAD') }], 'CONFLICTING');

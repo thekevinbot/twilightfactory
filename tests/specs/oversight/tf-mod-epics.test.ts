@@ -18,7 +18,7 @@ type Term = ReturnType<typeof startClaude>;
 const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
   return term;
@@ -162,7 +162,7 @@ test('Left on a sub-issue in the pane keeps the ring on it and the epic open', a
 test('The ring stays on its row when a newer issue joins the list above it', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const journal = loopJournal();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', TF_JOURNAL: journal.file, XDG_RUNTIME_DIR: runtime };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd, loopWatch: '300' });

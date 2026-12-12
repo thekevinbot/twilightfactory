@@ -25,7 +25,7 @@ const withAgent = (cwd: string, name: string) => {
 
 /** One read answers the state, the settings and the scheduled agents the mod reads, each from its own read (#2102). */
 test("tf's loop serves the mod pane's snapshot at /pane", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.twilightfactory'));
   writeFileSync(path.join(cwd, '.twilightfactory/state.json'), JSON.stringify({ theme: 'light' }));
   withAgent(cwd, 'nightly');

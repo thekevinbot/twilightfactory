@@ -23,8 +23,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = () => {
-  const cwd = gitRepo();
+const serve = async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {

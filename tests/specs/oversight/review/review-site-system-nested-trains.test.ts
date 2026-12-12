@@ -68,7 +68,7 @@ describe('The system tab nests split trains in the train they came from', () => 
    * clicking #40 shows it failed, its two halves under it, split-40-a failed with culprit #12 and split-40-b testing.
    */
   test("split-40-a and split-40-b draw inside train #40, and clicking #40 shows both halves with #12 as split-40-a's culprit", async () => {
-    const { origin, author, checkout, heads } = repos([12, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 15]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const train = buildBranch(author, 'train', [12, 15], heads);
     const feeders = [feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')];

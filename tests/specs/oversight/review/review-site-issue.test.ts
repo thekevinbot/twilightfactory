@@ -65,7 +65,7 @@ const opened = async (issues: Record<string, unknown>[], shown = detail(), epic?
 /** The page's markup, built from the loop's issue read, as the mod's issue tab shows it. */
 describe('The issue page', () => {
   beforeAll(async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     freeReviewPort(cwd);
     siteUrl = await serveReview(cwd);
   });
@@ -121,7 +121,7 @@ describe('The issue page', () => {
  * server to a running loop, which labels the issue `claim` on GitHub.
  */
 test("POST /issues/<N>/start on tf's loop claims that issue", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_issue_start' });

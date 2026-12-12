@@ -29,8 +29,8 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // A repo with one review file, so the review site has a card to show, and a review server port of its own.
-const flaggedRepo = () => {
-  const cwd = gitRepo();
+const flaggedRepo = async () => {
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'aaaa');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 0\ncomment = "Changes a machine."\nsource = "issue #2266"\n');
@@ -49,7 +49,7 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => serveRev
  */
 test("After /clear the review site's chat shows the new session, not the old transcript", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = flaggedRepo();
+  const cwd = await flaggedRepo();
   const env = { ...proxyEnv('review/session-chat', log), GH_TOKEN: 'gho_mod', XDG_RUNTIME_DIR: runtimeDir() };
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/review/)).toBeVisible({ timeout: WAIT_MS });

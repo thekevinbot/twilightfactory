@@ -13,7 +13,7 @@ import { buildBranch, feeder, git, github, landOnMain, repos, runLoop } from './
  * still pulls main and brings in the fix train's new head.
  */
 test('A stale ref lock from a dead git process does not block the loop fetching', async () => {
-  const { author, checkout, heads } = repos([12]);
+  const { author, checkout, heads } = await repos([12]);
   buildBranch(author, 'train-3', [12], heads);
   git(checkout, 'fetch', '-q', 'origin');
   const lock = path.join(checkout, '.git', 'refs', 'remotes', 'origin', 'train-3.lock');

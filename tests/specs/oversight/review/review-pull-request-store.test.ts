@@ -51,7 +51,7 @@ const mergedPullRequest = (cwd: string) => {
  * rendered to HTML, and the loop sends GitHub nothing about the pull request.
  */
 test("A pr card's pull request comes from the store, with no GitHub read", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mergedPullRequest(cwd);
   storePullRequest(cwd, 77, {
     title: 'Cards read the store',

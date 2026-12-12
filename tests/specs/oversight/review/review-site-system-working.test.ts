@@ -79,8 +79,8 @@ const pull = (number: number, title: string, ref: string, sha: string) => ({
 });
 
 // Issue #30 is open with tf's worktree for it in the repo; with `opened`, its pull request #31 is open too.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   git(cwd, 'worktree', 'add', '-q', path.join('.worktrees', 'issue-30'), '-b', 'issue-30');
   const head = git(cwd, 'rev-parse', 'HEAD');
@@ -116,7 +116,7 @@ const issueCells = (page: Page, number: number) => page.locator('.board li.cell'
 describe('Working issues on the system tab', () => {
   /** Its agent's worktree is enough for a circle; its pull request then takes the issue over, in the queued column. */
   test('An issue with an agent and no pull request shows as its own circle, then once on its pull request', async () => {
-    const { cwd, fixture } = setUp();
+    const { cwd, fixture } = await setUp();
     const { log } = await proxyRequests();
     const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(false), log), GH_TOKEN: 'gho_review' });
     const url = await serve(cwd, env);

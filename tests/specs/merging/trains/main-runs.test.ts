@@ -60,9 +60,9 @@ describe('Tests on main under trains', () => {
    * tf dispatches one run on main, which tests its newest head, so every commit on main is checked or being checked.
    */
   test("It runs main's tests one at a time under trains, and tests main's newest head once the run in flight ends", async () => {
-    const { cwd, heads } = trainRepo([]);
+    const { cwd, heads } = await trainRepo([]);
     const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { files: mainFiles('in_progress') }), log: requests.log, cwd, env });
+    await runTf({ fixture: fixture(heads, { files: mainFiles('in_progress') }), log: requests.log, cwd, env });
 
     await ticked(requests.log);
     expect(dispatched(requests.log)).toEqual([]);

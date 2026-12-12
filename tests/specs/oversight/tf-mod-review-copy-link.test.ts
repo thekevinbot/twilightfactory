@@ -27,8 +27,8 @@ const ringed = (term: ReturnType<typeof startClaude>) => () =>
       .join(''),
   );
 
-const reviewRepo = () => {
-  const cwd = gitRepo();
+const reviewRepo = async () => {
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.tf'), { recursive: true });
   freeReviewPort(cwd);
   return cwd;

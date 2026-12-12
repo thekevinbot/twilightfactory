@@ -51,7 +51,7 @@ describe('The system tab nests splits under the failed batch they came from', ()
    * #20 holds none of them.
    */
   test('split-40-a and split-40-b draw under the failed batch, not under train #40 testing #20', async () => {
-    const { origin, author, checkout, heads } = repos([12, 15, 20]);
+    const { origin, author, checkout, heads } = await repos([12, 15, 20]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const failed = buildBranch(author, 'train', [12, 15], heads);
     const feeders = [feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), feeder(20, heads[20] ?? '')];

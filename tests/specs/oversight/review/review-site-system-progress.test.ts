@@ -20,7 +20,7 @@ afterAll(async () => {
  * long recent green train runs took. The time left is the countdown clock beside the text, not words in it (#2952).
  */
 test('A running train shows its specs count, its failures so far with their messages, and its time elapsed and left', async () => {
-  const { cwd, train, fixture } = setUp();
+  const { cwd, train, fixture } = await setUp();
   const { log } = await proxyRequests();
   const id = Number.parseInt(train.slice(0, 6), 16);
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();

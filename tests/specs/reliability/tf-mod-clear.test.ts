@@ -35,7 +35,7 @@ test('After /clear the pane asks tf for its state again and shows main and the i
   const tf = tfLoggingState();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' };
-  const term = startClaude(terminal, { mod: tf.mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod: tf.mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   const reads = tf.stateReads();
   term.write('/clear');

@@ -73,8 +73,8 @@ const stateFile = (cwd: string, name: string) => path.join(cwd, '.worktrees', `a
 // origin/main holds two agents, qa daily at 03:00 UTC and nightly daily at 22:00 UTC. Each ran before: its worktree
 // keeps the state file of a finished run, due at its latest fire. A new agent counts as due, so without one tf's loop,
 // which ticks scheduled agents (#1251), would start a run at a random point while the spec presses keys (#2868).
-const withAgents = () => {
-  const cwd = gitRepo();
+const withAgents = async () => {
+  const cwd = await gitRepo();
   for (const [name, hour] of [
     ['nightly', 22],
     ['qa', 3],
@@ -122,7 +122,7 @@ const openAgents = async (term: Term) => {
 // One session for the tests that use the repo's agents as committed and close what they open (#2933).
 const shared = claudeSession(async terminal => {
   const { log } = await proxyRequests();
-  const term = start(terminal, withAgents(), log);
+  const term = start(terminal, await withAgents(), log);
   await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
   return { term };
 });
@@ -150,7 +150,7 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
 /** An agent with `"active": false` reads as off in the list, in place of a next run its cron won't start (#2347). */
 test('The robot list shows an inactive agent as off', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = withAgents();
+  const cwd = await withAgents();
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 22 * * *', label: 'nightly', active: false }));
   const term = start(terminal, cwd, log);
   await openAgents(term);
@@ -164,7 +164,7 @@ test('The robot list shows an inactive agent as off', async ({ terminal }) => {
  */
 test("Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf's loop and starts nothing itself", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = withAgents();
+  const cwd = await withAgents();
   const qaState = stateFile(cwd, 'qa');
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const term = start(terminal, cwd, log, systemd);

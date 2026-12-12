@@ -39,7 +39,7 @@ const review = (cwd: string, hash: string, toml: string) => {
 // The flags are on origin/main, which Mark reviewed commits onto as the checkout's user, and origin pushes to a bare
 // repo of the test's own.
 const serveSite = async (flags: Record<string, string>) => {
-  const { cwd, bare } = pushingCheckout(`review-site-browser:${JSON.stringify(flags)}`, template => {
+  const { cwd, bare } = await pushingCheckout(template => {
     git(template, 'config', 'user.name', 'tf');
     git(template, 'config', 'user.email', 'tf@example.com');
     for (const [hash, toml] of Object.entries(flags)) {

@@ -23,9 +23,9 @@ const commit = (dir: string, file: string) => {
 };
 
 // A clone on issue-12 whose one commit past main is pushed; `local` adds one that isn't.
-const clone = (local: boolean) =>
+const clone = async (local: boolean) =>
   join(
-    buildFixture(`tf-worker-pushed:clone:${local}`, () => {
+    await buildFixture('tf-worker-pushed', () => {
       const base = mkdtempSync(join(tmpdir(), 'tf-worker-pushed-'));
       const origin = join(base, 'origin.git');
       const dir = join(base, 'work');
@@ -57,15 +57,15 @@ test.each([
   'git add -A && git commit --amend -m "Keep a tab picked"',
   'git rebase origin/main',
   'git rebase -i HEAD~1',
-])('The guard refuses to rewrite a pushed commit: %s', command => {
-  const { status, stderr } = run(clone(false), command);
+])('The guard refuses to rewrite a pushed commit: %s', async command => {
+  const { status, stderr } = run(await clone(false), command);
   expect(status).toBe(2);
   expect(stderr).toContain('already pushed');
 });
 
 /** A commit that only exists locally can still be amended or rebased. */
-test.each(['git commit --amend --no-edit', 'git rebase origin/issue-12'])('The guard lets %s rewrite a commit that is not pushed yet', command => {
-  expect(run(clone(true), command).status).toBe(0);
+test.each(['git commit --amend --no-edit', 'git rebase origin/issue-12'])('The guard lets %s rewrite a commit that is not pushed yet', async command => {
+  expect(run(await clone(true), command).status).toBe(0);
 });
 
 /** Commands that don't move the branch below what's pushed pass: unstaging, a reset to the pushed tip, aborting a rebase, a new commit. */
@@ -77,13 +77,13 @@ test.each([
   'git reset --hard origin/issue-12',
   'git rebase --abort',
   'git commit -m "Fix bar"',
-])('The guard lets %s through on a pushed branch', command => {
-  expect(run(clone(false), command).status).toBe(0);
+])('The guard lets %s through on a pushed branch', async command => {
+  expect(run(await clone(false), command).status).toBe(0);
 });
 
 /** A branch with no upstream has nothing on origin to break, so any rewrite there is fine. */
-test('The guard lets an agent rewrite a branch that was never pushed', () => {
-  const dir = clone(false);
+test('The guard lets an agent rewrite a branch that was never pushed', async () => {
+  const dir = await clone(false);
   git(dir, 'checkout', '-qb', 'issue-13');
   expect(run(dir, 'git reset HEAD~1').status).toBe(0);
 });

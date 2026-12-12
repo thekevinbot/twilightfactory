@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'curtaincall/vitest';
 
-const repoWith = (config: string) => {
-  const repo = gitRepo();
+const repoWith = async (config: string) => {
+  const repo = await gitRepo();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), config);
   mkdirSync(path.join(repo, 'src'));
   return path.join(repo, 'src');

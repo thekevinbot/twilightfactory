@@ -19,7 +19,7 @@ test("It puts the session's SSH command on tf's loop's unit, so the loop keeps i
   const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', GIT_SSH_COMMAND: 'ssh -i /robot', TF_SYSTEMD_LOG: calls };
-  startClaude(terminal, { mod, env, cwd: gitRepo() });
+  startClaude(terminal, { mod, env, cwd: await gitRepo() });
   const loopUnit = () =>
     systemdCalls(calls)
       .filter(call => call[1] === '--collect' && call.includes('--unit=tf-run-thekevinscott-twilightfactory'))

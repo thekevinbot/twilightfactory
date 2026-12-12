@@ -12,7 +12,7 @@ import { buildBranch, commit, contains, feeder, fixTrains, git, github, pushPull
  * no train. #15 is not the culprit: it rides a fix train of its own first, and its agent starts only if that one fails.
  */
 test('Under merge = train, a failed two-rider train whose other rider pushed starts no agent and splits the rider left onto split-41-a', async () => {
-  const { origin, author, checkout, heads } = repos([12, 15]);
+  const { origin, author, checkout, heads } = await repos([12, 15]);
   const failed = buildBranch(author, 'train-5', [12, 15], heads);
   git(author, 'checkout', '-q', '-B', 'issue-12', heads[12] ?? '');
   const pushed = commit(author, 'more-12.txt');

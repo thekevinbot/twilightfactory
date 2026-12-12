@@ -42,7 +42,7 @@ const rowOf = (term: ReturnType<typeof startClaude>, text: string) => term.getBy
 const start = async (terminal: Parameters<typeof startClaude>[0], cli: string, extra: Record<string, string> = {}) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', ...extra };
-  const term = startClaude(terminal, { mod: tfWith(cli), env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod: tfWith(cli), env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   return term;
 };

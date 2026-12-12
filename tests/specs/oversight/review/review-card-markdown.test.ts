@@ -61,7 +61,7 @@ const flag = (cwd: string, hash: string, toml: string) => {
 
 /** The review diff renders a changed markdown file to HTML as it stands at the flag's commit; other files get none. */
 test("A flag's diff carries a markdown file's rendered HTML at the commit, and nothing for other files", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const git = (...args: string[]) => commitAs(cwd, ...args);
   writeFileSync(path.join(cwd, 'notes.md'), '# Guide\n');
   writeFileSync(path.join(cwd, 'a.ts'), 'a\n');
@@ -108,7 +108,7 @@ test('A review card renders a markdown file by default, and a toggle shows its l
     markdown: '<p>Some <em>words</em>.</p>',
   };
   // tf's loop is stubbed at the browser: /api/reviews lists this flag, and its diff is the one file.
-  const url = await serve(gitRepo());
+  const url = await serve(await gitRepo());
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

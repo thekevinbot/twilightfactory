@@ -14,6 +14,6 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  */
 test('It labels a stuck pull request stuck', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/pr-stuck', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/pr-stuck', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#91 Open and in review.*#92 stuck/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);

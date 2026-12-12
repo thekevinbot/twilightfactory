@@ -36,7 +36,7 @@ test('It shows a loop that exited on new code as restarting, not as an error, an
   const { pkg, down } = tfWithLoop();
   const journal = loopJournal();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, TF_REFRESH_MS: '500' };
-  const term = startClaude(terminal, { mod: path.join(pkg, 'mod'), env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod: path.join(pkg, 'mod'), env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/#\d+ /)).toBeVisible({ timeout: 15_000 });
   writeFileSync(down, '');
   journal.write('tf: exiting: its code changed');
@@ -52,7 +52,7 @@ test("It has systemd start tf's loop again as soon as it exits on new code", asy
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd };
-  startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expect
     .poll(() => systemdCalls(systemd).find(call => call.includes('--unit=tf-run-thekevinscott-twilightfactory')), { timeout: 15_000 })
     .toEqual(expect.arrayContaining(['--property=Restart=on-success', '--property=RestartSec=1']));

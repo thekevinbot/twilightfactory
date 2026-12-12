@@ -21,7 +21,7 @@ test("A working state file loses its pid once its subagent's transcript is quiet
   terminal,
 }) => {
   const { log, next } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const worktree = (issue: number) => {

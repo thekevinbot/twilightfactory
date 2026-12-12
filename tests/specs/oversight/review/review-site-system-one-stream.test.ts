@@ -48,7 +48,7 @@ const queuedOne = (number: number) => ({
  * pull request 14. The tab shows 14, so it draws from the machines stream, and it never asks for the old stream.
  */
 test('The system tab follows /api/machines and asks for no second stream', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage();

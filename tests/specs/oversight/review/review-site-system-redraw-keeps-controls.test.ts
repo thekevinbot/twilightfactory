@@ -45,7 +45,7 @@ describe('A redraw of the system tab', () => {
    * still the element the reader focused, and it keeps the focus.
    */
   test('Keeps the focused Start a train now button as the same element, with its focus', async () => {
-    const { checkout, author, heads } = repos([12, 13, 14, 15]);
+    const { checkout, author, heads } = await repos([12, 13, 14, 15]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const train = buildBranch(author, 'train', [12], heads);
     const open = [...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }];

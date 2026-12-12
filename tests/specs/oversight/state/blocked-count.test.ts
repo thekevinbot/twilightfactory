@@ -31,7 +31,7 @@ const withBlockers = () => {
 
 /** #90 has one open blocker and is marked blocked. #122's only blocker closed, so it is not, and neither is #120, with none. */
 test('The pane marks an issue blocked only while GitHub counts an open blocker on it', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(withBlockers()), GH_TOKEN: 'gho_blocked_count' });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'pane', '--json'], { cwd, env, encoding: 'utf8' });
   const issues: { number: number; blocked?: boolean; subIssues?: { number: number; blocked?: boolean }[] }[] = JSON.parse(stdout).state.issues;

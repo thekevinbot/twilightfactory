@@ -20,7 +20,7 @@ beforeAll(async () => {
   ({ log } = await proxyRequests());
   journal = loopJournal();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file };
-  term = startClaude(createTerminalFactory(terminals), { mod, env, cols: 160, cwd: gitRepo() });
+  term = startClaude(createTerminalFactory(terminals), { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
 });

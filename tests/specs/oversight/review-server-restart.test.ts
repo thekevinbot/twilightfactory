@@ -53,7 +53,7 @@ const status = (url: string) =>
 test('The review site answers again after its server dies while the mod shows its URL', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const { dir } = repo();
+  const { dir } = await repo();
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: dir });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });

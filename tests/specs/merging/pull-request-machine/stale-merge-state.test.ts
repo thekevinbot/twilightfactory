@@ -65,7 +65,7 @@ const disables =
  */
 test('A pull request read as conflicting for an older head does not count as conflicting', async () => {
   const { log } = await proxyRequests();
-  startLoop(gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_stale_merge_state', TF_REFRESH_MS: '200' });
+  startLoop(await gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_stale_merge_state', TF_REFRESH_MS: '200' });
   const sent = () => requestLog(loopLog(log)) as Sent[];
   await expect.poll(() => sent().filter(disables('PR_1')).length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(sent().filter(disables('PR_2'))).toEqual([]);

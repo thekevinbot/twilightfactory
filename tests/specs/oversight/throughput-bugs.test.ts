@@ -37,7 +37,7 @@ const throughput = async (cwd: string, env: Record<string, string | undefined>, 
  * it, so it counts only as fixed. #32 has no bug label and counts as neither. The fixture's own issues are years older.
  */
 test('tf throughput counts bugs and red issues filed and fixed per day, apart', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   filed(cwd, 23, ['bug'], '2030-12-01T08:00:00Z');
   filed(cwd, 25, ['bug'], '2030-12-07T08:00:00Z');
   filed(cwd, 26, ['red', 'claim'], '2030-12-07T09:00:00Z');

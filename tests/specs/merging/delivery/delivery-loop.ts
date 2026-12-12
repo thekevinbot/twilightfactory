@@ -39,8 +39,8 @@ const branchPull = ({ sha, state = 'open', merged = false }: BranchPull) => ({
   closed_at: state === 'closed' ? '2026-12-01T00:00:00Z' : null,
 });
 
-export const delivery = ({ merge = 'main', issue, open = [] }: { merge?: string; issue?: ReturnType<typeof issueEntry>; open?: Listed[] } = {}) => {
-  const { origin, checkout } = repos([], merge);
+export const delivery = async ({ merge = 'main', issue, open = [] }: { merge?: string; issue?: ReturnType<typeof issueEntry>; open?: Listed[] } = {}) => {
+  const { origin, checkout } = await repos([], merge);
   git(checkout, 'config', 'user.name', 'tf');
   git(checkout, 'config', 'user.email', 'tf@example.com');
   // Absolute, so a hook a spec writes runs from every worktree whatever the global config says.

@@ -3,8 +3,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 
-const loop = (fixture: string) => {
-  const cwd = gitRepo();
+const loop = async (fixture: string) => {
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_state' });
   return async () => {
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
@@ -18,7 +18,7 @@ const loop = (fixture: string) => {
  * from there, so it sends no read of its own to GitHub (#3395); the copy fills shortly after the loop starts.
  */
 test("It sums a running tests run's progress across its shards", async () => {
-  const main = loop('state/progress');
+  const main = await loop('state/progress');
   await expect
     .poll(async () => (await main()).progress, { timeout: 30_000, interval: 500 })
     .toEqual({ done: 55, total: 200, failed: ['It shows help', 'It lists the issues', 'It merges by default'] });
@@ -27,6 +27,6 @@ test("It sums a running tests run's progress across its shards", async () => {
 
 /** A run with no progress checks has no `progress` key at all, not a zero count. */
 test('It shows no progress for a running tests run with no progress checks', async () => {
-  const main = loop('state/progress-none');
+  const main = await loop('state/progress-none');
   expect(await main()).toEqual({ state: 'STOP', running: 'plain', label: 'tests running (plain)', tone: 'green' });
 });

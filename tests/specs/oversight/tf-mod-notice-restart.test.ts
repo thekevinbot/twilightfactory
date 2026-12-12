@@ -24,7 +24,7 @@ test('A loop restart does not post the same notice into the chat again', async (
   const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   writeFileSync(journal, ['main: STOP', KEPT, 'tf: exiting: its code changed', 'main: STOP', KEPT, 'notice: pulled main to abc1234', ''].join('\n'));
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText('tf: pulled main to abc1234')).toBeVisible({ timeout: 15_000 });
   const lines = term.getBuffer().map(row => row.join(''));
   expect(lines.filter(line => line.includes('kept .worktrees/issue-719')).length).toBe(1);

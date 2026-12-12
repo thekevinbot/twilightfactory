@@ -32,7 +32,7 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
  * no page at all, and one whose page sits on another site is refused and changes nothing. The site serves no key.
  */
 test('The review site takes a write at its plain address, and not from a page on another site', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('run/go-plain', log), GH_TOKEN: 'gho_write_gate' });

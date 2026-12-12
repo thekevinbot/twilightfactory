@@ -33,7 +33,7 @@ const git = (cwd: string, ...args: string[]) =>
 
 // The files are committed on origin/main; a draft left in the working tree is not.
 const serveSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   for (const [name, text] of Object.entries(FILES)) {
     mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true });
     writeFileSync(path.join(cwd, name), text);

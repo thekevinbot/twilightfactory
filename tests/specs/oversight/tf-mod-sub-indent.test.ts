@@ -24,7 +24,7 @@ const holdsFocus = (term: Term, text: string) => () => {
  */
 test("A narrow pane keeps every sub-issue's number two cells right of its epic's", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/sub-indent-long', log), GH_TOKEN: 'gho_epics' }, cols: 38, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/sub-indent-long', log), GH_TOKEN: 'gho_epics' }, cols: 38, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   term.submit('/twilightfactory');
   await expectTerminal(term.getByText('#120')).toBeVisible({ timeout: 15_000 });

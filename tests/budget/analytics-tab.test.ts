@@ -91,7 +91,7 @@ const transcripts = (config: string, cwd: string) => {
  * logs the time so the limit can be ratcheted from CI's numbers.
  */
 test(`the analytics tab's read answers within ${ANSWER_MS} ms`, { timeout: 180_000 }, async () => {
-  const cwd = gitRepo(REPO);
+  const cwd = await gitRepo(REPO);
   landedTrains(cwd);
   const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
   transcripts(config, cwd);

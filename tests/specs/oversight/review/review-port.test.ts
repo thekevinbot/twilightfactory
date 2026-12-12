@@ -33,7 +33,7 @@ const firstLine = (cwd: string) => {
  */
 test("Without a configured port, the review server's port lies outside the kernel's range for outgoing connections", async () => {
   const [low = 0, high = 0] = readFileSync('/proc/sys/net/ipv4/ip_local_port_range', 'utf8').trim().split(/\s+/).map(Number);
-  const url = await firstLine(gitRepo());
+  const url = await firstLine(await gitRepo());
   const port = Number(new URL(url).port);
   expect(port >= low && port <= high, `port ${port} is inside ${low}-${high}`).toBe(false);
 }, 20_000);

@@ -14,7 +14,7 @@ test('Every request tf sends to GitHub names API version 2026-03-10', async () =
   cpSync(fileURLToPath(new URL('../../../fixtures/state/waiting', import.meta.url)), dir, { recursive: true });
   writeFileSync(path.join(dir, 'api.github.com/repos/thekevinscott/twilightfactory/issues.json'), '[]');
   const { log } = await proxyRequests();
-  runTf({ fixture: dir, log, env: { GH_TOKEN: 'gho_api_version', TF_REFRESH_MS: '200', TF_POLL_MS: '200' } });
+  await runTf({ fixture: dir, log, env: { GH_TOKEN: 'gho_api_version', TF_REFRESH_MS: '200', TF_POLL_MS: '200' } });
   const github = () => requestLog(log).filter(({ url }) => url.startsWith('https://api.github.com/'));
   await expect.poll(() => github().length, { timeout: 30_000 }).toBeGreaterThanOrEqual(10);
   const versions = new Set(github().map(({ headers }) => headers['x-github-api-version']));

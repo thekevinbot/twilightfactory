@@ -14,7 +14,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 test('It says fixing in the status row even where tf once asked Kevin on the red issue', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/fixer-asked', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('fixing #93')).toBeVisible({ timeout: 15_000 });
   expect(term.getByText('waiting on Kevin').cells).toEqual([]);

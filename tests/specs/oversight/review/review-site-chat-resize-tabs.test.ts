@@ -58,7 +58,7 @@ describe('The right side snaps shut on every tab', () => {
   test.each(['/trains/', '/files/', '/mod/', '/'])(
     'Dragging the border near the right edge on %s shuts the right side',
     async tab => {
-      const cwd = gitRepo();
+      const cwd = await gitRepo();
       writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
       const url = await serve(cwd);
       const page = await browser.newPage({ viewport: { width: WIDTH, height: 800 } });

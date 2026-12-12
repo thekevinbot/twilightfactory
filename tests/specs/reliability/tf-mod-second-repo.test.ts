@@ -19,7 +19,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 test("It shows the repository's main and issues, and starts the loop in its checkout", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const cwd = gitRepo('thekevinbot/sample-repo');
+  const cwd = await gitRepo('thekevinbot/sample-repo');
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/sample-repo', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd }, cols: 160, cwd });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible();

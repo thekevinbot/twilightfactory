@@ -18,7 +18,7 @@ const riders = (origin: string, train: string) =>
  * whose ref was missing rides a later tick once its ref exists.
  */
 test('A pull request whose head ref does not exist yet is left for the next tick, and the train and culprit check still run', async () => {
-  const { origin, author, checkout, main, heads } = repos([12]);
+  const { origin, author, checkout, main, heads } = await repos([12]);
   git(author, 'checkout', '-q', '-B', 'issue-15', main);
   const head15 = commit(author, 'pull-15.txt');
   git(author, 'checkout', '-q', 'main');

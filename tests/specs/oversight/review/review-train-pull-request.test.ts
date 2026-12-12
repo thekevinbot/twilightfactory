@@ -67,7 +67,7 @@ const trainRepo = (cwd: string) => {
  * request section is its body from tf's store (#3276), and the full diff holds only its files.
  */
 test("A pr flag that landed through a train names its own pull request and diffs only that pull request's files", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   trainRepo(cwd);
   storePullRequest(cwd, 77, { title: 'Cards show the PR', body: 'Shows the **PR body** on a card.\n' });
   const { log } = await proxyRequests();

@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 /** A read may answer with an earlier snapshot, so the answer carries `builtAt` and the screen can tell how old it is (#1238). */
 test("tf's loop answers a state read with the time its snapshot was built", async () => {
   const before = Date.now();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_state_built_at' });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });

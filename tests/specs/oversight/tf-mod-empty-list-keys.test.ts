@@ -26,7 +26,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('claude-code/empty-list', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' };
-  const term = startClaude(terminal, { mod, env, cols: COLS, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: COLS, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/tests running \(plain\).*release/)).toBeVisible({ timeout: 15_000 });
   return { term, systemd };
 };

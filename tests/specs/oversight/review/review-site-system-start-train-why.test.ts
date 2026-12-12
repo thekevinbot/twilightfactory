@@ -57,7 +57,7 @@ describe('Start a train now with no pull request it can pick', () => {
    * how many are held and how many conflict instead of saying none is waiting.
    */
   test('With only held and conflicting pull requests queued, the line names them and never says none is waiting', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
     const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' });

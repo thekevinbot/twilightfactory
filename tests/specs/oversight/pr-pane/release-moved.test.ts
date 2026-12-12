@@ -16,7 +16,7 @@ const isRelease = ({ method, url }: { method: string; url: string }) => method =
 
 /** A stale sha exits with an error and makes no release request at all. */
 test('tf release refuses a commit that is no longer the release on offer, and cuts nothing', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const { log } = await proxyRequests();
   // Only tf's loop reads the store's releases, so `tf release` asks it (#3397); it waits until the loop offers one.
   const env = startLoop(cwd, {

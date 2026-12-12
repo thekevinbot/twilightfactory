@@ -161,8 +161,8 @@ const fixture = () => {
 };
 
 // Each issue's worktree, a commit ahead of main and pushed, its agent complete.
-const repoWithAgents = () => {
-  const cwd = gitRepo();
+const repoWithAgents = async () => {
+  const cwd = await gitRepo();
   const git = (dir: string, ...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, stdio: 'ignore' });
   for (const number of ISSUES) {

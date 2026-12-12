@@ -76,7 +76,7 @@ const fixTrain = (machines: Machine[], branch: string) => machines.find(each => 
  * stream with its state and inputs. Once #41 closes, split-40-a leaves the stream (#2699).
  */
 test('Under merge = train, each open fix train is in the machine stream until its pull request closes', async () => {
-  const { author, checkout, heads } = repos([12, 15, 17]);
+  const { author, checkout, heads } = await repos([12, 15, 17]);
   writeFileSync(path.join(checkout, '.twilightfactory.toml'), 'merge = "train"\n\n[review.server]\nport = 0\n');
   const a = buildBranch(author, 'split-40-a', [12, 15], heads);
   const b = buildBranch(author, 'split-40-b', [17], heads);

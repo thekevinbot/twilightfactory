@@ -58,7 +58,7 @@ const pullRequest = (number: number, title: string, state: string) => ({
  * its stored title, leaves out the merged one, and shows the issue an agent works on.
  */
 test('The system view lists pull requests and issues from the store, while GitHub knows none of them', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', path.join(cwd, '.worktrees', 'issue-30'), '-b', 'issue-30'], { cwd });
   store(cwd, 'pull-requests', 11, pullRequest(11, 'Wait in the queue', 'open'));
   store(cwd, 'pull-requests', 12, pullRequest(12, 'Already merged', 'merged'));

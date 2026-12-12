@@ -28,7 +28,7 @@ import {
  * no label (#1808). The models behind the commits go in one `Model:` line, each named once in order (#1359).
  */
 test("An issue agent's commits are pushed and open a pull request that fixes the issue, names its models and has auto-merge on", async () => {
-  const { origin, checkout, fixture, branchPulls } = delivery({ issue: issueEntry({ labels: ['claim', 'red'] }) });
+  const { origin, checkout, fixture, branchPulls } = await delivery({ issue: issueEntry({ labels: ['claim', 'red'] }) });
   const dir = worktree(checkout);
   change(dir, 'a.txt', 'a\n', 'Fix the thing', 'Model: anthropic/claude-opus-5-5');
   change(dir, 'b.txt', 'b\n', 'Test the thing', 'Model: anthropic/claude-sonnet-5');
@@ -52,7 +52,7 @@ test("An issue agent's commits are pushed and open a pull request that fixes the
  * whole path runs here: claim, worktree, agent start, the agent's commit, delivery.
  */
 test('Under merge = train, an issue agent that finishes opens a ready pull request that fixes the issue, without auto-merge', async () => {
-  const { origin, checkout, fixture, branchPulls } = delivery({ merge: 'train', issue: issueEntry() });
+  const { origin, checkout, fixture, branchPulls } = await delivery({ merge: 'train', issue: issueEntry() });
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   const dir = `${checkout}/.worktrees/issue-12`;
   await expect.poll(() => readState(dir, ISSUE_STATE)?.state, poll).toBe('working');
@@ -71,7 +71,7 @@ test('Under merge = train, an issue agent that finishes opens a ready pull reque
 
 /** With its pull request open, delivery is a push and a new body, never a second pull request for the same branch (#1188). */
 test("An issue agent's new commits go to its open pull request, whose body is rewritten from the branch", async () => {
-  const { origin, checkout, fixture, branchPulls } = delivery({ issue: issueEntry() });
+  const { origin, checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   const first = change(dir, 'a.txt', 'a\n', 'Fix the thing', 'The thing now returns early on empty input.');
   git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/issue-12');
@@ -89,7 +89,7 @@ test("An issue agent's new commits go to its open pull request, whose body is re
 }, 90_000);
 
 const firstBody = async (commits: (dir: string) => void) => {
-  const { checkout, fixture, branchPulls } = delivery({ issue: issueEntry() });
+  const { checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   commits(dir);
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
@@ -127,7 +127,7 @@ const readme = (lines: string[]) => ['# Issue', '', '```mermaid', 'flowchart TD'
 test("A pull request that changes a machine's diagram carries it Before and After", async () => {
   const file = 'packages/state-machines/issue/README.md';
   const old = ['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> O[OLD]'];
-  const { checkout, fixture, branchPulls } = delivery({ issue: issueEntry() });
+  const { checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   change(checkout, file, readme(old), 'Document the issue machine');
   git(checkout, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
   git(checkout, 'fetch', '-q', 'origin');
@@ -157,7 +157,7 @@ test("A pull request that changes a machine's diagram carries it Before and Afte
  * (#1383). Otherwise the next restart sends the agent after a refusal that no longer applies.
  */
 test('A delivered push drops the old refusal from the state file', async () => {
-  const { checkout, fixture, branchPulls } = delivery({ issue: issueEntry() });
+  const { checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   const head = change(dir, 'a.txt', 'a\n', 'Fix the thing');
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1, refused: 'lint: tab.ts is unformatted' });

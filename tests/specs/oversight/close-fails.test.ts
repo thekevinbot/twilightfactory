@@ -19,7 +19,7 @@ test('tf close leaves the issue open when closing its pull request fails', async
   writeFileSync(path.join(repo, 'issues', '91.json'), JSON.stringify({ number: 91, state: 'closed' }));
   const { log } = await proxyRequests();
   const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_close' };
-  const close = spawn(cli[0], [...cli.slice(1), 'close', '91', '92'], { cwd: gitRepo(), env, stdio: ['ignore', 'ignore', 'pipe'] });
+  const close = spawn(cli[0], [...cli.slice(1), 'close', '91', '92'], { cwd: await gitRepo(), env, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   close.stderr.on('data', (chunk: Buffer) => {
     stderr += chunk.toString();

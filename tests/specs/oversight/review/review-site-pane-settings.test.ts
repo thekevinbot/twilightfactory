@@ -40,8 +40,8 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 const STATE_FILE = '.worktrees/agent-nightly/.state/scheduled/agent.json';
 
 // A checkout with one scheduled agent that ran already and is due again next year.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   mkdirSync(path.join(cwd, 'agents', 'nightly'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 3 * * *' }));
@@ -64,7 +64,7 @@ const readJson = (file: string) => {
  * separate pane page, since the mod has none (#2117). The pane is the right column's `mod` tab (#2182).
  */
 test("The mod pane's settings and scheduled views open from its status row and act through tf's loop", async () => {
-  const cwd = setUp();
+  const cwd = await setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
   const url = await serve(cwd, env);

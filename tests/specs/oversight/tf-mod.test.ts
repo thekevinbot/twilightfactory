@@ -18,7 +18,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 const start = async (terminal: Parameters<typeof startClaude>[0], cols: number, fixture = 'pr-pane/recent', extra: Record<string, string> = {}) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv(fixture, log), GH_TOKEN: 'gho_mod', ...extra };
-  const term = startClaude(terminal, { mod, env, cols, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   return { term, log };
 };
@@ -57,7 +57,7 @@ const toModel = ({ url, body }: { url: string; body: string }) => url.includes('
 test('It tells the model what tf is and how to read its state and file issues', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   term.submit("what's going on?");
@@ -73,7 +73,7 @@ test('It tells the model what tf is and how to read its state and file issues', 
 test('It tells the model to act without asking Kevin for permission', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   term.submit("what's going on?");
@@ -81,9 +81,9 @@ test('It tells the model to act without asking Kevin for permission', async ({ t
   expect(body).toContain('Never ask Kevin for permission');
 });
 
-const startLogged = (terminal: Parameters<typeof startClaude>[0]) => {
+const startLogged = async (terminal: Parameters<typeof startClaude>[0]) => {
   const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   return proxyRequests().then(({ log }) => {
     startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: calls }, cwd });
     return { calls: () => systemdCalls(calls), cwd };
@@ -211,7 +211,7 @@ test('It starts no spec reviewer on a merged pull request that edits a spec', as
     mod,
     env: { ...proxyEnv('tf-mod/merged-spec-edit', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file },
     cols: 160,
-    cwd: gitRepo(),
+    cwd: await gitRepo(),
   });
   const stateReads = () => requestLog(loopLog(log)).filter(({ method, url }) => method === 'GET' && url.includes('/actions/workflows/tests.yml/runs')).length;
   await expect.poll(stateReads, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -228,7 +228,7 @@ test('It starts no spec reviewer on a merged pull request that edits a spec', as
 test('It shows the question icon on the issues tf asked Kevin about, and never on a red issue', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('tf-mod/needs-kevin', log), GH_TOKEN: 'gho_mod' };
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '-b', 'issue-90', '.worktrees/issue-90'], { cwd, stdio: 'ignore' });
   const term = startClaude(terminal, { mod, env, cols: 160, cwd });
   await expectTerminal(term.getByText(/🙋 +● #90 Open since last week/)).toBeVisible({ timeout: 15_000 });
@@ -245,7 +245,7 @@ test("It shows tf's notices that name no issue in the chat, and leaves the rest 
   const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
   writeFileSync(journal, ['main: STOP', 'notice: pulled main to abc1234', 'notice: #91 has conflicts: started the conflict resolver', ''].join('\n'));
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal };
-  const term = startClaude(terminal, { mod, env, cols: 100, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 100, cwd: await gitRepo() });
   await expectTerminal(term.getByText('tf: pulled main to abc1234')).toBeVisible({ timeout: 15_000 });
   expect(term.getByText('has conflicts').cells).toEqual([]);
   expect(term.getByText('main: STOP').cells).toEqual([]);
@@ -284,7 +284,7 @@ test('It opens the pane tall enough to show every issue, not a third of the term
 /** `a` in the issue view adds .worktrees/issue-91 and sends the agent its task with the issue's URL. */
 test('It starts an agent on the open issue from its start agent button, in a worktree of its own', async ({ terminal }) => {
   const { log, next } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

@@ -19,7 +19,7 @@ const branchReads = (sent: Sent[]) => sent.filter(({ method, url }) => method ==
  * shows the issue's pull request. So tf learns the issue delivered from it, with no read of the branch's own list.
  */
 test("An issue whose pull request is open costs no read of its branch's pull requests on a tick", async () => {
-  const { origin, checkout, fixture, openPulls, branchPulls } = delivery({ issue: issueEntry() });
+  const { origin, checkout, fixture, openPulls, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   const head = change(dir, 'a.txt', 'a\n', 'Fix the thing');
   git(dir, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);

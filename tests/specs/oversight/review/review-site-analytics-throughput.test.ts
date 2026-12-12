@@ -59,7 +59,7 @@ describe("tf throughput's numbers on the system tab", () => {
    * The trains tab's main card shows no table.
    */
   test('System shows merges, issues, lines, the median gap between merges and the median wait per day, and main does not', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     merged(cwd, 'issue-5', 7, 10, `${day}T10:00:00Z`);
     merged(cwd, 'agent-tests-speed', 8, 4, `${day}T11:30:00Z`);

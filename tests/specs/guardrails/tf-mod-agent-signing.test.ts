@@ -44,7 +44,7 @@ test('An agent the mod starts signs its commits with the bot key from GIT_CONFIG
   );
 
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.claude'));
   writeFileSync(
     path.join(cwd, '.claude/settings.json'),

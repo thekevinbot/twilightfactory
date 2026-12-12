@@ -112,7 +112,7 @@ describe('A failed train names its culprit and sends it back to its agent', () =
    * it (#1805, #2211).
    */
   test("It starts the culprit's agent with the failed train run, its failing test and that test's error", async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const train = pushTrain(cwd, main, heads);
     pushBranches(cwd, heads);
     const { log } = await proxyRequests();
@@ -134,7 +134,7 @@ describe('A failed train names its culprit and sends it back to its agent', () =
    * culprit's agent gets the whole message, every row of it, so it can fix a flake at its root rather than guess (#3356).
    */
   test("It gives the culprit's agent the failing test's whole message, not just its first lines", async () => {
-    const { cwd, main, heads } = trainRepo([12]);
+    const { cwd, main, heads } = await trainRepo([12]);
     const train = pushTrain(cwd, main, heads);
     pushBranches(cwd, heads);
     const { log } = await proxyRequests();
@@ -154,7 +154,7 @@ describe('A failed train names its culprit and sends it back to its agent', () =
    * failed half, is the culprit, and only its agent starts, with its own half's run (#1805, #1856).
    */
   test('It leaves a passing fix train to land and sends only the lone pull request of the failing one to its agent', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const [head12, head15] = [heads.get(12) ?? '', heads.get(15) ?? ''];
     const passing = pushTrain(cwd, main, new Map([[12, head12]]), 'split-40-a');
     const failing = pushTrain(cwd, main, new Map([[15, head15]]), 'split-40-b');
@@ -193,7 +193,7 @@ describe('A failed train names its culprit and sends it back to its agent', () =
    * the newer main, tested there rather than at the head that failed (#1992).
    */
   test('It never tests a held culprit again on the head that failed, and lets it ride once main moves on', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const head12 = heads.get(12) ?? '';
     const train = pushTrain(cwd, main, heads);
     pushBranches(cwd, heads);

@@ -30,7 +30,7 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
 describe('pull requests on disk, as the machines read them', () => {
   /** Each pull request's row carries its node id, draft flag, auto-merge and labels, as the machines need them. */
   test('the pull_requests table holds node_id, draft, auto_merge and labels', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     startLoop(cwd, { ...process.env, ...proxyEnv('pull-request-files/list'), GH_TOKEN: 'gho_pull_requests_machine_fields' });
     await expect
       .poll(() => query(cwd, 'SELECT number, node_id, draft, auto_merge, labels FROM pull_requests ORDER BY number'), { timeout: 20_000, interval: 500 })

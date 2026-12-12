@@ -7,8 +7,8 @@ import { describe, expect, test } from 'vitest';
 import { branchHead, buildBranch, feeder, fixTrains, github, repos, runLoop, trainRun } from './train-loop.ts';
 
 // The branch, open as pull request #40, whose head run GitHub cancelled. A fix train is split-39-a, a half of train #39.
-const cancelled = (pulls: number[], branch: string) => {
-  const { origin, author, checkout, heads } = repos(pulls);
+const cancelled = async (pulls: number[], branch: string) => {
+  const { origin, author, checkout, heads } = await repos(pulls);
   const head = buildBranch(author, branch, pulls, heads);
   const fixture = github([...pulls.map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: branch, sha: head, autoMerge: true }]);
   fixture.runs(head, trainRun(900, head, 'cancelled'));
@@ -19,7 +19,7 @@ const cancelled = (pulls: number[], branch: string) => {
 describe('A train whose head run was cancelled', () => {
   /** Two riders would split into two fix trains on a failure. A cancel must not split them. */
   test('Under merge = train, ticks on a cancelled two-rider train make no fix trains', async () => {
-    const { origin, checkout, fixture } = cancelled([12, 15], 'train');
+    const { origin, checkout, fixture } = await cancelled([12, 15], 'train');
     const loop = await runLoop(checkout, fixture.dir);
     await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
     expect(fixTrains(origin)).toEqual([]);
@@ -27,7 +27,7 @@ describe('A train whose head run was cancelled', () => {
 
   /** One rider would be held as the culprit on a failure. A cancel must not hold it or send it to its agent. */
   test('Under merge = train, ticks on a cancelled one-rider train name no culprit', async () => {
-    const { origin, checkout, fixture } = cancelled([12], 'train');
+    const { origin, checkout, fixture } = await cancelled([12], 'train');
     const loop = await runLoop(checkout, fixture.dir, { mod: true });
     await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
     expect(fixTrains(origin)).toEqual([]);
@@ -43,7 +43,7 @@ describe('A fix train whose head run was cancelled', () => {
    * starts a new run, rather than leaving it to wait.
    */
   test('Under merge = train, a tick rebuilds a cancelled fix train on the current main', async () => {
-    const { origin, checkout, head, fixture } = cancelled([12, 15], 'split-39-a');
+    const { origin, checkout, head, fixture } = await cancelled([12, 15], 'split-39-a');
     await runLoop(checkout, fixture.dir);
     await expect.poll(() => branchHead(origin, 'split-39-a'), { timeout: 30_000 }).not.toBe(head);
     expect(fixTrains(origin)).toEqual(['split-39-a']);

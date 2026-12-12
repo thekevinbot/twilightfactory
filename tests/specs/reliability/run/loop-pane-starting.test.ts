@@ -27,7 +27,7 @@ const stateFile = (repo: string, worktree: string, kind: 'agent' | 'pr', state: 
  * doesn't, and with a session running tf, only its own count (#2283).
  */
 test('An agent the mod has asked for counts as live before its state file says working', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   stateFile(cwd, 'issue-5', 'agent', { state: 'not-started', tries: 1, starting: process.pid });
   stateFile(cwd, 'issue-8', 'pr', { state: 'complete', tries: 2, starting: process.pid });
   stateFile(cwd, 'issue-6', 'agent', { state: 'not-started', tries: 1, starting: GONE_PID });

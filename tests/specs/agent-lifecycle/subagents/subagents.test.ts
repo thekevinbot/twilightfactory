@@ -52,7 +52,7 @@ const startTfWithAgent = async (terminal: Parameters<typeof startTf>[0]) => {
   const requests = await proxyRequests();
   const env = proxyEnv('subagents/working', requests.log);
   const shell = `${cli.join(' ')} pi; sleep 60`;
-  const term = terminal(`env -C ${gitRepo()} bash -c '${shell}'`, {
+  const term = terminal(`env -C ${await gitRepo()} bash -c '${shell}'`, {
     cols: 120,
     rows: 40,
     env: { ...env, GH_TOKEN: 'gho_issue_agent_start', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50', TF_REFRESH_MS: '200' },

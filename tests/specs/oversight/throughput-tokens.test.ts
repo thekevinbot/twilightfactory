@@ -44,7 +44,7 @@ const transcript = (config: string, cwd: string, session: string, agent: string,
  * `--since`, don't count.
  */
 test('tf throughput counts the tokens tf agents spent per day and per issue or pull request', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
   const turn = { input: 1, output: 10, cacheRead: 100, cacheWrite: 1000 };
   transcript(config, cwd, 'session-1', 'a1', 'issue #5', [

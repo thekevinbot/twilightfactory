@@ -30,7 +30,7 @@ const answered = (ready: () => boolean) =>
 const loop = async (fixture: string) => {
   const { log: loopLog } = await proxyRequests();
   const { log: commandLog } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const shared = {
     ...process.env,
     GH_TOKEN: 'gho_loop_gh',

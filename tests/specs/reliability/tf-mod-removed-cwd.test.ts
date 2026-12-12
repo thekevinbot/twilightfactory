@@ -18,7 +18,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  */
 test("It keeps starting tf's loop from the main checkout once the session's worktree is removed", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const repo = realpathSync(gitRepo());
+  const repo = realpathSync(await gitRepo());
   const worktree = path.join(repo, '.worktrees', 'issue-1');
   execFileSync('git', ['worktree', 'add', '-q', worktree, '-b', 'issue-1'], { cwd: repo, stdio: 'ignore' });
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');

@@ -51,7 +51,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 const openSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   for (const [hash, toml] of Object.entries(FLAGS)) {
     const dir = path.join(cwd, '.tf', 'review', hash);
     mkdirSync(dir, { recursive: true });

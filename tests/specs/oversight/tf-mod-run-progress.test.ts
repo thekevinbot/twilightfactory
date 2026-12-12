@@ -38,7 +38,7 @@ const running = (failed: string[]) => ({
 const start = async (terminal: Parameters<typeof startClaude>[0], snapshot: object) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };
-  const term = startClaude(terminal, { mod: tfWith(snapshot), env, cols: COLS, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod: tfWith(snapshot), env, cols: COLS, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   return term;

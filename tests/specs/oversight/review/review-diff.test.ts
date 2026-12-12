@@ -58,7 +58,7 @@ let browser: Browser;
 let cardsUrl: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  cardsUrl = await serve(gitRepo());
+  cardsUrl = await serve(await gitRepo());
 });
 afterAll(async () => {
   await browser?.close();
@@ -126,7 +126,7 @@ const lineOf = ({ old, new: now, text }: Line) => ({ old, new: now, text });
  * expand without another request.
  */
 test("A file flag's diff is its commit's hunk at that line, numbered, and the file to expand into", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const git = (...args: string[]) => commitAs(cwd, ...args);
   mkdirSync(path.join(cwd, 'src'));
   writeFileSync(path.join(cwd, 'src', 'a.ts'), `${before.join('\n')}\n`);
@@ -146,7 +146,7 @@ test("A file flag's diff is its commit's hunk at that line, numbered, and the fi
  * #1474: "if tf is down the frontend should be down too".
  */
 test("With no loop running, the review server answers a flag's diff that tf isn't running", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   flag(cwd, 'ffff', 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const url = await serve(cwd, { ...process.env, XDG_RUNTIME_DIR: runtime });
@@ -161,7 +161,7 @@ test("With no loop running, the review server answers a flag's diff that tf isn'
  * falls back to the flagged commit alone.
  */
 test("A pr flag's diff is its pull request's merge, or only its own commit when nothing merged it", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const git = (...args: string[]) => commitAs(cwd, ...args);
   writeFileSync(path.join(cwd, 'a.ts'), 'a\n');
   writeFileSync(path.join(cwd, 'b.ts'), 'b\n');

@@ -65,7 +65,7 @@ const list = async (url: string) => (await (await fetch(`${url}api/reviews`)).js
  * images in the flag's folder are served beside it.
  */
 test('The review site lists review files unreviewed first, by level, with the comment as HTML and its images', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   review(cwd, 'aaaa', flag(2, 'A **guess** made alone.'));
   review(cwd, 'bbbb', flag(0, 'Already seen.', '\n[reviewed]\nby = "Kevin"\non = 2026-12-01\n'));
   review(cwd, 'cccc', flag(0, 'Changes a machine.'), { 'shot.png': PNG });
@@ -97,7 +97,7 @@ test('The review site lists review files unreviewed first, by level, with the co
 test('Marking a review file reviewed pushes [reviewed] by and on on a branch from main and opens a PR with auto-merge on', async () => {
   const git = (dir: string, ...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, encoding: 'utf8' }).trim();
-  const { cwd, bare } = pushingCheckout('review-files:dddd', template => {
+  const { cwd, bare } = await pushingCheckout(template => {
     // The server's config and tf's per-checkout folder are this spec's setup, not the mark's doing.
     writeFileSync(path.join(template, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
     review(template, 'dddd', flag(1, 'Could lose work.'));
@@ -138,7 +138,7 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
  * before the parts existed renders as plain markdown, as it always has.
  */
 test('A comment in labeled parts renders each part under its label with Check set apart; an old comment renders as before', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   review(
     cwd,
     'eeee',

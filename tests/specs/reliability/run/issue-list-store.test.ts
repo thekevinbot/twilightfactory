@@ -56,7 +56,7 @@ describe('tf issue list from the local store', () => {
   test("lists the open issues in tf's copy", async () => {
     const { log: loopLog } = await proxyRequests();
     const { log: commandLog } = await proxyRequests();
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     stored(cwd, 501, 'open', "Only in tf's copy");
     stored(cwd, 502, 'closed', "Closed in tf's copy");
     const shared = {

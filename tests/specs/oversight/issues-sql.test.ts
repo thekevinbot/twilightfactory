@@ -30,7 +30,7 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
  * The fixture's #9 is a pull request, and #10 a closed sub-issue its full issue history holds (#3399).
  */
 test('tf writes each issue to its folder, and dirsql reads them as the issues table', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issues_sql' });
   await expect
     .poll(() => query(cwd, 'SELECT number, title, body, state, labels FROM issues ORDER BY number'), { timeout: 20_000, interval: 500 })

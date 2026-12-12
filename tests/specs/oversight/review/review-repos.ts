@@ -60,12 +60,12 @@ const build = (extra: Record<string, string>) => {
 
 // A checkout from gitRepo() whose origin pushes to a bare repo of the test's own, as Mark reviewed needs. `setup` runs
 // on the checkout before its origin is made.
-export const pushingCheckout = (key: string, setup: (cwd: string) => void) => {
-  const dir = buildFixture(`pushing-checkout:${key}`, () => {
+export const pushingCheckout = async (setup: (cwd: string) => void) => {
+  const dir = await buildFixture('pushing-checkout', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
     const cwd = path.join(root, 'checkout');
     const bare = path.join(root, 'origin.git');
-    cpSync(gitRepo(), cwd, { recursive: true });
+    cpSync(await gitRepo(), cwd, { recursive: true });
     setup(cwd);
     execFileSync('git', ['init', '-q', '--bare', bare]);
     execFileSync('git', ['config', 'remote.origin.pushurl', bare], { cwd });

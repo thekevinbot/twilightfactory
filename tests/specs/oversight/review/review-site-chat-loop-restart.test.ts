@@ -48,7 +48,7 @@ const stopLoops = (cwd: string) => {
  * adds after that shows in the open page with no reload.
  */
 test('The review chat resumes after tf loop restarts, without a reload', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'aaaa');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 0\ncomment = "Changes a machine."\nsource = "issue #2265"\n');

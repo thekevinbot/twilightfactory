@@ -28,7 +28,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 const openSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, 'README.md'), '# tf\n');
   git(cwd, 'add', '.');
   git(cwd, 'commit', '-q', '-m', 'files');

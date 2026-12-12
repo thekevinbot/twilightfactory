@@ -33,7 +33,7 @@ describe('pull requests on disk', () => {
    * merge time and merge commit.
    */
   test('tf writes each pull request to its folder, and dirsql reads them as the pull_requests table', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     startLoop(cwd, { ...process.env, ...proxyEnv('pull-request-files/list'), GH_TOKEN: 'gho_pull_requests_sql' });
     await expect
       .poll(

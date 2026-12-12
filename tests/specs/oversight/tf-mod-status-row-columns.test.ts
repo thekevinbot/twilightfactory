@@ -19,7 +19,7 @@ for (const cols of [160, 200]) {
   test(`At ${cols} columns the status row puts the state left, the review button centered and release due right`, async ({ terminal }) => {
     const { log } = await proxyRequests();
     const env = { ...proxyEnv('pr-pane/release-due', log), GH_TOKEN: 'gho_mod' };
-    const term = startClaude(terminal, { mod, env, cols, cwd: gitRepo() });
+    const term = startClaude(terminal, { mod, env, cols, cwd: await gitRepo() });
     await expectTerminal(term.getByText(/tests running \(plain\)\s+review\s+release due/)).toBeVisible({ timeout: 15_000 });
     const [state] = term.getByText('🟢').cells;
     const review = term.getByText(REVIEW).cells;

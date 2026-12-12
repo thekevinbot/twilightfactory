@@ -117,9 +117,10 @@ export interface Outcome {
 export const guardSession = async (
   terminal: TerminalFactory,
   steps: Step[],
-  cwd = gitRepo(),
+  given?: string,
   permissions: object = { defaultMode: 'default', allow: ['Agent', 'Bash'] },
 ): Promise<Outcome[]> => {
+  const cwd = given ?? (await gitRepo());
   const { log } = await proxyRequests();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions }));

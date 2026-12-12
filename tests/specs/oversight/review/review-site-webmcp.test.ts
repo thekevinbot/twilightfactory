@@ -28,21 +28,23 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // A checkout whose origin/main holds two unreviewed flags, pushing to a bare origin, as Mark reviewed needs.
-const checkout = () =>
-  pushingCheckout('review-site-webmcp', template => {
-    writeFileSync(path.join(template, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
-    for (const hash of HASHES) {
-      const dir = path.join(template, '.tf', 'review', hash);
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(
-        path.join(dir, 'comment.toml'),
-        `target = "pr"\ncommit = "abc1234"\nlevel = 1\ncomment = "Flag ${hash}."\nsource = "issue #3248"\ncreated = 2026-12-11T11:30:00Z\n`,
-      );
-    }
-    git(template, 'add', '.tf');
-    git(template, 'commit', '-q', '-m', 'flags');
-    git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  }).cwd;
+const checkout = async () =>
+  (
+    await pushingCheckout(template => {
+      writeFileSync(path.join(template, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
+      for (const hash of HASHES) {
+        const dir = path.join(template, '.tf', 'review', hash);
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(
+          path.join(dir, 'comment.toml'),
+          `target = "pr"\ncommit = "abc1234"\nlevel = 1\ncomment = "Flag ${hash}."\nsource = "issue #3248"\ncreated = 2026-12-11T11:30:00Z\n`,
+        );
+      }
+      git(template, 'add', '.tf');
+      git(template, 'commit', '-q', '-m', 'flags');
+      git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    })
+  ).cwd;
 
 const serve = async (cwd: string) => {
   freeReviewPort(cwd);
@@ -80,7 +82,7 @@ interface Described {
 // One site for the tests that only read it. Mark reviewed writes to its checkout, so that test serves its own.
 let shared: string;
 beforeAll(async () => {
-  shared = await serve(checkout());
+  shared = await serve(await checkout());
 });
 
 const openSite = async (url = shared) => {
@@ -152,7 +154,7 @@ describe('The review site as a WebMCP server', () => {
 
   /** A read tool answers what the review tab shows, and a write tool acts through the button's own endpoint. */
   test('list_review_flags names the flags, and mark_reviewed marks one through the endpoint Mark reviewed uses', async () => {
-    const { url, page, posts } = await openSite(await serve(checkout()));
+    const { url, page, posts } = await openSite(await serve(await checkout()));
     await expect.poll(async () => (await registered(page)).length, { timeout: WAIT_MS }).toBeGreaterThan(0);
 
     const listed = await call(page, 'list_review_flags');

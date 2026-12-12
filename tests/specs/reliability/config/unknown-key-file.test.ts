@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'curtaincall/vitest';
 
-const repoWith = (files: Record<string, string>) => {
-  const repo = gitRepo();
+const repoWith = async (files: Record<string, string>) => {
+  const repo = await gitRepo();
   for (const [file, body] of Object.entries(files)) {
     writeFileSync(path.join(repo, file), body);
   }

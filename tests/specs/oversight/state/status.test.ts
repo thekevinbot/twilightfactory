@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 /** The same lines Pi's tf_status tool returns, read from the loop with no write to GitHub. */
 test('It prints the state, the open issues, the pull requests and the runs on main', async () => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_status' });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'status'], { cwd, env, encoding: 'utf8' });
   expect(stdout).toMatch(/^State: \S+/m);

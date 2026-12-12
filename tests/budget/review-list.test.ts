@@ -70,7 +70,7 @@ const flags = (cwd: string, commits: string[]) => {
 const serve = (cwd: string, env: Record<string, string | undefined>) => serveReview(cwd, env);
 
 const site = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   flags(cwd, mergedPullRequests(cwd));
   freeReviewPort(cwd);
   const { log } = await proxyRequests();

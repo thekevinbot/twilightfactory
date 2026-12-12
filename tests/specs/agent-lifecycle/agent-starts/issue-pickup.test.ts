@@ -33,7 +33,7 @@ const afterReads = async (log: string) => {
  */
 test('With auto-pickup off, only a claimed issue that is neither iceboxed nor blocked gets an agent', async () => {
   const { log } = await proxyRequests();
-  const agents = standInAgents(gitRepo(), { ...proxyEnv(FIXTURE, log), GH_TOKEN: 'gho_pickup_off' });
+  const agents = standInAgents(await gitRepo(), { ...proxyEnv(FIXTURE, log), GH_TOKEN: 'gho_pickup_off' });
   await vi.waitFor(() => expect(names(agents)).toEqual(['issue #91']), { timeout: 20_000, interval: 200 });
   await afterReads(log);
   expect(names(agents)).toEqual(['issue #91']);
@@ -45,7 +45,7 @@ test('With auto-pickup off, only a claimed issue that is neither iceboxed nor bl
  */
 test('With auto-pickup on, every open issue gets an agent except the iceboxed and the blocked one', async () => {
   const { log } = await proxyRequests();
-  const agents = standInAgents(gitRepo(), { ...proxyEnv(FIXTURE, log), GH_TOKEN: 'gho_pickup_on' });
+  const agents = standInAgents(await gitRepo(), { ...proxyEnv(FIXTURE, log), GH_TOKEN: 'gho_pickup_on' });
   await vi.waitFor(() => expect(names(agents)).toEqual(['issue #91']), { timeout: 20_000, interval: 200 });
   agents.tf('set', 'auto-pickup', 'true');
   await vi.waitFor(() => expect(names(agents)).toEqual(['issue #91', 'issue #94', 'issue #96']), { timeout: 20_000, interval: 200 });

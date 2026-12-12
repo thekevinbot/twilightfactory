@@ -32,7 +32,7 @@ const shownUrl = (term: ReturnType<typeof startClaude>) =>
 test('Opening the review shows only the URL of a local Vite server, which serves the review site (#1208, #1400, #1446)', async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: repo().dir });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: (await repo()).dir });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });

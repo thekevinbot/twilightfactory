@@ -52,7 +52,7 @@ describe('Cards moving on the issue board', () => {
    * way that starts at its old place, to the left in the Queued column.
    */
   test('A card that moves from Queued to Agent working slides from its old column', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
     const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });

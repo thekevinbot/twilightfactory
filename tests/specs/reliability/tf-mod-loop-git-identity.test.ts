@@ -39,7 +39,7 @@ test("It gives tf's loop the session's git identity and signing config, so the l
     XDG_RUNTIME_DIR: runtime,
     ...identity,
   };
-  startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   const loopUnit = () =>
     systemdCalls(systemd)
       .filter(call => call[1] === '--collect' && call.includes('--unit=tf-run-thekevinscott-twilightfactory'))

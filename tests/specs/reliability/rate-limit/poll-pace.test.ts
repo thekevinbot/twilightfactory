@@ -30,7 +30,7 @@ const polls = (log: string, pathname: string) =>
 // Runs tf until its pull-request poll has read WINDOW times, then counts the issue poll's reads in the same span.
 const issuePollsPer = async (files: Record<string, string>, token: string) => {
   const { log } = await proxyRequests();
-  runTf({ fixture: fixture(files), log, env: { GH_TOKEN: token, TF_REFRESH_MS: '200', TF_POLL_MS: '100' } });
+  await runTf({ fixture: fixture(files), log, env: { GH_TOKEN: token, TF_REFRESH_MS: '200', TF_POLL_MS: '100' } });
   // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
   await expect.poll(() => polls(log, '/pulls'), { timeout: 30_000, interval: 50 }).toBeGreaterThanOrEqual(WINDOW);
   return polls(log, '/issues');

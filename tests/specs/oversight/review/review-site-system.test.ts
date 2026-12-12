@@ -19,7 +19,7 @@ afterAll(async () => {
  * marks the culprit.
  */
 test('The system tab shows each train as a lane of the pull requests riding it, the rest apart with why, and the culprit', async () => {
-  const { cwd, train, fixture } = setUp();
+  const { cwd, train, fixture } = await setUp();
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(run(train, 'in_progress', null)), log), GH_TOKEN: 'gho_review' });
   const url = await serve(cwd, env);
@@ -67,7 +67,7 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
  * place of a bare "Train tests testing" (#2574).
  */
 test('A train whose run is in its specs shows the step and the specs count, with no "Train tests" label', async () => {
-  const { cwd, train, fixture } = setUp();
+  const { cwd, train, fixture } = await setUp();
   const { log } = await proxyRequests();
   const id = Number.parseInt(train.slice(0, 6), 16);
   const progress = (dir: string, repo: string) => {
@@ -112,7 +112,7 @@ test('A train whose run is in its specs shows the step and the specs count, with
  * tf learns about GitHub from gh's events. Its run text links the running job, where its log shows what it runs (#2724).
  */
 test("A running train's step and specs count come from gh's watch, with no jobs or check-run read outside it", async () => {
-  const { cwd, train, fixture } = setUp();
+  const { cwd, train, fixture } = await setUp();
   const { log } = await proxyRequests();
   const id = Number.parseInt(train.slice(0, 6), 16);
   const jobs = `/repos/${REPO}/actions/runs/${id}/jobs`;

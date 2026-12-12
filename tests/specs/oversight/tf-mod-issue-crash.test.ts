@@ -31,7 +31,7 @@ const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () =>
 test("It shows a tf crash in the issue view as 'tf crashed', not its error or Node's version", async ({ terminal }) => {
   const { log } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod: tfCrashingOnIssue(), env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod: tfCrashingOnIssue(), env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

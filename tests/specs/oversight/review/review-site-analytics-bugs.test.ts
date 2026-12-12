@@ -59,7 +59,7 @@ const filed = (cwd: string, number: number, labels: string[], createdAt: string)
 describe("tf throughput's bugs on the analytics tab", () => {
   /** Yesterday bug #901 and red #902 were filed, and #901's fix merged: one bug filed and fixed, one red filed. */
   test('Analytics shows bugs and red issues filed and fixed per day', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     filed(cwd, 901, ['bug'], `${day}T08:00:00Z`);
     filed(cwd, 902, ['red'], `${day}T09:00:00Z`);

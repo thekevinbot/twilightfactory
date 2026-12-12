@@ -20,7 +20,7 @@ export default defineConfig({
     include: suite ?? ['tests/**/*.test.ts'],
     exclude: suite ? configDefaults.exclude : [...configDefaults.exclude, 'tests/budget/**'],
     setupFiles: [fileURLToPath(new URL('./setup.ts', import.meta.url))],
-    globalSetup: [fileURLToPath(new URL('./fixture-report.ts', import.meta.url))],
+    reporters: ['default', fileURLToPath(new URL('./fixture-report.ts', import.meta.url))],
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
     maxWorkers: '50%',
     // Longer than waitForStatus's 15s.

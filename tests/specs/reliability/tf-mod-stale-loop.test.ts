@@ -17,7 +17,7 @@ const startWithLoop = async (terminal: Parameters<typeof startClaude>[0], starte
   const { log } = await proxyRequests();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd, TF_LOOP_STARTED: String(started) };
-  startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   return {
     runs: () => systemdCalls(systemd).filter(call => call.includes('--unit=tf-run-thekevinscott-twilightfactory')),
     stops: () => systemdCalls(systemd).filter(call => call[1] === 'stop'),

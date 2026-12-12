@@ -30,7 +30,7 @@ const highlighted = (term: Term, number: string) => {
 
 const start = async (terminal: Parameters<typeof startTf>[0], fixture: string, token: string, setUp: (cwd: string) => void = () => undefined) => {
   const requests = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   setUp(cwd);
   const { term } = await startTf(terminal, {
     fixture,

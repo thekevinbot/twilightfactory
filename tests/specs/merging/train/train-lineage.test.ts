@@ -68,7 +68,7 @@ describe('Under merge = train, each train build is recorded with where it came f
    * GitHub ties them to once the failed branch is gone.
    */
   test('The halves of failed train #40 are recorded as splits of its head, with run 900 and their own members', async () => {
-    const { author, checkout, heads } = repos([12, 15]);
+    const { author, checkout, heads } = await repos([12, 15]);
     const train = buildBranch(author, 'train', [12, 15], heads);
     const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(900, train, 'failure'));
@@ -122,7 +122,7 @@ describe('Under merge = train, each train build is recorded with where it came f
 
   /** A pull request the build couldn't merge is recorded as left out, with why, which a later build would overwrite on GitHub. */
   test('A regular train that leaves #12 out for a conflict records it as left out: conflict', async () => {
-    const { author, checkout, heads } = repos([12, 15]);
+    const { author, checkout, heads } = await repos([12, 15]);
     git(author, 'checkout', '-q', 'main');
     appendFileSync(path.join(author, 'pull-12.txt'), 'from main\n');
     git(author, 'add', 'pull-12.txt');
@@ -145,7 +145,7 @@ describe('Under merge = train, each train build is recorded with where it came f
 describe('The system tab shows where each train came from', () => {
   /** A split half's lane says which train it was split from and which run failed, and its chain starts at that train. */
   test("The lane of split-40-a says it was split from #40 after run 900 failed, and its chain shows #40's failed build", async () => {
-    const { origin, author, checkout, heads } = repos([12, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 15]);
     const train = buildBranch(author, 'train', [12, 15], heads);
     const feeders = [feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')];
     const fixture = github([...feeders, { number: 40, ref: 'train', sha: train, autoMerge: true }]);

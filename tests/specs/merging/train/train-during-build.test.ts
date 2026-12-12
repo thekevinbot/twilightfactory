@@ -15,7 +15,7 @@ const BUILD_SECONDS = 40;
  * marks its start, sleeps and marks its end. The train is built with the open pull request before the build ends.
  */
 test('A train tick builds the train while main is pulled and its after_pull still runs', async () => {
-  const { root, author, origin, checkout, heads } = repos([12]);
+  const { root, author, origin, checkout, heads } = await repos([12]);
   const started = path.join(root, 'build-started');
   const done = path.join(root, 'build-done');
   const build = `touch ${started}; sleep ${BUILD_SECONDS}; touch ${done}`;

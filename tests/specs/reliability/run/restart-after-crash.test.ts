@@ -21,7 +21,7 @@ test("tf's loop restarted after a crash answers on the socket the dead loop left
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, session(1));
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const env = {
     ...process.env,

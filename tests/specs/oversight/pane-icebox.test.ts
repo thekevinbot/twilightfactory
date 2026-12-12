@@ -39,7 +39,7 @@ const settled = <T>(load: () => Promise<T>, done: (value: T) => boolean): Promis
 const filled = ({ issues }: State) => issues.every(({ progress, subIssues = [] }) => !progress || subIssues.length === progress.total);
 
 const read = async (fixture: string) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_pane_icebox' });
   const once = async () => {
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });

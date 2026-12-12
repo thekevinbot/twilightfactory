@@ -19,7 +19,7 @@ const isRelease = ({ method, url }: { method: string; url: string }) => method =
 const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log, next } = await proxyRequests();
   const env = { ...proxyEnv('pr-pane/release-due', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/tests running \(plain\)\s+review\s+release due/)).toBeVisible({ timeout: 15_000 });
   return { term, log, next };

@@ -20,7 +20,7 @@ let browser: Browser;
 let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   site = await serveReview(cwd);
 }, 60_000);
@@ -163,7 +163,7 @@ describe('Dragging cards on the issue board', () => {
  * takes the label off. Sent through the review server to a running loop, read from the requests it sends GitHub (#2879).
  */
 test("POST /issues/<N>/icebox and /thaw on tf's loop label and unlabel that issue", async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_board_icebox' });

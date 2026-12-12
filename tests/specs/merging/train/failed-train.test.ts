@@ -27,8 +27,8 @@ const storeFailedRun = (checkout: string, id: number, sha: string) => {
 };
 
 // GitHub after the train's tests failed: the feeders without auto-merge, the train's pull request #40 with it.
-const failedTrain = (pulls: number[], run = 900) => {
-  const { origin, author, checkout, heads } = repos(pulls);
+const failedTrain = async (pulls: number[], run = 900) => {
+  const { origin, author, checkout, heads } = await repos(pulls);
   const train = buildBranch(author, 'train', pulls, heads);
   const fixture = github([...pulls.map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
   fixture.runs(train, trainRun(run, train, 'failure'));
@@ -40,7 +40,7 @@ const failedTrain = (pulls: number[], run = 900) => {
  * its own branch, named after the failed train's pull request #40 (#2580).
  */
 test('Under merge = train, a failed two-member train becomes two split-* branches', async () => {
-  const { origin, checkout, fixture } = failedTrain([12, 15]);
+  const { origin, checkout, fixture } = await failedTrain([12, 15]);
   await runLoop(checkout, fixture.dir);
   await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['split-40-a', 'split-40-b']);
 }, 90_000);
@@ -50,7 +50,7 @@ test('Under merge = train, a failed two-member train becomes two split-* branche
  * pull requests. The loop splits it into fix trains and leaves `train` at the head that failed (#2273).
  */
 test('Under merge = train, a failed train of two pull requests splits even when main moved after it failed', async () => {
-  const { origin, author, checkout, fixture, train } = failedTrain([12, 15]);
+  const { origin, author, checkout, fixture, train } = await failedTrain([12, 15]);
   fixture.mainHead(landOnMain(author));
   await runLoop(checkout, fixture.dir);
   await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['split-40-a', 'split-40-b']);
@@ -63,7 +63,7 @@ test('Under merge = train, a failed train of two pull requests splits even when 
  * comes from tf's copy of the run (#3394).
  */
 test("Under merge = train, a failed one-member train starts its pull request's agent once, whose task carries the failure", async () => {
-  const { checkout, fixture, train } = failedTrain([12], 7);
+  const { checkout, fixture, train } = await failedTrain([12], 7);
   fixture.failedJob(7);
   storeFailedRun(checkout, 7, train);
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
@@ -82,7 +82,7 @@ test("Under merge = train, a failed one-member train starts its pull request's a
  * comment, the pull request must not start it again, or it would post the same comment on every tick (#2048).
  */
 test("Under merge = train, a culprit whose agent commented after the failed run doesn't start its agent again", async () => {
-  const { checkout, fixture } = failedTrain([12]);
+  const { checkout, fixture } = await failedTrain([12]);
   fixture.tfComment(12, '2026-12-02T01:00:00Z');
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
@@ -94,7 +94,7 @@ test("Under merge = train, a culprit whose agent commented after the failed run 
  * (#2048).
  */
 test('Under merge = train, a culprit whose last tf comment predates the failed run starts its agent', async () => {
-  const { checkout, fixture } = failedTrain([12]);
+  const { checkout, fixture } = await failedTrain([12]);
   fixture.tfComment(12, '2026-12-01T12:00:00Z');
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(() => loop.starts(12), { timeout: 30_000 }).toBe(1);

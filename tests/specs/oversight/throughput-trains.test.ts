@@ -38,7 +38,7 @@ const landed = (cwd: string, branch: string, pullRequest: number, riders: [numbe
  * second into `ba`, each with the pull requests it carried. Three of the five trains passed: a pass rate of 0.6.
  */
 test('tf throughput counts the trains that landed, the trains that failed and the fix trains each split into', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   landed(
     cwd,
     'train',
@@ -75,7 +75,7 @@ test('tf throughput counts the trains that landed, the trains that failed and th
 
 /** Without `--json`, each day's row shows the trains that landed, failed and split after the merges' columns. */
 test('tf throughput prints the trains in each day row', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   landed(cwd, 'split-30-a', 31, [[9, 7]], '2026-12-07T11:00:00Z');
 
   expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^day\s+merges\s+issues\s+lines\s+gap\s+trains\s+failed\s+splits\b/m);

@@ -19,7 +19,7 @@ afterAll(async () => {
 
 let site: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review' });
   site = await serveReview(cwd, env);

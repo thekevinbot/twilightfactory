@@ -76,7 +76,7 @@ const query = async (cwd: string, plugin: string, sql: string): Promise<Record<s
  * fixture's #5 is "An epic".
  */
 test('the issues tf keeps can be searched by similarity', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const plugin = pluginStandIn();
   startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issues_embeddings' });
   await expect

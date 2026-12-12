@@ -19,7 +19,7 @@ describe("Under merge = train, the fixer's pull request", () => {
    * fork of its own on main at once, whose pull request into main lands it when its run passes.
    */
   test('gets a fork of its own with auto-merge on while a train is in flight, and the train is left alone', async () => {
-    const { origin, author, checkout, heads } = repos([12, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 15]);
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([
       feeder(12, heads[12] ?? ''),
@@ -41,7 +41,7 @@ describe("Under merge = train, the fixer's pull request", () => {
 
   /** With no train open, the next train is built without the fixer's pull request, which is tested on its own. */
   test('stays off the regular train built beside it', async () => {
-    const { origin, checkout, heads } = repos([12, 15]);
+    const { origin, checkout, heads } = await repos([12, 15]);
     const fixture = github([feeder(12, heads[12] ?? ''), { number: 15, ref: 'issue-14', sha: heads[15] ?? '' }]);
     withFixer(fixture);
     await runLoop(checkout, fixture.dir);

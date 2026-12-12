@@ -59,8 +59,8 @@ const FACES = ['○', '◔', '◑', '◕', '●'];
 const faceFor = (left: number) => FACES[Math.min(FACES.length - 1, Math.round(left * (FACES.length - 1)))] ?? '';
 
 // origin/main holds one agent, nightly daily at 22:00 UTC, that ran at its latest fire.
-const withAgent = () => {
-  const cwd = gitRepo();
+const withAgent = async () => {
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, 'agents', 'nightly'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 22 * * *', label: 'nightly' }));
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'system.md'), '# nightly\n\nSpec brief.\n');

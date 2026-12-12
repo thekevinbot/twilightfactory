@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
  */
 test('It merges a pull request that GitHub says is unstable, with a merge commit', async () => {
   const requests = await proxyRequests();
-  runTf({ fixture: 'auto-merge/unstable', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_unstable', TF_POLL_MS: '50' } });
+  await runTf({ fixture: 'auto-merge/unstable', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_unstable', TF_POLL_MS: '50' } });
   const merge = await requests.next(({ method, url, body }) => method === 'POST' && url.endsWith('/graphql') && String(body).includes('mergePullRequest('));
   expect(JSON.parse(merge.body as string).variables).toEqual({ pullRequestId: 'PR_node33', mergeMethod: 'MERGE' });
 });

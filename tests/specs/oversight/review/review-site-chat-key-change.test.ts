@@ -77,7 +77,7 @@ const runLoop = (cwd: string, env: Record<string, string | undefined>) => {
  * The message he sends from the page he already has open still reaches the session.
  */
 test('A message sent from an open review page after tf loop restarts with another token reaches the session', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'aaaa');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 0\ncomment = "Changes a machine."\nsource = "issue #2578"\n');

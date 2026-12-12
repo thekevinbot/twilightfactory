@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 const setup = async (config: string) => {
-  const cwd = realpathSync(gitRepo());
+  const cwd = realpathSync(await gitRepo());
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), config);
   const { log } = await proxyRequests();
   const env = {

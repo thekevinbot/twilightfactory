@@ -53,7 +53,7 @@ afterEach(() => {
  */
 test("x marks the row at once, before tf's loop answers, and the mark clears once the close lands", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, '');
   const env = {

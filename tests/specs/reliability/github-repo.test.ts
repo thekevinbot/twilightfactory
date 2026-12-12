@@ -7,7 +7,7 @@ const run = promisify(execFile);
 
 // `tf claim 12 --started` in a checkout whose origin is `origin`: it reads the repository, then adds one label there.
 const claimFrom = async (origin: string) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   await run('git', ['remote', 'set-url', 'origin', origin], { cwd });
   const { log } = await proxyRequests();
   const env = { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_claim' };

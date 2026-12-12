@@ -28,7 +28,7 @@ const noPullsFixture = () => {
  */
 test('With open issues and no open pull requests, the loop answers and the pane draws the list', async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv(noPullsFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+  const term = startClaude(terminal, { mod, env: { ...proxyEnv(noPullsFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#91 Open and in review')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tf crashed')).notToBeVisible();

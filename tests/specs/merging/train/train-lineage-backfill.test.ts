@@ -77,7 +77,7 @@ describe('Under merge = train, trains built before lineage was recorded are reco
    * pull request and members from its run and its merge commits, the half's parent from the failed run on #40.
    */
   test('Runs 800 on train and 901 on split-40-a give reconstructed records with their members and the split from #40 after run 900', async () => {
-    const { origin, author, checkout, heads } = repos([12, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 15]);
     const landed = buildBranch(author, 'train', [12, 15], heads);
     const half = buildBranch(author, 'split-40-a', [12], heads);
     git(checkout, 'fetch', '-q', 'origin');
@@ -118,7 +118,7 @@ describe('Under merge = train, trains built before lineage was recorded are reco
 describe("The system tab shows each chained build's run", () => {
   /** #40's failed build ran for ten minutes before it split; split-40-a's own run is still going, so it has no minutes yet. */
   test("The chain of split-40-a shows #40's run 900 as failed after 10 minutes", async () => {
-    const { origin, author, checkout, heads } = repos([12, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 15]);
     const train = buildBranch(author, 'train', [12, 15], heads);
     const feeders = [feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')];
     const fixture = github([...feeders, { number: 40, ref: 'train', sha: train, autoMerge: true }]);

@@ -68,8 +68,8 @@ const fixture = (answers: Record<string, unknown> = {}) => {
 };
 
 // origin/main holds each agent's folder.
-const repoWith = (agents: Record<string, object>) => {
-  const cwd = realpathSync(gitRepo());
+const repoWith = async (agents: Record<string, object>) => {
+  const cwd = realpathSync(await gitRepo());
   for (const [name, config] of Object.entries(agents)) {
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
     writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, label: name, ...config }));
@@ -140,7 +140,7 @@ test('This repo schedules its qa agent', () => {
  */
 test('A new agent starts a run on agent-<name> from main with the fire it answers, and a disabled agent gets none', async () => {
   const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY }, off: { cron: YEARLY, disabled: true } });
+  const cwd = await repoWith({ qa: { cron: YEARLY }, off: { cron: YEARLY, disabled: true } });
   // Slow ticks, so the state file is read before the next tick starts the agent.
   loop(cwd, fixture(), log, 3000);
   await expect.poll(() => stateOf(cwd, 'qa'), poll).toEqual({ state: 'not-started', tries: 0, due: DUE });
@@ -156,7 +156,7 @@ test('A new agent starts a run on agent-<name> from main with the fire it answer
  */
 test('The tick after a new run asks the mod for a subagent named by its agent, on the model its agent.json names', async () => {
   const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY }, review: { cron: YEARLY, model: 'claude-opus-5-5' } });
+  const cwd = await repoWith({ qa: { cron: YEARLY }, review: { cron: YEARLY, model: 'claude-opus-5-5' } });
   const journal = loop(cwd, fixture(), log);
   const startOf = (name: string) => starts(journal()).find(request => request.name === name);
   await expect.poll(() => startOf('qa'), poll).toBeDefined();
@@ -168,7 +168,7 @@ test('The tick after a new run asks the mod for a subagent named by its agent, o
 /** Once it has filed everything, the run rests until the cron fires again. With nothing reported, tf files nothing (#1120). */
 test('A finished run with nothing left to file waits for the next fire', async () => {
   const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY }, witness: { cron: YEARLY } });
+  const cwd = await repoWith({ qa: { cron: YEARLY }, witness: { cron: YEARLY } });
   const finished = { state: 'complete', tries: 1, due: DUE };
   ranBefore(cwd, 'qa', finished);
   const journal = loop(cwd, fixture(), log);
@@ -182,7 +182,7 @@ test('A finished run with nothing left to file waits for the next fire', async (
 /** A new fire moves the worktree to the latest main, so each run sees current code and not the last run's base. */
 test('A fire since the last run starts a new run from the latest main', async () => {
   const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY } });
+  const cwd = await repoWith({ qa: { cron: YEARLY } });
   ranBefore(cwd, 'qa', { state: 'complete', tries: 1, due: LAST_YEAR });
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'later');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -198,7 +198,7 @@ test('A fire since the last run starts a new run from the latest main', async ()
  */
 test("A fire while main's last tests run failed waits, unless the agent runs while main is failing", async () => {
   const { log } = await proxyRequests();
-  const cwd = repoWith({ waiting: { cron: YEARLY }, running: { cron: YEARLY, runWhileFailing: true } });
+  const cwd = await repoWith({ waiting: { cron: YEARLY }, running: { cron: YEARLY, runWhileFailing: true } });
   const journal = loop(cwd, fixture({ [`${API}/actions/workflows/tests.yml/runs.json`]: runs([FAILED]) }), log);
   await expect.poll(() => stateOf(cwd, 'running'), poll).toMatchObject({ state: 'not-started', due: DUE });
   await expect.poll(() => starts(journal()).some(({ name }) => name === 'running'), poll).toBe(true);
@@ -208,7 +208,7 @@ test("A fire while main's last tests run failed waits, unless the agent runs whi
 /** Under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing (#1956). */
 test("Under trains, a fire runs even when main's last tests run failed", async () => {
   const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY } });
+  const cwd = await repoWith({ qa: { cron: YEARLY } });
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n');
   loop(cwd, fixture({ [`${API}/actions/workflows/tests.yml/runs.json`]: runs([FAILED]) }), log);
   await expect.poll(() => stateOf(cwd, 'qa'), poll).toMatchObject({ state: 'not-started', due: DUE });
@@ -221,7 +221,7 @@ test("Under trains, a fire runs even when main's last tests run failed", async (
  */
 test('A scheduled agent whose step fails leaves the other scheduled agents to run', async () => {
   const { log } = await proxyRequests();
-  const cwd = repoWith({ bad: { cron: 'not a cron' }, good: { cron: '0 * * * *' } });
+  const cwd = await repoWith({ bad: { cron: 'not a cron' }, good: { cron: '0 * * * *' } });
   const journal = loop(cwd, fixture(), log);
   await expect.poll(() => stateOf(cwd, 'good'), poll).toMatchObject({ state: 'not-started', due: expect.any(String) });
   await expect.poll(() => journal(), poll).toMatch(/^tf: scheduled agents: /m);
@@ -240,7 +240,7 @@ test('A scheduled agent whose step fails leaves the other scheduled agents to ru
  */
 test('An inactive agent whose cron is due does not start, and flipping it to active starts it on the next due fire', async () => {
   const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY, active: false }, never: { cron: YEARLY, active: false }, witness: { cron: YEARLY } });
+  const cwd = await repoWith({ qa: { cron: YEARLY, active: false }, never: { cron: YEARLY, active: false }, witness: { cron: YEARLY } });
   const finished = { state: 'complete', tries: 1, due: LAST_YEAR };
   ranBefore(cwd, 'qa', finished);
   const journal = loop(cwd, fixture(), log);
@@ -260,7 +260,7 @@ test('An inactive agent whose cron is due does not start, and flipping it to act
  */
 test('Run now starts one run of an inactive agent, even one that never ran', async () => {
   const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY, active: false } });
+  const cwd = await repoWith({ qa: { cron: YEARLY, active: false } });
   const fixtureDir = fixture();
   const runtime = runtimeDir();
   const journal = loop(cwd, fixtureDir, log, 200, runtime);

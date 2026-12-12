@@ -30,7 +30,7 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
 describe('The local issue copy', () => {
   /** A closed issue no machine ever sees, and comments made before tf started, still land in the copy. */
   test('holds every issue, closed ones included, with comments from before tf started', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_issues_history' });
     await expect
       .poll(
@@ -58,7 +58,7 @@ describe('The local issue copy', () => {
    * #2 sits under #1, has one open blocker and was closed as completed.
    */
   test("holds each issue's epic, open blockers and close reason", async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_issues_links' });
     await expect
       .poll(() => query(cwd, 'SELECT number, parent, blocked_by, state_reason FROM issues ORDER BY number'), { timeout: 20_000, interval: 500 })
@@ -70,7 +70,7 @@ describe('The local issue copy', () => {
 
   /** A copy already on disk is not read again from the start: tf asks GitHub only for what changed since its newest item. */
   test('fetches only what is newer than the newest issue and comment on disk', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const dir = path.join(cwd, '.twilightfactory/issues');
     mkdirSync(dir, { recursive: true });
     writeFileSync(

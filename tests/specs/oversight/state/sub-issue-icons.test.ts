@@ -32,7 +32,7 @@ const settled = <T>(load: () => Promise<T>, done: (value: T) => boolean): Promis
  * it starts, so the read waits for all three (#3399).
  */
 test('It gives sub-issue rows the same icon and status as top-level rows', async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/epics'), GH_TOKEN: 'gho_epics' });
   const subIssues = async () => {
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });

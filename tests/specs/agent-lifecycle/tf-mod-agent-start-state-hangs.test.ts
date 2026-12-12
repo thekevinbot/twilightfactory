@@ -33,7 +33,7 @@ const modWithHangingState = () => {
  */
 test("A start request in the loop's journal runs its agent while tf state never answers", async ({ terminal }) => {
   const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');

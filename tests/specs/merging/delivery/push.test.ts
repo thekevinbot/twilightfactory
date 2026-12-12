@@ -10,8 +10,8 @@ import { expect, test } from 'vitest';
 import { BRANCH, change, delivery, git, moreTicks, PR_STATE, poll, readState, remoteHead, runLoop, sentTo, worktree, writeState } from './delivery-loop.ts';
 
 // The agent's first commit, pushed, with pull request #40 open on it.
-const pushedOnce = (message = 'Keep a tab picked while the issue loads') => {
-  const world = delivery();
+const pushedOnce = async (message = 'Keep a tab picked while the issue loads') => {
+  const world = await delivery();
   const dir = worktree(world.checkout);
   const pushed = change(dir, 'tab.ts', 'keep the tab\n', message);
   git(dir, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
@@ -39,7 +39,7 @@ const subjects = (origin: string) => git(origin, 'log', '--format=%s', BRANCH);
 
 /** An agent that amends a pushed commit diverges from its own remote branch. tf merges it in, so the new commit still lands (#1038). */
 test("A pull request agent's commits land after it rewrote a pushed commit", async () => {
-  const { origin, checkout, fixture, dir } = pushedOnce();
+  const { origin, checkout, fixture, dir } = await pushedOnce();
   git(dir, 'commit', '-q', '--amend', '-m', 'Keep a tab picked while the detail loads');
   change(dir, 'fix.ts', 'the fix\n', 'Fix main');
   writeState(dir, PR_STATE, { state: 'complete', tries: 1 });
@@ -50,7 +50,7 @@ test("A pull request agent's commits land after it rewrote a pushed commit", asy
 
 /** Someone else's push to the branch survives tf's delivery: tf merges it in and never force-pushes over it (#1038). */
 test("A pull request agent's delivery keeps commits others pushed to its branch", async () => {
-  const { origin, checkout, fixture, dir } = pushedOnce();
+  const { origin, checkout, fixture, dir } = await pushedOnce();
   theirs(checkout, origin, 'other.ts', 'theirs\n');
   change(dir, 'fix.ts', 'the fix\n', 'Fix main');
   writeState(dir, PR_STATE, { state: 'complete', tries: 1 });
@@ -60,8 +60,8 @@ test("A pull request agent's delivery keeps commits others pushed to its branch"
 }, 90_000);
 
 // The agent's next commit edits the line someone else changed on the remote branch.
-const conflicting = (tries: number) => {
-  const world = pushedOnce('Keep a tab picked');
+const conflicting = async (tries: number) => {
+  const world = await pushedOnce('Keep a tab picked');
   const their = theirs(world.checkout, world.origin, 'tab.ts', 'theirs\n');
   change(world.dir, 'tab.ts', 'mine\n', 'My change');
   writeState(world.dir, PR_STATE, { state: 'complete', tries });
@@ -74,7 +74,7 @@ const conflicting = (tries: number) => {
  * the remote branch's head.
  */
 test('A push whose merge of the remote branch conflicts starts the agent again on a clean worktree', async () => {
-  const { origin, checkout, fixture, dir, their } = conflicting(1);
+  const { origin, checkout, fixture, dir, their } = await conflicting(1);
   const mine = git(dir, 'rev-parse', 'HEAD');
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(() => loop.starts(40), poll).toBe(1);
@@ -90,7 +90,7 @@ test('A push whose merge of the remote branch conflicts starts the agent again o
  * to the remote branch, dropping the commits that keep conflicting, and starts the agent from there. Nothing is posted.
  */
 test('After three tries on a conflicting push, tf resets the worktree to the remote branch and starts the agent again', async () => {
-  const { origin, checkout, fixture, dir, their } = conflicting(3);
+  const { origin, checkout, fixture, dir, their } = await conflicting(3);
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(() => loop.starts(40), poll).toBe(1);
   expect(readState(dir, PR_STATE)).toMatchObject({ state: 'working', tries: 4 });
@@ -104,7 +104,7 @@ test('After three tries on a conflicting push, tf resets the worktree to the rem
  * quietly instead of pinging Kevin (#1042, #1463).
  */
 test('After six tries on a conflicting push, tf resets the worktree and stops starting the agent, without asking Kevin', async () => {
-  const { origin, checkout, fixture, dir, their } = conflicting(6);
+  const { origin, checkout, fixture, dir, their } = await conflicting(6);
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(() => readState(dir, PR_STATE), poll).toEqual({ state: 'complete', tries: 6, finished: true });
   expect(git(dir, 'rev-parse', 'HEAD')).toBe(their);
@@ -120,7 +120,7 @@ test('After six tries on a conflicting push, tf resets the worktree and stops st
  * (#1271). tf now starts the agent again, and its task carries the hook's output so it can fix what was rejected.
  */
 test("A refused push starts the agent again with the refusal's reason in its task", async () => {
-  const { checkout, fixture, dir } = pushedOnce();
+  const { checkout, fixture, dir } = await pushedOnce();
   change(dir, 'tab.ts', 'mine\n', 'My change');
   hook(checkout, 'echo "lint: tab.ts is unformatted" >&2\nexit 1');
   writeState(dir, PR_STATE, { state: 'complete', tries: 1 });
@@ -135,7 +135,7 @@ test("A refused push starts the agent again with the refusal's reason in its tas
  * agent tf started found nothing to do. Now that push counts as delivered and starts no agent.
  */
 test('A refused push whose commit already landed is delivered and starts no agent', async () => {
-  const { origin, checkout, fixture, dir } = pushedOnce();
+  const { origin, checkout, fixture, dir } = await pushedOnce();
   const head = change(dir, 'tab.ts', 'mine\n', 'My change');
   // Another push of the same commit lands first, so this one's expected remote value is stale.
   hook(
@@ -155,7 +155,7 @@ test('A refused push whose commit already landed is delivered and starts no agen
  * three tries, have its worktree reset. tf fails the tick instead and changes nothing.
  */
 test("An offline push keeps the agent's commits and its try count", async () => {
-  const { origin, checkout, fixture, dir } = pushedOnce();
+  const { origin, checkout, fixture, dir } = await pushedOnce();
   const head = change(dir, 'tab.ts', 'mine\n', 'My change');
   // Gone, but at the same URL, so tf still reads its repo from the remote.
   renameSync(origin, `${origin}.gone`);
