@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { runFile } from './run-file.js';
 
 const readRepo = async (cwd: string): Promise<string> => {
-  const { stdout } = await promisify(execFile)('git', ['remote', 'get-url', 'origin'], { cwd });
+  const { stdout } = await runFile('git', ['remote', 'get-url', 'origin'], { cwd });
   const match = /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(stdout.trim());
   if (!match?.groups?.name) {
     throw new Error(`origin is not a GitHub repository: ${stdout.trim()}`);
@@ -10,7 +9,7 @@ const readRepo = async (cwd: string): Promise<string> => {
   return match.groups.name;
 };
 
-const readToplevel = async (cwd: string): Promise<string> => (await promisify(execFile)('git', ['rev-parse', '--show-toplevel'], { cwd })).stdout.trim();
+const readToplevel = async (cwd: string): Promise<string> => (await runFile('git', ['rev-parse', '--show-toplevel'], { cwd })).stdout.trim();
 
 // One git call per directory. A failure is not kept, so the next call tries again.
 const perDirectory = (read: (cwd: string) => Promise<string>) => {
