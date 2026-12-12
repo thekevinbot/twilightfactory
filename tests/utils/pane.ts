@@ -1,5 +1,5 @@
-import { expect as expectTerminal } from 'curtaincall';
-import type { Terminal } from 'curtaincall';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import type { Terminal } from 'curtaincall-cli';
 
 const ESC_BACK = 'Esc back';
 

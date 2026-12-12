@@ -1,14 +1,14 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal, type Terminal } from 'curtaincall';
-import type { TerminalFactory } from 'curtaincall/vitest';
-import { launch } from 'test-proxy';
+import { expect as expectTerminal, type Terminal } from 'curtaincall-cli';
+import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { afterAll, onTestFinished } from 'vitest';
-import { fixturePath, proxy, sessionFixtures } from './proxy.ts';
+import { sessionFixtures, sessionLogs, wiremockEnv } from './wiremock.ts';
 import { gitRepo } from './repos.ts';
 
 // Inside a test it ends with the test; from a beforeAll, with the file.
@@ -36,12 +36,11 @@ export const waitForStatus = async (term: Terminal, status: RegExp | string) => 
   return term;
 };
 
-export const startTf = async (terminal: TerminalFactory, { fixture, log, env = {}, cols, rows, ...options }: StartOptions) => {
+export const startTf = async (terminal: TerminalFactory, { fixture, log = randomUUID(), env = {}, cols, rows, ...options }: StartOptions) => {
   const cwd = options.cwd ?? (await gitRepo());
-  const session = proxy.session(fixturePath(fixture), log);
-  const term = launch(terminal, ['env', '-C', cwd, ...cli, 'pi'], session, { env, cols, rows });
+  const term = terminal(['env', '-C', cwd, ...cli, 'pi'].join(' '), { env: { ...env, ...wiremockEnv(fixture, log, env.GH_TOKEN) }, cols, rows });
   await waitForStatus(term, /\srelease(?: due)?\s*$/);
-  return { term, log: session.id, cwd };
+  return { term, log, cwd };
 };
 
 // `tf state` and `tf status` ask a loop (#1159). Its socket goes in a runtime folder of the spec's own, so loops of specs
@@ -49,14 +48,34 @@ export const startTf = async (terminal: TerminalFactory, { fixture, log, env = {
 
 export const runtimeDir = () => mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
 
-// `ticks` counts the ticks a machine has finished, from the loop's own tick lines (#2757).
+// `ticks` counts the ticks a machine has finished, from the loop's own tick lines (#2757). `requests` are the agent
+// starts and stops the loop prints for tf's mod, in order, and `tf` runs a tf command against this loop.
 
-export const runTf = async ({ fixture, log, env = {}, ...options }: Omit<StartOptions, 'cols' | 'rows'>) => {
+export interface AgentRequest {
+  kind: 'issue' | 'pr' | 'agent' | 'stop';
+  name: string;
+  number?: number;
+  dir?: string;
+}
+
+const requestOf = (line: string): AgentRequest[] => {
+  const { verb, json } = /^agent: (?<verb>start|stop) (?<json>\{.*\})$/.exec(line)?.groups ?? {};
+  if (json === undefined) {
+    return [];
+  }
+  const body = JSON.parse(json) as { kind: 'issue' | 'pr' | 'agent'; number?: number; name?: string; dir?: string };
+  if (verb === 'stop') {
+    return [{ kind: 'stop', name: body.name ?? '' }];
+  }
+  return [{ ...body, name: body.kind === 'agent' ? `agent ${body.name}` : `${body.kind} #${body.number}` }];
+};
+
+export const runTf = async ({ fixture, log = randomUUID(), env = {}, ...options }: Omit<StartOptions, 'cols' | 'rows'>) => {
   const cwd = options.cwd ?? (await gitRepo());
-  const session = proxy.session(fixturePath(fixture), log);
+  const loopEnv = { ...process.env, XDG_RUNTIME_DIR: runtimeDir(), ...env, ...wiremockEnv(fixture, log, env.GH_TOKEN) };
   const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], {
     cwd,
-    env: { ...process.env, XDG_RUNTIME_DIR: runtimeDir(), ...session.env, ...env },
+    env: loopEnv,
     stdio: ['ignore', 'pipe', 'ignore'],
   });
   let output = '';
@@ -67,18 +86,21 @@ export const runTf = async ({ fixture, log, env = {}, ...options }: Omit<StartOp
     loop.kill('SIGKILL');
   });
   const ticks = (machine = 'train') => output.match(new RegExp(`^tick: ${machine} \\d+$`, 'gm'))?.length ?? 0;
-  return { log: session.id, cwd, ticks };
+  const requests = () => output.split('\n').flatMap(requestOf);
+  const tf = (...args: string[]) => execFileSync(cli[0], [...cli.slice(1), ...args], { cwd, env: loopEnv, encoding: 'utf8' });
+  return { log, cwd, ticks, requests, tf };
 };
 
-// A loop in `cwd` on the fixture of `env`'s proxy session. Returns `env` with the runtime folder its socket is in.
+export const loopLog = (log: string) => `${log}-loop`;
 
 export const startLoop = <Env extends Record<string, string | undefined>>(cwd: string, env: Env) => {
   const shared = { ...env, XDG_RUNTIME_DIR: runtimeDir() };
-  const fixture = sessionFixtures.get(env.HTTPS_PROXY ?? '');
-  if (fixture === undefined) {
+  const fixture = sessionFixtures.get(env.GH_TOKEN ?? '');
+  const log = sessionLogs.get(env.GH_TOKEN ?? '');
+  if (fixture === undefined || log === undefined) {
     return shared;
   }
-  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...process.env, ...shared, ...proxy.session(fixture).env }, stdio: 'ignore' });
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...process.env, ...shared, ...wiremockEnv(fixture, loopLog(log)) }, stdio: 'ignore' });
   whenDone(() => {
     loop.kill('SIGKILL');
   });
