@@ -2,7 +2,8 @@
  * Trains tf built before it recorded lineage, or while it was down, get their lineage back from the synced Actions runs
  * and git, marked as reconstructed, and each build in a lane's chain shows its run's result and minutes (#2739, a
  * follow-up to #2720 once the synced runs of #2688 landed). Driven through `tf run` against a local origin and fixture
- * GitHub (#2370), with the tables read by dirsql's own CLI and the lane by the review site's `/api`.
+ * GitHub (#2370), with the tables read by dirsql's own CLI and the lane by the review site's `/api`. The file's tests
+ * share one loop, reset between them (#3677).
  */
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { appendFileSync, copyFileSync } from 'node:fs';
@@ -10,7 +11,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, onTestFinished, test } from 'vitest';
-import { branchHead, buildBranch, feeder, git, github, repos, runLoop, trainRun } from './train-loop.ts';
+import { sharedLoop } from './shared-loop.ts';
+import { branchHead, buildBranch, feeder, git, github, trainRun } from './train-loop.ts';
+
+const { repos, runLoop } = sharedLoop();
 
 const DIRSQL = fileURLToPath(new URL('../../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
@@ -77,7 +81,7 @@ describe.skip('Under merge = train, trains built before lineage was recorded are
    * pull request and members from its run and its merge commits, the half's parent from the failed run on #40.
    */
   test('Runs 800 on train and 901 on split-40-a give reconstructed records with their members and the split from #40 after run 900', async () => {
-    const { origin, author, checkout, heads } = repos([12, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 15]);
     const landed = buildBranch(author, 'train', [12, 15], heads);
     const half = buildBranch(author, 'split-40-a', [12], heads);
     git(checkout, 'fetch', '-q', 'origin');
@@ -92,7 +96,7 @@ describe.skip('Under merge = train, trains built before lineage was recorded are
         listedRun(800, landed, 'train', 39, 'success'),
       ],
     });
-    await runLoop(checkout, fixture.dir);
+    await runLoop(fixture.dir);
     await expect
       .poll(
         () =>
@@ -118,13 +122,13 @@ describe.skip('Under merge = train, trains built before lineage was recorded are
 describe.skip("The system tab shows each chained build's run", () => {
   /** #40's failed build ran for ten minutes before it split; split-40-a's own run is still going, so it has no minutes yet. */
   test("The chain of split-40-a shows #40's run 900 as failed after 10 minutes", async () => {
-    const { origin, author, checkout, heads } = repos([12, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 15]);
     const train = buildBranch(author, 'train', [12, 15], heads);
     const feeders = [feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')];
     const fixture = github([...feeders, { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(900, train, 'failure'));
     fixture.write('actions/runs.json', { total_count: 1, workflow_runs: [listedRun(900, train, 'train', 40, 'failure')] });
-    const loop = await runLoop(checkout, fixture.dir);
+    const loop = await runLoop(fixture.dir);
     await expect.poll(() => branchHead(origin, 'split-40-a'), { timeout: 40_000 }).not.toBe('');
     const half = branchHead(origin, 'split-40-a');
     fixture.runs(half, trainRun(901, half, null, 'in_progress'));
