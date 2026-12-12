@@ -34,9 +34,11 @@ const POLL_MS = 100;
 
 const read = (file: string) => readFile(file, 'utf8').catch(() => '');
 
-const working = (text: string) => {
+// An agent can finish between two polls, so complete counts as started too.
+const started = (text: string) => {
   try {
-    return (JSON.parse(text) as { state?: string }).state === 'working';
+    const { state } = JSON.parse(text) as { state?: string };
+    return state === 'working' || state === 'complete';
   } catch {
     return false;
   }
@@ -51,7 +53,7 @@ export const requestAgent =
     requests.start({ ...target, dir, stateFile, ...(seen === undefined ? {} : { seen }) });
     for (let waited = 0; waited < waitMs; waited += POLL_MS) {
       const now = await read(stateFile);
-      if (now !== before && working(now)) {
+      if (now !== before && started(now)) {
         return;
       }
       await sleep(POLL_MS);
