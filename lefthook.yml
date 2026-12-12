@@ -5,6 +5,8 @@ pre-commit:
       # Writes the format and safe fixes into the staged files and re-stages them, so no commit is left unformatted (#1831).
       stage_fixed: true
       run: bash .lefthook/lint-staged.sh {staged_files}
+    typecheck:
+      run: pnpm run typecheck
 
 pre-push:
   commands:
@@ -13,5 +15,3 @@ pre-push:
       # Main's copy, so a branch's edit to the script can't loosen its own push (#1272).
       # <FLAG:3> Falls back to the branch's copy while origin/main has none; lefthook.yml itself is still read from the branch.
       run: bash -c "$(git show origin/main:.lefthook/signed-commits.sh 2>/dev/null || cat .lefthook/signed-commits.sh)"
-    typecheck:
-      run: pnpm run typecheck
