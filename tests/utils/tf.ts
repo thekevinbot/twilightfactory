@@ -7,9 +7,18 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { launch } from 'test-proxy';
+import { afterAll, onTestFinished } from 'vitest';
 import { fixturePath, proxy, sessionFixtures } from './proxy.ts';
 import { gitRepo } from './repos.ts';
-import { whenDone } from './when-done.ts';
+
+// Inside a test it ends with the test; from a beforeAll, with the file.
+const whenDone = (done: () => void | Promise<void>) => {
+  try {
+    onTestFinished(done);
+  } catch {
+    afterAll(done);
+  }
+};
 
 export interface StartOptions {
   fixture: string;
