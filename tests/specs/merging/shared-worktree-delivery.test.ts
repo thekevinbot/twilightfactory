@@ -87,10 +87,8 @@ const buildCheckout = () => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-shared-delivery-'));
   const origin = path.join(root, 'github.com', 'thekevinscott', 'twilightfactory.git');
   const cwd = path.join(root, 'checkout');
-  mkdirSync(origin, { recursive: true });
-  mkdirSync(cwd);
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(cwd, 'init', '-q', '-b', 'main');
+  git(root, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(root, 'init', '-q', '-b', 'main', cwd);
   git(cwd, 'remote', 'add', 'origin', origin);
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(cwd, 'push', '-q', 'origin', 'main');

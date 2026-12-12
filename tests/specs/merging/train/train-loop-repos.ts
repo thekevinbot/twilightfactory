@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -43,10 +43,8 @@ const buildRepos = (pulls: number[], merge: string, env: NodeJS.ProcessEnv) => {
   const origin = path.join(root, 'github.com', `${repo}.git`);
   const author = path.join(root, 'author');
   const checkout = path.join(root, 'checkout');
-  mkdirSync(origin, { recursive: true });
-  mkdirSync(author);
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(author, 'init', '-q', '-b', 'main');
+  git(root, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(root, 'init', '-q', '-b', 'main', author);
   git(author, 'remote', 'add', 'origin', origin);
   const main = commit(author, 'base.txt', env);
   git(author, 'push', '-q', 'origin', 'HEAD:refs/heads/main');

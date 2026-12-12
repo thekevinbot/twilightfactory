@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -22,10 +22,8 @@ export const originRepo = (repo = 'thekevinscott/twilightfactory') => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-origin-'));
   const origin = path.join(root, 'github.com', `${repo}.git`);
   const cwd = path.join(root, 'checkout');
-  mkdirSync(origin, { recursive: true });
-  mkdirSync(cwd);
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(cwd, 'init', '-q', '-b', 'main');
+  git(root, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(root, 'init', '-q', '-b', 'main', cwd);
   git(cwd, 'remote', 'add', 'origin', origin);
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(cwd, 'push', '-q', 'origin', 'HEAD:main');

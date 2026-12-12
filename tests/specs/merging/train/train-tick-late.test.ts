@@ -46,8 +46,7 @@ const buildRepos = () => {
   const origin = path.join(dir, 'github.com', `${NAME}.git`);
   const author = path.join(dir, 'author');
   const checkout = path.join(dir, 'checkout');
-  mkdirSync(origin, { recursive: true });
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
+  git(dir, 'init', '-q', '--bare', '-b', 'main', origin);
   git(dir, 'clone', '-q', origin, author);
   commit(author, '.twilightfactory.toml', 'merge = "train"\n');
   git(author, 'push', '-q', 'origin', 'HEAD:main');
