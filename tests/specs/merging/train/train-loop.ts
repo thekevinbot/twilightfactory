@@ -9,7 +9,7 @@ import { commit, git, gitIn, repo } from './train-loop-repos.ts';
 import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
-export { commit, git, pushPull, repo, repos } from './train-loop-repos.ts';
+export { commit, git, gitIn, pushPull, repo, repos } from './train-loop-repos.ts';
 
 // Specs of the train drive `tf run` against a bare origin on disk and a fixture folder they build and rewrite (#2370).
 

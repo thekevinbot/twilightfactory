@@ -22,14 +22,7 @@ const opened = (sent: Sent[]) =>
   sent.flatMap(request => (request.method === 'POST' && pathOf(request) === '/pulls' ? [[bodyOf(request).head, bodyOf(request).title]] : []));
 
 // Pull requests whose heads were committed an hour ago, so they have waited long enough to start a train (#2618).
-const longWaiting = (pulls: number[]) => {
-  process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60_000).toISOString();
-  try {
-    return repos(pulls);
-  } finally {
-    delete process.env.GIT_COMMITTER_DATE;
-  }
-};
+const longWaiting = (pulls: number[]) => repos(pulls, 'train', new Date(Date.now() - 60 * 60_000));
 
 /** The names tf gives each kind of train it starts (#2580). */
 describe('Under merge = train, a train is named by what it is', () => {

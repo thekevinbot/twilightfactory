@@ -261,6 +261,11 @@
       }
     },
     {
+      // Shared global state leaks between tests in a worker.
+      "includes": ["tests/**"],
+      "plugins": ["./lint/no-global-writes.grit"]
+    },
+    {
       // The same for tf's own code, by call.
       "includes": ["packages/**", "!packages/gh/**", "!**/tests/**", "!**/*.test.ts"],
       "plugins": ["./lint/github-calls.grit", "./lint/gh-cli.grit"]

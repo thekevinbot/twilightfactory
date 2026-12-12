@@ -9,11 +9,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
-import { askLoop } from '../../../packages/twilight-factory/src/active-session.ts';
 import { RECORDS_OPERATION, recordsFromRest } from '../../pull-request-records.ts';
 import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
-import { startLoop } from '../../utils/tf.ts';
+import { askLoop, startLoop } from '../../utils/tf.ts';
 
 // The tab sends one poll every 3 s. The loop under test never refreshes or polls on its own clock (startLoop), so a
 // poll's cost shows at any gap, and ten polls 200 ms apart cover what ten 3 s apart did (#3052).
@@ -175,7 +174,6 @@ test.each([
   const { cwd, fixture } = await setUp(mainMoved);
   const { log } = await proxyRequests();
   const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_system_tab' });
-  process.env.XDG_RUNTIME_DIR = env.XDG_RUNTIME_DIR;
   const requests = requestLog(loopLog(log));
 
   // Ready once the tab shows both trains: it reads pull requests from tf's store, which fills after the loop answers
@@ -183,7 +181,7 @@ test.each([
   await expect
     .poll(
       () =>
-        askLoop(REPO, 'GET', '/system').then(
+        askLoop(env.XDG_RUNTIME_DIR, REPO, 'GET', '/system').then(
           ({ status, body }) => (status === 200 && Array.isArray(body.lanes) ? body.lanes.length : -1),
           () => -1,
         ),
@@ -203,7 +201,7 @@ test.each([
   const lanes: unknown[] = [];
   for (let poll = 0; poll < POLLS; poll += 1) {
     const sent = performance.now();
-    const { status, body } = await askLoop(REPO, 'GET', '/system');
+    const { status, body } = await askLoop(env.XDG_RUNTIME_DIR, REPO, 'GET', '/system');
     const took = performance.now() - sent;
     times.push(took);
     expect(status).toBe(200);

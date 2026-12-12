@@ -53,14 +53,8 @@ const land = (cwd: string, head: string, message: string) => {
 
 // A pull request whose head was committed `minutes` ago: tf counts how long a pull request has waited from its head's
 // commit time.
-const pullAt = (cwd: string, main: string, pull: number, minutes: number) => {
-  process.env.GIT_COMMITTER_DATE = new Date(Date.now() - minutes * 60_000).toISOString();
-  try {
-    return commitOn(cwd, main, `refs/pull/${pull}/head`, `pr-${pull}.txt`, `${pull}\n`);
-  } finally {
-    delete process.env.GIT_COMMITTER_DATE;
-  }
-};
+const pullAt = (cwd: string, main: string, pull: number, minutes: number) =>
+  commitOn(cwd, main, `refs/pull/${pull}/head`, `pr-${pull}.txt`, `${pull}\n`, new Date(Date.now() - minutes * 60_000));
 
 const running: RunOn = { status: 'in_progress', at: '2099-01-01T01:00:00Z' };
 const ended = (conclusion: 'success' | 'failure'): RunOn => ({ status: 'completed', conclusion, at: '2099-01-01T01:30:00Z' });
@@ -242,12 +236,7 @@ describe('Trains when main moves', () => {
    */
   test('It starts another train on main as train-2 for one pull request waiting over 30 minutes behind the train in flight', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12]);
-    process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    try {
-      heads.set(15, commitOn(cwd, main, 'refs/pull/15/head', 'pr-15.txt', '15\n'));
-    } finally {
-      delete process.env.GIT_COMMITTER_DATE;
-    }
+    heads.set(15, commitOn(cwd, main, 'refs/pull/15/head', 'pr-15.txt', '15\n', new Date(Date.now() - 60 * 60 * 1000)));
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const requests = await proxyRequests();
     await runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });

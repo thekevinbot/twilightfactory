@@ -7,30 +7,26 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { bodyOf, buildBranch, contains, feeder, git, github, pathOf, repos, runLoop, type Sent, trainRun } from './train-loop.ts';
+import { bodyOf, buildBranch, contains, feeder, git, gitIn, github, pathOf, repos, runLoop, type Sent, trainRun } from './train-loop.ts';
 
-const hourAgo = () => new Date(Date.now() - 60 * 60_000).toISOString();
+const hourAgo = () => new Date(Date.now() - 60 * 60_000);
 
 // #12 rides a train in flight. #13 and #14 have waited an hour behind it, and both write shared.txt, so whichever
 // merges second conflicts. Each merges cleanly onto main alone.
-const setUp = () => {
-  process.env.GIT_COMMITTER_DATE = hourAgo();
-  try {
-    const made = repos([12, 13, 14]);
-    const { author, heads } = made;
-    for (const number of [13, 14]) {
-      git(author, 'checkout', '-q', `issue-${number}`);
-      writeFileSync(path.join(author, 'shared.txt'), `from #${number}\n`);
-      git(author, 'add', 'shared.txt');
-      git(author, 'commit', '-q', '-m', `shared from #${number}`);
-      heads[number] = git(author, 'rev-parse', 'HEAD');
-      git(author, 'push', '-q', '--force', 'origin', `HEAD:refs/pull/${number}/head`, `HEAD:refs/heads/issue-${number}`);
-    }
-    git(author, 'checkout', '-q', 'main');
-    return made;
-  } finally {
-    delete process.env.GIT_COMMITTER_DATE;
+const setUp = async () => {
+  const committed = hourAgo();
+  const made = await repos([12, 13, 14], 'train', committed);
+  const { author, heads } = made;
+  for (const number of [13, 14]) {
+    git(author, 'checkout', '-q', `issue-${number}`);
+    writeFileSync(path.join(author, 'shared.txt'), `from #${number}\n`);
+    git(author, 'add', 'shared.txt');
+    gitIn(author, { ...process.env, GIT_COMMITTER_DATE: committed.toISOString() }, ['commit', '-q', '-m', `shared from #${number}`]);
+    heads[number] = git(author, 'rev-parse', 'HEAD');
+    git(author, 'push', '-q', '--force', 'origin', `HEAD:refs/pull/${number}/head`, `HEAD:refs/heads/issue-${number}`);
   }
+  git(author, 'checkout', '-q', 'main');
+  return made;
 };
 
 const opening = (sent: Sent[], head: string) =>

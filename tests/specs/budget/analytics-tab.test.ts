@@ -8,10 +8,9 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, realpathSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { askLoop } from '../../../packages/twilight-factory/src/active-session.ts';
 import { proxyEnv } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
-import { startLoop } from '../../utils/tf.ts';
+import { askLoop, startLoop } from '../../utils/tf.ts';
 
 // Every pane of the review site shows its first content within half a second (#2315), and this tab waits on this read.
 const ANSWER_MS = 500;
@@ -99,11 +98,10 @@ test(`the analytics tab's read answers within ${ANSWER_MS} ms`, { timeout: 180_0
   const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
   transcripts(config, cwd);
   const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_analytics', CLAUDE_CONFIG_DIR: config });
-  process.env.XDG_RUNTIME_DIR = env.XDG_RUNTIME_DIR;
   await expect
     .poll(
       () =>
-        askLoop(REPO, 'GET', '/system').then(
+        askLoop(env.XDG_RUNTIME_DIR, REPO, 'GET', '/system').then(
           answer => answer.status,
           () => 0,
         ),
@@ -112,7 +110,7 @@ test(`the analytics tab's read answers within ${ANSWER_MS} ms`, { timeout: 180_0
     .toBe(200);
 
   const sent = performance.now();
-  const { status, body } = await askLoop(REPO, 'GET', '/analytics');
+  const { status, body } = await askLoop(env.XDG_RUNTIME_DIR, REPO, 'GET', '/analytics');
   const took = performance.now() - sent;
   const { events, tokens } = body as { events: { issue: number | null }[]; tokens: { agents: unknown[] } };
 

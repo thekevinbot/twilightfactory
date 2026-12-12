@@ -29,14 +29,7 @@ const oldTrain = (cwd: string, main: string, heads: Map<number, string>, name = 
 };
 
 // A train repo whose pull request heads were committed an hour ago, so each has waited over 30 minutes.
-const longWaiting = (pulls: number[]) => {
-  process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60_000).toISOString();
-  try {
-    return trainRepo(pulls);
-  } finally {
-    delete process.env.GIT_COMMITTER_DATE;
-  }
-};
+const longWaiting = (pulls: number[]) => trainRepo(pulls, { committed: new Date(Date.now() - 60 * 60_000) });
 
 // Resolves once tf has run `count` more train ticks, from the loop's own tick lines, so a spec can tell that something
 // did not happen. Ticks read main's rulesets from tf's copy, so a ruleset read no longer counts them (#3398).

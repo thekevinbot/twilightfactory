@@ -57,12 +57,17 @@ export const otherTrains = (origin: string) =>
     .split('\n')
     .filter(Boolean);
 
-// One commit on `base` that writes `file`, pushed to `ref` on origin. Returns its sha.
-export const commitOn = (cwd: string, base: string, ref: string, file: string, text: string) => {
+// One commit on `base` that writes `file`, pushed to `ref` on origin, dated `committed` when given. Returns its sha.
+export const commitOn = (cwd: string, base: string, ref: string, file: string, text: string, committed?: Date) => {
   git(cwd, 'checkout', '-q', '--detach', base);
   writeFileSync(path.join(cwd, file), text);
   git(cwd, 'add', file);
-  git(cwd, 'commit', '-q', '-m', `edit ${file} for ${ref}`);
+  const dated = committed ? { ...process.env, GIT_COMMITTER_DATE: committed.toISOString() } : process.env;
+  execFileSync(
+    'git',
+    ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', `edit ${file} for ${ref}`],
+    { cwd, env: dated, stdio: 'ignore' },
+  );
   git(cwd, 'push', '-q', '--force', 'origin', `HEAD:${ref}`);
   const sha = git(cwd, 'rev-parse', 'HEAD');
   git(cwd, 'checkout', '-q', 'main');
@@ -71,7 +76,7 @@ export const commitOn = (cwd: string, base: string, ref: string, file: string, t
 
 // tf's checkout with merge = "train" on main, and per pull request one commit past main at refs/pull/<n>/head on
 // origin, as GitHub keeps them. A pull request in `clash` writes the same file as the others there, so they conflict.
-export const trainRepo = async (pulls: number[], { clash = [] }: { clash?: number[] } = {}) => {
+export const trainRepo = async (pulls: number[], { clash = [], committed }: { clash?: number[]; committed?: Date } = {}) => {
   const { cwd, origin } = await originRepo(repo);
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n');
   git(cwd, 'add', '.twilightfactory.toml');
@@ -81,7 +86,7 @@ export const trainRepo = async (pulls: number[], { clash = [] }: { clash?: numbe
   const heads = new Map<number, string>();
   for (const pull of pulls) {
     const file = clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`;
-    heads.set(pull, commitOn(cwd, main, `refs/pull/${pull}/head`, file, `${pull}\n`));
+    heads.set(pull, commitOn(cwd, main, `refs/pull/${pull}/head`, file, `${pull}\n`, committed));
   }
   return { cwd, origin, main, heads };
 };

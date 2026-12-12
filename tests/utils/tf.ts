@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,3 +75,19 @@ export const startLoop = <Env extends Record<string, string | undefined>>(cwd: s
   });
   return shared;
 };
+
+// Where a loop started with this XDG_RUNTIME_DIR listens for the repo.
+export const loopSocket = (runtime: string, repo: string) => path.join(runtime, 'twilightfactory', `${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}.sock`);
+
+export const askLoop = (runtime: string, repo: string, method: 'GET' | 'POST', pathname: string) =>
+  new Promise<{ status: number; body: Record<string, unknown> }>((resolve, reject) => {
+    request({ socketPath: loopSocket(runtime, repo), method, path: pathname }, res => {
+      let data = '';
+      res.on('data', (chunk: Buffer) => {
+        data += chunk.toString();
+      });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body: JSON.parse(data) }));
+    })
+      .on('error', reject)
+      .end();
+  });

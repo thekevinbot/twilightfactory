@@ -99,15 +99,7 @@ describe('Under merge = train, each train build is recorded with where it came f
    * it started beside. The motivating train-fix-2682 was one, and nothing showed it.
    */
   test('train-2, started while train #40 tests, is recorded as started beside #40 with the pull requests that waited', async () => {
-    process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60_000).toISOString();
-    const made = (() => {
-      try {
-        return repos([12, 13, 14]);
-      } finally {
-        delete process.env.GIT_COMMITTER_DATE;
-      }
-    })();
-    const { author, checkout, heads } = made;
+    const { author, checkout, heads } = await repos([12, 13, 14], 'train', new Date(Date.now() - 60 * 60_000));
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));

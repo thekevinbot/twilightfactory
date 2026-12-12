@@ -10,9 +10,7 @@ import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { proxyEnv } from '../../../utils/proxy.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { cli } from '../../../utils/tf.ts';
-
-const socketIn = (runtime: string, repo: string) => path.join(runtime, 'twilightfactory', `${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}.sock`);
+import { cli, loopSocket } from '../../../utils/tf.ts';
 
 // Asks the loop over its socket, so its port has been bound or refused by the time this resolves.
 const answered = (socketPath: string) =>
@@ -85,7 +83,7 @@ test("A repository's loop never shares its port", { timeout: 45_000 }, async () 
   const repo = 'thekevinscott/twilightfactory';
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-ports-'));
   const pid = await runLoop(repo, runtime);
-  await expect.poll(() => answered(socketIn(runtime, repo)), { timeout: 15_000 }).toBe(true);
+  await expect.poll(() => answered(loopSocket(runtime, repo)), { timeout: 15_000 }).toBe(true);
   await expect.poll(() => portsOf(pid), { timeout: 15_000 }).toHaveLength(1);
   const [port = 0] = portsOf(pid);
   expect(await shareAttempt(port)).toBe('EADDRINUSE');
