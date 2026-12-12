@@ -13,6 +13,7 @@
     "test-proxy": "link:./packages/test-proxy",
     "twilight-gh": "link:./packages/gh",
     "typescript": "^5.9.3",
+    "vitepress": "^1.6.4",
     "vitest": "^5.1.1",
     "wireit": "^0.15.0",
     "yaml": "^2.9.1"

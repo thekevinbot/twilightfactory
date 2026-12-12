@@ -8,7 +8,7 @@ declare module 'vitest' {
 
 const fixtureMs: Record<string, number[]> = {};
 // biome-ignore lint/style/noDoneCallback: vitest passes afterAll the suite, not a done callback.
-afterAll(file => {
+afterAll((_context, file) => {
   file.meta.fixtureMs = fixtureMs;
 });
 
