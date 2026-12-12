@@ -26,6 +26,6 @@ test-results/
 .vitepress/cache/
 .vitepress/dist/
 # A VitePress root per docs build in the specs (packages/docs, #2934).
-.builds/
+.build-*/
 # Copies of the build a spec rebuilds (#3221).
 packages/twilight-factory/dist-spec-*/
