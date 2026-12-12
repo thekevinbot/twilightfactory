@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Browser } from 'playwright-core';
 
 // Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
 export const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
@@ -34,24 +33,4 @@ export const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) =
     child.kill('SIGKILL');
   });
   return url;
-};
-
-// Loads the review site once on a throwaway server, so Vite's shared cache of prebuilt libraries is built before a
-// budget is timed. Run alone, a budget spec otherwise paid for that build, and passed only after other specs (#3531).
-export const warmReviewSite = async (browser: Browser) => {
-  const cwd = gitRepo();
-  freeReviewPort(cwd);
-  const { child, url } = start(cwd, process.env);
-  try {
-    const page = await browser.newPage();
-    try {
-      // The second load reads the libraries the first one had built.
-      await page.goto(await url, { waitUntil: 'load' });
-      await page.goto(await url, { waitUntil: 'load' });
-    } finally {
-      await page.close();
-    }
-  } finally {
-    child.kill('SIGKILL');
-  }
 };
