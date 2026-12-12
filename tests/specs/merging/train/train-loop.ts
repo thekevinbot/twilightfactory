@@ -253,9 +253,14 @@ export const loopEnv = (fixture: string, log: string, refresh: number, runtime: 
 
 // `refresh` is how often the loop ticks without a change on GitHub; the open list is polled every half second.
 // With `mod`, the spec answers each agent start as the Claude Code mod would, so the loop counts the agent as running.
-export const runLoop = async (checkout: string, fixture: string, { refresh = 2000, mod = false, runtime = runtimeDir() } = {}) => {
+// `env` adds to the loop's environment, such as a clock the spec drives.
+export const runLoop = async (
+  checkout: string,
+  fixture: string,
+  { refresh = 2000, mod = false, runtime = runtimeDir(), env: extra = {} as NodeJS.ProcessEnv } = {},
+) => {
   const requests = await proxyRequests();
-  const env = loopEnv(fixture, requests.log, refresh, runtime);
+  const env = { ...loopEnv(fixture, requests.log, refresh, runtime), ...extra };
   const { child, from } = spawnLoop(checkout, env, () => mod);
   onTestFinished(() => {
     child.kill('SIGKILL');
