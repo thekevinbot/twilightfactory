@@ -1,4 +1,5 @@
-import { constants, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inject } from 'vitest';
@@ -57,15 +58,22 @@ const repoint = (dir: string, from: string, to: string) => {
   }
 };
 
-// A folder of git repos, bare origins and worktrees, built once a worker and copied into each test, with every path git
-// stored pointing into the copy instead of the template (#3663).
-const templates = new Map<string, string>();
-
+// A folder of git repos, bare origins and worktrees, built once a run into the folder global setup made and copied into
+// each test, with every path git stored pointing into the copy instead of the template (#3663, #3754). Workers that
+// build the same key at once each build it; the first rename wins and the rest drop theirs.
 export const copiedRepos = (key: string, prefix: string, build: () => string) => {
-  let template = templates.get(key);
-  if (template === undefined) {
-    template = build();
-    templates.set(key, template);
+  const template = path.join(inject('fixtureTemplates').repos, createHash('sha1').update(key).digest('hex'));
+  if (!existsSync(template)) {
+    const built = build();
+    const staging = `${template}.${process.pid}`;
+    cpSync(built, staging, { recursive: true, mode: constants.COPYFILE_FICLONE });
+    rmSync(built, { recursive: true, force: true });
+    repoint(staging, built, template);
+    try {
+      renameSync(staging, template);
+    } catch {
+      rmSync(staging, { recursive: true, force: true });
+    }
   }
   const dir = copy(template, prefix);
   repoint(dir, template, dir);

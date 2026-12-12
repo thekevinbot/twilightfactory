@@ -27,16 +27,15 @@ describe('Parsing', () => {
 });
 `;
 
-const commits = new Map<string, { reviewed: string; head: string }>();
-
 // Commit `reviewed` holds the old spec; `head` adds tests and src on top.
 export const repo = (extra: Record<string, string> = {}) => {
   const key = `review-repos:${JSON.stringify(extra)}`;
-  const dir = copiedRepos(key, 'tf-review-', () => build(key, extra));
-  return { dir, ...(commits.get(key) as { reviewed: string; head: string }) };
+  const dir = copiedRepos(key, 'tf-review-', () => build(extra));
+  const rev = (ref: string) => execFileSync('git', ['rev-parse', ref], { cwd: dir, encoding: 'utf8' }).trim();
+  return { dir, reviewed: rev('HEAD~1'), head: rev('HEAD') };
 };
 
-const build = (key: string, extra: Record<string, string>) => {
+const build = (extra: Record<string, string>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-review-template-'));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
   const write = (file: string, text: string) => {
@@ -49,7 +48,6 @@ const build = (key: string, extra: Record<string, string>) => {
   write('tests/specs/old.test.ts', OLD_SPEC);
   git('add', '.');
   git('commit', '-q', '-m', 'old spec');
-  const reviewed = git('rev-parse', 'HEAD');
   write('tests/specs/old.test.ts', OLD_SPEC + NEW_CASE);
   write('tests/specs/new.test.ts', NEW_SPEC);
   for (const [file, text] of Object.entries(extra)) {
@@ -58,15 +56,13 @@ const build = (key: string, extra: Record<string, string>) => {
   write('src/add.ts', 'export const add = (a: number, b: number) =>\n  a + b;\n');
   git('add', '.');
   git('commit', '-q', '-m', 'new tests');
-  const head = git('rev-parse', 'HEAD');
   git('remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  commits.set(key, { reviewed, head });
   return dir;
 };
 
 // A checkout from gitRepo() whose origin pushes to a bare repo of the test's own, as Mark reviewed needs. `setup` runs
-// once a worker on the template, so key must name everything it does.
+// once a run on the template, so key must name everything it does.
 export const pushingCheckout = (key: string, setup: (cwd: string) => void) => {
   const root = copiedRepos(`pushing-checkout:${key}`, 'tf-review-origin-', () => {
     const template = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-template-'));
