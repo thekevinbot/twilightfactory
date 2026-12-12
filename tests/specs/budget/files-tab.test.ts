@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../review-server.ts';
+import { freeReviewPort, serveReview } from '../../review-server.ts';
 
 const FILES_TAB_MS = 1000;
 

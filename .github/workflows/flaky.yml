@@ -49,7 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
-      - run: tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/iteration-${{ matrix.iteration }}-shard-${{ matrix.shard }}.json --reporter=./tests/fixture-report.ts
+      - run: tests/docker/run.sh replay --shard=${{ matrix.shard }}/8 --maxWorkers=2 --reporter=default --reporter=json --outputFile.json=test-results/iteration-${{ matrix.iteration }}-shard-${{ matrix.shard }}.json --reporter=./tests/utils/fixture-report.ts
       - if: always()
         uses: actions/upload-artifact@v6
         with:

@@ -130,7 +130,7 @@
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
     },
     {
-      // Helpers are assigned to globalThis in tests/setup.ts and typed with `declare global`.
+      // Helpers are assigned to globalThis in tests/utils/setup.ts and typed with `declare global`.
       "includes": ["tests/**"],
       "javascript": {
         "globals": [
@@ -155,12 +155,12 @@
     },
     {
       // Specs assert through curtaincall's expect, imported as expectTerminal, which the rule can't see.
-      "includes": ["tests/specs/**", "tests/budget/**"],
+      "includes": ["tests/specs/**", "tests/specs/budget/**"],
       "linter": { "rules": { "suspicious": { "useExpect": "off" } } }
     },
     {
       // `declare global` repeats the helper names, which these rules read as redeclarations.
-      "includes": ["tests/setup.ts"],
+      "includes": ["tests/utils/setup.ts"],
       "linter": {
         "rules": {
           "correctness": { "noInvalidUseBeforeDeclaration": "off", "noUnusedVariables": "off" },
@@ -271,7 +271,7 @@
         "packages/twilight-factory/review-site/style.css",
         "packages/twilight-factory/src/train.ts",
         "packages/twilight-factory/src/active-session.ts",
-        "tests/setup.ts"
+        "tests/utils/setup.ts"
       ],
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
     },
@@ -281,8 +281,8 @@
         "packages/twilight-factory/src/extension.ts",
         "packages/twilight-factory/src/agent-tools.ts",
         "**/vitest.config.ts",
-        "tests/progress-reporter.ts",
-        "tests/fixture-report.ts",
+        "tests/utils/progress-reporter.ts",
+        "tests/utils/fixture-report.ts",
         "packages/docs/.vitepress/config.ts",
         "packages/twilight-factory/review-workbench.config.js"
       ],

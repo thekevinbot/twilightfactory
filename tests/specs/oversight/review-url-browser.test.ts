@@ -6,7 +6,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { chromium } from 'playwright-core';
 import { expect, onTestFinished } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { repo } from './review/review-repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));

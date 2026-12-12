@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));

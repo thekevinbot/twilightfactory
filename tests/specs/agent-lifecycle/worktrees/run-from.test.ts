@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { buildFixture } from '../../../fixture.ts';
+import { buildFixture } from '../../../utils/fixture.ts';
 import { greenFixture } from '../../../green-run.ts';
 
 const git = (cwd: string, ...args: string[]) =>

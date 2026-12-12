@@ -8,7 +8,7 @@ Map what tf does against what the tests check. This is a read-only audit: read c
 
 - What tf does: `src/`, the packages under `packages/`, the mod in `packages/twilight-factory/mod/`, `AGENTS.md`, `tf context`, and the workflows and scripts under `.github/`.
 - What tf decides: the state machine READMEs under `packages/state-machines/`. Every state, input and listed decision there is shipped behaviour.
-- What is checked: `tests/specs/`, `tests/budget/`, and the tests inside each package. Check that a package's tests are in `tests/vitest.config.ts`'s include; a test CI never runs checks nothing.
+- What is checked: `tests/specs/`, `tests/specs/budget/`, and the tests inside each package. Check that a package's tests are in `tests/vitest.config.ts`'s include; a test CI never runs checks nothing.
 - What Kevin asked for: recently merged issues and pull requests, in `git log` on `main`.
 
 Don't run the suite or any spec. Never run `gh`.

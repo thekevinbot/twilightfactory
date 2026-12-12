@@ -8,7 +8,7 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, realpathSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { askLoop } from '../../packages/twilight-factory/src/active-session.ts';
+import { askLoop } from '../../../packages/twilight-factory/src/active-session.ts';
 
 // Every pane of the review site shows its first content within half a second (#2315), and this tab waits on this read.
 const ANSWER_MS = 500;

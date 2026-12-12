@@ -14,7 +14,7 @@ session.requests; // [{ method, url, authorization, headers, body }]; headers by
 await proxy.stop();
 ```
 
-`startProxy({ refuse })` takes `(request, headers) => reason | undefined`. A request it names a reason for is still answered, and `proxy.refused()` returns each as `<reason>: <method> <url>` once. tf's `tests/setup.ts` fails a spec on any.
+`startProxy({ refuse })` takes `(request, headers) => reason | undefined`. A request it names a reason for is still answered, and `proxy.refused()` returns each as `<reason>: <method> <url>` once. tf's `tests/utils/setup.ts` fails a spec on any.
 
 Fixture folders hold `<host>/<path>.json` (answers 200) and `<host>/<path>.<status>.json` (answers that status; `000` never answers). A request with no fixture gets a 502 naming the URL.
 

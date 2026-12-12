@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
-import { claudeSession, claudeVersion, loopJournal, startClaude } from '../../claude-code.ts';
+import { claudeSession, claudeVersion, loopJournal, startClaude } from '../../utils/claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 

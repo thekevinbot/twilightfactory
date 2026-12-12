@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildFixture } from '../../../fixture.ts';
+import { buildFixture } from '../../../utils/fixture.ts';
 import { expect } from 'vitest';
 import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';

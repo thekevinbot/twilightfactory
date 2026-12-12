@@ -1,4 +1,4 @@
-// Posts the tests job's progress, as tests/progress-reporter.ts writes it, to a check run on the commit under test (#1025).
+// Posts the tests job's progress, as tests/utils/progress-reporter.ts writes it, to a check run on the commit under test (#1025).
 // The tests run in a container with no network, so the reporter writes a file and this posts it from the runner.
 // Usage: node tests-progress.mjs <progress.json>; SIGTERM completes the check run.
 import { readFileSync } from 'node:fs';

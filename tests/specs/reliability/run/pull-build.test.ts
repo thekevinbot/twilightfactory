@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
-import { buildFixture } from '../../../fixture.ts';
+import { buildFixture } from '../../../utils/fixture.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {

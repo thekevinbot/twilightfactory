@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { stubBin } from '../../../utils/claude-code.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {

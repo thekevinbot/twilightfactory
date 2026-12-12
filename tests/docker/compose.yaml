@@ -9,7 +9,7 @@ services:
     working_dir: ${WORKTREE}
     environment:
       NETWORK: ${NETWORK:-replay}
-      # budget runs only tests/budget (see tests/vitest.config.ts).
+      # budget runs only tests/specs/budget (see tests/vitest.config.ts).
       SUITE: ${SUITE:-}
       # A train retries a failed spec (see tests/vitest.config.ts, #3532).
       RETRY: ${RETRY:-0}

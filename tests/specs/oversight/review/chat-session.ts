@@ -3,7 +3,7 @@ import { appendFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { onTestFinished } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { stubBin } from '../../../utils/claude-code.ts';
 
 // The review chat is the Claude Code session that runs tf's mod (#2172). This stands in for that session without
 // Claude Code: the spec's own process is the active session, the spec writes its transcript, and the mod's relay,

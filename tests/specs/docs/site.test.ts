@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
-import { buildDocs } from '../../docs-build.ts';
+import { buildDocs } from '../../utils/docs-build.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 

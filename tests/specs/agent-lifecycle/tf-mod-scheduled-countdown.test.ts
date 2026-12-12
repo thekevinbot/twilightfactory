@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { vi } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 
 const COLS = 160;

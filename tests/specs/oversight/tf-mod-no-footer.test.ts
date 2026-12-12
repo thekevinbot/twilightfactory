@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, loopJournal, startClaude } from '../../claude-code.ts';
+import { claudeVersion, loopJournal, startClaude } from '../../utils/claude-code.ts';
 import { expectOnScreen } from '../../screen.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
-import { claudeSession, claudeVersion, clockTicks, startClaude } from '../../claude-code.ts';
+import { claudeSession, claudeVersion, clockTicks, startClaude } from '../../utils/claude-code.ts';
 
 const COLS = 160;
 

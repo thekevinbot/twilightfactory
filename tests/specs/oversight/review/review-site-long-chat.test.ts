@@ -2,7 +2,7 @@
  * A long chat must not hold up the rest of the review page (#2247). On 2026-12-09 the pane's first row took 17 to 19 s
  * to appear while the page replayed a long session's transcript, though the pane's own data came back in 0.5 s. The
  * pane's list, on the `mod` tab at `/mod/`, and the first review card, on the `review` tab at `/`, each draw while the
- * whole chat streams in (#2182). How fast they draw is a timing budget, in tests/budget/review-long-chat.test.ts, so a
+ * whole chat streams in (#2182). How fast they draw is a timing budget, in tests/specs/budget/review-long-chat.test.ts, so a
  * slow runner can't fail this spec (#2293).
  */
 import { type Browser, chromium } from 'playwright-core';
@@ -76,7 +76,7 @@ const drawn = async (url: string, tab: string, selector: string) => {
 
 /**
  * With an 800 KB chat streamed in, the mod tab still draws the pane's issue rows, the review tab draws the first review
- * card, and the chat shows its last turn. Nothing here depends on speed: the paint time is checked in tests/budget
+ * card, and the chat shows its last turn. Nothing here depends on speed: the paint time is checked in tests/specs/budget
  * (#2293).
  */
 test('The review site draws the pane and the first card while a long chat streams in', async () => {

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildFixture } from '../../../fixture.ts';
+import { buildFixture } from '../../../utils/fixture.ts';
 
 const OLD_SPEC = `import { expect, test } from 'vitest';
 

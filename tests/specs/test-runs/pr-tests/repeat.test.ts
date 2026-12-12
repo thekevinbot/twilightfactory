@@ -38,7 +38,7 @@ describe('Repeated specs', () => {
 
   /** Repeats come on top of the full suite, not instead of it. */
   test('a changed spec still runs repeatedly when the full suite runs', () => {
-    expect(pick(['M', 'tests/setup.ts'], ['A', 'tests/specs/gh/new.test.ts'])).toMatchObject({
+    expect(pick(['M', 'tests/utils/setup.ts'], ['A', 'tests/specs/gh/new.test.ts'])).toMatchObject({
       mode: 'full',
       repeat: ['tests/specs/gh/new.test.ts'],
     });

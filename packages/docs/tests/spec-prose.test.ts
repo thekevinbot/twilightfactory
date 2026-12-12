@@ -37,7 +37,7 @@ const undocumented = (entries: Entry[], at: string[] = []): string[] =>
 
 /** Lists every spec file, and every describe and test in it, that lacks a leading doc comment. */
 test('Every spec file, describe and test has a leading doc comment for the docs', () => {
-  const expected = [...testFiles('tests/specs'), ...testFiles('tests/budget'), ...packageTestDirs.flatMap(testFiles)].sort();
+  const expected = [...testFiles('tests/specs'), ...packageTestDirs.flatMap(testFiles)].sort();
   const all = specs() as { file: string; doc?: string; entries: Entry[] }[];
   const byFile = new Map(all.map(spec => [spec.file, spec]));
 
@@ -57,7 +57,6 @@ test('Every test area has a README for its intro page', () => {
     ...readdirSync(path.join(root, 'tests/specs'), { withFileTypes: true })
       .filter(entry => entry.isDirectory())
       .map(entry => `tests/specs/${entry.name}`),
-    'tests/budget',
     ...packageTestDirs,
   ];
   expect(areas.filter(area => !existsSync(path.join(root, area, 'README.md')))).toEqual([]);

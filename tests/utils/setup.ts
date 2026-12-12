@@ -18,11 +18,11 @@ interface StartOptions {
   cwd?: string;
 }
 
-const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cli.js', import.meta.url))];
+const cli = ['node', fileURLToPath(new URL('../../packages/twilight-factory/dist/cli.js', import.meta.url))];
 
 const proxy = await startProxy({
   mode: (process.env.NETWORK ?? 'replay') as Mode,
-  recordings: fileURLToPath(new URL('./docker/recordings', import.meta.url)),
+  recordings: fileURLToPath(new URL('../docker/recordings', import.meta.url)),
 });
 afterAll(() => proxy.stop());
 
@@ -35,7 +35,7 @@ const whenDone = (done: () => void | Promise<void>) => {
   }
 };
 
-const fixtures = (fixture: string) => (path.isAbsolute(fixture) ? fixture : fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url)));
+const fixtures = (fixture: string) => (path.isAbsolute(fixture) ? fixture : fileURLToPath(new URL(`../fixtures/${fixture}`, import.meta.url)));
 
 // Each proxy env's fixture, so a loop started on that env answers from the same one.
 const sessionFixtures = new Map<string, string>();

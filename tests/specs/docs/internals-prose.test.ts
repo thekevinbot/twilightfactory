@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { buildDocs } from '../../docs-build.ts';
+import { buildDocs } from '../../utils/docs-build.ts';
 
 const github = 'https://github.com/thekevinscott/twilightfactory';
 

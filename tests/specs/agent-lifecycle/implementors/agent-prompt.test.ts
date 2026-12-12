@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, test } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { stubBin } from '../../../utils/claude-code.ts';
 
 const FIXTURE = 'agent-prompt';
 const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '600000' };

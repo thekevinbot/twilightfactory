@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { isGithubWrite, startReadOnly } from '../../claude-code.ts';
+import { isGithubWrite, startReadOnly } from '../../utils/claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 import { answerDialog } from '../../dialog-grace.ts';
 

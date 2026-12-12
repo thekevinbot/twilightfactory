@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { clockTicks, isGithubWrite, loopJournal, startReadOnly } from '../../claude-code.ts';
+import { clockTicks, isGithubWrite, loopJournal, startReadOnly } from '../../utils/claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 

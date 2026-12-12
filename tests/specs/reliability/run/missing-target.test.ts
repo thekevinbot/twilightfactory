@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { stubBin } from '../../../utils/claude-code.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {

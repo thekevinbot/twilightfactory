@@ -13,7 +13,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
-import { pullRequestRecords, RECORDS_OPERATION } from '../pull-request-records.js';
+import { pullRequestRecords, RECORDS_OPERATION } from '../../pull-request-records.js';
 
 // A repo with a long history: tf keeps every pull request it has seen, and this one has thousands.
 const CLOSED_PULLS = 300;
@@ -33,7 +33,7 @@ const REPO = 'thekevinscott/twilightfactory';
 // tf's idle fixture, with a history of merged pull requests in tf's store of every pull request it has seen.
 const fixture = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-stall-'));
-  cpSync(fileURLToPath(new URL('../fixtures/state/waiting', import.meta.url)), dir, { recursive: true });
+  cpSync(fileURLToPath(new URL('../../fixtures/state/waiting', import.meta.url)), dir, { recursive: true });
   const merged = Array.from({ length: CLOSED_PULLS }, (_, index) => ({
     number: 1000 + index,
     head: `issue-${1000 + index}`,

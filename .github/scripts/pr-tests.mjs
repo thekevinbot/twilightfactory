@@ -31,9 +31,9 @@ const SPEC_FILE = [/^tests\/.*\.test\.ts$/];
 
 const FULL = Symbol('full');
 const NOTHING = Symbol('nothing');
-// tests/budget: timing budgets, which run with SUITE=budget in a job of their own (#268).
+// tests/specs/budget: timing budgets, which run with SUITE=budget in a job of their own (#268).
 const BUDGET = Symbol('budget');
-const BUDGET_DIR = 'tests/budget/';
+const BUDGET_DIR = 'tests/specs/budget/';
 
 const folderOf = path => `${path.slice(0, path.lastIndexOf('/'))}/`;
 
@@ -84,11 +84,11 @@ const classify = (change, specs) => {
   if (LINT_ONLY.some(pattern => pattern.test(path))) {
     return [NOTHING, 'covered by lint only'];
   }
-  if (path.startsWith('tests/specs/')) {
-    return specFile(change);
-  }
   if (path.startsWith(BUDGET_DIR)) {
     return [BUDGET, 'timing budget'];
+  }
+  if (path.startsWith('tests/specs/')) {
+    return specFile(change);
   }
 
   const fixtureMatch = path.match(/^tests\/fixtures\/(?<name>[^/]+)\//);
@@ -153,7 +153,7 @@ export const shards = ({ mode, specs, budget = false }) => {
 // Flags whose next arg is a value, never a spec path.
 const VALUE_FLAGS = new Set(['-t', '--testNamePattern', '--shard', '--repeats', '--project']);
 
-// `tf test`'s args (#1650). A path under tests/budget runs only with SUITE=budget, so it gets a job of its own (#2386).
+// `tf test`'s args (#1650). A path under tests/specs/budget runs only with SUITE=budget, so it gets a job of its own (#2386).
 export const named = args => {
   const paths = args.map((arg, i) => !(arg.startsWith('-') || VALUE_FLAGS.has(args[i - 1])) && (arg.includes('/') || arg.endsWith('.test.ts')));
   const budget = args.map((arg, i) => paths[i] && arg.replace(/^\.\//, '').startsWith(BUDGET_DIR.slice(0, -1)));

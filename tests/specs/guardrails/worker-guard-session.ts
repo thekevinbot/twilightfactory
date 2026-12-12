@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import type { TerminalFactory } from 'curtaincall/vitest';
 import { vi } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const github = fileURLToPath(new URL('../../fixtures/tf-mod/worker-guard', import.meta.url));

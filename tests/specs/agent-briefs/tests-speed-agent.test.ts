@@ -25,7 +25,7 @@ describe('The tests-speed agent', () => {
     expect(existsSync(path('system.md'))).toBe(true);
     const brief = read('system.md');
     expect(brief).toContain('.github/scripts/median.mjs');
-    expect(brief).toContain('tests/budget/startup.test.ts');
+    expect(brief).toContain('tests/specs/budget/startup.test.ts');
     expect(brief).toContain("Let's aim to get tests' median to under 1s.");
     expect(brief).toContain('.state/issues/');
   });

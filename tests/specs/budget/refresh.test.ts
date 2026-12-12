@@ -3,7 +3,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
-import * as gh from '../../packages/gh/src/index.ts';
+import * as gh from '../../../packages/gh/src/index.ts';
 
 // A refresh's GitHub waits (#1378). The loop reads GraphQL about once a second, so whatever waits in line behind its
 // queries waits minutes: `/state` passed its 30s deadline, and turning auto-merge back on took four minutes (#1375).

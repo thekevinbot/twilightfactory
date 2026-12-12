@@ -5,7 +5,7 @@
  */
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../review-server.ts';
+import { freeReviewPort, serveReview } from '../../review-server.ts';
 
 // Every pane shows its first content within half a second (#2315).
 const BUDGET_MS = 500;

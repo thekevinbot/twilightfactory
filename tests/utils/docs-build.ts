@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempDisposableSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const docs = fileURLToPath(new URL('../packages/docs/', import.meta.url));
+const docs = fileURLToPath(new URL('../../packages/docs/', import.meta.url));
 
 // VitePress deletes <root>/.vitepress/.temp after each build, so parallel builds each need their own root (#2934).
 export const buildDocs = (outDir: string, env: Record<string, string> = {}): void => {

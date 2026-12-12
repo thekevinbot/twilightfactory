@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { buildFixture } from '../../fixture.ts';
+import { buildFixture } from '../../utils/fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };

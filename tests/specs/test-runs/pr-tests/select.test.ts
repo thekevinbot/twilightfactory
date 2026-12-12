@@ -127,7 +127,7 @@ describe('Fixtures', () => {
 describe('Shared files', () => {
   /** The setup, config, image, proxy, manifests, patches, lockfile and justfile all reach every spec. */
   test.each([
-    'tests/setup.ts',
+    'tests/utils/setup.ts',
     'tests/vitest.config.ts',
     'tests/docker/Dockerfile',
     'packages/test-proxy/src/index.ts',
@@ -142,7 +142,7 @@ describe('Shared files', () => {
 
   /** Running the subset as well would add nothing. */
   test('a full-suite file wins over a subset', () => {
-    expect(pick('packages/twilight-factory/src/pr-pane.ts', 'tests/setup.ts')).toMatchObject({ mode: 'full', specs: [] });
+    expect(pick('packages/twilight-factory/src/pr-pane.ts', 'tests/utils/setup.ts')).toMatchObject({ mode: 'full', specs: [] });
   });
 });
 

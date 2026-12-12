@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { createPoster } from '../../../.github/scripts/tests-progress.mjs';
-import ProgressReporter from '../../progress-reporter.ts';
+import ProgressReporter from '../../utils/progress-reporter.ts';
 
 interface Call {
   method: string;
@@ -140,7 +140,7 @@ describe('The tests job reports its progress as a check run (#1025)', () => {
     const job = workflow.jobs.tests;
     expect(job.permissions).toMatchObject({ contents: 'read', checks: 'write' });
     const step = job.steps.find((each: { run?: string }) => each.run?.includes('tests/docker/run.sh'));
-    expect(step.run).toContain('--reporter=./tests/progress-reporter.ts');
+    expect(step.run).toContain('--reporter=./tests/utils/progress-reporter.ts');
     expect(step.run).toMatch(/\.github\/scripts\/tests-progress\.mjs tests-progress\/progress\.json/);
     expect(step.env?.GITHUB_TOKEN).toMatch(/^\$\{\{ github\.token \}\}$/);
   });

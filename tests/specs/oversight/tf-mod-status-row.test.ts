@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
-import { claudeSession, claudeVersion, startClaude } from '../../claude-code.ts';
+import { claudeSession, claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 import { answerDialog } from '../../dialog-grace.ts';
 

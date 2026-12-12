@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { buildFixture } from '../../fixture.ts';
+import { buildFixture } from '../../utils/fixture.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
 

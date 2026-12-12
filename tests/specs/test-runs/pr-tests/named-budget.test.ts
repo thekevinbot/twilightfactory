@@ -1,6 +1,6 @@
 /**
- * How pr-tests.yml runs the specs `tf test` names. A spec under tests/budget runs only with SUITE=budget, so before
- * #2386 `tf test tests/budget/memory.test.ts` found no tests at all.
+ * How pr-tests.yml runs the specs `tf test` names. A spec under tests/specs/budget runs only with SUITE=budget, so before
+ * #2386 `tf test tests/specs/budget/memory.test.ts` found no tests at all.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -35,14 +35,16 @@ interface Job {
 describe('Named budget specs', () => {
   /** The budget spec gets a job with SUITE=budget, so vitest finds it and reports its own result. */
   test('a budget spec runs in a budget job of its own', () => {
-    expect(named(['tests/budget/memory.test.ts'])).toEqual([{ name: 'budget', args: JSON.stringify(['tests/budget/memory.test.ts']), suite: 'budget' }]);
+    expect(named(['tests/specs/budget/memory.test.ts'])).toEqual([
+      { name: 'budget', args: JSON.stringify(['tests/specs/budget/memory.test.ts']), suite: 'budget' },
+    ]);
   });
 
   /** Other specs keep the plain job, and a budget spec named with them still gets its own runner. */
   test('a budget spec named with other specs splits from them', () => {
-    expect(named(['tests/specs/gh/gh.test.ts', 'tests/budget/memory.test.ts', '-t', 'memory'])).toEqual([
+    expect(named(['tests/specs/gh/gh.test.ts', 'tests/specs/budget/memory.test.ts', '-t', 'memory'])).toEqual([
       { name: 'specs', args: JSON.stringify(['tests/specs/gh/gh.test.ts', '-t', 'memory']), suite: '' },
-      { name: 'budget', args: JSON.stringify(['tests/budget/memory.test.ts', '-t', 'memory']), suite: 'budget' },
+      { name: 'budget', args: JSON.stringify(['tests/specs/budget/memory.test.ts', '-t', 'memory']), suite: 'budget' },
     ]);
   });
 

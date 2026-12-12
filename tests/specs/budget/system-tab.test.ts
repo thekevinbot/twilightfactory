@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, test } from 'vitest';
-import { askLoop } from '../../packages/twilight-factory/src/active-session.ts';
-import { RECORDS_OPERATION, recordsFromRest } from '../pull-request-records.ts';
+import { askLoop } from '../../../packages/twilight-factory/src/active-session.ts';
+import { RECORDS_OPERATION, recordsFromRest } from '../../pull-request-records.ts';
 
 // The tab sends one poll every 3 s. The loop under test never refreshes or polls on its own clock (startLoop), so a
 // poll's cost shows at any gap, and ten polls 200 ms apart cover what ten 3 s apart did (#3052).

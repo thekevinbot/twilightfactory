@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview, warmReviewSite } from '../review-server.ts';
+import { freeReviewPort, serveReview, warmReviewSite } from '../../review-server.ts';
 
 // Kevin's aim from #2246 was about 2 seconds for both; every pane now loads in under half a second (#2315).
 const LIST_MS = 500;

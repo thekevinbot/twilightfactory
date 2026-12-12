@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
-import { buildFixture } from '../../fixture.ts';
+import { buildFixture } from '../../utils/fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const zero = '0'.repeat(40);
