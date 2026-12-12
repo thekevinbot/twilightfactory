@@ -33,7 +33,7 @@ const longWaiting = (pulls: number[]) => trainRepo(pulls, { committed: new Date(
 
 // Resolves once tf has run `count` more train ticks, from the loop's own tick lines, so a spec can tell that something
 // did not happen. Ticks read main's rulesets from tf's copy, so a ruleset read no longer counts them (#3398).
-const ticks = async (loop: ReturnType<typeof runTf>, count = 4) => {
+const ticks = async (loop: Awaited<ReturnType<typeof runTf>>, count = 4) => {
   const start = loop.ticks();
   await vi.waitFor(
     () => {

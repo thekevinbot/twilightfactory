@@ -59,7 +59,7 @@ test('waiting tf tests read no runs list beyond the loop’s own poll', async ()
   write(path.join(repo, 'actions', 'runs.json'), runs);
 
   const { log: commands } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, commands), GH_TOKEN: 'gho_tf_test' }, { watch: String(WATCH_MS) });
+  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, commands), GH_TOKEN: 'gho_tf_test', TF_WATCH_MS: String(WATCH_MS) });
   const requests = () => requestLog(loopLog(commands));
   for (let waiter = 0; waiter < WAITERS; waiter += 1) {
     const child = spawn(cli[0], [...cli.slice(1), 'test', `tests/specs/waiter-${waiter}.test.ts`], { cwd, env, stdio: 'ignore' });

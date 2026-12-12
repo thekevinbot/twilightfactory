@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import * as gh from '../src/index.js';
-import { incident } from '../../../tests/incidents.js';
 
 const repo = 'owner/name';
 const api = 'https://api.github.com';
@@ -74,30 +73,26 @@ test("dispatchClient falls back to the user token on a repo the app's installati
 });
 
 /** A dispatcher that already holds its installation token still settles on the user-token fallback. It once hung main's first GO (#1570). */
-test(
-  "dispatchClient's fallback to the user token settles once the installation token is already minted (#1570)",
-  incident('2026-12-07-main-hung-on-first-go'),
-  async () => {
-    const { fetch: base, requests } = fakeGitHub();
-    const fetch = async (url: string, init: RequestInit) => {
-      const response = await base(url, init);
-      const denied = url.endsWith('/dispatches') && new Headers(init.headers).get('authorization') === 'token ghs_installation';
-      return denied ? Response.json({ message: 'Resource not accessible by integration' }, { status: 403 }) : response;
-    };
-    const dispatcher = gh.dispatchClient('gho_user', app, { request: { fetch } });
-    await dispatcher.request('GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}', { owner: 'owner', repo: 'name', workflow_id: 'tests.yml' });
-    const pending = new Promise(resolve => {
-      setTimeout(resolve, 3000, 'still pending');
-    });
-    expect(await Promise.race([gh.startRun(dispatcher, repo, 'plain').then(() => 'settled'), pending])).toBe('settled');
-    expect(requests.map(({ method, url, authorization }) => `${method} ${url} ${authorization.split(' ')[1]?.slice(0, 4)}`)).toEqual([
-      `POST ${api}/app/installations/456/access_tokens eyJh`,
-      `GET ${api}/repos/${repo}/actions/workflows/tests.yml ghs_`,
-      `POST ${api}/repos/${repo}/actions/workflows/tests.yml/dispatches ghs_`,
-      `POST ${api}/repos/${repo}/actions/workflows/tests.yml/dispatches gho_`,
-    ]);
-  },
-);
+test("dispatchClient's fallback to the user token settles once the installation token is already minted (#1570)", async () => {
+  const { fetch: base, requests } = fakeGitHub();
+  const fetch = async (url: string, init: RequestInit) => {
+    const response = await base(url, init);
+    const denied = url.endsWith('/dispatches') && new Headers(init.headers).get('authorization') === 'token ghs_installation';
+    return denied ? Response.json({ message: 'Resource not accessible by integration' }, { status: 403 }) : response;
+  };
+  const dispatcher = gh.dispatchClient('gho_user', app, { request: { fetch } });
+  await dispatcher.request('GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}', { owner: 'owner', repo: 'name', workflow_id: 'tests.yml' });
+  const pending = new Promise(resolve => {
+    setTimeout(resolve, 3000, 'still pending');
+  });
+  expect(await Promise.race([gh.startRun(dispatcher, repo, 'plain').then(() => 'settled'), pending])).toBe('settled');
+  expect(requests.map(({ method, url, authorization }) => `${method} ${url} ${authorization.split(' ')[1]?.slice(0, 4)}`)).toEqual([
+    `POST ${api}/app/installations/456/access_tokens eyJh`,
+    `GET ${api}/repos/${repo}/actions/workflows/tests.yml ghs_`,
+    `POST ${api}/repos/${repo}/actions/workflows/tests.yml/dispatches ghs_`,
+    `POST ${api}/repos/${repo}/actions/workflows/tests.yml/dispatches gho_`,
+  ]);
+});
 
 const configDir = () => mkdtempSync(path.join(tmpdir(), 'tf-app-'));
 

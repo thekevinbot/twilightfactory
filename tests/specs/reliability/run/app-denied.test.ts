@@ -9,7 +9,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { incident } from '../../../incidents.ts';
 import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
 import { runTf } from '../../../utils/tf.ts';
 
@@ -31,7 +30,7 @@ const appConfig = () => {
 };
 
 /** The app's dispatch is denied, and the same dispatch follows with the user's token, so main's run still starts. */
-test("It starts the run with the user token when GitHub denies the app's dispatch", incident('2026-12-07-main-hung-on-first-go'), async () => {
+test("It starts the run with the user token when GitHub denies the app's dispatch", async () => {
   const requests = await proxyRequests();
   await runTf({ fixture: 'run/go-plain-app-denied', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig() } });
   await requests.next(request => isDispatch(request) && request.authorization === 'token gho_run');

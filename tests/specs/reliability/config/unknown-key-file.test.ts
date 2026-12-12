@@ -16,7 +16,7 @@ const repoWith = async (files: Record<string, string>) => {
 
 /** The warning names the file that holds the bad key, so Kevin knows which of the two to edit. */
 test('An unknown key in the local config file names the local file in its warning', async ({ terminal }) => {
-  const cwd = repoWith({ '.twilightfactory.toml': 'poll_ms = 60000\n', '.twilightfactory.local.toml': 'colour = "blue"\n' });
+  const cwd = await repoWith({ '.twilightfactory.toml': 'poll_ms = 60000\n', '.twilightfactory.local.toml': 'colour = "blue"\n' });
   await waitForStatus(
     (await startTf(terminal, { fixture: 'state/tests-due', cwd, cols: 160, env: { GH_TOKEN: 'gho_footer' } })).term,
     /🔵\s+tests due · ⚠ \.twilightfactory\.local\.toml: unknown key colour/,

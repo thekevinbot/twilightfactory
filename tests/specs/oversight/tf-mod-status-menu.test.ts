@@ -174,7 +174,7 @@ const upThenEnter = async (term: Term) => {
   const read = async () => opened() || !(await ringed(term, ROW_91));
   for (let tries = 0; tries < 4 && !(await read()); tries += 1) {
     term.write('\x1b[A');
-    term.write('\r', 1);
+    term.write('\r');
     await vi
       .waitFor(
         async () => {

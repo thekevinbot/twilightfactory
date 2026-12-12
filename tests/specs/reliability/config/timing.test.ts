@@ -21,7 +21,7 @@ const isAutoMerge = ({ method, url, body }: { method: string; url: string; body:
 /** With `poll_ms = 50`, tf polls pull requests fast enough to turn on auto-merge within the test. */
 test('poll_ms sets how often tf polls pull requests', async () => {
   const requests = await proxyRequests();
-  await runTf({ fixture: 'auto-merge/opened', log: requests.log, cwd: repoWith('poll_ms = 50\n'), env: { GH_TOKEN: 'gho_auto_merge' } });
+  await runTf({ fixture: 'auto-merge/opened', log: requests.log, cwd: await repoWith('poll_ms = 50\n'), env: { GH_TOKEN: 'gho_auto_merge' } });
   await requests.next(isAutoMerge);
 });
 
@@ -32,7 +32,7 @@ test('poll_ms sets how often tf polls pull requests', async () => {
  */
 test('refresh_ms sets how often tf refreshes its status', async () => {
   const requests = await proxyRequests();
-  await runTf({ fixture: 'run/dispatch-failed', log: requests.log, cwd: repoWith('refresh_ms = 200\n'), env: { GH_TOKEN: 'gho_footer' } });
+  await runTf({ fixture: 'run/dispatch-failed', log: requests.log, cwd: await repoWith('refresh_ms = 200\n'), env: { GH_TOKEN: 'gho_footer' } });
   let dispatches = 0;
   await requests.next(({ method, url }) => {
     if (method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches')) {
@@ -48,7 +48,7 @@ test('TF_POLL_MS overrides poll_ms', async () => {
   await runTf({
     fixture: 'auto-merge/opened',
     log: requests.log,
-    cwd: repoWith('poll_ms = 600000\n'),
+    cwd: await repoWith('poll_ms = 600000\n'),
     env: { GH_TOKEN: 'gho_auto_merge', TF_POLL_MS: '50' },
   });
   await requests.next(isAutoMerge);
