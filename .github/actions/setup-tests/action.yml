@@ -8,7 +8,7 @@ runs:
     - uses: actions/checkout@v5
       with:
         repository: thekevinscott/curtaincall
-        ref: 38824c8e5e50fe0fb218c029eaa02682c20665b5 # main, after PR 57
+        ref: 677efda532b761a45a455ef4c36f4dcad084b511 # main, after PR 61
         path: .deps/curtaincall
     # tf's compile cache and jiti's transform cache from the last run on main (#274).
     # Entries are checked against the source, so a stale cache only costs misses.
