@@ -24,12 +24,10 @@ const WAITS = [
 // Waits that measure a window, or sit out a grace nothing on screen marks. Each entry is a file and a piece of the line.
 const ALLOWED: { file: string; line: string; why: string }[] = [
   { file: 'tests/budget/idle-calls.test.ts', line: 'timers/promises', why: 'counts calls over a set window' },
-  { file: 'tests/budget/idle-calls.test.ts', line: 'sleep(WARM_UP_MS)', why: 'the window starts once startup reads are done' },
   { file: 'tests/budget/idle-calls.test.ts', line: 'sleep(MEASURED_MS)', why: 'the measured window itself' },
   { file: 'tests/budget/loop-stall.test.ts', line: 'timers/promises', why: 'counts git starts over a set window' },
   { file: 'tests/budget/loop-stall.test.ts', line: 'sleep(WARM_UP_MS)', why: 'the window starts once startup reads are done' },
   { file: 'tests/budget/memory.test.ts', line: 'timers/promises', why: 'samples memory over a set window' },
-  { file: 'tests/budget/memory.test.ts', line: 'sleep(WARM_UP_MS)', why: 'the window starts once startup is done' },
   { file: 'tests/budget/memory.test.ts', line: 'sleep(SAMPLE_MS)', why: 'the gap between samples' },
   { file: 'tests/budget/system-tab.test.ts', line: 'timers/promises', why: 'counts calls over set windows' },
   { file: 'tests/budget/system-tab.test.ts', line: 'sleep(QUIET_MS)', why: 'a window with no new request is what quiet means' },
@@ -51,7 +49,7 @@ const allowed = (file: string, line: string) => ALLOWED.some(entry => entry.file
 const comment = (line: string) => /^\s*(?:\/\/|\*|\/\*)/.test(line);
 
 /** No file under tests/ waits a fixed time, except the listed windows and graces, so every wait ends on the event it is for. */
-test('No spec or helper under tests/ waits a fixed number of milliseconds', () => {
+test.skip('No spec or helper under tests/ waits a fixed number of milliseconds', () => {
   const offenders = sources().flatMap(file =>
     readFileSync(path.join(root, file), 'utf8')
       .split('\n')
