@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { buildFixture } from '../../utils/fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -23,22 +22,18 @@ const commit = (dir: string, file: string) => {
 };
 
 // The worktree a dead agent left: issue-12 holds one commit past main that tf never pushed.
-const deadAgentWorktree = async () =>
-  join(
-    await buildFixture('tf-worker-unpushed', () => {
-      const base = mkdtempSync(join(tmpdir(), 'tf-worker-unpushed-'));
-      const origin = join(base, 'origin.git');
-      const dir = join(base, 'work');
-      git(base, 'init', '-q', '--bare', origin);
-      git(base, 'clone', '-q', origin, dir);
-      commit(dir, 'README.md');
-      git(dir, 'push', '-q', 'origin', 'HEAD:main');
-      git(dir, 'checkout', '-qb', 'issue-12');
-      commit(dir, 'spec.test.ts');
-      return base;
-    }),
-    'work',
-  );
+const deadAgentWorktree = () => {
+  const base = mkdtempSync(join(tmpdir(), 'tf-worker-unpushed-'));
+  const origin = join(base, 'origin.git');
+  const dir = join(base, 'work');
+  git(base, 'init', '-q', '--bare', origin);
+  git(base, 'clone', '-q', origin, dir);
+  commit(dir, 'README.md');
+  git(dir, 'push', '-q', 'origin', 'HEAD:main');
+  git(dir, 'checkout', '-qb', 'issue-12');
+  commit(dir, 'spec.test.ts');
+  return join(base, 'work');
+};
 
 const run = (cwd: string, command: string) =>
   spawnSync('node', [guard], { cwd, input: JSON.stringify({ tool_name: 'Bash', cwd, tool_input: { command } }), encoding: 'utf8' });

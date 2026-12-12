@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
-import { buildFixture } from '../../utils/fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const zero = '0'.repeat(40);
@@ -21,19 +20,15 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: 'utf8',
   }).stdout.trim();
 
-const repo = async () => {
-  const dir = await buildFixture('unsigned-push-refused', () => {
-    const base = mkdtempSync(join(tmpdir(), 'pre-push-'));
-    const remote = join(base, 'remote.git');
-    const work = join(base, 'work');
-    git(base, 'init', '--bare', '-b', 'main', remote);
-    git(base, 'clone', remote, work);
-    git(work, 'commit', '--allow-empty', '-m', 'one');
-    mkdirSync(join(work, '.lefthook'));
-    copyFileSync(join(root, '.lefthook/signed-commits.sh'), join(work, '.lefthook/signed-commits.sh'));
-    return base;
-  });
-  const work = join(dir, 'work');
+const repo = () => {
+  const base = mkdtempSync(join(tmpdir(), 'pre-push-'));
+  const remote = join(base, 'remote.git');
+  const work = join(base, 'work');
+  git(base, 'init', '--bare', '-b', 'main', remote);
+  git(base, 'clone', remote, work);
+  git(work, 'commit', '--allow-empty', '-m', 'one');
+  mkdirSync(join(work, '.lefthook'));
+  copyFileSync(join(root, '.lefthook/signed-commits.sh'), join(work, '.lefthook/signed-commits.sh'));
   return { work, head: git(work, 'rev-parse', 'HEAD') };
 };
 

@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -37,7 +36,7 @@ const buildBehindUpstream = () => {
 };
 
 const behindUpstream = async () => {
-  const root = await buildFixture('pull-main-level', buildBehindUpstream);
+  const root = await buildBehindUpstream();
   return { repo: path.join(root, 'repo'), sha: git(path.join(root, 'upstream.git'), 'rev-parse', '--short', 'main') };
 };
 

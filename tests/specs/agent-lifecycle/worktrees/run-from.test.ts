@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { greenFixture } from '../../../green-run.ts';
 import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
@@ -16,7 +15,7 @@ const git = (cwd: string, ...args: string[]) =>
 // Main's upstream is a local bare repo two commits past it, so a fetch works without a network. The first of them is
 // green, the second untested.
 const behind = async (config: string) => {
-  const root = await buildFixture('run-from', () => buildBehind(config));
+  const root = await buildBehind(config);
   const [green, head] = git(path.join(root, 'upstream.git'), 'rev-parse', 'main~1', 'main').split('\n');
   return { repo: path.join(root, 'repo'), green, head };
 };

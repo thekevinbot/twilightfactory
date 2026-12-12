@@ -7,7 +7,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { buildFixture } from '../../utils/fixture.ts';
 import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
 import { cli, runtimeDir } from '../../utils/tf.ts';
 
@@ -80,7 +79,7 @@ const fixture = () => {
 // A checkout whose origin is a bare repo at `.../github.com/thekevinscott/twilightfactory.git`, with the issue's worktree
 // pushed and one commit ahead of origin.
 const checkout = async () => {
-  const root = await buildFixture('shared-worktree-delivery', buildCheckout);
+  const root = await buildCheckout();
   return { cwd: path.join(root, 'checkout'), origin: path.join(root, 'github.com', 'thekevinscott', 'twilightfactory.git') };
 };
 

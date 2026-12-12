@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
 import { runtimeDir } from '../../../utils/tf.ts';
 
@@ -35,7 +34,7 @@ const tfCopy = () => {
 
 // A repo whose main's upstream, a local bare repo, is one commit ahead, so `git pull` works without a network.
 const repoBehind = async (afterPull: string) => {
-  const root = await buildFixture('pull-build', buildRepoBehind);
+  const root = await buildRepoBehind();
   const repo = path.join(root, 'repo');
   writeFileSync(path.join(repo, '.twilightfactory.toml'), `after_pull = ${JSON.stringify(afterPull)}\n`);
   git(repo, 'add', '.twilightfactory.toml');

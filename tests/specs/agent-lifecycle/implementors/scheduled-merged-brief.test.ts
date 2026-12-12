@@ -9,7 +9,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -35,7 +34,7 @@ const flag = (level: number, comment: string) =>
 
 // main's history, with each merge dated where the brief's window needs it. origin/main is main, as a fetch would leave it.
 const history = async ({ later = false } = {}) => {
-  const cwd = realpathSync(await buildFixture('scheduled-merged-brief', () => buildHistory(later)));
+  const cwd = realpathSync(await buildHistory(later));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
   return { cwd, git };
 };

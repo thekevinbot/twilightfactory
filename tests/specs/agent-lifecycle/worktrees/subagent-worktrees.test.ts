@@ -9,7 +9,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'curtaincall/vitest';
 import { expect, onTestFinished } from 'vitest';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
 import { cli, runtimeDir, startTf, waitForStatus } from '../../../utils/tf.ts';
 
@@ -19,7 +18,7 @@ const git = (cwd: string, ...args: string[]) =>
 // issue-12 pushed with a commit main lacks, and issue-12-a branched from it with a commit of its own. The parent's
 // worktree is left out, so the subagent's is the one line the sweep can show.
 const repoWithSubagent = async () => {
-  const repo = await buildFixture('subagent-worktrees', buildRepoWithSubagent);
+  const repo = await buildRepoWithSubagent();
   return { repo, subagent: path.join(repo, '.worktrees', 'issue-12-a') };
 };
 

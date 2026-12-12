@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -15,7 +14,7 @@ const git = (cwd: string, ...args: string[]) =>
 
 // A repo whose origin/main already holds each branch's commit, as after a fetch of the merged PR. An empty bare repo
 // sits beside it for `upstreamAhead`.
-const repoWith = async (...branches: string[]) => path.join(await buildFixture('worktrees', () => buildRepoWith(branches)), 'repo');
+const repoWith = async (...branches: string[]) => path.join(await buildRepoWith(branches), 'repo');
 
 const buildRepoWith = (branches: string[]) => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-'));

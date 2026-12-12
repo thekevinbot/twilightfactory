@@ -7,7 +7,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
 import { cli } from '../../../utils/tf.ts';
 
@@ -33,7 +32,7 @@ const commit = (cwd: string, file: string, text = `${file}\n`) => {
 
 // A local origin whose path names the GitHub repository, so tf reads the fixture's repo from it and pushes to it.
 const repos = async () => {
-  const dir = await buildFixture('train-tick-bound', buildRepos);
+  const dir = await buildRepos();
   return {
     dir,
     origin: path.join(dir, 'github.com', `${NAME}.git`),

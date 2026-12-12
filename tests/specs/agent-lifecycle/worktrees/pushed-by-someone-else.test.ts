@@ -10,7 +10,6 @@ import path from 'node:path';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -18,7 +17,7 @@ const git = (cwd: string, ...args: string[]) =>
 
 // `old` is pushed and in main, so the sweep's line for it shows the sweep has run. issue-18 is fresh, at main, and
 // origin's issue-18 holds a commit main lacks.
-const repoWith = () => buildFixture('pushed-by-someone-else', buildRepoWith);
+const repoWith = () => buildRepoWith();
 
 const buildRepoWith = () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-pushed-'));

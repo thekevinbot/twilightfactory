@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildFixture } from '../../../utils/fixture.ts';
 
 // The bare origin, author and tf checkout the train specs drive (#2370).
 
@@ -34,7 +33,7 @@ export const pushPull = (author: string, number: number, head: string) => {
 // `committed`, every commit is dated then, as a pull request that has waited since.
 export const repos = async (pulls: number[], merge = 'train', committed?: Date) => {
   const env = committed ? { ...process.env, GIT_COMMITTER_DATE: committed.toISOString() } : process.env;
-  const { root, main, heads } = await buildFixture('train-loop', () => buildRepos(pulls, merge, env));
+  const { root, main, heads } = await buildRepos(pulls, merge, env);
   const origin = path.join(root, 'github.com', `${repo}.git`);
   return { root, origin, author: path.join(root, 'author'), checkout: path.join(root, 'checkout'), main, heads: { ...heads } };
 };

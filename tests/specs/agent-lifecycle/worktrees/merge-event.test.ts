@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { proxyEnv } from '../../../utils/proxy.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
@@ -13,7 +12,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // A worktree on branch `merged`, not yet pushed, so tf keeps it until a pull request on it closes.
-const repoWithWorktree = () => buildFixture('merge-event', buildRepoWithWorktree);
+const repoWithWorktree = () => buildRepoWithWorktree();
 
 const buildRepoWithWorktree = () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'tf-merge-event-'));

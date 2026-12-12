@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 
 const OLD_SPEC = `import { expect, test } from 'vitest';
@@ -29,7 +28,7 @@ describe('Parsing', () => {
 `;
 
 // Commit `reviewed` holds the old spec; `head` adds tests and src on top.
-export const repo = (extra: Record<string, string> = {}) => buildFixture('review-repos', () => build(extra));
+export const repo = (extra: Record<string, string> = {}) => build(extra);
 
 const build = (extra: Record<string, string>) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-review-'));
@@ -62,15 +61,12 @@ const build = (extra: Record<string, string>) => {
 // A checkout from gitRepo() whose origin pushes to a bare repo of the test's own, as Mark reviewed needs. `setup` runs
 // on the checkout before its origin is made.
 export const pushingCheckout = async (setup: (cwd: string) => void) => {
-  const dir = await buildFixture('pushing-checkout', async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
-    const cwd = path.join(root, 'checkout');
-    const bare = path.join(root, 'origin.git');
-    cpSync(await gitRepo(), cwd, { recursive: true });
-    setup(cwd);
-    execFileSync('git', ['init', '-q', '--bare', bare]);
-    execFileSync('git', ['config', 'remote.origin.pushurl', bare], { cwd });
-    return root;
-  });
-  return { cwd: path.join(dir, 'checkout'), bare: path.join(dir, 'origin.git') };
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
+  const cwd = path.join(root, 'checkout');
+  const bare = path.join(root, 'origin.git');
+  cpSync(await gitRepo(), cwd, { recursive: true });
+  setup(cwd);
+  execFileSync('git', ['init', '-q', '--bare', bare]);
+  execFileSync('git', ['config', 'remote.origin.pushurl', bare], { cwd });
+  return { cwd, bare };
 };

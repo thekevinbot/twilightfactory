@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildFixture } from '../../../utils/fixture.ts';
 import { expect } from 'vitest';
 import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
@@ -20,27 +19,23 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // #85 merges after tf starts. Its main tracks no branch, so tf says in chat that it did not pull main.
-const repoWithMergedWorktree = async () =>
-  path.join(
-    await buildFixture('pr-pane', () => {
-      const root = mkdtempSync(path.join(tmpdir(), 'tf-pr-pane-'));
-      const repo = path.join(root, 'repo');
-      const upstream = path.join(root, 'upstream.git');
-      mkdirSync(repo);
-      git(repo, 'init', '-q', '-b', 'main');
-      git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
-      git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
-      // tf reads origin to name the repo. git pull goes to a local remote, so it fails the same way every time without the network.
-      git(root, 'init', '-q', '--bare', upstream);
-      git(repo, 'remote', 'add', 'upstream', upstream);
-      git(repo, 'config', 'branch.main.remote', 'upstream');
-      git(repo, 'worktree', 'add', '-q', '.worktrees/branch-85', '-b', 'branch-85', 'HEAD');
-      git(path.join(repo, '.worktrees/branch-85'), 'commit', '-q', '--allow-empty', '-m', 'branch-85');
-      git(repo, 'update-ref', 'refs/remotes/origin/main', 'branch-85');
-      return root;
-    }),
-    'repo',
-  );
+const repoWithMergedWorktree = () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-pr-pane-'));
+  const repo = path.join(root, 'repo');
+  const upstream = path.join(root, 'upstream.git');
+  mkdirSync(repo);
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
+  git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
+  // tf reads origin to name the repo. git pull goes to a local remote, so it fails the same way every time without the network.
+  git(root, 'init', '-q', '--bare', upstream);
+  git(repo, 'remote', 'add', 'upstream', upstream);
+  git(repo, 'config', 'branch.main.remote', 'upstream');
+  git(repo, 'worktree', 'add', '-q', '.worktrees/branch-85', '-b', 'branch-85', 'HEAD');
+  git(path.join(repo, '.worktrees/branch-85'), 'commit', '-q', '--allow-empty', '-m', 'branch-85');
+  git(repo, 'update-ref', 'refs/remotes/origin/main', 'branch-85');
+  return path.join(root, 'repo');
+};
 
 /** Both open issues in the fixture show with their icon and title. */
 test('It shows every open issue in a pane at the top', async ({ terminal }) => {

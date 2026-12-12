@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig, type ViteUserConfig } from 'vitest/config';
 
 // SUITE=budget runs only the timing budgets in tests/specs/budget, which need a runner to themselves (#268).
@@ -19,7 +18,6 @@ export default defineConfig({
   test: {
     include: suite ?? ['tests/**/*.test.ts'],
     exclude: suite ? configDefaults.exclude : [...configDefaults.exclude, 'tests/specs/budget/**'],
-    reporters: ['default', fileURLToPath(new URL('./utils/fixture-report.ts', import.meta.url))],
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
     maxWorkers: '50%',
     // Longer than waitForStatus's 15s.

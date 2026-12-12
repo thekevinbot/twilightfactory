@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { buildFixture } from '../../utils/fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -17,20 +16,16 @@ const run = (cwd: string, cmd: string, ...args: string[]) => spawnSync(cmd, args
 const git = (cwd: string, ...args: string[]) => run(cwd, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args);
 
 // An empty clone of a bare remote, with the signed-commit check in its work tree.
-const clone = async () =>
-  join(
-    await buildFixture('signed-push-hook-installed', () => {
-      const base = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
-      const remote = join(base, 'remote.git');
-      const work = join(base, 'work');
-      git(base, 'init', '--bare', '-b', 'main', remote);
-      git(base, 'clone', remote, work);
-      mkdirSync(join(work, '.lefthook'));
-      copyFileSync(join(root, '.lefthook/signed-commits.sh'), join(work, '.lefthook/signed-commits.sh'));
-      return base;
-    }),
-    'work',
-  );
+const clone = () => {
+  const base = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
+  const remote = join(base, 'remote.git');
+  const work = join(base, 'work');
+  git(base, 'init', '--bare', '-b', 'main', remote);
+  git(base, 'clone', remote, work);
+  mkdirSync(join(work, '.lefthook'));
+  copyFileSync(join(root, '.lefthook/signed-commits.sh'), join(work, '.lefthook/signed-commits.sh'));
+  return join(base, 'work');
+};
 
 /** A branch that drops the pre-push entry from lefthook.yml still gets main's signed-commit check on push (#1288). */
 test('After install, a push from a branch without the pre-push entry in lefthook.yml still rejects an unsigned commit', async () => {

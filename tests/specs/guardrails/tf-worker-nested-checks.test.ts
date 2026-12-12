@@ -10,7 +10,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { buildFixture } from '../../utils/fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -25,25 +24,21 @@ const commit = (dir: string, file: string) => {
 };
 
 // A clone on issue-12 with one commit past main that tf has not pushed, and a spec staged for the next commit.
-const worktree = async () =>
-  join(
-    await buildFixture('tf-worker-nested-checks', () => {
-      const base = mkdtempSync(join(tmpdir(), 'tf-worker-nested-'));
-      const origin = join(base, 'origin.git');
-      const dir = join(base, 'work');
-      git(base, 'init', '-q', '--bare', origin);
-      git(base, 'clone', '-q', origin, dir);
-      commit(dir, 'README.md');
-      git(dir, 'push', '-q', 'origin', 'HEAD:main');
-      git(dir, 'checkout', '-qb', 'issue-12');
-      commit(dir, 'local.ts');
-      mkdirSync(join(dir, 'tests/specs/foo'), { recursive: true });
-      writeFileSync(join(dir, 'tests/specs/foo/bar.test.ts'), 'x\n');
-      git(dir, 'add', 'tests/specs/foo/bar.test.ts');
-      return base;
-    }),
-    'work',
-  );
+const worktree = () => {
+  const base = mkdtempSync(join(tmpdir(), 'tf-worker-nested-'));
+  const origin = join(base, 'origin.git');
+  const dir = join(base, 'work');
+  git(base, 'init', '-q', '--bare', origin);
+  git(base, 'clone', '-q', origin, dir);
+  commit(dir, 'README.md');
+  git(dir, 'push', '-q', 'origin', 'HEAD:main');
+  git(dir, 'checkout', '-qb', 'issue-12');
+  commit(dir, 'local.ts');
+  mkdirSync(join(dir, 'tests/specs/foo'), { recursive: true });
+  writeFileSync(join(dir, 'tests/specs/foo/bar.test.ts'), 'x\n');
+  git(dir, 'add', 'tests/specs/foo/bar.test.ts');
+  return join(base, 'work');
+};
 
 const workerHook = (command: string) => {
   const cwd = worktree();
