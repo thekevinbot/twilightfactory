@@ -1,8 +1,21 @@
-# lefthook's postinstall would install the hook itself; `just install` does it explicitly.
-# Claude Code's only links its launcher; the specs run the platform binary directly.
+packages:
+  - packages/*
+  - packages/state-machines/*
 allowBuilds:
-  "@anthropic-ai/claude-code": false
+  # lefthook's postinstall would install the hook itself; `just install` does it explicitly.
   lefthook: false
+  # Claude Code's only links its launcher; the specs run the platform binary directly.
+  "@anthropic-ai/claude-code": false
+  # esbuild ships its binary as an optional dependency; its postinstall only checks it.
+  esbuild: false
+  # Ships prebuilt binaries; mockttp only uses it for TLS fingerprinting on passthrough.
+  tls-impersonate: false
+  "@google/genai": false
+  protobufjs: false
+patchedDependencies:
+  '@earendil-works/pi-coding-agent@1.7.0': packages/twilight-factory/patches/@earendil-works__pi-coding-agent@1.7.0.patch
+  pi-claude-bridge@0.13.1: packages/twilight-factory/patches/pi-claude-bridge@0.13.1.patch
+  pi-subagents@0.90.0: packages/twilight-factory/patches/pi-subagents@0.90.0.patch
 # Kevin approved skipping the release-age wait for Claude Code: the mod needs 2.1.334's `ui.key` (#577).
 minimumReleaseAgeExclude:
   - "@anthropic-ai/claude-code"

@@ -19,7 +19,7 @@
     "test": "wireit"
   },
   "dependencies": {
-    "twilight-state-machine": "link:../state-machine"
+    "twilight-state-machine": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
