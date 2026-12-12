@@ -4,12 +4,6 @@ description: Builds the test image, and installs the repo inside it.
 runs:
   using: composite
   steps:
-    # Not on npm: build it from GitHub at a pinned commit.
-    - uses: actions/checkout@v5
-      with:
-        repository: thekevinscott/curtaincall
-        ref: 677efda532b761a45a455ef4c36f4dcad084b511 # main, after PR 61
-        path: .deps/curtaincall
     # tf's compile cache and jiti's transform cache from the last run on main (#274).
     # Entries are checked against the source, so a stale cache only costs misses.
     - uses: actions/cache/restore@v5
@@ -23,7 +17,7 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: ${{ runner.temp }}/test-image
-        key: test-image-${{ hashFiles('tests/docker/Dockerfile') }}
+        key: test-image-${{ hashFiles('tests/docker/Dockerfile', 'tests/docker/entrypoint.sh', 'tests/docker/test-ca.crt') }}
     - if: steps.test-image.outputs.cache-hit == 'true'
       shell: bash
       run: |
@@ -50,7 +44,7 @@ runs:
       uses: actions/cache/save@v5
       with:
         path: ${{ runner.temp }}/test-image
-        key: test-image-${{ hashFiles('tests/docker/Dockerfile') }}
+        key: test-image-${{ hashFiles('tests/docker/Dockerfile', 'tests/docker/entrypoint.sh', 'tests/docker/test-ca.crt') }}
     # The packages as built by the last run on main, with wireit's fingerprints, so `just test` rebuilds
     # only the packages whose sources changed: a cold build is 10.6s of each job (#274).
     - uses: actions/cache/restore@v5
@@ -80,8 +74,6 @@ runs:
       env:
         pnpm_config_frozen_lockfile: "false"
       run: |
-        docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
+        docker run --rm --entrypoint '' -u "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
           -e pnpm_config_frozen_lockfile -e pnpm_config_store_dir="$PWD/.cache/pnpm-store" tf-tests bash -euc '
-            (cd .deps/curtaincall/packages/ts; pnpm install; pnpm run build)
-            pnpm pkg set devDependencies.curtaincall=link:./.deps/curtaincall/packages/ts
             just install'

@@ -1,0 +1,115 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import path from 'node:path';
+import { afterAll, onTestFinished, vi } from 'vitest';
+import { systemdEnv } from './user-manager.ts';
+
+// The user manager tf's mod starts its loop in, read from outside as any user would. These specs need a host with
+// systemd; each uses a repository name of its own so it never reaches a real tf loop on the same machine.
+
+const whenDone = (done: () => void) => {
+  try {
+    onTestFinished(done);
+  } catch {
+    afterAll(done);
+  }
+};
+
+const unitPart = (repo: string) => repo.replaceAll(/[^A-Za-z0-9]+/g, '-');
+
+export const specRepo = () => `tf-spec/r${randomBytes(4).toString('hex')}`;
+
+export const loopUnit = (repo: string) => `tf-run-${unitPart(repo)}.service`;
+
+export const sessionPrefix = (repo: string) => `tf-session-${unitPart(repo)}-`;
+
+const env = () => ({ ...process.env, ...systemdEnv() });
+
+const systemctl = (...args: string[]) => spawnSync('systemctl', ['--user', ...args], { encoding: 'utf8', env: env() });
+
+export const stopUnit = (unit: string) => {
+  systemctl('stop', unit);
+  systemctl('reset-failed', unit);
+};
+
+// Stops every unit the repository's sessions and loop made, once the test ends.
+export const cleanUpUnits = (repo: string) =>
+  whenDone(() => {
+    for (const unit of units(repo)) {
+      stopUnit(unit);
+    }
+  });
+
+export const units = (repo: string) =>
+  systemctl('list-units', '--all', '--plain', '--no-legend', `${sessionPrefix(repo)}*`, loopUnit(repo))
+    .stdout.split('\n')
+    .map(line => line.trim().split(' ')[0] ?? '')
+    .filter(Boolean);
+
+export const unitShow = (unit: string, ...properties: string[]) =>
+  Object.fromEntries(
+    systemctl('show', unit, ...properties.map(name => `--property=${name}`))
+      .stdout.split('\n')
+      .filter(Boolean)
+      .map(line => {
+        const at = line.indexOf('=');
+        return [line.slice(0, at), line.slice(at + 1)];
+      }),
+  ) as Record<string, string>;
+
+export const unitEnvironment = (unit: string) => unitShow(unit, 'Environment').Environment ?? '';
+
+export const unitJournal = (unit: string) =>
+  spawnSync('journalctl', ['--user', `--unit=${unit}`, '--output=cat', '--no-pager'], { encoding: 'utf8', env: env() }).stdout;
+
+const dropInPath = (unit: string, file: string) => path.join(env().XDG_RUNTIME_DIR ?? '', 'systemd', 'user', `${unit}.d`, file);
+
+export const dropIn = (unit: string, file: string) => (existsSync(dropInPath(unit, file)) ? readFileSync(dropInPath(unit, file), 'utf8') : undefined);
+
+// A Claude Code session of the repository as tf's mod makes one: a unit that lives as long as `pid`.
+export const sessionUnit = (repo: string, pid: number) => {
+  const unit = `${sessionPrefix(repo)}${pid}`;
+  execFileSync('systemd-run', ['--user', '--collect', `--unit=${unit}`, 'tail', `--pid=${pid}`, '-f', '/dev/null'], { stdio: 'ignore', env: env() });
+  whenDone(() => stopUnit(`${unit}.service`));
+  return unit;
+};
+
+// The repository's loop after it exited while a session still wants it: loaded, inactive, and refused to systemd-run (#698).
+export const loadedLoop = (repo: string) => {
+  const loop = loopUnit(repo);
+  execFileSync('systemd-run', ['--user', `--unit=${loop}`, 'sleep', 'infinity'], { stdio: 'ignore', env: env() });
+  const session = `${sessionPrefix(repo)}1.service`;
+  execFileSync('systemd-run', ['--user', '--collect', `--unit=${session}`, `--property=Wants=${loop}`, 'tail', '--pid=1', '-f', '/dev/null'], {
+    stdio: 'ignore',
+    env: env(),
+  });
+  stopUnit(loop);
+  whenDone(() => {
+    stopUnit(session);
+    stopUnit(loop);
+  });
+};
+
+// Another Claude Code session of the repository, older than any the spec starts, so it is the one that may write (#625).
+export const olderSession = (repo: string) => {
+  const session = `${sessionPrefix(repo)}1.service`;
+  execFileSync('systemd-run', ['--user', '--collect', `--unit=${session}`, 'tail', '--pid=1', '-f', '/dev/null'], { stdio: 'ignore', env: env() });
+  whenDone(() => stopUnit(session));
+};
+
+// Each clock tick of tf's mod writes back the loop's drop-ins when one is missing, so removing one and waiting for it
+// to return marks a tick from outside.
+export const modTicks = async (unit: string, count: number, timeout = 15_000) => {
+  for (let tick = 0; tick < count; tick += 1) {
+    rmSync(dropInPath(unit, 'restart.conf'), { force: true });
+    await vi.waitFor(
+      () => {
+        if (dropIn(unit, 'restart.conf') === undefined) {
+          throw new Error(`no clock tick of tf's mod wrote back ${unit}'s drop-in`);
+        }
+      },
+      { timeout, interval: 50 },
+    );
+  }
+};

@@ -1,14 +1,34 @@
-# NETWORK picks what the tests reach: replay (each test's fixture folder, no internet),
-# record (the internet, JSON responses saved to recordings/), live (the internet, nothing saved).
-# The proxy runs inside each test file (packages/test-proxy).
 services:
+  wiremock:
+    image: wiremock/wiremock:3.13.2
+    command:
+      - --https-port
+      - "443"
+      - --https-keystore
+      - /home/wiremock/keystore.p12
+      - --keystore-type
+      - PKCS12
+      - --async-response-enabled
+      - "true"
+    volumes:
+      - ./wiremock.p12:/home/wiremock/keystore.p12:ro
+      - ./mappings:/home/wiremock/mappings:ro
+    networks:
+      nowhere:
+        aliases: [api.github.com, github.com, ghe.example.com, anthropic.test, llm.fixture]
   tests:
     build: .
     image: ${TF_TEST_IMAGE:-${COMPOSE_PROJECT_NAME}-tests}
-    user: "${HOST_UID}:${HOST_GID}"
+    # Root only until the entrypoint has made the user's systemd manager; the specs run as the host user.
+    # Privileged, with a cgroup namespace of its own, so that manager can make cgroups for the loop's units.
+    privileged: true
+    cgroup: private
     working_dir: ${WORKTREE}
     environment:
+      HOST_UID: ${HOST_UID}
+      HOST_GID: ${HOST_GID}
       NETWORK: ${NETWORK:-replay}
+      WIREMOCK_URL: http://wiremock:8080
       # budget runs only tests/specs/budget (see tests/vitest.config.ts).
       SUITE: ${SUITE:-}
       # A train retries a failed spec (see tests/vitest.config.ts, #3532).
@@ -18,11 +38,10 @@ services:
       XDG_CACHE_HOME: /tmp/cache
     volumes:
       - ${REPOSITORY}:${REPOSITORY}
-      - ${CURTAINCALL}:${CURTAINCALL}:ro
       - ${TEST_CACHE}/xdg:/tmp/cache
       # jiti caches Pi's extensions under os.tmpdir(), with no setting to move it.
       - ${TEST_CACHE}/jiti:/tmp/jiti
-    networks: ["${EGRESS}"]
+    networks: ["${EGRESS:-nowhere}"]
     # A spec's loops share their port while one hands it to the next (#2415). When the old one lets go, the kernel
     # moves connects still queued on it to the new one instead of resetting them (#3288).
     sysctls:
