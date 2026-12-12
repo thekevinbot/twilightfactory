@@ -1,0 +1,11 @@
+target = "commit"
+commit = "2475b41d"
+level = 2
+comment = """
+Changed: Specs build each repo fresh again. Main's copies of prebuilt fixture repos are gone.
+Why: This branch replaces the test proxy with WireMock and a real systemd loop, and the copies were built for the old setup (#3657, #3743, #3754).
+Risk: Those copies were a speedup. Without them the suite may run slower than main did before this branch.
+Check: The suite's wall time on the first train after this lands.
+"""
+source = "systemd-stubs"
+created = 2026-12-12T22:24:37Z
