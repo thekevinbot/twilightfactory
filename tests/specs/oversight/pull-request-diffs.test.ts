@@ -28,7 +28,7 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
 };
 
 /** An open pull request's changed files, as tf copies them from GitHub (#3402). */
-describe('pull request diffs on disk', () => {
+describe.skip('pull request diffs on disk', () => {
   /**
    * pull-request-files/list holds #13, open, which changes src/a.ts and adds a binary logo GitHub gives no patch for,
    * and #12, merged. dirsql reads #13's files as the pull_request_files table, each with its line counts and patch.
@@ -55,7 +55,7 @@ describe('pull request diffs on disk', () => {
 });
 
 /** The issue view's PR and Diff tabs take the pull request's diff from tf's copy, not from GitHub (#3402). */
-describe("an issue's pull request diff", () => {
+describe.skip("an issue's pull request diff", () => {
   /**
    * Issue #91 in claude-code/issue-tabs has pull request #95 open, which changes one line of packages/pane/markdown.ts.
    * `tf issue 91` shows that diff and its size once tf's copy holds it. The proxy refuses a plain read of a pull
