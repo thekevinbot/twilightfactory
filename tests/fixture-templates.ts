@@ -5,6 +5,8 @@ import path from 'node:path';
 export interface FixtureTemplates {
   git: string;
   origin: string;
+  // copiedRepos' templates, each built on first use and kept for the run (#3754).
+  repos: string;
 }
 
 declare module 'vitest' {
@@ -22,7 +24,13 @@ export const bareOrigin = (root: string, repo: string) => path.join(root, 'githu
 export const buildTemplates = (root: string): FixtureTemplates => ({
   git: buildGitRepo(path.join(root, 'git')),
   origin: buildOriginRepo(path.join(root, 'origin')),
+  repos: makeDir(path.join(root, 'repos')),
 });
+
+const makeDir = (dir: string) => {
+  mkdirSync(dir, { recursive: true });
+  return dir;
+};
 
 const buildGitRepo = (dir: string) => {
   mkdirSync(dir, { recursive: true });

@@ -30,8 +30,6 @@ export const pushPull = (author: string, number: number, head: string) => {
   git(author, 'push', '-q', '--force', 'origin', `${head}:refs/pull/${number}/head`, `${head}:refs/heads/issue-${number}`);
 };
 
-const built = new Map<string, { main: string; heads: Record<number, string> }>();
-
 // A bare origin and an author repo with main and one branch per pull request, in `root`.
 const buildOrigin = (root: string, pulls: number[]) => {
   const origin = path.join(root, 'github.com', `${repo}.git`);
@@ -58,13 +56,12 @@ const cloneCheckout = (root: string, origin: string, checkout: string) => {
   git(checkout, 'config', 'commit.gpgsign', 'false');
 };
 
-const buildRepos = (key: string, pulls: number[], merge: string) => {
+const buildRepos = (pulls: number[], merge: string) => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-train-template-'));
-  const { origin, main, heads } = buildOrigin(root, pulls);
+  const { origin } = buildOrigin(root, pulls);
   const checkout = path.join(root, 'checkout');
   cloneCheckout(root, origin, checkout);
   writeFileSync(path.join(checkout, '.twilightfactory.toml'), `merge = "${merge}"\n`);
-  built.set(key, { main, heads });
   return root;
 };
 
@@ -114,8 +111,9 @@ export const repos = (pulls: number[], merge = 'train', shared?: string) => {
     return reposIn(shared, pulls, merge);
   }
   const key = `train-loop:${merge}:${pulls.join(',')}:${process.env.GIT_COMMITTER_DATE === undefined ? 'now' : 'aged'}`;
-  const root = copiedRepos(key, 'tf-train-', () => buildRepos(key, pulls, merge));
-  const { main, heads } = built.get(key) ?? { main: '', heads: {} };
+  const root = copiedRepos(key, 'tf-train-', () => buildRepos(pulls, merge));
   const origin = path.join(root, 'github.com', `${repo}.git`);
-  return { root, origin, author: path.join(root, 'author'), checkout: path.join(root, 'checkout'), main, heads: { ...heads } };
+  const author = path.join(root, 'author');
+  const heads = Object.fromEntries(pulls.map(number => [number, git(author, 'rev-parse', `issue-${number}`)]));
+  return { root, origin, author, checkout: path.join(root, 'checkout'), main: git(author, 'rev-parse', 'main'), heads };
 };
