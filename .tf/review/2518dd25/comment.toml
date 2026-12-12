@@ -1,0 +1,14 @@
+target = "file"
+commit = "81665491c"
+file = "tests/fixture-copy.ts"
+line = 64
+column = 1
+level = 0
+comment = """
+Changed: Each repo fixture that about 30 specs copy is now built at most once per test run, into a folder global setup makes and deletes, instead of once per spec file.
+Why: Spec files with one test paid the full git build every time (#3754).
+Risk: It overrides the issue's mechanism: the issue asked for global setup to run every builder up front. Instead the first test that needs a fixture builds it into the shared folder, so a run of one spec builds only its own fixtures and the builders stay beside their specs. Two workers can build the same one at once; one copy wins and the other is dropped.
+Check: That the train's run time for the git-heavy specs went down, and nothing in them flakes on a fixture built by another worker.
+"""
+source = "issue #3754"
+created = 2026-12-12T13:07:51Z
