@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 
 const OLD_SPEC = `import { expect, test } from 'vitest';
 
@@ -27,17 +27,11 @@ describe('Parsing', () => {
 });
 `;
 
-const commits = new Map<string, { reviewed: string; head: string }>();
-
 // Commit `reviewed` holds the old spec; `head` adds tests and src on top.
-export const repo = (extra: Record<string, string> = {}) => {
-  const key = `review-repos:${JSON.stringify(extra)}`;
-  const dir = copiedRepos(key, 'tf-review-', () => build(key, extra));
-  return { dir, ...(commits.get(key) as { reviewed: string; head: string }) };
-};
+export const repo = (extra: Record<string, string> = {}) => buildFixture('review-repos', () => build(extra));
 
-const build = (key: string, extra: Record<string, string>) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-review-template-'));
+const build = (extra: Record<string, string>) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-review-'));
   const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
   const write = (file: string, text: string) => {
     mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
@@ -61,22 +55,21 @@ const build = (key: string, extra: Record<string, string>) => {
   const head = git('rev-parse', 'HEAD');
   git('remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  commits.set(key, { reviewed, head });
-  return dir;
+  return { dir, reviewed, head };
 };
 
 // A checkout from gitRepo() whose origin pushes to a bare repo of the test's own, as Mark reviewed needs. `setup` runs
-// once a worker on the template, so key must name everything it does.
+// on the checkout before its origin is made.
 export const pushingCheckout = (key: string, setup: (cwd: string) => void) => {
-  const root = copiedRepos(`pushing-checkout:${key}`, 'tf-review-origin-', () => {
-    const template = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-template-'));
-    const cwd = path.join(template, 'checkout');
-    const bare = path.join(template, 'origin.git');
+  const dir = buildFixture(`pushing-checkout:${key}`, () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'tf-review-origin-'));
+    const cwd = path.join(root, 'checkout');
+    const bare = path.join(root, 'origin.git');
     cpSync(gitRepo(), cwd, { recursive: true });
     setup(cwd);
     execFileSync('git', ['init', '-q', '--bare', bare]);
     execFileSync('git', ['config', 'remote.origin.pushurl', bare], { cwd });
-    return template;
+    return root;
   });
-  return { cwd: path.join(root, 'checkout'), bare: path.join(root, 'origin.git') };
+  return { cwd: path.join(dir, 'checkout'), bare: path.join(dir, 'origin.git') };
 };

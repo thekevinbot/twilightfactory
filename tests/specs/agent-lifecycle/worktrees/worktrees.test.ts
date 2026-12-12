@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -16,12 +16,12 @@ const git = (cwd: string, ...args: string[]) =>
 // sits beside it for `upstreamAhead`.
 const repoWith = (...branches: string[]) =>
   path.join(
-    copiedRepos(`worktrees.test:${branches.join(',')}`, 'tf-worktrees-', () => buildRepoWith(branches)),
+    buildFixture(`worktrees.test:${branches.join(',')}`, () => buildRepoWith(branches)),
     'repo',
   );
 
 const buildRepoWith = (branches: string[]) => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-template-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-'));
   const repo = path.join(root, 'repo');
   const bare = path.join(root, 'upstream.git');
   mkdirSync(repo);

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
-import { copiedRepos } from '../../fixture-copy.ts';
+import { buildFixture } from '../../fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const zero = '0'.repeat(40);
@@ -22,8 +22,8 @@ const git = (cwd: string, ...args: string[]) =>
   }).stdout.trim();
 
 const repo = () => {
-  const dir = copiedRepos('unsigned-push-refused:repo', 'pre-push-', () => {
-    const base = mkdtempSync(join(tmpdir(), 'pre-push-template-'));
+  const dir = buildFixture('unsigned-push-refused:repo', () => {
+    const base = mkdtempSync(join(tmpdir(), 'pre-push-'));
     const remote = join(base, 'remote.git');
     const work = join(base, 'work');
     git(base, 'init', '--bare', '-b', 'main', remote);

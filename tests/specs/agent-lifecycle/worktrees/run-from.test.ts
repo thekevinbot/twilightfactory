@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 import { greenFixture } from '../../../green-run.ts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -14,13 +14,13 @@ const git = (cwd: string, ...args: string[]) =>
 // Main's upstream is a local bare repo two commits past it, so a fetch works without a network. The first of them is
 // green, the second untested.
 const behind = (config: string) => {
-  const root = copiedRepos(`run-from.test:${config}`, 'tf-green-', () => buildBehind(config));
+  const root = buildFixture(`run-from.test:${config}`, () => buildBehind(config));
   const [green, head] = git(path.join(root, 'upstream.git'), 'rev-parse', 'main~1', 'main').split('\n');
   return { repo: path.join(root, 'repo'), green, head };
 };
 
 const buildBehind = (config: string) => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-green-template-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-green-'));
   const repo = path.join(root, 'repo');
   const bare = path.join(root, 'upstream.git');
   const clone = path.join(root, 'clone');

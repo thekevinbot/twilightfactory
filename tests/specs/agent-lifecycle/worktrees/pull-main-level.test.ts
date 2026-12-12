@@ -7,14 +7,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // Main's upstream is a local bare repo one commit ahead, so `git pull` works without a network.
 const buildBehindUpstream = () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-pull-main-template-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-pull-main-'));
   const repo = path.join(root, 'repo');
   const bare = path.join(root, 'upstream.git');
   const clone = path.join(root, 'clone');
@@ -36,7 +36,7 @@ const buildBehindUpstream = () => {
 };
 
 const behindUpstream = () => {
-  const root = copiedRepos('pull-main-level.test:behind', 'tf-pull-main-', buildBehindUpstream);
+  const root = buildFixture('pull-main-level.test:behind', buildBehindUpstream);
   return { repo: path.join(root, 'repo'), sha: git(path.join(root, 'upstream.git'), 'rev-parse', '--short', 'main') };
 };
 

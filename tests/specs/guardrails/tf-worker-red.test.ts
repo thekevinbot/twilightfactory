@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { copiedRepos } from '../../fixture-copy.ts';
+import { buildFixture } from '../../fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
 
 const repo = (...files: string[]) =>
-  copiedRepos(`tf-worker-red:${files.join(' ')}`, 'tf-worker-red-', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tf-worker-red-template-'));
+  buildFixture(`tf-worker-red:${files.join(' ')}`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tf-worker-red-'));
     spawnSync('git', ['init', '-q'], { cwd: dir });
     for (const file of files) {
       mkdirSync(join(dir, file, '..'), { recursive: true });

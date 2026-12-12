@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 
 // The bare origin, author and tf checkout the train specs drive (#2370).
 
@@ -30,20 +30,15 @@ export const pushPull = (author: string, number: number, head: string) => {
   git(author, 'push', '-q', '--force', 'origin', `${head}:refs/pull/${number}/head`, `${head}:refs/heads/issue-${number}`);
 };
 
-// origin's path ends in github.com/<repo>.git, so tf reads its repo from the remote as it does from GitHub's. Specs that
-// age the heads set GIT_COMMITTER_DATE, so whether it is set is part of the template's key.
+// origin's path ends in github.com/<repo>.git, so tf reads its repo from the remote as it does from GitHub's.
 export const repos = (pulls: number[], merge = 'train') => {
-  const key = `train-loop:${merge}:${pulls.join(',')}:${process.env.GIT_COMMITTER_DATE === undefined ? 'now' : 'aged'}`;
-  const root = copiedRepos(key, 'tf-train-', () => buildRepos(key, pulls, merge));
-  const { main, heads } = built.get(key) ?? { main: '', heads: {} };
+  const { root, main, heads } = buildFixture('train-loop', () => buildRepos(pulls, merge));
   const origin = path.join(root, 'github.com', `${repo}.git`);
   return { root, origin, author: path.join(root, 'author'), checkout: path.join(root, 'checkout'), main, heads: { ...heads } };
 };
 
-const built = new Map<string, { main: string; heads: Record<number, string> }>();
-
-const buildRepos = (key: string, pulls: number[], merge: string) => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-train-template-'));
+const buildRepos = (pulls: number[], merge: string) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-train-'));
   const origin = path.join(root, 'github.com', `${repo}.git`);
   const author = path.join(root, 'author');
   const checkout = path.join(root, 'checkout');
@@ -64,6 +59,5 @@ const buildRepos = (key: string, pulls: number[], merge: string) => {
   git(root, 'clone', '-q', origin, checkout);
   git(checkout, 'config', 'commit.gpgsign', 'false');
   writeFileSync(path.join(checkout, '.twilightfactory.toml'), `merge = "${merge}"\n`);
-  built.set(key, { main, heads });
-  return root;
+  return { root, main, heads };
 };

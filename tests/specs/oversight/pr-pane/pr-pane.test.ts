@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 import { expect } from 'vitest';
 import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
@@ -21,8 +21,8 @@ const git = (cwd: string, ...args: string[]) =>
 // #85 merges after tf starts. Its main tracks no branch, so tf says in chat that it did not pull main.
 const repoWithMergedWorktree = () =>
   path.join(
-    copiedRepos('pr-pane:merged-worktree', 'tf-pr-pane-', () => {
-      const root = mkdtempSync(path.join(tmpdir(), 'tf-pr-pane-template-'));
+    buildFixture('pr-pane:merged-worktree', () => {
+      const root = mkdtempSync(path.join(tmpdir(), 'tf-pr-pane-'));
       const repo = path.join(root, 'repo');
       const upstream = path.join(root, 'upstream.git');
       mkdirSync(repo);

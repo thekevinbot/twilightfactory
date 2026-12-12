@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { copiedRepos } from '../../fixture-copy.ts';
+import { buildFixture } from '../../fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -19,8 +19,8 @@ const git = (cwd: string, ...args: string[]) => run(cwd, 'git', '-c', 'user.name
 // An empty clone of a bare remote, with the signed-commit check in its work tree.
 const clone = () =>
   join(
-    copiedRepos('signed-push-hook-installed:clone', 'install-pre-push-', () => {
-      const base = mkdtempSync(join(tmpdir(), 'install-pre-push-template-'));
+    buildFixture('signed-push-hook-installed:clone', () => {
+      const base = mkdtempSync(join(tmpdir(), 'install-pre-push-'));
       const remote = join(base, 'remote.git');
       const work = join(base, 'work');
       git(base, 'init', '--bare', '-b', 'main', remote);

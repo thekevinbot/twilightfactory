@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { copiedRepos } from '../../fixture-copy.ts';
+import { buildFixture } from '../../fixture.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
 
@@ -78,12 +78,12 @@ const fixture = () => {
 // A checkout whose origin is a bare repo at `.../github.com/thekevinscott/twilightfactory.git`, with the issue's worktree
 // pushed and one commit ahead of origin.
 const checkout = () => {
-  const root = copiedRepos('shared-worktree-delivery:checkout', 'tf-shared-delivery-repo-', buildCheckout);
+  const root = buildFixture('shared-worktree-delivery:checkout', buildCheckout);
   return { cwd: path.join(root, 'checkout'), origin: path.join(root, 'github.com', 'thekevinscott', 'twilightfactory.git') };
 };
 
 const buildCheckout = () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-shared-delivery-template-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-shared-delivery-'));
   const origin = path.join(root, 'github.com', 'thekevinscott', 'twilightfactory.git');
   const cwd = path.join(root, 'checkout');
   mkdirSync(origin, { recursive: true });

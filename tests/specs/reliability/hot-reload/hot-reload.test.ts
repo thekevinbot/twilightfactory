@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 import { test } from 'curtaincall/vitest';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -31,7 +31,7 @@ const tfCopy = () => {
 
 // A repo whose main's upstream, a local bare repo, is one commit ahead, so `git pull` works without a network.
 const repoBehind = (afterPull: string) => {
-  const root = copiedRepos('hot-reload:repo-behind', 'tf-hot-reload-', buildRepoBehind);
+  const root = buildFixture('hot-reload:repo-behind', buildRepoBehind);
   const repo = path.join(root, 'repo');
   writeFileSync(path.join(repo, '.twilightfactory.toml'), `after_pull = ${JSON.stringify(afterPull)}\n`);
   git(repo, 'add', '.twilightfactory.toml');
@@ -43,7 +43,7 @@ const repoBehind = (afterPull: string) => {
 };
 
 const buildRepoBehind = () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-hot-reload-template-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-hot-reload-'));
   const repo = path.join(root, 'repo');
   const bare = path.join(root, 'upstream.git');
   mkdirSync(repo);

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { copiedRepos } from '../../fixture-copy.ts';
+import { buildFixture } from '../../fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -25,8 +25,8 @@ const commit = (dir: string, file: string) => {
 // The worktree a dead agent left: issue-12 holds one commit past main that tf never pushed.
 const deadAgentWorktree = () =>
   join(
-    copiedRepos('tf-worker-unpushed:dead-agent', 'tf-worker-unpushed-', () => {
-      const base = mkdtempSync(join(tmpdir(), 'tf-worker-unpushed-template-'));
+    buildFixture('tf-worker-unpushed:dead-agent', () => {
+      const base = mkdtempSync(join(tmpdir(), 'tf-worker-unpushed-'));
       const origin = join(base, 'origin.git');
       const dir = join(base, 'work');
       git(base, 'init', '-q', '--bare', origin);

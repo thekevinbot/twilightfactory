@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -31,7 +31,7 @@ const commit = (cwd: string, file: string, text = `${file}\n`) => {
 
 // A local origin whose path names the GitHub repository, so tf reads the fixture's repo from it and pushes to it.
 const repos = () => {
-  const dir = copiedRepos('train-tick-late:repos', 'tf-train-late-', buildRepos);
+  const dir = buildFixture('train-tick-late:repos', buildRepos);
   return {
     dir,
     origin: path.join(dir, 'github.com', `${NAME}.git`),
@@ -41,7 +41,7 @@ const repos = () => {
 };
 
 const buildRepos = () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-train-late-template-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-train-late-'));
   const origin = path.join(dir, 'github.com', `${NAME}.git`);
   const author = path.join(dir, 'author');
   const checkout = path.join(dir, 'checkout');

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -15,7 +15,7 @@ const git = (cwd: string, ...args: string[]) =>
 // A fetch that marks several heads for merge is what overlapping fetches leave in FETCH_HEAD (#732).
 // A second merge entry on main makes every fetch do that, so `git pull --ff-only` fails each time.
 const buildBehindWithSeveralHeads = () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-pull-heads-template-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-pull-heads-'));
   const repo = path.join(root, 'repo');
   const bare = path.join(root, 'upstream.git');
   const clone = path.join(root, 'clone');
@@ -38,7 +38,7 @@ const buildBehindWithSeveralHeads = () => {
 };
 
 const behindWithSeveralHeads = () => {
-  const root = copiedRepos('pull-main-heads.test:behind', 'tf-pull-heads-', buildBehindWithSeveralHeads);
+  const root = buildFixture('pull-main-heads.test:behind', buildBehindWithSeveralHeads);
   return { repo: path.join(root, 'repo'), sha: git(path.join(root, 'upstream.git'), 'rev-parse', '--short', 'main') };
 };
 

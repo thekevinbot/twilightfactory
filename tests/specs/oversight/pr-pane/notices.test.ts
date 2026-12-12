@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { buildFixture } from '../../../fixture.ts';
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
@@ -18,8 +18,8 @@ const git = (cwd: string, ...args: string[]) =>
 // TF_HUNG_MS is 1 ms, so the fresh worktree doesn't look like an agent is still working in it (#687).
 const repoWithMergedWorktree = () =>
   path.join(
-    copiedRepos('notices:merged-worktree', 'tf-notices-', () => {
-      const root = mkdtempSync(path.join(tmpdir(), 'tf-notices-template-'));
+    buildFixture('notices:merged-worktree', () => {
+      const root = mkdtempSync(path.join(tmpdir(), 'tf-notices-'));
       const repo = path.join(root, 'repo');
       const upstream = path.join(root, 'upstream.git');
       mkdirSync(repo);

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { copiedRepos } from '../../fixture-copy.ts';
+import { buildFixture } from '../../fixture.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
@@ -25,8 +25,8 @@ const commit = (dir: string, file: string) => {
 // A clone on issue-12 whose one commit past main is pushed; `local` adds one that isn't.
 const clone = (local: boolean) =>
   join(
-    copiedRepos(`tf-worker-pushed:clone:${local}`, 'tf-worker-pushed-', () => {
-      const base = mkdtempSync(join(tmpdir(), 'tf-worker-pushed-template-'));
+    buildFixture(`tf-worker-pushed:clone:${local}`, () => {
+      const base = mkdtempSync(join(tmpdir(), 'tf-worker-pushed-'));
       const origin = join(base, 'origin.git');
       const dir = join(base, 'work');
       git(base, 'init', '-q', '--bare', origin);
