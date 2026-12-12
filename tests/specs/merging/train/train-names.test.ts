@@ -1,14 +1,18 @@
 /**
  * Each kind of train gets a branch and a pull request title that say what it is (#2580). Before, every train but the
  * regular one was `train-fix-<N>`, so a name with "fix" in it showed on the system tab when nothing had failed. Driven
- * through `tf run` and `tf fork` against a local origin and fixture GitHub (#2370).
+ * through `tf run` and `tf fork` against a local origin and fixture GitHub (#2370). The file's tests share one loop,
+ * reset between them (#3677).
  */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { bodyOf, buildBranch, contains, feeder, git, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from './train-loop.ts';
-import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
+import { requestLog, wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { sharedLoop } from './shared-loop.ts';
+import { bodyOf, buildBranch, contains, feeder, git, github, listed, pathOf, type Sent, trainRun } from './train-loop.ts';
+
+const { repos, runLoop } = sharedLoop();
 
 // Every branch on origin but main, the regular train and the pull requests' own.
 const trainBranches = (origin: string) =>
@@ -31,11 +35,11 @@ describe('Under merge = train, a train is named by what it is', () => {
    * is `train-2`: the lowest free number. Nothing failed, so nothing in its name says "fix".
    */
   test('Pull requests waiting over 30 minutes behind a train in flight start train-2, titled "Train 2"', async () => {
-    const { origin, author, checkout, heads } = await longWaiting([12, 13, 14, 15]);
+    const { origin, author, heads } = await longWaiting([12, 13, 14, 15]);
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14, 15].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));
-    const loop = await runLoop(checkout, fixture.dir);
+    const loop = await runLoop(fixture.dir);
     await expect.poll(() => opened(loop.sent()), { timeout: 30_000 }).toEqual([['train-2', 'Train 2']]);
     expect(trainBranches(origin)).toEqual(['train-2']);
     expect([13, 14, 15].map(number => contains(origin, heads[number] ?? '', 'refs/heads/train-2'))).toEqual([true, true, true]);
@@ -45,11 +49,11 @@ describe('Under merge = train, a train is named by what it is', () => {
    * The two halves of a failed train are named after the train's pull request, so each points at the run that failed.
    */
   test('A failed train #40 of two pull requests splits into split-40-a and split-40-b, titled as halves of #40', async () => {
-    const { origin, author, checkout, heads } = await repos([12, 15]);
+    const { origin, author, heads } = await repos([12, 15]);
     const train = buildBranch(author, 'train', [12, 15], heads);
     const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(900, train, 'failure'));
-    const loop = await runLoop(checkout, fixture.dir);
+    const loop = await runLoop(fixture.dir);
     await expect
       .poll(() => opened(loop.sent()), { timeout: 30_000 })
       .toEqual([
@@ -63,7 +67,7 @@ describe('Under merge = train, a train is named by what it is', () => {
 
   /** A half that fails and splits again adds a letter, so the name still points at the train that failed first. */
   test('A failed half split-40-a of two pull requests splits into split-40-aa and split-40-ab', async () => {
-    const { origin, author, checkout, heads } = await repos([12, 15, 18]);
+    const { origin, author, heads } = await repos([12, 15, 18]);
     const half = buildBranch(author, 'split-40-a', [12, 15], heads);
     const fixture = github([
       feeder(12, heads[12] ?? ''),
@@ -72,7 +76,7 @@ describe('Under merge = train, a train is named by what it is', () => {
       { number: 41, ref: 'split-40-a', sha: half, autoMerge: true },
     ]);
     fixture.runs(half, trainRun(900, half, 'failure'));
-    const loop = await runLoop(checkout, fixture.dir);
+    const loop = await runLoop(fixture.dir);
     await expect
       .poll(() => opened(loop.sent()), { timeout: 30_000 })
       .toEqual([
@@ -84,11 +88,11 @@ describe('Under merge = train, a train is named by what it is', () => {
 
   /** A failed train's lone pull request is held at the head that failed on `culprit-<N>`, with no pull request (#1961). */
   test('A failed train of one pull request #12 holds it on culprit-12 and opens no pull request', async () => {
-    const { origin, author, checkout, heads } = await repos([12]);
+    const { origin, author, heads } = await repos([12]);
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([feeder(12, heads[12] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(900, train, 'failure'));
-    const loop = await runLoop(checkout, fixture.dir);
+    const loop = await runLoop(fixture.dir);
     await expect.poll(() => trainBranches(origin), { timeout: 30_000 }).toEqual(['culprit-12']);
     expect(git(origin, 'rev-parse', 'refs/heads/culprit-12')).toBe(train);
     expect(opened(loop.sent())).toEqual([]);

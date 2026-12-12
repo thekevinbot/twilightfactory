@@ -1,9 +1,7 @@
-import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, statSync, watch } from 'node:fs';
 import type { IncomingMessage, RequestListener, Server } from 'node:http';
 import { connect } from 'node:net';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { paneRead } from './pane-read.js';
 import { answerWarnings } from './main-label.js';
 import { Missing } from './missing.js';
@@ -13,6 +11,7 @@ import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
 import { answerSessionChat } from './session-chat.js';
 import type { LoopReads } from './loop-reads.js';
+import { runFile } from './run-file.js';
 
 // Not an ESM import, which loads undici and slows the loop's start (#3659).
 const { createServer } = process.getBuiltinModule('node:http');
@@ -36,9 +35,9 @@ const startTime = (pid: string) => {
   }
 };
 
-export const activeSession = async (repo: string): Promise<string | undefined> => {
+const readActiveSession = async (repo: string): Promise<string | undefined> => {
   const prefix = `tf-session-${unitName(repo)}-`;
-  const { stdout } = await promisify(execFile)('systemctl', ['--user', 'list-units', '--plain', '--no-legend', '--state=active', `${prefix}*.service`]);
+  const { stdout } = await runFile('systemctl', ['--user', 'list-units', '--plain', '--no-legend', '--state=active', `${prefix}*.service`]);
   const sessions = stdout
     .split('\n')
     .map(line => line.trim().split(' ')[0] ?? '')
@@ -49,6 +48,18 @@ export const activeSession = async (repo: string): Promise<string | undefined> =
       return Number.isNaN(started) ? [] : [{ pid, started }];
     });
   return sessions.sort((a, b) => a.started - b.started)[0]?.pid;
+};
+
+// Asks made while one is out share its systemctl call: the pane's read makes two, and each spawn holds its answer (#3679).
+const inFlight = new Map<string, Promise<string | undefined>>();
+
+export const activeSession = (repo: string): Promise<string | undefined> => {
+  let asked = inFlight.get(repo);
+  if (!asked) {
+    asked = readActiveSession(repo).finally(() => inFlight.delete(repo));
+    inFlight.set(repo, asked);
+  }
+  return asked;
 };
 
 export type { LoopReads } from './loop-reads.js';
@@ -182,6 +193,18 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
   }
 };
 
+// `tf pause` and `tf resume`, which specs reset a shared loop with (#3669).
+const addPause = (postsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
+  for (const [at, change] of [
+    ['/pause', reads?.pause],
+    ['/resume', reads?.resume],
+  ] as const) {
+    if (change) {
+      postsAt.set(at, change);
+    }
+  }
+};
+
 // The review site's system tab (#1926) and analytics tab (#2866).
 const addTabs = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
   for (const [at, read] of [
@@ -286,6 +309,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
   }
   addDispatch(postsAt, reads?.dispatch);
+  addPause(postsAt, reads);
   const reviews = reads?.reviews;
   if (reviews) {
     readsAt.set('/reviews', reviews.list);

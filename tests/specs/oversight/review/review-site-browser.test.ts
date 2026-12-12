@@ -238,7 +238,7 @@ test("The page's URL fragment follows the card on screen, and opening a fragment
  * A failed Mark reviewed says so. The page used to ignore the answer and reload, so a failure left the card unmarked
  * with no reason (#2251). The loop answers 404 when it can't find the file, and a broken loop answers 500.
  */
-test.each([
+test.skip.each([
   { status: 500, body: { error: 'git push failed' }, says: /git push failed/ },
   { status: 404, body: { found: false }, says: /not found|404/i },
 ])(

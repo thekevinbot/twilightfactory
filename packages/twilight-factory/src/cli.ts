@@ -39,12 +39,20 @@ if (loop) {
   // Under the loop's churn V8 grows its young generation toward 128 MB, and its RSS from 110 MB to 220 MB with 24 MB
   // live, at a time that varies from run to run (#2373). Kept at its first size, the young generation costs no more.
   setFlagsFromString('--semi-space-growth-factor=1');
+  (await import('./run-file.js')).runFilesFromShell();
   process.on('uncaughtException', error => void crash(error));
   process.on('unhandledRejection', error => void crash(error));
 }
 
+// A command names its loop's socket by the repository, from a git call; started here, it runs while tf loads (#3679).
+if (process.argv[2] && !process.argv[2].startsWith('-')) {
+  (await import('./github-repo.js')).githubRepo(process.cwd()).catch(() => undefined);
+}
+
 try {
-  await import('./main.js');
+  // The mod's and agents' frequent reads skip commander and tf's other commands, about a third of their start (#3679).
+  const quick = loop ? undefined : (await import('./loop-commands.js')).quickCommand(process.argv.slice(2));
+  await (quick ? quick() : import('./main.js'));
 } catch (error) {
   if (!loop) {
     throw error;

@@ -1,0 +1,14 @@
+target = "file"
+commit = "185f590ae"
+file = "tests/specs/merging/delivery/agent-end.test.ts"
+line = 21
+column = 1
+level = 3
+comment = """
+Changed: Nothing in the spec. tf now stops waiting on an agent's start once its state file says complete, so a quick finish is pushed in seconds.
+Why: main failed this spec (#3771): the agent finished before tf saw it working, so tf waited out 10 seconds and the push came too late.
+Risk: The spec waits for tf's "watching" line, but tf prints it after every tick of the pull request, including the one before the agent starts. So that wait passes at once and does not gate what #3681 meant it to.
+Check: Whether the spec should wait for the line from the tick that started the agent.
+"""
+source = "issue #3771"
+created = 2026-12-12T12:04:24Z

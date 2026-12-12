@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll } from 'vitest';
+import { admin } from './wiremock-admin.ts';
 import { fixturePath, id, installationId, regexEscape, wiremockToken } from './wiremock-names.ts';
 
 export { fixturePath, installationId, wiremockToken } from './wiremock-names.ts';
@@ -31,23 +31,6 @@ const completedAt = new WeakMap<Request, number>();
 const replay = (process.env.NETWORK ?? 'replay') === 'replay';
 export const sessionFixtures = new Map<string, string>();
 export const sessionLogs = new Map<string, string>();
-const admin = <T = unknown>(route: string, data?: unknown, method = data === undefined ? 'GET' : 'POST'): T => {
-  const args = ['-sS', '--fail-with-body', '--noproxy', '*', '--max-time', '15', '-X', method, '-H', 'Content-Type: application/json'];
-  const endpoint = `${process.env.WIREMOCK_URL ?? 'http://wiremock:8080'}/__admin/${route}`;
-  let result: string;
-  try {
-    result = execFileSync('curl', [...args, ...(data === undefined ? [] : ['--data-binary', '@-']), endpoint], {
-      input: data === undefined ? undefined : JSON.stringify(data),
-      encoding: 'utf8',
-      maxBuffer: 32 * 1024 * 1024,
-    });
-  } catch (error) {
-    // biome-ignore lint/style/useErrorCause: the cause carries curl's whole output, which vitest copies to its main process with each failure.
-    throw new Error(`WireMock ${method} ${route}: ${(error as Error).message}`);
-  }
-  return (result ? JSON.parse(result) : undefined) as T;
-};
-
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Keep the fixture suffix grammar and its precedence together in the one converter.
 const load = (log: string, session: Session) => {
   if (session.mappings.size > 0) {
@@ -269,6 +252,24 @@ export const requestLog = (log: string): Request[] => {
     completedAt.set(cached, request.loggedDate + event.timing.totalTime);
     return [cached];
   });
+};
+
+// Points a session at the next test's fixture, forgets its requests and restarts its sequences, for a loop shared by a
+// file's tests (#3669).
+export const wiremockReset = (log: string, fixture: string) => {
+  const session = sessions.get(log);
+  if (session && replay) {
+    session.requests.clear();
+    session.since = new Date().toISOString();
+    const { scenarios } = admin<{ scenarios: { name: string }[] }>('scenarios');
+    for (const { name } of scenarios) {
+      if (name.startsWith(`${id(log)}-`)) {
+        admin(`scenarios/${encodeURIComponent(name)}/state`, { state: 'Started' }, 'PUT');
+        session.scenarios.set(name, 'Started');
+      }
+    }
+  }
+  wiremockEnv(fixture, log);
 };
 
 export const wiremockRequests = async () => {

@@ -1,25 +1,27 @@
 /**
- * A push to a merged pull request's branch leaves it merged at its old head, so nobody would read those commits (#1806).
- * An agent's commits after the merge go to a pull request of their own into main instead (#1836, #1883, #1886, #1894).
- * tf learns of the merge from its local store of pull requests, not from GitHub (#3388). Driven through `tf run` against a bare origin and fixture GitHub (#2370).
+ * A push to a merged pull request's branch leaves it merged at its old head, so nobody would read those commits
+ * (#1806). An agent's commits after the merge go to a pull request of their own into main instead (#1836, #1883, #1886,
+ * #1894). tf learns of the merge from its local store of pull requests, not from GitHub (#3388). Driven through `tf
+ * run` against a bare origin and fixture GitHub (#2370). The file's tests share one loop, reset between them (#3677).
  */
 import { expect, test } from 'vitest';
 import {
   BRANCH,
   change,
-  delivery,
   git,
   moreTicks,
-  PR_STATE,
   poll,
+  PR_STATE,
   readState,
   remoteHead,
-  runLoop,
   sentTo,
+  sharedDelivery,
   storePull,
   worktree,
   writeState,
 } from './delivery-loop.ts';
+
+const { delivery, runLoop } = sharedDelivery();
 
 // Pull request #40 from issue-12 merged at its pushed head; the agent's worktree holds one more commit. Only tf's store
 // says it merged: GitHub's recent list is empty, so a tick that read it would never learn of the merge (#3388).
@@ -48,8 +50,8 @@ const followUps = (loop: Awaited<ReturnType<typeof runLoop>>) => sentTo(loop.sen
  * named after the merged one and linking the issue. The merged branch is not pushed to (#1883, #1894).
  */
 test('An agent that finished after its pull request merged has its commits go to a new pull request into main', async () => {
-  const { origin, checkout, fixture, mergedHead, head } = await merged({ state: 'complete', tries: 1 });
-  const loop = await runLoop(checkout, fixture.dir);
+  const { origin, fixture, mergedHead, head } = await merged({ state: 'complete', tries: 1 });
+  const loop = await runLoop(fixture.dir);
   await expect.poll(() => followUps(loop).length, poll).toBe(1);
   const [pull] = followUps(loop);
   expect(pull).toMatchObject({ base: 'main', title: 'Follow up #40' });
@@ -70,7 +72,7 @@ test('An agent that finished after its pull request merged has its commits go to
  */
 test('A pull request that merged while its agent works has the agent stopped and its commits sent to a new pull request', async () => {
   const { origin, checkout, fixture, dir, mergedHead, head } = await merged({ state: 'working', tries: 1, pid: process.pid });
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(fixture.dir);
   await expect.poll(() => readState(dir, PR_STATE)?.state, poll).toBe('stopped');
   expect(loop.output()).toMatch(/^agent: stop \{"name":"pr #40"\}$/m);
   expect(git(checkout, 'rev-parse', 'refs/tf/undelivered/issue-12')).toBe(head);

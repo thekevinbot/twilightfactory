@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c962a36f"
+level = 3
+comment = """
+Changed: The moved specs now reset one loop between tests instead of starting a fresh one.
+Why: #3677, toward a mean test time under 0.1 s (#3654).
+Risk: Every test is skipped under #3769, so none of these moved files has run on the shared loop. A leak between tests, such as state the reset misses, shows only once the skips come off.
+Check: That these files pass when #3769's skips are lifted.
+"""
+source = "issue #3677"
+created = 2026-12-12T13:10:51Z

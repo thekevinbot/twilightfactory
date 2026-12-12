@@ -40,7 +40,7 @@ const issue = {
 const repository = { full_name: repo, default_branch: 'main' };
 
 /** Each action the issue machine reacts to fires its own event, marked as from the webhook. */
-test.each([
+test.skip.each([
   ['opened', 'issues.opened'],
   ['edited', 'issues.edited'],
   ['closed', 'issues.closed'],

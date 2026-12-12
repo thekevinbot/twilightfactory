@@ -1,0 +1,14 @@
+target = "file"
+commit = "cd8f98a32"
+file = "tests/specs/reliability/run/pause-resume.test.ts"
+line = 29
+column = 1
+level = 2
+comment = """
+Changed: The new pause and resume spec this pull request adds is skipped, like every other test on main.
+Why: Main now skips every test while trains are clogged (#3769), and the merge brought that in.
+Risk: A guess made without Kevin. The spec for tf pause and tf resume never runs until the skips come off, so the feature lands unchecked.
+Check: That this spec is unskipped with the rest when #3769's skips are lifted.
+"""
+source = "pr #3676"
+created = 2026-12-12T12:35:08Z

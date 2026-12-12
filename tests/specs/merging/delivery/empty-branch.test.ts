@@ -1,7 +1,7 @@
 /**
  * A branch with no diff from main fixes nothing, so its pull request must not close the issue when it merges (#1436).
  * PR #1367 nearly closed an issue unfixed that way. Driven through `tf run` against a bare origin and fixture GitHub
- * (#2370).
+ * (#2370). The file's tests share one loop, reset between them (#3677).
  */
 import { expect, test } from 'vitest';
 import type { Sent } from '../train/train-loop.ts';
@@ -9,19 +9,20 @@ import {
   BRANCH,
   change,
   created,
-  delivery,
   git,
   ISSUE_STATE,
   issueEntry,
   moreTicks,
-  PR_STATE,
   poll,
+  PR_STATE,
   remoteHead,
-  runLoop,
   sentTo,
+  sharedDelivery,
   worktree,
   writeState,
 } from './delivery-loop.ts';
+
+const { delivery, runLoop } = sharedDelivery();
 
 // Every pull request body tf wrote, whether it opened the pull request or rewrote one, and any close of the issue.
 const bodies = (sent: Sent[]) => [...created(sent).map(({ body }) => body), ...sentTo(sent, 'PATCH', '/pulls/40').map(({ body }) => String(body))];
@@ -44,7 +45,7 @@ test('An issue agent whose branch has no diff from main opens a pull request tha
   const dir = worktree(checkout);
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Note that nothing needed fixing');
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(fixture.dir);
   await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
   branchPulls([{ sha: git(dir, 'rev-parse', 'HEAD') }]);
   expect(created(loop.sent())[0]?.body).toContain('Refs #12');
@@ -57,7 +58,7 @@ test("An issue agent that empties its branch has `Fixes` dropped from its open p
   const dir = worktree(checkout);
   branchPulls([{ sha: emptied(dir) }]);
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(fixture.dir);
   await expect.poll(() => sentTo(loop.sent(), 'PATCH', '/pulls/40').length, poll).toBeGreaterThan(0);
   expect(remoteHead(origin, BRANCH)).toBe(git(dir, 'rev-parse', 'HEAD'));
   expect(sentTo(loop.sent(), 'PATCH', '/pulls/40')[0]?.body).toContain('Refs #12');
@@ -71,7 +72,7 @@ test("A pull request agent that empties an issue's branch has `Fixes` dropped fr
   const pushed = emptied(dir);
   openPulls([{ number: 40, ref: BRANCH, sha: pushed }]);
   writeState(dir, PR_STATE, { state: 'complete', tries: 1 });
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(fixture.dir);
   await expect.poll(() => sentTo(loop.sent(), 'PATCH', '/pulls/40').length, poll).toBeGreaterThan(0);
   expect(remoteHead(origin, BRANCH)).toBe(git(dir, 'rev-parse', 'HEAD'));
   expect(sentTo(loop.sent(), 'PATCH', '/pulls/40')[0]?.body).toContain('Refs #12');

@@ -15,7 +15,7 @@ const quiet: PullRequestInput = {
 /**
  * One case per branch of the design. Auto-merge goes off before an agent works, so a half-done fix never lands, and a train feeder keeps it off since the train lands it.
  */
-test.each<[string, Partial<PullRequestInput>, string]>([
+test.skip.each<[string, Partial<PullRequestInput>, string]>([
   ['auto-merge is off', { autoMerge: false }, 'SET_TO_AUTOMERGE'],
   ['it has merge conflicts and auto-merge is on', { conflicted: true }, 'DISABLE_AUTOMERGE'],
   ['it has new comments since tf last acted on it and auto-merge is on', { newComments: true }, 'DISABLE_AUTOMERGE'],

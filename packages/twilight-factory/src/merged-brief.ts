@@ -1,10 +1,9 @@
-import { execFile } from 'node:child_process';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { parse } from 'smol-toml';
 import * as gh from 'twilight-gh';
 import { type GitHub, git } from './implementors/action.js';
+import { runFile } from './run-file.js';
 
 // What merged into main since an agent's last run, for an agent whose agent.json sets `merged` (#1925).
 export const MERGED_DIR = '.state/merged';
@@ -19,9 +18,7 @@ const FLAG_FILE = /^\.tf\/review\/[^/]+\/comment\.toml$/;
 const EMPTY_TREE = ['4b825dc6', '42cb6eb9', 'a060e54b', 'f8d69288', 'fbee4904'].join('');
 const LOG_FORMAT = ['--format=%H', '%P', '%s'].join('%x09');
 
-// A day's diff can pass execFile's 1 MB default.
-const diff = async (dir: string, base: string, sha: string) =>
-  (await promisify(execFile)('git', ['diff', '--no-renames', base, sha], { cwd: dir, maxBuffer: 256 * 1024 * 1024 })).stdout;
+const diff = async (dir: string, base: string, sha: string) => (await runFile('git', ['diff', '--no-renames', base, sha], { cwd: dir })).stdout;
 
 interface Landed {
   number: number | undefined;

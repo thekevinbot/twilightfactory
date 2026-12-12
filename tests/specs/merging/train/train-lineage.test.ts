@@ -4,6 +4,7 @@
  * train and see its lineage." dirsql reads the records as the trains, train_members and train_left_out tables, and the
  * system tab's lane for each train carries the line on where it came from. Driven through `tf run` against a local
  * origin and fixture GitHub (#2370), with the tables read by dirsql's own CLI and the lane by the review site's `/api`.
+ * The file's tests share one loop, reset between them (#3677).
  */
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { appendFileSync, copyFileSync } from 'node:fs';
@@ -11,8 +12,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, onTestFinished, test } from 'vitest';
-import { branchHead, buildBranch, feeder, git, github, repos, runLoop, trainRun } from './train-loop.ts';
 import { cli } from '../../../utils/tf.ts';
+import { sharedLoop } from './shared-loop.ts';
+import { branchHead, buildBranch, feeder, git, github, trainRun } from './train-loop.ts';
+
+const { repos, runLoop } = sharedLoop();
 
 const DIRSQL = fileURLToPath(new URL('../../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
@@ -73,7 +77,7 @@ describe('Under merge = train, each train build is recorded with where it came f
     const train = buildBranch(author, 'train', [12, 15], heads);
     const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(900, train, 'failure'));
-    await runLoop(checkout, fixture.dir);
+    await runLoop(fixture.dir);
     await expect
       .poll(
         () => query(checkout, 'SELECT DISTINCT branch, kind, trigger, parent_sha, parent_run, parent_pull_request, reconstructed FROM trains ORDER BY branch'),
@@ -103,7 +107,7 @@ describe('Under merge = train, each train build is recorded with where it came f
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));
-    await runLoop(checkout, fixture.dir);
+    await runLoop(fixture.dir);
     await expect
       .poll(() => query(checkout, 'SELECT DISTINCT branch, kind, trigger, beside, parent_sha FROM trains'), { timeout: 40_000, interval: 500 })
       .toEqual([{ branch: 'train-2', kind: 'next', trigger: 'next', beside: 40, parent_sha: null }]);
@@ -123,7 +127,7 @@ describe('Under merge = train, each train build is recorded with where it came f
     git(author, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
     const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
     fixture.mainHead(git(author, 'rev-parse', 'HEAD'));
-    await runLoop(checkout, fixture.dir);
+    await runLoop(fixture.dir);
     await expect
       .poll(() => query(checkout, 'SELECT DISTINCT branch, kind, trigger FROM trains'), { timeout: 40_000, interval: 500 })
       .toEqual([{ branch: 'train', kind: 'regular', trigger: 'build' }]);
@@ -143,7 +147,7 @@ describe('The system tab shows where each train came from', () => {
     const feeders = [feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')];
     const fixture = github([...feeders, { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(900, train, 'failure'));
-    const loop = await runLoop(checkout, fixture.dir);
+    const loop = await runLoop(fixture.dir);
     await expect.poll(() => branchHead(origin, 'split-40-a'), { timeout: 40_000 }).not.toBe('');
     const half = branchHead(origin, 'split-40-a');
     fixture.runs(half, trainRun(901, half, null, 'in_progress'));

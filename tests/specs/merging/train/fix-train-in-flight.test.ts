@@ -1,12 +1,15 @@
 /**
- * When a failed train splits into several fix trains, each one that lands moves main and leaves the others behind it.
- * A fix train whose run is still in progress keeps that run: tf does not rebuild it until the run ends, so splitting n
+ * When a failed train splits into several fix trains, each one that lands moves main and leaves the others behind it. A
+ * fix train whose run is still in progress keeps that run: tf does not rebuild it until the run ends, so splitting n
  * pull requests costs about n runs rather than n squared (#2320). Once its run passes it lands as it is, though behind
  * main: main moving alone rebuilds nothing (#2462). Driven through `tf run` against a local origin and fixture GitHub
- * (#2370).
+ * (#2370). The file's tests share one loop, reset between them (#3677).
  */
 import { describe, expect, test } from 'vitest';
-import { branchHead, buildBranch, feeder, github, landOnMain, repos, runLoop, trainRun } from './train-loop.ts';
+import { sharedLoop } from './shared-loop.ts';
+import { branchHead, buildBranch, feeder, github, landOnMain, trainRun } from './train-loop.ts';
+
+const { repos, runLoop } = sharedLoop();
 
 // split-40-a, a half of failed train #40 with #12 and #15, open as pull request #41 with one run on its head, then
 // main moves under it, as when another fix train lands.
@@ -26,8 +29,8 @@ describe('Under merge = train, a fix train left behind main by another landing',
    * fix train still testing. Its branch stays where it is until the run ends.
    */
   test('keeps its run in progress: ticks leave its branch as it is', async () => {
-    const { origin, checkout, fixTrain, fixture } = await leftBehind('in_progress');
-    const loop = await runLoop(checkout, fixture.dir);
+    const { origin, fixTrain, fixture } = await leftBehind('in_progress');
+    const loop = await runLoop(fixture.dir);
     await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
     expect(branchHead(origin, 'split-40-a')).toBe(fixTrain);
   }, 90_000);
@@ -37,8 +40,8 @@ describe('Under merge = train, a fix train left behind main by another landing',
    * Rebuilding it would retest it for nothing (#2462).
    */
   test('is not rebuilt once its run has passed: ticks leave its branch as it is', async () => {
-    const { origin, checkout, fixTrain, fixture } = await leftBehind('completed');
-    const loop = await runLoop(checkout, fixture.dir);
+    const { origin, fixTrain, fixture } = await leftBehind('completed');
+    const loop = await runLoop(fixture.dir);
     await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
     expect(branchHead(origin, 'split-40-a')).toBe(fixTrain);
   }, 90_000);

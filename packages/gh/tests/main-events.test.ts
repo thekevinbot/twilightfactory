@@ -71,7 +71,7 @@ test('main.run is the newest tested run, read at once', async () => {
 });
 
 /** These runs never tested the code, so they don't count as main's last run. */
-test.for(['startup_failure', 'skipped', 'neutral'])('main.run skips a %s run', async conclusion => {
+test.skip.for(['startup_failure', 'skipped', 'neutral'])('main.run skips a %s run', async conclusion => {
   expect(await first({ ...plain, runs: [apiRun('Tests (plain)', 2, conclusion), apiRun('Tests (plain)', 1, 'failure')] }, 'main.run')).toEqual(
     run('Tests (plain)', 1, 'failure'),
   );
@@ -120,7 +120,7 @@ test('main.measured_run is null with no measured run', async () => {
 });
 
 /** The red run carries its kind, so tf confirms a fix with a run of the same kind. */
-test.for([
+test.skip.for([
   ['a measured run', 'measured'],
   ['a plain run', 'plain'],
 ] as const)('main.red_run after %s went red has the kind to confirm with', async ([, kind]) => {

@@ -6,6 +6,7 @@ import { closeAgentTable } from './agent-table.js';
 import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import { onStoredSubIssues } from './issue-files.js';
+import { runsInFlight } from './core-in-flight.js';
 import { issueRuns } from './core-issues.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
@@ -46,6 +47,7 @@ export const tfCore = ({
     screen.signIn(undefined);
     return { token, repo };
   };
+  const { track, tracked, whenSignedIn, settled } = runsInFlight(() => stopped, signedIn);
   // A held read waits for the loop's first state read, so it finds that read's answers (#1391).
   const stateRead = Promise.withResolvers<void>();
 
@@ -85,14 +87,6 @@ export const tfCore = ({
       .then(() => afterState?.(clientFor(token), repo));
   };
 
-  // The other machines leave a failed sign-in to main, so the status shows it once.
-  const whenSignedIn = (run: (token: string, repo: string) => Promise<unknown>) => async () => {
-    const found = await signedIn().catch(() => undefined);
-    if (found) {
-      await run(found.token, found.repo);
-    }
-  };
-
   const issueRun = issueRuns({
     cwd,
     config,
@@ -101,6 +95,7 @@ export const tfCore = ({
     clientFor,
     signedIn,
     stopped: () => stopped,
+    track,
     notify: screen.notify,
     blockersChanged: () => void Promise.all([machines.pane(), machines.state()]),
   });
@@ -126,7 +121,7 @@ export const tfCore = ({
     pullRequests: () => pullRequest(),
     ...entities(
       {
-        main: boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
+        main: boundedTick(tracked(runMain), seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
         pane: whenSignedIn((token, repo) =>
           paneIssues(clientFor(token), repo, cwd, blockers).then(
             screen.issues,
@@ -283,7 +278,7 @@ export const tfCore = ({
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,
-    stop: () => {
+    stop: async () => {
       stopped = true;
       stopListening?.();
       stopListening = undefined;
@@ -292,6 +287,7 @@ export const tfCore = ({
       mainSource.stop();
       tests.stop();
       closeAgentTable(cwd);
+      await settled();
     },
   };
 };

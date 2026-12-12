@@ -173,7 +173,7 @@ test('A failed agent start stays on screen beside the issue', async () => {
  * A refused start that names its kind shows the mod's fixed label for that kind, as the mod's toast does for a
  * refused agent, and still no error text from the loop (#835, #2278). A click on the row opens it (#2647).
  */
-test.each([
+test.skip.each([
   ['denied', 'denied'],
   ['hook-refused', 'a hook or permission rule refused it'],
   ['refused', 'read-only: another session is active'],

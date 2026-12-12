@@ -6,4 +6,5 @@ folder of fixture GitHub responses. It starts the loop and checks what tf pushed
 opened or edited, and what it left in the worktree.
 
 `delivery-loop.ts` holds the shared setup on top of `../train/train-loop.ts`: the issue, the worktree, the fixture
-pull requests and helpers that read the requests tf sent.
+pull requests and helpers that read the requests tf sent. Its `sharedDelivery()` gives a file of several tests one
+loop, on `../train/shared-loop.ts`, rebuilding the repos between tests (#3677).

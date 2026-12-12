@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -29,22 +29,14 @@ export const pushPull = (author: string, number: number, head: string) => {
   git(author, 'push', '-q', '--force', 'origin', `${head}:refs/pull/${number}/head`, `${head}:refs/heads/issue-${number}`);
 };
 
-// origin's path ends in github.com/<repo>.git, so tf reads its repo from the remote as it does from GitHub's. With
-// `committed`, every commit is dated then, as a pull request that has waited since.
-export const repos = async (pulls: number[], merge = 'train', committed?: Date) => {
-  const env = committed ? { ...process.env, GIT_COMMITTER_DATE: committed.toISOString() } : process.env;
-  const { root, main, heads } = await buildRepos(pulls, merge, env);
-  const origin = path.join(root, 'github.com', `${repo}.git`);
-  return { root, origin, author: path.join(root, 'author'), checkout: path.join(root, 'checkout'), main, heads: { ...heads } };
-};
-
-const buildRepos = (pulls: number[], merge: string, env: NodeJS.ProcessEnv) => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-train-'));
+// A bare origin and an author repo with main and one branch per pull request, in `root`.
+const buildOrigin = (root: string, pulls: number[], env: NodeJS.ProcessEnv) => {
   const origin = path.join(root, 'github.com', `${repo}.git`);
   const author = path.join(root, 'author');
-  const checkout = path.join(root, 'checkout');
-  git(root, 'init', '-q', '--bare', '-b', 'main', origin);
-  git(root, 'init', '-q', '-b', 'main', author);
+  mkdirSync(origin, { recursive: true });
+  mkdirSync(author);
+  git(origin, 'init', '-q', '--bare', '-b', 'main');
+  git(author, 'init', '-q', '-b', 'main');
   git(author, 'remote', 'add', 'origin', origin);
   const main = commit(author, 'base.txt', env);
   git(author, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
@@ -55,8 +47,58 @@ const buildRepos = (pulls: number[], merge: string, env: NodeJS.ProcessEnv) => {
     pushPull(author, number, heads[number]);
   }
   git(author, 'checkout', '-q', 'main');
+  return { origin, author, main, heads };
+};
+
+const cloneCheckout = (root: string, origin: string, checkout: string) => {
   git(root, 'clone', '-q', origin, checkout);
   git(checkout, 'config', 'commit.gpgsign', 'false');
+};
+
+// A checkout a shared loop already runs in, brought to origin as a fresh clone would be: tf's worktrees, branches, refs
+// and files from the last test go (#3669).
+const resetCheckout = (checkout: string) => {
+  git(checkout, 'fetch', '-q', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*');
+  git(checkout, 'checkout', '-q', '-f', '-B', 'main', 'origin/main');
+  git(checkout, 'clean', '-qffdx');
+  git(checkout, 'worktree', 'prune');
+  for (const branch of git(checkout, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/').split('\n')) {
+    if (branch !== 'main') {
+      git(checkout, 'branch', '-q', '-D', branch);
+    }
+  }
+  for (const ref of git(checkout, 'for-each-ref', '--format=%(refname)', 'refs/tf/').split('\n')) {
+    if (ref !== '') {
+      git(checkout, 'update-ref', '-d', ref);
+    }
+  }
+};
+
+// Origin and author rebuilt in a root a shared loop runs in; its checkout, where the loop runs, is kept and reset. All
+// else the last test left in the root, such as another clone, goes.
+const reposIn = (root: string, pulls: number[], merge: string, env: NodeJS.ProcessEnv) => {
+  for (const entry of readdirSync(root)) {
+    if (entry !== 'checkout') {
+      rmSync(path.join(root, entry), { recursive: true, force: true });
+    }
+  }
+  const { origin, author, main, heads } = buildOrigin(root, pulls, env);
+  const checkout = path.join(root, 'checkout');
+  if (existsSync(checkout)) {
+    resetCheckout(checkout);
+  } else {
+    cloneCheckout(root, origin, checkout);
+  }
   writeFileSync(path.join(checkout, '.twilightfactory.toml'), `merge = "${merge}"\n`);
-  return { root, main, heads };
+  return { root, origin, author, checkout, main, heads };
+};
+
+// origin's path ends in github.com/<repo>.git, so tf reads its repo from the remote as it does from GitHub's. With
+// `committed`, every commit is dated then, as a pull request that has waited since. In `shared` when given, rebuilt
+// there, as for a loop shared by a file's tests (#3669).
+export const repos = async (pulls: number[], merge = 'train', { shared, committed }: { shared?: string; committed?: Date } = {}) => {
+  const env = committed ? { ...process.env, GIT_COMMITTER_DATE: committed.toISOString() } : process.env;
+  const root = shared ?? mkdtempSync(path.join(tmpdir(), 'tf-train-'));
+  const made = reposIn(root, pulls, merge, env);
+  return { ...made, heads: { ...made.heads } };
 };

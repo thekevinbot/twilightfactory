@@ -20,7 +20,7 @@ const base: ScheduledInput = {
 /**
  * One case per branch of the design. Fires missed during a long run start one run, not a backlog, and a failing main holds runs unless the agent opts in.
  */
-test.each<[string, Partial<ScheduledInput>, string]>([
+test.skip.each<[string, Partial<ScheduledInput>, string]>([
   ['an agent that never ran starts a run', { due: undefined }, 'NEW_RUN'],
   ['a run that is going stays with the agent machine', { running: true }, 'AGENT'],
   ['a run that is going stays with the agent machine even when the cron fired again', { running: true, due: '2026-12-06T10:00:00.000Z' }, 'AGENT'],

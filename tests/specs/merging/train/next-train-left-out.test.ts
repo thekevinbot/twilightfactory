@@ -1,13 +1,16 @@
 /**
  * A second regular train that leaves a pull request out, because it conflicts with another of its pull requests, does
  * not keep it (#2721). Seen 2026-12-10: train-fix-2682 was asked for 15 pull requests and merged 11; its body still
- * listed all 15, and the 4 left out rode no train after it, though each merged cleanly onto main. Driven through
- * `tf run` against a local origin and fixture GitHub (#2370).
+ * listed all 15, and the 4 left out rode no train after it, though each merged cleanly onto main. Driven through `tf
+ * run` against a local origin and fixture GitHub (#2370). The file's tests share one loop, reset between them (#3677).
  */
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { bodyOf, buildBranch, contains, feeder, git, gitIn, github, pathOf, repos, runLoop, type Sent, trainRun } from './train-loop.ts';
+import { sharedLoop } from './shared-loop.ts';
+import { bodyOf, buildBranch, contains, feeder, git, gitIn, github, pathOf, type Sent, trainRun } from './train-loop.ts';
+
+const { repos, runLoop } = sharedLoop();
 
 const hourAgo = () => new Date(Date.now() - 60 * 60_000);
 
@@ -36,11 +39,11 @@ const opening = (sent: Sent[], head: string) =>
 describe('Under merge = train, a pull request left out of a second train', () => {
   /** The second train's pull request lists what it carries, so nobody reads #14 as aboard. */
   test("is not listed in the second train's pull request body", async () => {
-    const { origin, author, checkout, heads } = await setUp();
+    const { origin, author, heads } = await setUp();
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));
-    const loop = await runLoop(checkout, fixture.dir);
+    const loop = await runLoop(fixture.dir);
     await expect.poll(() => opening(loop.sent(), 'train-2'), { timeout: 30_000 }).toBeDefined();
     expect(contains(origin, heads[13] ?? '', 'refs/heads/train-2')).toBe(true);
     expect(contains(origin, heads[14] ?? '', 'refs/heads/train-2')).toBe(false);
@@ -54,11 +57,11 @@ describe('Under merge = train, a pull request left out of a second train', () =>
    * second train, so nothing holds it back.
    */
   test('rides the next regular train', async () => {
-    const { origin, author, checkout, heads } = await setUp();
+    const { origin, author, heads } = await setUp();
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));
-    const loop = await runLoop(checkout, fixture.dir);
+    const loop = await runLoop(fixture.dir);
     await expect.poll(() => opening(loop.sent(), 'train-2'), { timeout: 30_000 }).toBeDefined();
     const second = git(origin, 'rev-parse', 'refs/heads/train-2');
 

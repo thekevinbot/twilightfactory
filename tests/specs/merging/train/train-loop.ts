@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { onTestFinished } from 'vitest';
+import { listedRecords, RECORDS_OPERATION } from '../../../utils/pull-request-records.ts';
 import { commit, git, gitIn, repo } from './train-loop-repos.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
@@ -126,47 +127,9 @@ export const github = (pulls: Listed[]) => {
     mkdirSync(path.dirname(at), { recursive: true });
     writeFileSync(at, JSON.stringify(body));
   };
-  // tf's store reads only recent updates, so each listing answers every pull request listed so far, those no longer
-  // open closed, and updated now.
-  const seen = new Map<number, Listed>();
-  let listings = 0;
   const listPulls = (open: Listed[]) => {
     write('pulls?state=open.json', open.map(listed));
-    for (const pull of open) {
-      seen.set(pull.number, pull);
-    }
-    listings += 1;
-    const openNumbers = new Set(open.map(({ number }) => number));
-    const updatedAt = new Date(Date.now() + listings).toISOString();
-    write('../../../graphql#PullRequestRecords.json', {
-      data: {
-        repository: {
-          pullRequests: {
-            pageInfo: { hasNextPage: false, endCursor: null },
-            nodes: [...seen.values()].map(pull => ({
-              number: pull.number,
-              title: pull.ref,
-              body: '',
-              url: `https://github.com/${repo}/pull/${pull.number}`,
-              author: { login: 'thekevinbot' },
-              headRefName: pull.ref,
-              baseRefName: 'main',
-              headRefOid: pull.sha,
-              state: openNumbers.has(pull.number) ? 'OPEN' : 'CLOSED',
-              isDraft: false,
-              mergeable: pull.conflicting ? 'CONFLICTING' : 'MERGEABLE',
-              createdAt: '2026-12-01T00:00:00Z',
-              updatedAt,
-              mergedAt: null,
-              mergeCommit: null,
-              closingIssuesReferences: { nodes: [] },
-              comments: { nodes: [] },
-              reviewThreads: { nodes: [] },
-            })),
-          },
-        },
-      },
-    });
+    write(`../../../${RECORDS_OPERATION}.json`, listedRecords(dir, repo, open));
     write('../../../graphql#Conflicts.json', { data: { repository: { pullRequests: { nodes: open.map(mergeState) } } } });
     for (const pull of open) {
       write(`pulls/${pull.number}.json`, listed(pull));
@@ -239,33 +202,20 @@ export const pathOf = ({ url }: Sent) => new URL(url).pathname.replace(`/repos/$
 export const mutation = (request: Sent, field: string) =>
   pathOf(request) === '/graphql' && String(bodyOf(request).query ?? '').includes(field) ? (bodyOf(request).variables as Record<string, unknown>) : undefined;
 
-// `refresh` is how often the loop ticks without a change on GitHub; the open list is polled every half second.
-// With `mod`, the spec answers each agent start as the Claude Code mod would, so the loop counts the agent as running.
-export const runLoop = async (checkout: string, fixture: string, { refresh = 2000, mod = false, runtime = runtimeDir() } = {}) => {
-  const requests = await wiremockRequests();
-  const env = {
-    ...process.env,
-    ...wiremockEnv(fixture, requests.log, 'gho_train'),
-
-    XDG_RUNTIME_DIR: runtime,
-    TF_WATCH_MS: '500',
-    TF_REFRESH_MS: String(refresh),
-    TF_POLL_MS: HOUR_MS,
-  };
+// `tf run --ticks` in `checkout`. With `mod` on, it answers each agent start as the Claude Code mod would, so the loop
+// counts the agent as running. Each `from` reads only what the loop printed since that offset.
+export const spawnLoop = (checkout: string, env: NodeJS.ProcessEnv, mod: () => boolean) => {
   const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: checkout, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  onTestFinished(() => {
-    child.kill('SIGKILL');
-  });
   let output = '';
   let answered = 0;
   child.stdout.on('data', (chunk: Buffer) => {
     output += chunk.toString();
-    if (!mod) {
-      return;
-    }
     const complete = output.slice(0, output.lastIndexOf('\n') + 1);
     const text = complete.slice(answered);
     answered = complete.length;
+    if (!mod()) {
+      return;
+    }
     for (const [, request] of text.matchAll(/^agent: start (?<request>.*)$/gm)) {
       const { stateFile } = JSON.parse(request ?? '{}') as { stateFile: string };
       const state = (() => {
@@ -278,15 +228,43 @@ export const runLoop = async (checkout: string, fixture: string, { refresh = 200
       writeFileSync(stateFile, `${JSON.stringify({ ...state, state: 'working', pid: process.pid })}\n`);
     }
   });
-  const sent = () => requestLog(requests.log) as Sent[];
-  return {
-    env,
-    output: () => output,
-    sent,
-    starts: (number: number) => [...output.matchAll(/^agent: start (?<request>.*)$/gm)].filter(([, request]) => json(request ?? '').number === number).length,
-    // How many ticks of the train have finished so far, from the loop's own tick lines (#2757).
-    ticks: () => output.match(/^tick: train \d+$/gm)?.length ?? 0,
-    prompt: async (number: number) =>
-      (await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'pr', String(number)], { cwd: checkout, env, encoding: 'utf8' })).stdout,
-  };
+  return { child, printed: () => output.length, from: (offset: number) => () => output.slice(offset) };
+};
+
+// What a spec reads of a running loop: what it printed and sent, its agent starts and ticks, and its prompts.
+export const loopView = (checkout: string, env: NodeJS.ProcessEnv, log: string, output: () => string) => ({
+  env,
+  output,
+  sent: () => requestLog(log) as Sent[],
+  starts: (number: number) => [...output().matchAll(/^agent: start (?<request>.*)$/gm)].filter(([, request]) => json(request ?? '').number === number).length,
+  // How many ticks of the train have finished so far, from the loop's own tick lines (#2757).
+  ticks: () => output().match(/^tick: train \d+$/gm)?.length ?? 0,
+  prompt: async (number: number) =>
+    (await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'pr', String(number)], { cwd: checkout, env, encoding: 'utf8' })).stdout,
+});
+
+export const loopEnv = (fixture: string, log: string, refresh: number, runtime: string) => ({
+  ...process.env,
+  ...wiremockEnv(fixture, log, 'gho_train'),
+  XDG_RUNTIME_DIR: runtime,
+  TF_WATCH_MS: '500',
+  TF_REFRESH_MS: String(refresh),
+  TF_POLL_MS: HOUR_MS,
+});
+
+// `refresh` is how often the loop ticks without a change on GitHub; the open list is polled every half second.
+// With `mod`, the spec answers each agent start as the Claude Code mod would, so the loop counts the agent as running.
+// `env` adds to the loop's environment, such as a clock the spec drives.
+export const runLoop = async (
+  checkout: string,
+  fixture: string,
+  { refresh = 2000, mod = false, runtime = runtimeDir(), env: extra = {} as NodeJS.ProcessEnv } = {},
+) => {
+  const requests = await wiremockRequests();
+  const env = { ...loopEnv(fixture, requests.log, refresh, runtime), ...extra };
+  const { child, from } = spawnLoop(checkout, env, () => mod);
+  onTestFinished(() => {
+    child.kill('SIGKILL');
+  });
+  return loopView(checkout, env, requests.log, from(0));
 };

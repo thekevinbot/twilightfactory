@@ -16,13 +16,14 @@ interface IssueRunOptions {
   clientFor: (token: string) => ReturnType<typeof gh.client>;
   signedIn: () => Promise<{ token: string; repo: string }>;
   stopped: () => boolean;
+  track: (run: Promise<unknown>) => Promise<unknown>;
   notify: (text: string) => void;
   // The pane and the state, rerun when an issue's blockers change.
   blockersChanged: () => void;
 }
 
 // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
-export const issueRuns = ({ cwd, config, agentRequests, tests, clientFor, signedIn, stopped, notify, blockersChanged }: IssueRunOptions) => {
+export const issueRuns = ({ cwd, config, agentRequests, tests, clientFor, signedIn, stopped, track, notify, blockersChanged }: IssueRunOptions) => {
   let stopIssues: (() => void) | undefined;
   // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
   const pullRequestMap = whileWatched<gh.IssuePullRequestMap>();
@@ -68,7 +69,7 @@ export const issueRuns = ({ cwd, config, agentRequests, tests, clientFor, signed
       config,
     });
     const stopPullRequestMap = pullRequestMap.keep(gh.issuePullRequestMap(events, client, repo));
-    const timer = setInterval(() => void issues.tick(), refresh);
+    const timer = setInterval(() => void track(issues.tick()), refresh);
     stopIssues = () => {
       clearInterval(timer);
       issues.stop();

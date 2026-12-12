@@ -1,0 +1,11 @@
+target = "pr"
+commit = "c962a36f"
+level = 2
+comment = """
+Changed: Twenty spec files in merging/train and merging/delivery now share one tf loop per file. The specs in agent-lifecycle, reliability and merging/trains still start a loop or screen in each test.
+Why: #3677 asks for every spec in those three folders; the shared loop rebuilds a train-style origin in place, and the rest start a `tf pi` screen, or loops with their own token, fixture or repo per test, so each needs a shared helper of its own. Files with one test gain nothing.
+Risk: The issue is only partly done. Mean test time stays higher until those helpers exist.
+Check: Whether to file follow-ups for a shared `runTf` loop (merging/trains) and a shared screen (agent-lifecycle, reliability).
+"""
+source = "issue #3677"
+created = 2026-12-12T13:10:51Z

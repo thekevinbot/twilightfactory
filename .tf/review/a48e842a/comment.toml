@@ -1,0 +1,14 @@
+target = "file"
+commit = "52e4b15e"
+file = "tests/specs/reliability/run/pause-resume.test.ts"
+line = 69
+column = 1
+level = 2
+comment = """
+Changed: The pause spec no longer waits three real seconds. It moves the paused tf's clock twenty seconds ahead in four steps, waits each time until tf answers with the new time, then checks no tick ran.
+Why: You asked to remove all fixed waits and to drive time from outside tf (#3740).
+Risk: A spec changed to fit an issue. tf's clock is moved by a file libfaketime rereads on every clock call, which is slower per call; a tick a broken pause started in the last step could still be finishing when the count is read, so the check is sound but not airtight.
+Check: That the spec stays quick on the train; locally it ran in six seconds instead of twelve, and it failed as it should when the pause was left out.
+"""
+source = "issue #3740"
+created = 2026-12-12T13:13:42Z
