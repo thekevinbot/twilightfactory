@@ -9,6 +9,7 @@ import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, github, pathOf, repos, runLoop, type Sent, trainRun } from '../../merging/train/train-loop.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 30_000;
 

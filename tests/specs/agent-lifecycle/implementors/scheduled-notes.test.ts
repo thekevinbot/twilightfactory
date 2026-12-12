@@ -7,6 +7,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 // The scheduled agent's task, as the loop gives it, from a repo whose agents/<name>/ holds it.
 const prompt = async (name: string) => {

@@ -2,6 +2,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const state = async (fixture: string, log?: string) => {
   const cwd = await gitRepo();

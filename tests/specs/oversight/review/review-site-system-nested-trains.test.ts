@@ -11,6 +11,7 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { branchHead, buildBranch, feeder, github, repos, runLoop, trainRun } from '../../merging/train/train-loop.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 40_000;
 

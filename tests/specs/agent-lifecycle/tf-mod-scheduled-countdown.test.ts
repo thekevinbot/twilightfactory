@@ -11,6 +11,8 @@ import { test } from 'curtaincall/vitest';
 import { vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
+import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const COLS = 160;
 

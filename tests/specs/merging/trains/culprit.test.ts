@@ -12,6 +12,7 @@ import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { standInAgents } from '../../../stand-in-agents.ts';
 import { branch, closedPulls, contains, env, fixture, git, listed, opened, pushed, pushTrain, type RunOn, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
 
 const at = `repos/${repo}`;
 

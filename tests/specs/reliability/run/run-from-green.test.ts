@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 // A repo with `config` whose .worktrees/green holds a build of tf that only says it ran.
 const repoWithGreenBuild = async (config: string) => {

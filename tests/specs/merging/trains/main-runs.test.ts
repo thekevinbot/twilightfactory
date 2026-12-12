@@ -5,6 +5,8 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { env, fixture, repo, trainRepo } from './train-harness.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 const isPulls = ({ url }: { url: string }) => url.includes('/pulls?state=open');

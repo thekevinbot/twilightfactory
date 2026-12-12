@@ -9,6 +9,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { askLoop } from '../../../packages/twilight-factory/src/active-session.ts';
+import { proxyEnv } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 // Every pane of the review site shows its first content within half a second (#2315), and this tab waits on this read.
 const ANSWER_MS = 500;

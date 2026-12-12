@@ -7,6 +7,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 // tf counts a comment as a change on its target unless it carries tf's own marker.
 const TF_MARKER = '<!-- tf:';

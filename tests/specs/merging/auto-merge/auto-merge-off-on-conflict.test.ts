@@ -3,6 +3,8 @@
  * replaces, from outside, the pull-request machine's unit row for a conflict with auto-merge on (#2372).
  */
 import { expect, test } from 'vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 const isDisable = ({ method, url, body }: { method: string; url: string; body: string }) =>
   method === 'POST' && url.endsWith('/graphql') && String(body).includes('disablePullRequestAutoMerge');

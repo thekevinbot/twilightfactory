@@ -8,6 +8,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));

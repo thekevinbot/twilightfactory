@@ -9,6 +9,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { buildBranch, feeder, github, repos, runLoop, trainRun } from './train-loop.ts';
+import { cli } from '../../../utils/tf.ts';
 
 interface Machine {
   machine: string;

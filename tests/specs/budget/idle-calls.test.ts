@@ -7,6 +7,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
+import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 // tf's share of the token while nothing happens (#1377): it made about 3,600 GraphQL calls an hour on an idle repo, one
 // a second. An idle refresh may cost only a few calls; every unchanged REST read answers 304, which costs none.

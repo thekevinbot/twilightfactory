@@ -5,6 +5,8 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { branch, commitOn, contains, env, fixture, moveMain, opened, otherTrains, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 type Logged = ReturnType<typeof requestLog>[number];
 

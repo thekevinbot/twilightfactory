@@ -7,6 +7,8 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 // `failPlugin` makes its `plugin` commands fail, as a Claude Code without them would.
 const stubClaude = (exitCode = 0, { failPlugin = false } = {}) => {

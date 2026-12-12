@@ -10,6 +10,7 @@ import { buildFixture } from '../../../utils/fixture.ts';
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();

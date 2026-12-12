@@ -8,6 +8,8 @@ import path from 'node:path';
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 

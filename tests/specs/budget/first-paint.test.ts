@@ -7,6 +7,7 @@
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { freeReviewPort, serveReview } from '../../review-server.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const BUDGET_MS = 500;
 const WAIT_MS = 30_000;

@@ -10,6 +10,8 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { loopJournal, startClaude, systemdCalls } from '../../utils/claude-code.ts';
+import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const realCli = path.join(path.dirname(mod), 'dist/cli.js');

@@ -10,6 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { buildFixture } from '../../../utils/fixture.ts';
 import { test } from 'curtaincall/vitest';
+import { proxyEnv } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();

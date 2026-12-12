@@ -2,6 +2,8 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { proxyEnv } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
 
 const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
 

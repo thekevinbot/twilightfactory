@@ -11,6 +11,8 @@ import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { freeReviewPort } from '../../review-server.ts';
+import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const COLS = 160;
 const WAIT_MS = 20_000;

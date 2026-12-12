@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { vi } from 'vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 // Pi's models list a fake model whose first turn runs `printf 'hidden-%s' output` with bash and whose second says "Ran it.".
 const agentDir = () => {

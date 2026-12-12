@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { clockTicks, isGithubWrite, loopJournal, startReadOnly } from '../../utils/claude-code.ts';
+import { requestLog } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 

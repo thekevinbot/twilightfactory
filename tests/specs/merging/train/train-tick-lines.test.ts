@@ -5,6 +5,8 @@
 import { spawn } from 'node:child_process';
 import { expect, onTestFinished, test } from 'vitest';
 import { feeder, github, repos } from './train-loop.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 /**
  * The loop runs until the train machine has finished two ticks. Both lines print, the first before the second, and the

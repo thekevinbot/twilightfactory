@@ -2,6 +2,8 @@
  * tf marks main's head with a `tf/tests` commit status when it dispatches, so a restarted tf knows a run is on its way before GitHub lists it (#385).
  */
 import { expect, test, vi } from 'vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 const isRuns = ({ url }: { url: string }) => url.includes('/actions/workflows/tests.yml/runs');

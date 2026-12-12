@@ -9,6 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const DIRSQL = fileURLToPath(new URL('../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 

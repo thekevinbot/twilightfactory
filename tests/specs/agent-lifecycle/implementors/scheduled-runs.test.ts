@@ -9,6 +9,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';

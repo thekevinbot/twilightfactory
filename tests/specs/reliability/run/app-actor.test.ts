@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 

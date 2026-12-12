@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
 const LIMITED = [

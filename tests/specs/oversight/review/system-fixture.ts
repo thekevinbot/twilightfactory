@@ -6,6 +6,8 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { onTestFinished } from 'vitest';
 import { RECORDS_OPERATION, recordsFromRest } from '../../../pull-request-records.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 export const WAIT_MS = 20_000;
 export const REPO = 'thekevinscott/twilightfactory';

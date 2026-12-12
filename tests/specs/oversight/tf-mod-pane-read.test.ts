@@ -10,6 +10,8 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { vi } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
+import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const COLS = 200;
 

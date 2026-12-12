@@ -6,6 +6,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { stubBin } from '../../../utils/claude-code.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {

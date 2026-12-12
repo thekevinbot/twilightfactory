@@ -4,6 +4,8 @@
  */
 import { expect, test, vi } from 'vitest';
 import { remoteBranch, standInAgents } from '../../../stand-in-agents.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
 
 /**
  * Pull request #95 from `fix-widget` has a comment from Kevin newer than its head commit, and tf has not acted on it

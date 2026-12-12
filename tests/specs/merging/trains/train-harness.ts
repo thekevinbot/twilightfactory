@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
+import { requestLog } from '../../../utils/proxy.ts';
+import { originRepo } from '../../../utils/repos.ts';
 
 // What the train specs share (#2376, #2379): a repo whose origin is a local bare repo, trains pushed to it as tf pushes
 // them, and a fixture folder of GitHub's answers built for the heads a spec makes. Nothing here imports tf's code.

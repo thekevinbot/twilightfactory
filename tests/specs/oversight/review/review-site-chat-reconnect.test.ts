@@ -10,6 +10,9 @@ import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const RECONNECT_MS = 1000;

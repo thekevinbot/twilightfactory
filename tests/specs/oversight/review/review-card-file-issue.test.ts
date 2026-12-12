@@ -10,6 +10,8 @@ import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
 import { pushingCheckout } from './review-repos.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const HASH = 'e5f6a7b8';

@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 

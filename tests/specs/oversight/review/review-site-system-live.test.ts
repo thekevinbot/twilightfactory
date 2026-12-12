@@ -9,6 +9,9 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 // Longer than the old 3 s poll, twice over, so a page that still polls asks again inside it. Run on the page's own

@@ -3,6 +3,7 @@
  */
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 /**
  * An issue is open with its fix PR #238, but this tf started no fixer for it, as after a restart. The status says

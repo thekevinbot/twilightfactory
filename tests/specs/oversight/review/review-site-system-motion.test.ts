@@ -7,6 +7,7 @@
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
 
 const WAIT_MS = 15_000;
 // The stub stream ends each answer and the page asks again within its retry, so a change shows within a second, and its

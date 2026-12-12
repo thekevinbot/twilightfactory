@@ -2,6 +2,7 @@
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
 import type { Terminal } from 'curtaincall';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const dots = /[•●]|·{2}/;
 const statusLine = (term: Terminal) => term.getViewableBuffer()[0].join('');

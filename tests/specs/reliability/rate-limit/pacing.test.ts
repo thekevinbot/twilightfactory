@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const REMAINING = 10;
 

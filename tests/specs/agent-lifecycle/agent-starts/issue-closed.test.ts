@@ -4,6 +4,8 @@
  */
 import { expect, test, vi } from 'vitest';
 import { standInAgents } from '../../../stand-in-agents.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
 
 /**
  * #91 is open and labeled claim, so tf starts its agent with a task that names the issue. Then GitHub reports #91 closed,

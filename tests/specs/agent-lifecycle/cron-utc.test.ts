@@ -6,6 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { proxyEnv } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, startLoop } from '../../utils/tf.ts';
 
 /**
  * The loop runs fourteen hours ahead of UTC. `tf agents --json` still lists the next fire, and the last one its countdown

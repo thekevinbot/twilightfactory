@@ -7,6 +7,7 @@ import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { repo } from './review/review-repos.ts';
+import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 

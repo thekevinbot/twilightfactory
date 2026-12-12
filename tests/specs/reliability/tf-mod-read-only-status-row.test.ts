@@ -8,6 +8,7 @@ import { expect, vi } from 'vitest';
 import { isGithubWrite, startReadOnly } from '../../utils/claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
 import { answerDialog } from '../../dialog-grace.ts';
+import { requestLog } from '../../utils/proxy.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 

@@ -10,6 +10,8 @@ import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
 import { pushingCheckout } from './review-repos.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 

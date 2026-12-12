@@ -6,6 +6,8 @@ import { promisify } from 'node:util';
 import { onTestFinished } from 'vitest';
 import { listedRecords, RECORDS_OPERATION } from '../../../pull-request-records.ts';
 import { commit, git, gitIn, repo } from './train-loop-repos.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 export { commit, git, pushPull, repo, repos } from './train-loop-repos.ts';
 

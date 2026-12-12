@@ -1,5 +1,7 @@
 /** tf turning on auto-merge for pull requests that were already open when it started (#434). */
 import { expect, test, vi } from 'vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 const isMutation =
   (name: string) =>

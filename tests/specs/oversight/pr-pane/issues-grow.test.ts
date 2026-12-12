@@ -5,6 +5,7 @@
 import { expect } from 'vitest';
 import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 // Issues take rows before chat. Below the pane: chat's floor of 5 rows, Pi's input box (3) and Pi's footer (2).
 const start = async (terminal: TerminalFactory, fixture: string, rows: number) => {

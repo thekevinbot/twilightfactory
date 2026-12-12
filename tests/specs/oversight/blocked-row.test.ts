@@ -8,6 +8,9 @@ import { promisify } from 'node:util';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { freeReviewPort, serveReview } from '../../review-server.ts';
+import { proxyEnv } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, startLoop } from '../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 

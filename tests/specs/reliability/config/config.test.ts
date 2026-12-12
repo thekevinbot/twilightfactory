@@ -5,6 +5,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 // tf starts in a subdirectory, so the file is found at the repo root, not the cwd.
 const repoWith = async (config?: string) => {

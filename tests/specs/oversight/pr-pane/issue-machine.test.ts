@@ -4,6 +4,7 @@
  */
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 // The pr-pane/needs-kevin fixture: draft pull request #61 opens with "Needs Kevin's approval" and closes #55;
 // draft pull request #62 closes #56 and asks for nothing.

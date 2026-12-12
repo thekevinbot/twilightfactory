@@ -11,6 +11,9 @@ import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';

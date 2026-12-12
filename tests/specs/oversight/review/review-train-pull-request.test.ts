@@ -9,6 +9,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { storePullRequest } from './pull-request-store.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 type Card = (review: Record<string, unknown>, files: unknown[], merge: string | null, pullRequest: Record<string, unknown>) => string;

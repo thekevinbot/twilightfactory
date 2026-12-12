@@ -8,6 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
 import { buildFixture } from '../../../utils/fixture.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {

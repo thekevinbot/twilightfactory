@@ -8,6 +8,7 @@ import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
 import { buildFixture } from '../../../utils/fixture.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();

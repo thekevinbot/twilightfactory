@@ -9,6 +9,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
 import { startIssueAgent } from './start-issue-agent.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));

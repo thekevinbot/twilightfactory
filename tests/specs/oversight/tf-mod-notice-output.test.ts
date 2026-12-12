@@ -10,6 +10,8 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { loopJournal, startClaude } from '../../utils/claude-code.ts';
+import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 // error rows (#849).
 

@@ -7,6 +7,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop } from '../../../utils/tf.ts';
 
 const write = (file: string, body: unknown) => {
   mkdirSync(path.dirname(file), { recursive: true });

@@ -10,6 +10,8 @@ import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { clockTicks, startClaude } from '../../utils/claude-code.ts';
 import { pressUntil } from '../../press-until.ts';
+import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 

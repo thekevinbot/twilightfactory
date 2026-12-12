@@ -5,6 +5,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
+import { requestLog } from '../../../utils/proxy.ts';
+import { originRepo } from '../../../utils/repos.ts';
 
 export const repo = 'thekevinscott/twilightfactory';
 export const env = { GH_TOKEN: 'gho_trains', TF_POLL_MS: '50', TF_REFRESH_MS: '200' };

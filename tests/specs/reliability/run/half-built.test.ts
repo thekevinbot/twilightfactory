@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
 
 const pkg = fileURLToPath(new URL('../../../../packages/twilight-factory', import.meta.url));
 

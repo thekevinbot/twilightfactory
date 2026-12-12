@@ -7,6 +7,7 @@ import path from 'node:path';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import type { Terminal } from 'curtaincall';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const statusLine = (term: Terminal) => term.getViewableBuffer()[0].join('');
 

@@ -2,6 +2,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 /** Test changes are checked in the review step, so tf has no spec reviewer and the command is gone from the CLI and its help (#747). */
 test('tf has no spec-reviews command', async () => {

@@ -7,6 +7,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
 
 const cli = fileURLToPath(new URL('../../../../packages/twilight-factory/dist/cli.js', import.meta.url));
 

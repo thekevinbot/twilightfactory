@@ -1,5 +1,6 @@
 import { expect as expectTerminal } from 'curtaincall';
 import { vi } from 'vitest';
+import type { startTf } from '../../../utils/tf.ts';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 

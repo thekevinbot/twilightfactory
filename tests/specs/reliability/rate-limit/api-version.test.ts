@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 /** Once tf has read GitHub a few times, every request it sent to api.github.com names version 2026-03-10. */
 test('Every request tf sends to GitHub names API version 2026-03-10', async () => {

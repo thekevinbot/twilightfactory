@@ -5,6 +5,8 @@
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { cells, lane, REPO, run, serve, setUp, WAIT_MS, write } from './system-fixture.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startLoop } from '../../../utils/tf.ts';
 
 let browser: Browser;
 beforeAll(async () => {

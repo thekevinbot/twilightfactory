@@ -5,6 +5,7 @@ import path from 'node:path';
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 const screen = (term: { getBuffer: () => string[][] }) =>
   term

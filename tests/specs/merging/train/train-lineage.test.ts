@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, onTestFinished, test } from 'vitest';
 import { branchHead, buildBranch, feeder, git, github, repos, runLoop, trainRun } from './train-loop.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const DIRSQL = fileURLToPath(new URL('../../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 

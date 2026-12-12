@@ -2,6 +2,7 @@
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 // The pr-pane/issue-states fixture: #50 is open with nothing on it, open pull request #60 closes #51,
 // and epic #52's sub-issues are #53, closed as completed, and #54, closed as not planned.

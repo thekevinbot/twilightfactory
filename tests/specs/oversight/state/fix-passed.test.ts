@@ -2,6 +2,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 /** The plain run failed on aaa. main's head bbb has the tree of fix branch fff, whose own run passed, so a rerun would test the same code twice (#498, #820). */
 test("It doesn't rerun main when its head is the latest fix's code and that fix's run passed", async () => {

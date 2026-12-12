@@ -7,6 +7,8 @@
 import { test } from 'curtaincall/vitest';
 import { describe, expect, vi } from 'vitest';
 import { commitOn, contains, env, fixture, git, moveMain, opened, pushed, trainRepo } from './train-harness.ts';
+import { proxyRequests } from '../../../utils/proxy.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 const headOf = (heads: Map<number, string>, pull: number) => heads.get(pull) ?? '';
 

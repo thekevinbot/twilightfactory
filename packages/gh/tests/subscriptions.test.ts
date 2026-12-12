@@ -7,6 +7,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
+import { proxySession } from '../../../tests/utils/proxy.js';
 
 const repo = 'thekevinscott/twilightfactory';
 const ISSUES = 'api.github.com/repos/thekevinscott/twilightfactory/issues';
@@ -20,12 +21,12 @@ const fixture = () => {
     writeFileSync(path.join(dir, `${ISSUES}.headers.json`), JSON.stringify({ etag: `"issues-${numbers.join('-')}"` }));
   };
   write([1]);
-  const session = globalThis.proxySession(dir);
+  const session = proxySession(dir);
   const reads = () => session.requests.filter(({ url }) => url.includes('/issues?')).length;
   return { session, reads, change: () => write([2, 1]) };
 };
 
-const hub = (session: ReturnType<typeof globalThis.proxySession>, token: string) =>
+const hub = (session: ReturnType<typeof proxySession>, token: string) =>
   gh.subscriptions({ github: async () => gh.client(token, { request: { fetch: session.fetch } }), repo });
 
 /** Two subscribers to one endpoint cost one poll, and an unchanged 304 calls no one. */

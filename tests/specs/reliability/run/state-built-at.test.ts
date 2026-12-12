@@ -2,6 +2,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 /** A read may answer with an earlier snapshot, so the answer carries `builtAt` and the screen can tell how old it is (#1238). */
 test("tf's loop answers a state read with the time its snapshot was built", async () => {

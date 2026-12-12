@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 const ISSUES = 'api.github.com/repos/thekevinscott/twilightfactory/issues';
 

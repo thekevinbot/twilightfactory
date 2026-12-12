@@ -4,6 +4,9 @@
  * sent GitHub (#2370).
  */
 import { expect, test, vi } from 'vitest';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop } from '../../../utils/tf.ts';
 
 interface Sent {
   method: string;

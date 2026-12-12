@@ -4,6 +4,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, startLoop } from '../../utils/tf.ts';
 
 // `tf state --json`'s budget (#836): the mod reads it every minute and gives up after 30s. The fixture is a failed run on
 // main with new commits, the longest chain of reads: the run, then head and the red issues, then the latest fix.

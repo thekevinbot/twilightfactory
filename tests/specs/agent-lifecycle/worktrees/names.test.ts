@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));

@@ -2,6 +2,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 /** Reviews live in `.tf/review/` now, and tf records no reviewed commit, so the command is gone from the CLI and its help (#1447). */
 test('tf has no mark-reviewed command', async () => {

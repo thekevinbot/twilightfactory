@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 // pi-claude-bridge logs its loaded config at startup when CLAUDE_BRIDGE_DEBUG=1.
 const bridgeConfig = (log: string) => {

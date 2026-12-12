@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { vi } from 'vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 // Pi's models list a fake model whose first turn files an issue with tf_file_issue and whose second stops.
 const agentDir = () => {

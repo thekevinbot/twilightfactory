@@ -4,6 +4,8 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { contains, env, fixture, git, opened, pushed, pushTrain, trainRepo } from './train-harness.ts';
+import { proxyRequests } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 /** What tf does under `merge = "train"`, seen from the repo's origin and GitHub's side (#2376). */
 describe('Trains, from outside', () => {

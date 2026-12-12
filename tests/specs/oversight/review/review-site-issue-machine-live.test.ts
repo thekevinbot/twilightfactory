@@ -6,6 +6,7 @@
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'thekevinscott/twilightfactory';

@@ -5,6 +5,9 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
+import { proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 const repoWith = async (config: string) => {
   const repo = await gitRepo();

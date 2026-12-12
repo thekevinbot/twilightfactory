@@ -2,6 +2,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 /** The socket listens before the loop's first read, and a state built then failed with "not held", so `tf state` right after start said it could not read GitHub (#1667). State and issue reads now wait for the first read. */
 test("a state read that arrives before the loop's first read waits for it", async () => {

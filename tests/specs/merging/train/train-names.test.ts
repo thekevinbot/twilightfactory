@@ -7,6 +7,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, git, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from './train-loop.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 // Every branch on origin but main, the regular train and the pull requests' own.
 const trainBranches = (origin: string) =>

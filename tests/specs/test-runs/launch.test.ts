@@ -1,6 +1,7 @@
 /** The `startTf` spec helper, which waits until tf is ready so specs assert on tf and not on its startup (#332, #2370). */
 import { expect } from 'vitest';
 import { test } from 'curtaincall/vitest';
+import { startTf } from '../../utils/tf.ts';
 
 /** Specs that start tf skip the race against its first draw. */
 test('startTf returns once tf has drawn its status row, so a spec asserts on tf and not on its startup', async ({ terminal }) => {

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { guardSession } from './worker-guard-session.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const packageDir = (dir: string, name: string) => {
   mkdirSync(dir, { recursive: true });

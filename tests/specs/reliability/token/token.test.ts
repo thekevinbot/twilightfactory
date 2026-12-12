@@ -5,6 +5,8 @@ import path from 'node:path';
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { requestLog } from '../../../utils/proxy.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const tokensSent = (log: string) =>
   requestLog(log)

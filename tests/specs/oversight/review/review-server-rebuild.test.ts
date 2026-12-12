@@ -10,6 +10,7 @@ import { type AddressInfo, createServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
 
 // A value only the rebuilt server defines.
 const REBUILT = 'rebuilt-fade-hold';

@@ -14,6 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
 import { pullRequestRecords, RECORDS_OPERATION } from '../../pull-request-records.js';
+import { proxyEnv } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 // A repo with a long history: tf keeps every pull request it has seen, and this one has thousands.
 const CLOSED_PULLS = 300;

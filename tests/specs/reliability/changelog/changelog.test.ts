@@ -5,6 +5,7 @@ import path from 'node:path';
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 // An agent dir that last saw old versions of Pi and pi-subagents. Collapsed, Pi's changelog fits on screen.
 const upgradedAgentDir = () => {

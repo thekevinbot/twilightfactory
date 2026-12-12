@@ -3,6 +3,7 @@
  */
 import * as gh from '../src/index.js';
 import { expect, test } from 'vitest';
+import { proxySession } from '../../../tests/utils/proxy.js';
 
 const repo = 'thekevinscott/twilightfactory';
 const api = `https://api.github.com/repos/${repo}`;
@@ -16,7 +17,7 @@ const call = async <A extends unknown[], T>(
   args = [] as unknown[] as A,
   { token = 'gho_gh', options = {} as Options } = {},
 ) => {
-  const session = globalThis.proxySession(`gh/${fixture}`);
+  const session = proxySession(`gh/${fixture}`);
   const requests = () => session.requests.map(({ body, ...entry }) => ({ ...entry, body: body ? JSON.parse(body) : undefined }));
   try {
     const value = await fn(gh.client(token, { ...options, request: { fetch: session.fetch } }), repo, ...args);

@@ -3,6 +3,7 @@
  */
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const status = async (terminal: TerminalFactory, fixture: string) => (await startTf(terminal, { fixture, env: { GH_TOKEN: 'gho_pane' }, cols: 120 })).term;
 

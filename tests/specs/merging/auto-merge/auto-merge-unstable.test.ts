@@ -3,6 +3,8 @@
  * from outside, packages/gh's unit test of the same refusal (#2372).
  */
 import { expect, test } from 'vitest';
+import { proxyRequests } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 /**
  * GitHub refuses auto-merge on a pull request in unstable status, one whose checks that aren't required are failing,

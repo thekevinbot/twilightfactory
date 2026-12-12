@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { cli } from '../../../utils/tf.ts';
 
 /** The command prints the doc as it is on disk, so agents read the same text AGENTS.md imports. */
 test('tf context prints the context doc', async () => {

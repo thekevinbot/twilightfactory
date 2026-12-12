@@ -5,6 +5,7 @@ import path from 'node:path';
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 /**
  * Pi rewrites settings.json in place, so a write on start can hand a parallel Pi a truncated file. The file's content and mtime stay

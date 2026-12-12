@@ -4,6 +4,9 @@
 import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import { type TerminalFactory, test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
+import { proxyEnv } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 // tf's start-up budget (#268): how long from spawn until tf shows its status row, and until that row has left `checking`.
 // This file runs alone, after the other specs (SUITE=budget, see tests/vitest.config.ts), so their load doesn't move it.

@@ -1,6 +1,7 @@
 /** Issue state as an icon rather than a word, so the pane's rows stay narrow and easy to scan (#195). */
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 const pane = async (terminal: TerminalFactory) =>
   (await startTf(terminal, { fixture: 'pr-pane/recent', env: { GH_TOKEN: 'gho_pane' }, cols: 120, rows: 40 })).term;

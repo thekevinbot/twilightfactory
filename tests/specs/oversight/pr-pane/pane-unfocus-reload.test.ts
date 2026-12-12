@@ -5,6 +5,7 @@
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 const HINT = '↑↓ move · Enter open · Esc back';
 

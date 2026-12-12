@@ -1,5 +1,7 @@
 /** tf on a repository whose main has never run tests (#1326). */
 import { expect, test, vi } from 'vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 

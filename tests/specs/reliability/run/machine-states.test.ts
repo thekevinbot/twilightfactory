@@ -5,6 +5,9 @@
  */
 import { beforeAll, expect, test } from 'vitest';
 import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop } from '../../../utils/tf.ts';
 
 interface Machine {
   machine: string;

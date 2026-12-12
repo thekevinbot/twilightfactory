@@ -10,6 +10,9 @@ import { connect } from 'node:net';
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
+import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 // Connects to the socket, or to the port when it is a number, every 10ms until its stdin closes, and prints a line
 // per connect: "ok", or the code it failed with.

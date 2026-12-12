@@ -8,6 +8,8 @@ import { describe, expect, test, vi } from 'vitest';
 import { standInAgents } from '../../../stand-in-agents.ts';
 import { branchHead, contains, env, fixture, git, listed, members, opened, pushed, pushFixTrain, pushTrain, repo, trainRepo } from './train-repos.ts';
 import { moveMain } from './train-harness.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 /** A failed train or fix train narrowing down to its culprit (#2401). */
 describe('A failed train splits', () => {

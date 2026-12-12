@@ -8,6 +8,7 @@ import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { standInAgents } from '../../../stand-in-agents.ts';
 import { env, fixture, git, listed, pushed, pushTrain, repo, trainRepo } from './train-harness.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
 
 const at = `repos/${repo}`;
 const RUN = 7;

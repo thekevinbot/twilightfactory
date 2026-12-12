@@ -9,6 +9,8 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { describe, expect, vi } from 'vitest';
 import { branch, contains, env, fixture, git, listed, moveMain, opened, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 // The origin's update hook logs each ref a push changes, in order, and refuses the ref named in `locked`, as a
 // server-side rule would.

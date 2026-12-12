@@ -9,6 +9,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { startReadOnly } from '../../utils/claude-code.ts';
+import { requestLog } from '../../utils/proxy.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 

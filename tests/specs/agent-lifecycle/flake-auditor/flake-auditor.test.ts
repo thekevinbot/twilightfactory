@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 // The agent dir points the flake auditor at a fake model served from the fixture, so no real Claude starts.
 const agentDir = () => {

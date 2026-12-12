@@ -1,5 +1,7 @@
 /** tf reruns tests on main once a fix for a failed run merges (#185). */
 import { expect, test } from 'vitest';
+import { proxyRequests } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 /** The failed plain run is on aaa and main's head is bbb, so the fix has merged since. tf dispatches the same kind of run to see if the fix worked. */
 test('It reruns the kind of run that went red once a fix has merged to main', async () => {

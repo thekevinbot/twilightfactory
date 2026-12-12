@@ -8,6 +8,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 /** With the agent already started, claiming only adds the `claim` label. There is no complete label left to drop (#1463). */
 test('Claiming an issue whose agent the pane already started posts no comment and touches no label but claim', async () => {

@@ -10,6 +10,7 @@ import { buildFixture } from '../../../utils/fixture.ts';
 import { expect } from 'vitest';
 import { expect as expectTerminal, type Terminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 // The fixture has two open issues, six closed ones and two pull requests.
 const pane = async (terminal: TerminalFactory) =>

@@ -6,6 +6,8 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, test, vi } from 'vitest';
 import { branch, closedPulls, contains, env, fixture, git, opened, otherTrains, pushed, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { proxyRequests } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 // A train pushed as tf builds one, but dated long ago, so tf's own rebuild on the same main can never share its sha.
 const oldTrain = (cwd: string, main: string, heads: Map<number, string>, name = 'train') => {

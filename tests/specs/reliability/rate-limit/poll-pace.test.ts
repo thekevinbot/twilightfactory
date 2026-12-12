@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 const API = 'https://api.github.com/repos/thekevinscott/twilightfactory';
 const ISSUES = 'api.github.com/repos/thekevinscott/twilightfactory/issues';

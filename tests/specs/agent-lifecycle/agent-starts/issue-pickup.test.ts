@@ -5,6 +5,8 @@
  */
 import { expect, test, vi } from 'vitest';
 import { standInAgents } from '../../../stand-in-agents.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
 
 // #91 is claimed, #92 claimed and iceboxed, #93 claimed and blocked by #94, and #94 and #96 have no labels.
 const FIXTURE = 'agent-starts/issue-list';

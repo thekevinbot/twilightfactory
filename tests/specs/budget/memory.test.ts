@@ -7,6 +7,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
+import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, runtimeDir } from '../../utils/tf.ts';
 
 // The loop's resident memory plus its children's, the median of the samples over three refreshes once it has settled
 // (#2236, #2373). Set from CI's ubuntu-latest runner, which logged 165 MB (loop 130 MB, 22 children 35 MB), flat from

@@ -2,6 +2,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { proxyEnv } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 /** Main failed and no failing-main issue is open, so nothing is fixing it. The label says only failing, not fixing (#1576). */
 test('Main failing with no failing-main issue open does not read as fixing', async () => {

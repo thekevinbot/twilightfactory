@@ -2,6 +2,8 @@
 import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
+import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 /**
  * GitHub refuses auto-merge on a pull request that can merge now, so tf merges it itself, as `gh pr merge --auto` does. No

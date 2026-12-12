@@ -21,6 +21,8 @@ import {
   TRAIN_PR,
   trainRepo,
 } from './train-harness.ts';
+import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 // How many times tf has asked GitHub for the run on `sha`: once per train tick for each open train at that head.
 const asked = (log: string, sha: string) => requestLog(log).filter(({ url }) => url.includes(`head_sha=${sha}`)).length;

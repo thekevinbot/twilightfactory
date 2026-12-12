@@ -1,5 +1,7 @@
 /** When tf starts a plain tests run on main. */
 import { expect, test } from 'vitest';
+import { proxyRequests } from '../../../utils/proxy.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 /** The fixture's measured run is dated 2099, so it always counts as within the last day, and a plain run is what's due. */
 test('It starts a plain run on main when a plain run is due', async () => {

@@ -7,6 +7,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { remoteBranch, standInAgents } from '../../../stand-in-agents.ts';
+import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { gitRepo } from '../../../utils/repos.ts';
 
 // tf's store copy of pull request #95, closed, as its loop writes it from GitHub's poll (#2694).
 const storeClosed = (cwd: string) => {
