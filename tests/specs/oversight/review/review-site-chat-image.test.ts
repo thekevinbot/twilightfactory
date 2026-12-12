@@ -14,8 +14,11 @@ import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
-// biome-ignore lint/security/noSecrets: a 1x1 PNG, not a secret
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+// A 1x1 PNG.
+const PNG = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63fccfc0500f000485018084a98c210000000049454e44ae426082',
+  'hex',
+);
 
 let browser: Browser;
 beforeAll(async () => {

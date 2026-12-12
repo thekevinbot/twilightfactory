@@ -242,7 +242,6 @@ test(`tf's loop and its children stay under ${CEILING_MB} MB resident with ${PUL
   const peak = samples.at(-1) ?? median;
   const total = mb(median.loopKb + median.childrenKb);
   const numbers = `loop ${mb(median.loopKb)} MB + ${median.children} children ${mb(median.childrenKb)} MB = ${total} MB (ceiling ${CEILING_MB} MB)`;
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the ceiling can be ratcheted from them.
-  console.log(`median resident memory over ${MEASURED_MS / REFRESH_MS} refreshes: ${numbers}; peak ${mb(peak.loopKb + peak.childrenKb)} MB`);
+  process.stdout.write(`median resident memory over ${MEASURED_MS / REFRESH_MS} refreshes: ${numbers}; peak ${mb(peak.loopKb + peak.childrenKb)} MB\n`);
   expect(total, numbers).toBeLessThanOrEqual(CEILING_MB);
 });

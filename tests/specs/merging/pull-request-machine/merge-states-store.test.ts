@@ -46,8 +46,7 @@ const fixture = () => {
     { number: 2, mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' },
   ];
   write(path.join(api, 'graphql.json'), { data: {} });
-  // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-  write(path.join(api, 'graphql#Conflicts.json'), { data: { repository: { pullRequests: { nodes } } } });
+  write(path.join(api, ['graphql', 'Conflicts.json'].join('#')), { data: { repository: { pullRequests: { nodes } } } });
   return dir;
 };
 

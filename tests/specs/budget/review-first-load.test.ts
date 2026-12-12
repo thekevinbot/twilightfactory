@@ -72,7 +72,6 @@ test(`The first page load on a new review server is within ${SLACK_MS}ms of the 
   const url = await serve();
   const first = await serverTime(url);
   const second = await serverTime(url);
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`review server time in ms: first load ${first}, second load ${second} (slack ${SLACK_MS})`);
+  process.stdout.write(`review server time in ms: first load ${first}, second load ${second} (slack ${SLACK_MS})\n`);
   expect(first, "ms the server took to answer the first load's requests").toBeLessThanOrEqual(second + SLACK_MS);
 });

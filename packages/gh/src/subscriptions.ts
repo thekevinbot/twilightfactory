@@ -64,8 +64,8 @@ export const subscriptions = ({ github, repo, onError = () => undefined }: Subsc
           return;
         }
         entry.seen = next;
-        // biome-ignore lint/nursery/noUselessSpread: a listener may unsubscribe while the loop runs
-        for (const listener of [...entry.listeners.keys()]) {
+        // Copied: a listener may unsubscribe while the loop runs.
+        for (const listener of Array.from(entry.listeners.keys())) {
           outsideEvent(listener);
         }
       } catch (error) {

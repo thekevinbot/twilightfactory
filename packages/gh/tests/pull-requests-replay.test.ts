@@ -1,6 +1,7 @@
 /**
  * gh's pull request poll: which events it fires from the list of pull requests, across polls (#71).
  */
+import { inspect } from 'node:util';
 import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
 import { proxySession } from '../../../tests/utils/proxy.js';
@@ -28,8 +29,7 @@ const poll = async (polls: number) => {
     github: gh.client('gho_gh', { request: { fetch } }),
     repo,
     interval: 10,
-    // biome-ignore lint/suspicious/noConsole: surfaces poll errors in the test log
-    onError: error => console.error(error),
+    onError: error => process.stderr.write(`${inspect(error)}\n`),
   });
   const seen: gh.GitHubEvent[] = [];
   for (const type of ['pull_request.opened', 'pull_request.edited', 'pull_request.closed'] as const) {

@@ -108,8 +108,7 @@ test(`The files tab shows VS Code's folder tree within ${FILES_TAB_MS}ms of the 
     visits.push(await visit(url));
   }
   const later = median(visits);
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`files tab in ms: first click ${first}, median later ${later} (budget ${FILES_TAB_MS}); visits ${JSON.stringify(visits)}`);
+  process.stdout.write(`files tab in ms: first click ${first}, median later ${later} (budget ${FILES_TAB_MS}); visits ${JSON.stringify(visits)}\n`);
   expect.soft(first, "ms from the first click on the files tab to VS Code's folder tree").toBeLessThanOrEqual(FILES_TAB_MS);
   expect.soft(later, "median ms from a later click on the files tab to VS Code's folder tree").toBeLessThanOrEqual(FILES_TAB_MS);
 });
@@ -141,7 +140,6 @@ test(`Once the page settles, the files tab shows VS Code's explorer within ${PRE
   });
   await tab.click();
   const explorer = await shown(page, '.explorer-folders-view [role="treeitem"][aria-label="docs"]');
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`files tab after the page settled, VS Code's explorer in ms: ${explorer} (budget ${PRELOADED_MS})`);
+  process.stdout.write(`files tab after the page settled, VS Code's explorer in ms: ${explorer} (budget ${PRELOADED_MS})\n`);
   expect(explorer, "ms from a click on the files tab of a settled page to VS Code's explorer").toBeLessThanOrEqual(PRELOADED_MS);
 });

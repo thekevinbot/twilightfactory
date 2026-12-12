@@ -109,8 +109,8 @@ test('A review card leads with what changed and what to check, shows the title o
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(new Set(order).size).toBe(order.length);
 
-  // biome-ignore lint/performance/useDomNodeTextContent: only rendered text leaves out the folded sections.
-  const shown = await card.evaluate(element => (element as HTMLElement).innerText);
+  // Rendered text, which leaves out the folded sections.
+  const shown = (await card.allInnerTexts()).join('\n');
   expect(shown.split(TITLE).length - 1).toBe(1);
   expect(shown).not.toContain('changes a state machine or stored state');
   expect(await card.textContent()).toContain('changes a state machine or stored state');

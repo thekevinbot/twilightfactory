@@ -87,7 +87,6 @@ test(`The board shows its cards within ${BUDGET_MS}ms of the click, while the tr
     await page.waitForFunction(() => (globalThis as unknown as { drawn?: number }).drawn, undefined, { timeout: WAIT_MS })
   ).jsonValue()) as number;
   const took = Math.round(drawn - (await page.evaluate(() => (globalThis as unknown as { clicked: number }).clicked)));
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`board first cards in ms: ${took} (budget ${BUDGET_MS})`);
+  process.stdout.write(`board first cards in ms: ${took} (budget ${BUDGET_MS})\n`);
   expect(took, 'ms from the click on the board toggle to its first cards').toBeLessThanOrEqual(BUDGET_MS);
 });

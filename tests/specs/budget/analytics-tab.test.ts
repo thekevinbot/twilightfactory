@@ -113,9 +113,7 @@ test(`the analytics tab's read answers within ${ANSWER_MS} ms`, { timeout: 180_0
   const { status, body } = await askLoop(env.XDG_RUNTIME_DIR, REPO, 'GET', '/analytics');
   const took = performance.now() - sent;
   const { events, tokens } = body as { events: { issue: number | null }[]; tokens: { agents: unknown[] } };
-
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the number, so the limit can be ratcheted from it.
-  console.log(`analytics over ${TRAINS} trains and ${TRANSCRIPTS} transcripts answered in ${Math.round(took)} ms`);
+  process.stdout.write(`analytics over ${TRAINS} trains and ${TRANSCRIPTS} transcripts answered in ${Math.round(took)} ms\n`);
   expect(status).toBe(200);
   expect(events, 'every rider counts as a merge').toHaveLength(TRAINS * RIDERS);
   expect(

@@ -82,19 +82,16 @@ const levels = async (page: Page) => {
   return (await page.locator('.deck .levels button').allInnerTexts()).map(text => text.replace(/\s+/g, ' ').trim());
 };
 
-const noCounts = async (page: Page) => {
-  // biome-ignore lint/performance/useDomNodeTextContent: the text a user sees; textContent includes the page's script.
-  const text = await page.locator('body').innerText();
-  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-  expect(text).not.toMatch(/\b\d+ (?:open|unreviewed|reviewed|at level)\b/);
-  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-  expect(text).not.toMatch(/\b\d+ ?(?:\/|of) ?\d+\b/);
-};
+// Counts such as "3 open", and positions such as "2 of 3".
+const COUNT = /\b\d+ (?:open|unreviewed|reviewed|at level)\b/;
+const POSITION = /\b\d+ ?(?:\/|of) ?\d+\b/;
 
-const showing = async (page: Page, text: string) => {
+const visibleText = async (page: Page) => (await page.locator('body').allInnerTexts()).join('\n');
+
+// The number of cards on the page once the one holding `text` shows.
+const cardsShowing = async (page: Page, text: string) => {
   await page.locator('article.card', { hasText: text }).waitFor({ timeout: WAIT_MS });
-  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-  expect(await page.locator('article.card').count()).toBe(1);
+  return await page.locator('article.card').count();
 };
 
 /**
@@ -106,23 +103,24 @@ test('The review page shows one card at a time, stepped by the arrow buttons and
   const back = page.getByRole('button', { name: 'previous' });
   const forward = page.getByRole('button', { name: 'next' });
 
-  await showing(page, 'Changes a machine.');
+  expect(await cardsShowing(page, 'Changes a machine.')).toBe(1);
   expect(await back.isDisabled()).toBe(true);
   expect(await levels(page)).toEqual(['All', 'L0', 'L2', 'L4']);
-  await noCounts(page);
+  expect(await visibleText(page)).not.toMatch(COUNT);
+  expect(await visibleText(page)).not.toMatch(POSITION);
 
   await forward.click();
-  await showing(page, 'A guess made alone.');
+  expect(await cardsShowing(page, 'A guess made alone.')).toBe(1);
   await page.keyboard.press('ArrowRight');
-  await showing(page, 'For the record.');
+  expect(await cardsShowing(page, 'For the record.')).toBe(1);
   expect(await forward.isDisabled()).toBe(true);
   await page.keyboard.press('ArrowRight');
-  await showing(page, 'For the record.');
+  expect(await cardsShowing(page, 'For the record.')).toBe(1);
 
   await page.keyboard.press('ArrowLeft');
-  await showing(page, 'A guess made alone.');
+  expect(await cardsShowing(page, 'A guess made alone.')).toBe(1);
   await back.click();
-  await showing(page, 'Changes a machine.');
+  expect(await cardsShowing(page, 'Changes a machine.')).toBe(1);
 }, 45_000);
 
 /**
@@ -131,19 +129,20 @@ test('The review page shows one card at a time, stepped by the arrow buttons and
  */
 test('Mark reviewed moves to the next unreviewed card, and a card has no Skip button', async () => {
   const { bare, page } = await openSite(FLAGS);
-  await showing(page, 'Changes a machine.');
+  expect(await cardsShowing(page, 'Changes a machine.')).toBe(1);
   expect(await page.getByRole('button', { name: 'Skip' }).count()).toBe(0);
 
   await page.keyboard.press('ArrowRight');
-  await showing(page, 'A guess made alone.');
+  expect(await cardsShowing(page, 'A guess made alone.')).toBe(1);
   await page.getByRole('button', { name: 'Mark reviewed' }).click();
-  await showing(page, 'For the record.');
+  expect(await cardsShowing(page, 'For the record.')).toBe(1);
   expect(await levels(page)).toEqual(['All', 'L0', 'L2', 'L4']);
-  await noCounts(page);
+  expect(await visibleText(page)).not.toMatch(COUNT);
+  expect(await visibleText(page)).not.toMatch(POSITION);
 
   await page.keyboard.press('ArrowRight');
   await page.locator('article.card .status', { hasText: 'marked reviewed; its PR merges into main' }).waitFor({ timeout: WAIT_MS });
-  await showing(page, 'A guess made alone.');
+  expect(await cardsShowing(page, 'A guess made alone.')).toBe(1);
   expect(await page.getByRole('button', { name: 'Mark reviewed' }).count()).toBe(0);
   expect(git(bare, 'diff', '--name-only', 'review-marks^', 'review-marks')).toBe('.tf/review/bbbb/comment.toml');
 }, 45_000);
@@ -156,19 +155,19 @@ test('Mark reviewed moves to the next unreviewed card, and a card has no Skip bu
 test("Clicking a level leaves only that level's cards reachable by the arrows", async () => {
   const { page } = await openSite({ ...FLAGS, dddd: 'target = "pr"\nlevel = 0\ncomment = "Another machine."\nsource = "issue #1513"\n' });
   const forward = page.getByRole('button', { name: 'next' });
-  await showing(page, 'Changes a machine.');
+  expect(await cardsShowing(page, 'Changes a machine.')).toBe(1);
 
   await page.getByRole('button', { name: 'L0', exact: true }).click();
   expect(await page.getByRole('button', { name: 'L0', exact: true }).getAttribute('aria-pressed')).toBe('true');
   await forward.click();
-  await showing(page, 'Another machine.');
+  expect(await cardsShowing(page, 'Another machine.')).toBe(1);
   expect(await forward.isDisabled()).toBe(true);
   await page.keyboard.press('ArrowRight');
-  await showing(page, 'Another machine.');
+  expect(await cardsShowing(page, 'Another machine.')).toBe(1);
 
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await forward.click();
-  await showing(page, 'A guess made alone.');
+  expect(await cardsShowing(page, 'A guess made alone.')).toBe(1);
 }, 45_000);
 
 /** A flag an agent commits while the page is open appears on its own, so Kevin never has to reload. */
@@ -178,30 +177,30 @@ test('With the review page open, a new review file shows up without a reload', a
 
   review(cwd, 'ffff', 'target = "pr"\nlevel = 3\ncomment = "Shows by itself."\n');
 
-  await showing(page, 'Shows by itself.');
+  expect(await cardsShowing(page, 'Shows by itself.')).toBe(1);
 }, 45_000);
 
 /** The URL's fragment names the card on screen, so a reload, a shared link and back or forward land on it (#1947). */
 test("The page's URL fragment follows the card on screen, and opening a fragment shows its card", async () => {
   const page = await openPage(shared);
-  await showing(page, 'Changes a machine.');
+  expect(await cardsShowing(page, 'Changes a machine.')).toBe(1);
   expect(new URL(page.url()).hash).toBe('#aaaa');
 
   await page.keyboard.press('ArrowRight');
-  await showing(page, 'A guess made alone.');
+  expect(await cardsShowing(page, 'A guess made alone.')).toBe(1);
   expect(new URL(page.url()).hash).toBe('#bbbb');
   await page.getByRole('button', { name: 'next' }).click();
-  await showing(page, 'For the record.');
+  expect(await cardsShowing(page, 'For the record.')).toBe(1);
   expect(new URL(page.url()).hash).toBe('#cccc');
 
   await page.goBack();
-  await showing(page, 'A guess made alone.');
+  expect(await cardsShowing(page, 'A guess made alone.')).toBe(1);
   expect(new URL(page.url()).hash).toBe('#bbbb');
   await page.goForward();
-  await showing(page, 'For the record.');
+  expect(await cardsShowing(page, 'For the record.')).toBe(1);
 
   await page.reload();
-  await showing(page, 'For the record.');
+  expect(await cardsShowing(page, 'For the record.')).toBe(1);
   expect(new URL(page.url()).hash).toBe('#cccc');
 }, 45_000);
 
@@ -216,13 +215,13 @@ test.each([
   'When Mark reviewed answers $status, the page shows an error and the card is not marked pending',
   async ({ status, body, says }) => {
     const page = await openPage(shared);
-    await showing(page, 'Changes a machine.');
+    expect(await cardsShowing(page, 'Changes a machine.')).toBe(1);
     await page.route('**/api/reviews/*/reviewed', route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }));
 
     await page.getByRole('button', { name: 'Mark reviewed' }).click();
 
     await page.getByRole('alert').filter({ hasText: says }).waitFor({ timeout: WAIT_MS });
-    await showing(page, 'Changes a machine.');
+    expect(await cardsShowing(page, 'Changes a machine.')).toBe(1);
     expect(await page.locator('article.card.pending').count()).toBe(0);
     expect(await page.locator('article.card .status', { hasText: 'marked reviewed' }).count()).toBe(0);
     expect(await page.getByRole('button', { name: 'Mark reviewed' }).isEnabled()).toBe(true);

@@ -67,9 +67,8 @@ test(`tf shows its first status within ${FIRST_STATUS_MS}ms and is ready within 
   }
   const firstStatus = median(launches.map(l => l.firstStatus));
   const ready = median(launches.map(l => l.ready));
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limits can be ratcheted from them.
-  console.log(
-    `tf start-up in ms: median first status ${firstStatus} (budget ${FIRST_STATUS_MS}), ready ${ready} (budget ${READY_MS}); warm-up ${JSON.stringify(warmUp)}, launches ${JSON.stringify(launches)}`,
+  process.stdout.write(
+    `tf start-up in ms: median first status ${firstStatus} (budget ${FIRST_STATUS_MS}), ready ${ready} (budget ${READY_MS}); warm-up ${JSON.stringify(warmUp)}, launches ${JSON.stringify(launches)}\n`,
   );
   expect.soft(firstStatus, 'median ms from spawn to the first status row').toBeLessThanOrEqual(FIRST_STATUS_MS);
   expect.soft(ready, 'median ms from spawn to a status other than checking').toBeLessThanOrEqual(READY_MS);

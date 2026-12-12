@@ -86,7 +86,7 @@ export function workerGuard(on: Parameters<Register>[0]) {
   });
 }
 
-// Claude Code refuses a second agent.report hook without a matcher (#1260), so register.tsx's one hook calls this.
+// Claude Code refuses a second agent.report hook without a matcher (#1260), so session-hooks.ts's one hook calls this.
 export async function withPremise($: EngineInterface, e: AgentReportInput, reported: AgentReportResult) {
   if (reported.consumed !== undefined || e.parentAgentId || !(await tfAgent($, e.agentId))) {
     return reported;

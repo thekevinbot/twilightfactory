@@ -99,8 +99,7 @@ test('The review site draws the pane and the first card within 500 ms however lo
   const url = await serve(cwd);
   const row = await drawnAt(url, 'mod/', '.mod-pane .issue-row[data-number="5"]');
   const card = await drawnAt(url, '/', '#reviews article.card');
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`review page with an 800-turn chat, first paint in ms: row ${Math.round(row)}, card ${Math.round(card)} (budget ${BUDGET_MS})`);
+  process.stdout.write(`review page with an 800-turn chat, first paint in ms: row ${Math.round(row)}, card ${Math.round(card)} (budget ${BUDGET_MS})\n`);
   expect.soft(row).toBeLessThan(BUDGET_MS);
   expect.soft(card).toBeLessThan(BUDGET_MS);
 }, 90_000);

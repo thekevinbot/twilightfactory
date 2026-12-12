@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { Webhooks } from '@octokit/webhooks';
-import { expect, vi } from 'vitest';
+import { vi } from 'vitest';
 import * as gh from '../src/index.js';
 
 export const repo = 'owner/name';
@@ -66,9 +67,7 @@ const fakeGitHub = () => {
     requests.push({ url, ifNoneMatch });
     const page = Number(new URL(url).searchParams.get('page') ?? 1);
     const body = JSON.stringify(page === 1 ? state.pulls : []);
-    // biome-ignore lint/suspicious/noBitwiseOperators: `| 0` keeps the hash a 32-bit int; Math.trunc would not wrap
-    // biome-ignore lint/nursery/useMathTrunc: same line, same reason
-    const etag = `"${body.length}-${page}-${[...body].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) | 0, 0)}"`;
+    const etag = `"${page}-${createHash('sha1').update(body).digest('hex')}"`;
     if (ifNoneMatch === etag) {
       return new Response(null, { status: 304, headers: { etag } });
     }
@@ -84,8 +83,7 @@ export const setup = (options: Partial<gh.GHOptions> = {}) => {
   // Resolves once `count` more polls have read the list and been handled.
   const polls = async (count = 1) => {
     const before = fake.requests.length;
-    // biome-ignore lint/suspicious/noMisplacedAssertion: a helper that only runs inside tests
-    await vi.waitFor(() => expect(fake.requests.length).toBeGreaterThanOrEqual(before + count));
+    await vi.waitUntil(() => fake.requests.length >= before + count);
     await hub.idle();
   };
   return { hub, state: fake.state, requests: fake.requests, polls };

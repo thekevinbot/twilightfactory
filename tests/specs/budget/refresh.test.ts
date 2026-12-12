@@ -37,8 +37,7 @@ test(`a write behind ${QUEUED} queued GraphQL queries of the loop answers within
   const queued = Array.from({ length: QUEUED }, (_, n) => loop.graphql(query, { n }));
   const elapsed = await timed(() => loop.graphql(mutation, { id: 'PR_1' }));
   settle(queued);
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`write behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})`);
+  process.stdout.write(`write behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})\n`);
   expect(elapsed, "ms for a write behind the loop's queries").toBeLessThanOrEqual(WAIT_MS);
 });
 
@@ -50,7 +49,6 @@ test(`/state's client answers ${QUEUED} GraphQL queries behind ${QUEUED} queued 
   const queued = Array.from({ length: QUEUED }, (_, n) => loop.graphql(query, { n }));
   const elapsed = await timed(() => Promise.all(Array.from({ length: QUEUED }, (_, n) => socket.graphql(query, { n }))));
   settle(queued);
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`state reads behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})`);
+  process.stdout.write(`state reads behind queued queries in ms: ${elapsed} (budget ${WAIT_MS})\n`);
   expect(elapsed, "ms for /state's queries behind the loop's").toBeLessThanOrEqual(WAIT_MS);
 });

@@ -13,12 +13,14 @@ import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { parse } from 'yaml';
 
+// A GitHub Actions expression, as the workflow's YAML writes it.
+const actions = (expression: string) => `\${{ ${expression} }}`;
+
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const docs = path.join(root, 'packages/docs');
 const vitepress = path.join(docs, 'node_modules/.bin/vitepress');
 const github = 'https://github.com/thekevinscott/twilightfactory';
-// biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS template.
-const headSha = '${{ github.event.workflow_run.head_sha }}';
+const headSha = actions('github.event.workflow_run.head_sha');
 const readme = (machine: string) => `${github}/blob/main/packages/state-machines/${machine}/README.md`;
 
 let browser: Browser;
@@ -120,8 +122,7 @@ test('The docs index explains merge by default and links how it works and the st
   const { page } = await open('/');
   expect(await page.title()).toBe('Twilight Factory');
   await expect(page.locator('.vp-doc h1').textContent()).resolves.toContain('Twilight Factory');
-  // biome-ignore lint/performance/useDomNodeTextContent: the text a reader sees.
-  const text = await page.locator('.vp-doc').innerText();
+  const text = (await page.locator('.vp-doc').allInnerTexts()).join('\n');
   for (const principle of [
     'Merge by default.',
     'Main moves only on a green batch.',
@@ -149,8 +150,7 @@ test('The how-it-works page describes the loop, links each state machine README,
   await expect(page.locator('.vp-doc h1').textContent()).resolves.toContain('How it works');
   const headings = await page.locator('.vp-doc h2').evaluateAll(nodes => nodes.map(node => node.textContent?.replace(/​|#/g, '').trim()));
   expect(headings).toEqual(['The state machines', 'No stored state']);
-  // biome-ignore lint/performance/useDomNodeTextContent: the text a reader sees.
-  const text = await page.locator('.vp-doc').innerText();
+  const text = (await page.locator('.vp-doc').allInnerTexts()).join('\n');
   expect(text).toContain('tf is a deterministic loop.');
   expect(text).toContain('tf stores no state.');
   expect(text).toContain("Under trains, tf doesn't test main on its own.");

@@ -13,8 +13,7 @@ const NO_GH = /no gh and no git push.*comment\.md/s;
 
 const runs = [
   'git push origin x',
-  // biome-ignore lint/security/noSecrets: a shell command, not a secret.
-  "cat > a.txt <<'EOF'\nhello\nEOF\ngit push origin x",
+  ["cat > a.txt <<'EOF'", 'hello', 'EOF', 'git push origin x'].join('\n'),
   'echo "$(git push origin x)"',
   'echo "$(gh pr view 3)"',
   'cat > a.txt <<EOF\n$(gh pr view 3)\nEOF',

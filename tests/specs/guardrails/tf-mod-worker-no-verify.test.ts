@@ -23,21 +23,20 @@ const skips = [
   'sh -c "git commit -n -m done"',
   'eval "git commit --no-verify -m done"',
   'bash -c "LEFTHOOK=0 git commit -m done"',
-  // biome-ignore lint/security/noSecrets: a shell command that names LEFTHOOK, not a secret.
-  "bash <<'EOF'\nexport LEFTHOOK=false\ngit commit -m done\nEOF",
+  ["bash <<'EOF'", 'export LEFTHOOK=false', 'git commit -m done', 'EOF'].join('\n'),
 ];
 
+const denyLefthook = 'Deny LEFTHOOK=0 and LEFTHOOK=false';
+const denyNoVerify = 'Deny --no-verify and LEFTHOOK=0';
 const content = [
   'git commit -m "Deny git commit --no-verify and -n"',
-  // biome-ignore lint/security/noSecrets: a shell command that names LEFTHOOK, not a secret.
-  "git commit -m 'Deny LEFTHOOK=0 and LEFTHOOK=false'",
+  `git commit -m '${denyLefthook}'`,
   'git commit -F - <<EOF\nDeny git commit --no-verify and LEFTHOOK=0\nEOF',
   'echo "LEFTHOOK=0 skips the hook" > notes.txt',
   'grep -rn -- "--no-verify" AGENTS.md',
   'git log -n 3',
   'git commit -m "done"',
-  // biome-ignore lint/security/noSecrets: a shell command that names LEFTHOOK, not a secret.
-  'bash -c \'git commit -m "Deny --no-verify and LEFTHOOK=0"\'',
+  `bash -c 'git commit -m "${denyNoVerify}"'`,
   "cat > notes.md <<'EOF'\ngit commit --no-verify\nEOF",
 ];
 

@@ -7,7 +7,7 @@ import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
 import { runTf } from '../../../utils/tf.ts';
 
@@ -33,8 +33,7 @@ const polls = (log: string, pathname: string) =>
 const issuePollsPer = async (files: Record<string, string>, token: string) => {
   const { log } = await proxyRequests();
   await runTf({ fixture: fixture(files), log, env: { GH_TOKEN: token, TF_REFRESH_MS: '200', TF_POLL_MS: '100' } });
-  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-  await expect.poll(() => polls(log, '/pulls'), { timeout: 30_000, interval: 50 }).toBeGreaterThanOrEqual(WINDOW);
+  await vi.waitUntil(() => polls(log, '/pulls') >= WINDOW, { timeout: 30_000, interval: 50 });
   return polls(log, '/issues');
 };
 

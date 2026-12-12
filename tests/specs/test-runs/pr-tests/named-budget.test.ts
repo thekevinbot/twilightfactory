@@ -9,6 +9,9 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 
+// A GitHub Actions expression, as the workflow's YAML writes it.
+const actions = (expression: string) => `\${{ ${expression} }}`;
+
 const root = new URL('../../../../', import.meta.url);
 
 // Runs the select step as pr-tests.yml does for a `tf test` dispatch, and returns the jobs it plans for the named specs.
@@ -57,9 +60,7 @@ describe('Named budget specs', () => {
   test('the named job takes its args and suite from the plan', () => {
     const job: Job = parse(readFileSync(new URL('.github/workflows/pr-tests.yml', root), 'utf8')).jobs.named;
     expect(job.needs).toBe('select');
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS template.
-    expect(job.strategy?.matrix).toBe('${{ fromJSON(needs.select.outputs.named) }}');
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS template.
-    expect(job.steps.find(step => step.env?.SUITE !== undefined)?.env).toEqual({ ARGS: '${{ matrix.args }}', SUITE: '${{ matrix.suite }}' });
+    expect(job.strategy?.matrix).toBe(actions('fromJSON(needs.select.outputs.named)'));
+    expect(job.steps.find(step => step.env?.SUITE !== undefined)?.env).toEqual({ ARGS: actions('matrix.args'), SUITE: actions('matrix.suite') });
   });
 });

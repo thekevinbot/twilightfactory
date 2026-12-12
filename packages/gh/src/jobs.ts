@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import type { Octokit } from '@octokit/rest';
 import { asEvent } from './request-path.js';
 
@@ -22,14 +23,12 @@ const skippedTests = (steps: { name: string; conclusion: string | null }[], fail
   steps.slice(failedAt + 1).some(step => step.conclusion === 'skipped' && /\btest\b/i.test(step.name));
 
 const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: strips ANSI colour codes from job logs.
-const ANSI = /\x1b\[[0-9;]*m/g;
 const ERROR_LINE = /^(?:##\[error\]|\w*Error:|error:|fatal:)/i;
 const EXIT_CODE = '##[error]Process completed with exit code';
 
 // The first error-looking line in the failed step's section, before GitHub's generic exit-code line.
 const errorLine = (log: string, step: string): string | undefined => {
-  const lines = log.split('\n').map(line => line.replace(TIMESTAMP, '').replace(ANSI, '').trim());
+  const lines = log.split('\n').map(line => stripVTControlCharacters(line.replace(TIMESTAMP, '')).trim());
   const start = Math.max(0, lines.indexOf(`##[group]${step}`));
   const section = lines.slice(start);
   return (
@@ -63,7 +62,7 @@ export interface FailingTest {
 // Vitest's summary names each failing test as `FAIL file > name`, then its error. A test that failed and then passed
 // on a retry is named the same way with `FLAKY`, by the repository's reporter (#3541).
 const named = (log: string, marker: RegExp): FailingTest[] => {
-  const lines = log.split('\n').map(line => line.replace(TIMESTAMP, '').replace(ANSI, '').trim());
+  const lines = log.split('\n').map(line => stripVTControlCharacters(line.replace(TIMESTAMP, '')).trim());
   const found = new Map<string, string[]>();
   for (const [index, line] of lines.entries()) {
     const name = marker.exec(line)?.groups?.name;

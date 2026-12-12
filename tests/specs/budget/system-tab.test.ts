@@ -212,10 +212,8 @@ test.each([
   const polled = requests.slice(pollFrom).filter(costs);
   const sorted = times.toSorted((a, b) => a - b);
   const p95 = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? 0;
-
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limits can be ratcheted from them.
-  console.log(
-    `system tab over ${IDLE_MS / 1000} s idle and ${POLLS} polls, ${requests.length} requests in all: idle ${idle.length} calls ${tally(idle)}; polling ${polled.length} calls ${tally(polled)}; answers ms ${sorted.map(Math.round).join(',')}, p95 ${Math.round(p95)}`,
+  process.stdout.write(
+    `system tab over ${IDLE_MS / 1000} s idle and ${POLLS} polls, ${requests.length} requests in all: idle ${idle.length} calls ${tally(idle)}; polling ${polled.length} calls ${tally(polled)}; answers ms ${sorted.map(Math.round).join(',')}, p95 ${Math.round(p95)}\n`,
   );
   expect(lanes.at(-1), 'the read shows both trains').toHaveLength(2);
   expect(

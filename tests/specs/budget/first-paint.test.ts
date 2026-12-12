@@ -91,8 +91,7 @@ test(`The chat shows its first turn within ${BUDGET_MS}ms of the page loading`, 
   await watch(page, '.chat-log .message');
   await page.goto(url);
   const took = Math.round(await drawnAt(page));
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`chat first turn in ms: ${took} (budget ${BUDGET_MS})`);
+  process.stdout.write(`chat first turn in ms: ${took} (budget ${BUDGET_MS})\n`);
   expect(took, 'ms from the page loading to the chat first turn').toBeLessThanOrEqual(BUDGET_MS);
 });
 
@@ -110,7 +109,6 @@ test(`The system tab draws its first train within ${BUDGET_MS}ms of the click`, 
   await tab.click();
   const drawn = await drawnAt(page);
   const took = Math.round(drawn - (await page.evaluate(() => (globalThis as unknown as { clicked: number }).clicked)));
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`system tab first train in ms: ${took} (budget ${BUDGET_MS})`);
+  process.stdout.write(`system tab first train in ms: ${took} (budget ${BUDGET_MS})\n`);
   expect(took, 'ms from the click on the system tab to its first train').toBeLessThanOrEqual(BUDGET_MS);
 });

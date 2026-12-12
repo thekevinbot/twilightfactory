@@ -201,7 +201,8 @@ test(`an idle tf costs at most ${CALLS_PER_REFRESH} GitHub calls a refresh`, { t
     const key = url.endsWith('/graphql') ? `graphql ${/(?:query|mutation)\s+(?<name>\w+)/.exec(body)?.groups?.name}` : new URL(url).pathname;
     tally.set(key, (tally.get(key) ?? 0) + 1);
   }
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`idle calls over ${refreshes} refreshes: ${costly.length} of ${measured.length} requests cost; ${JSON.stringify(Object.fromEntries(tally))}`);
+  process.stdout.write(
+    `idle calls over ${refreshes} refreshes: ${costly.length} of ${measured.length} requests cost; ${JSON.stringify(Object.fromEntries(tally))}\n`,
+  );
   expect(costly.length / refreshes, `calls per idle refresh: ${JSON.stringify(Object.fromEntries(tally))}`).toBeLessThanOrEqual(CALLS_PER_REFRESH);
 });

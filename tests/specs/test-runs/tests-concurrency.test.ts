@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
 
+// A GitHub Actions expression, as the workflow's YAML writes it.
+const actions = (expression: string) => `\${{ ${expression} }}`;
+
 const read = (file: string) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
 
 const { concurrency } = parse(read('.github/workflows/tests.yml'));
@@ -25,8 +28,7 @@ const cancels = (ref: string): boolean => {
 
 /** A new push to a branch makes its old run useless, so the old one stops and frees a runner. */
 test('A tests run on a pull request branch cancels the in-progress run for that branch', () => {
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS template.
-  expect(concurrency.group).toBe('tests-${{ github.ref }}');
+  expect(concurrency.group).toBe(`tests-${actions('github.ref')}`);
   expect(cancels('refs/heads/issue-1773')).toBe(true);
 });
 

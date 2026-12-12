@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
@@ -80,8 +80,7 @@ const copiedNumbers = (cwd: string, plugin: string): Promise<number[]> =>
     .catch(() => []);
 
 // Issue #5 of the loop's fixture is "An epic", with no body.
-// biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-const copied = (cwd: string, plugin: string) => expect.poll(() => copiedNumbers(cwd, plugin), { timeout: 30_000, interval: 200 }).toContain(5);
+const copied = (cwd: string, plugin: string) => vi.waitUntil(async () => (await copiedNumbers(cwd, plugin)).includes(5), { timeout: 30_000, interval: 200 });
 
 // A repo whose loop has copied pane-issues/list's issues, and `tf issue create` there against a GitHub that files #120.
 const setup = async (answer: 'yes' | 'no') => {

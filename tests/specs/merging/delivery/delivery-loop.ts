@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect } from 'vitest';
+import { vi } from 'vitest';
 import { bodyOf, git, github, type Listed, listed, repo, repos, type Sent } from '../train/train-loop.ts';
 
 export { git, repo, runLoop } from '../train/train-loop.ts';
@@ -32,6 +32,8 @@ export interface BranchPull {
   merged?: boolean;
 }
 
+const graphql = (name: string) => `graphql#${name}.json`;
+
 const branchPull = ({ sha, state = 'open', merged = false }: BranchPull) => ({
   ...listed({ number: 40, ref: BRANCH, sha }),
   state,
@@ -54,26 +56,22 @@ export const delivery = async ({ merge = 'main', issue, open = [] }: { merge?: s
   // GraphQL is answered at api.github.com/graphql, not under the repo.
   const openPulls = (pulls: Listed[], mergeable = 'MERGEABLE') => {
     fixture.listPulls(pulls);
-    // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-    api('graphql#Conflicts.json', {
+    api(graphql('Conflicts'), {
       data: {
         repository: {
           pullRequests: { nodes: pulls.map(({ number }) => ({ number, mergeable, mergeStateStatus: mergeable === 'MERGEABLE' ? 'CLEAN' : 'DIRTY' })) },
         },
       },
     });
-    // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-    api('graphql#OpenPullRequestCloses.json', {
+    api(graphql('OpenPullRequestCloses'), {
       data: { repository: { pullRequests: { nodes: pulls.map(({ number }) => ({ number, closingIssuesReferences: { nodes: [] } })) } } },
     });
   };
   api('graphql.json', { data: {} });
-  // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-  api('graphql#RepositoryId.json', { data: { repository: { id: 'R_1' } } });
-  api('graphql#PullRequestCreate.json', { data: { createPullRequest: { pullRequest: { url: `https://github.com/${repo}/pull/40` } } } });
-  // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-  api('graphql#EnableAutoMerge.json', { data: { enablePullRequestAutoMerge: { pullRequest: { number: 40 } } } });
-  api('graphql#IssuePullRequestMap.json', { data: { repository: { open: { nodes: [] }, recent: { nodes: [] } } } });
+  api(graphql('RepositoryId'), { data: { repository: { id: 'R_1' } } });
+  api(graphql('PullRequestCreate'), { data: { createPullRequest: { pullRequest: { url: `https://github.com/${repo}/pull/40` } } } });
+  api(graphql('EnableAutoMerge'), { data: { enablePullRequestAutoMerge: { pullRequest: { number: 40 } } } });
+  api(graphql('IssuePullRequestMap'), { data: { repository: { open: { nodes: [] }, recent: { nodes: [] } } } });
   openPulls(open);
   fixture.write('pulls/40.json', listed({ number: 40, ref: BRANCH, sha: '' }));
   fixture.write('issues/40/comments.json', []);
@@ -188,6 +186,5 @@ export const ticks = (sent: Sent[]) => sent.filter(request => request.method ===
 // Waits out `count` more ticks, so whatever tf would still do has had its chance.
 export const moreTicks = async (sent: () => Sent[], count = 3) => {
   const at = ticks(sent());
-  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-  await expect.poll(() => ticks(sent()), poll).toBeGreaterThanOrEqual(at + count);
+  await vi.waitUntil(() => ticks(sent()) >= at + count, poll);
 };

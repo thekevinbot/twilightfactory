@@ -105,9 +105,8 @@ test(`tf's idle loop starts at most ${GIT_PER_SECOND} git processes a second and
     .map(([kind, each]) => [kind, each?.length ?? 0] as const)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limits can be ratcheted from them.
-  console.log(
-    `tf idle loop: ${perSecond} git starts/s (budget ${GIT_PER_SECOND}), most ${JSON.stringify(kinds)}; slowest answer ${slowest} ms (budget ${SLOWEST_MS}) of ${JSON.stringify(answers)}`,
+  process.stdout.write(
+    `tf idle loop: ${perSecond} git starts/s (budget ${GIT_PER_SECOND}), most ${JSON.stringify(kinds)}; slowest answer ${slowest} ms (budget ${SLOWEST_MS}) of ${JSON.stringify(answers)}\n`,
   );
   expect.soft(perSecond, `git processes the idle loop started a second; most started: ${JSON.stringify(kinds)}`).toBeLessThanOrEqual(GIT_PER_SECOND);
   expect.soft(slowest, `slowest ms for tf settings --json while the loop ran, of ${JSON.stringify(answers)}`).toBeLessThanOrEqual(SLOWEST_MS);

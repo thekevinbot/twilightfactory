@@ -97,8 +97,7 @@ test(`/api/reviews answers ${FLAGS} review files on merged pull requests within 
   const elapsed = await timed(async () => {
     rows = await (await fetch(`${url}api/reviews`)).json();
   });
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`/api/reviews with ${FLAGS} files in ms: ${elapsed} (budget ${LIST_MS})`);
+  process.stdout.write(`/api/reviews with ${FLAGS} files in ms: ${elapsed} (budget ${LIST_MS})\n`);
   expect(rows).toHaveLength(FLAGS);
   expect(rows.filter(row => row.pr !== null)).toHaveLength(FLAGS / 2);
   expect(elapsed, 'ms for /api/reviews').toBeLessThanOrEqual(LIST_MS);
@@ -114,7 +113,6 @@ test(`The review tab draws its first card of ${FLAGS} review files within ${CARD
     await page.goto(url);
     await page.locator('article.card').waitFor({ timeout: 60_000 });
   });
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`first review card with ${FLAGS} files in ms: ${elapsed} (budget ${CARD_MS})`);
+  process.stdout.write(`first review card with ${FLAGS} files in ms: ${elapsed} (budget ${CARD_MS})\n`);
   expect(elapsed, 'ms to the first review card').toBeLessThanOrEqual(CARD_MS);
 });

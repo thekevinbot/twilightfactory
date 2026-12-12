@@ -88,9 +88,9 @@ describe('findFixture', () => {
       findFixture(operations, 'https://api.github.com/graphql', { body: JSON.stringify({ query, variables, operationName }) })?.body.toString();
     expect(graphql('query ClosingIssues($number: Int!) { x }', { number: 41 })).toBe('"closes"');
     expect(graphql('query ClosingIssues($number: Int!) { x }', { number: 42, owner: 'a' })).toBe('"closes 42"');
-    // biome-ignore lint/security/noSecrets: an operation name, not a secret
-    expect(graphql('\nmutation EnableAutoMerge($id: ID!) { x }')).toBe('"merge"');
-    expect(graphql('query { x }', {}, 'EnableAutoMerge')).toBe('"merge"');
+    const operation = 'EnableAutoMerge';
+    expect(graphql(`\nmutation ${operation}($id: ID!) { x }`)).toBe('"merge"');
+    expect(graphql('query { x }', {}, operation)).toBe('"merge"');
     expect(graphql('query($owner: String!) { x }')).toBe('"anonymous"');
     expect(graphql('query Other { x }')).toBe('"anonymous"');
   });

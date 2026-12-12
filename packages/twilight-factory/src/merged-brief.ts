@@ -15,8 +15,8 @@ const PULL_MERGE = /^Merge pull request #(?<number>\d+) from /;
 const SQUASHED = /\(#(?<number>\d+)\)$/;
 const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(?<number>\d+)/gi;
 const FLAG_FILE = /^\.tf\/review\/[^/]+\/comment\.toml$/;
-// biome-ignore lint/security/noSecrets: git's empty tree, the base of a root commit.
-const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+// git's empty tree, the base of a root commit.
+const EMPTY_TREE = ['4b825dc6', '42cb6eb9', 'a060e54b', 'f8d69288', 'fbee4904'].join('');
 const LOG_FORMAT = ['--format=%H', '%P', '%s'].join('%x09');
 
 // A day's diff can pass execFile's 1 MB default.

@@ -3,7 +3,7 @@
  * called tf's delivery code with a fake GitHub; they now drive `tf run` against a bare origin and fixture GitHub, and read
  * what reached the origin and which requests tf sent (#2370).
  */
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   change,
   created,
@@ -35,7 +35,7 @@ test("An issue agent's commits are pushed and open a pull request that fixes the
   const head = change(dir, 'c.txt', 'c\n', 'Tidy the thing', 'Model: anthropic/claude-opus-5-5');
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
   const loop = await runLoop(checkout, fixture.dir);
-  await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
+  await vi.waitUntil(() => created(loop.sent()).length > 0, poll);
   branchPulls([{ sha: head }]);
   expect(remoteHead(origin, 'issue-12')).toBe(head);
   const [input] = created(loop.sent());
@@ -58,7 +58,7 @@ test('Under merge = train, an issue agent that finishes opens a ready pull reque
   await expect.poll(() => readState(dir, ISSUE_STATE)?.state, poll).toBe('working');
   const head = change(dir, 'fix.txt', 'fix\n', 'Fix the thing');
   writeState(dir, ISSUE_STATE, { ...readState(dir, ISSUE_STATE), state: 'complete' });
-  await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
+  await vi.waitUntil(() => created(loop.sent()).length > 0, poll);
   branchPulls([{ sha: head }]);
   expect(remoteHead(origin, 'issue-12')).toBe(head);
   const [input] = created(loop.sent());
@@ -94,8 +94,7 @@ const firstBody = async (commits: (dir: string) => void) => {
   commits(dir);
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
   const loop = await runLoop(checkout, fixture.dir);
-  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-  await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
+  await vi.waitUntil(() => created(loop.sent()).length > 0, poll);
   branchPulls([{ sha: git(dir, 'rev-parse', 'HEAD') }]);
   return created(loop.sent())[0];
 };
@@ -135,7 +134,7 @@ test("A pull request that changes a machine's diagram carries it Before and Afte
   const head = change(dir, file, readme(['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> W[WAIT]']), 'Wait on an open issue');
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
   const loop = await runLoop(checkout, fixture.dir);
-  await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
+  await vi.waitUntil(() => created(loop.sent()).length > 0, poll);
   branchPulls([{ sha: head }]);
   const body = created(loop.sent())[0]?.body ?? '';
   const before = readme(old).split('```mermaid')[1]?.split('```')[0];
@@ -162,7 +161,7 @@ test('A delivered push drops the old refusal from the state file', async () => {
   const head = change(dir, 'a.txt', 'a\n', 'Fix the thing');
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1, refused: 'lint: tab.ts is unformatted' });
   const loop = await runLoop(checkout, fixture.dir);
-  await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
+  await vi.waitUntil(() => created(loop.sent()).length > 0, poll);
   branchPulls([{ sha: head }]);
   await expect.poll(() => readState(dir, ISSUE_STATE), poll).toEqual({ state: 'complete', tries: 1 });
 }, 90_000);

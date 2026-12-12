@@ -7,7 +7,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { stubBin } from '../../../utils/claude-code.ts';
 import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
 import { gitRepo } from '../../../utils/repos.ts';
@@ -37,8 +37,7 @@ const prompt = async (kind: 'issue' | 'pr', number: number) => {
   };
   started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv(FIXTURE, loopLog) }, stdio: 'ignore' }));
   const env = { ...shared, ...proxyEnv(FIXTURE, commandLog) };
-  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-  await expect.poll(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status, { timeout: 15_000, interval: 50 }).toBe(0);
+  await vi.waitUntil(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0, { timeout: 15_000, interval: 50 });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', kind, String(number)], { cwd, env, encoding: 'utf8' });
   return stdout;
 };

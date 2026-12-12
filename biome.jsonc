@@ -185,6 +185,11 @@
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
     },
     {
+      // The review server's Vite config defines it.
+      "includes": ["packages/twilight-factory/review-site/pane-motion.js"],
+      "javascript": { "globals": ["__TF_FADE__"] }
+    },
+    {
       // A Claude Code mod: `claude-code` is the engine's own module, and its JSX is not React's or Solid's.
       "includes": ["packages/twilight-factory/mod/**"],
       "linter": {

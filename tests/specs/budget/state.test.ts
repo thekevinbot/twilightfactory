@@ -36,7 +36,6 @@ test(`tf state --json reads main's state within ${STATE_MS}ms`, { timeout: 60_00
     reads.push(elapsed);
   }
   const elapsed = median(reads);
-  // biome-ignore lint/suspicious/noConsole: the CI log keeps the numbers, so the limit can be ratcheted from them.
-  console.log(`tf state --json in ms: median ${elapsed} (budget ${STATE_MS}); warm-up ${warmUp}, reads ${JSON.stringify(reads)}`);
+  process.stdout.write(`tf state --json in ms: median ${elapsed} (budget ${STATE_MS}); warm-up ${warmUp}, reads ${JSON.stringify(reads)}\n`);
   expect(elapsed, 'median ms for tf state --json').toBeLessThanOrEqual(STATE_MS);
 });

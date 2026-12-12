@@ -9,6 +9,9 @@ import { parse } from 'yaml';
 import { createPoster } from '../../../.github/scripts/tests-progress.mjs';
 import ProgressReporter from '../../utils/progress-reporter.ts';
 
+// A GitHub Actions expression, as the workflow's YAML writes it.
+const actions = (expression: string) => `\${{ ${expression} }}`;
+
 interface Call {
   method: string;
   url: string;
@@ -160,8 +163,7 @@ describe("A train's progress lands on its head, with each failure's message (#27
 
     const workflow = parse(readFileSync(new URL('../../../.github/workflows/train-tests.yml', import.meta.url), 'utf8'));
     const step = workflow.jobs.tests.steps.find((each: { name?: string }) => each.name === 'Specs');
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: the workflow's own expression, as written in the YAML.
-    expect(step.env?.PROGRESS_SHA).toBe('${{ github.event.pull_request.head.sha }}');
+    expect(step.env?.PROGRESS_SHA).toBe(actions('github.event.pull_request.head.sha'));
   });
 
   /** The failure's first message line goes under its name, indented, so the summary still reads one name per line. */
