@@ -4,9 +4,8 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { claudeSession, claudeVersion, startClaude } from '../../utils/claude-code.ts';
-import { pressUntil } from '../../press-until.ts';
 import { answerDialog } from '../../dialog-grace.ts';
 import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
@@ -27,32 +26,31 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   return { term, log, next };
 };
 
-// The focus ring draws its element in reverse video. Read by cell, since the emoji ahead of it on the row is two cells wide.
-const ringed = (term: ReturnType<typeof startClaude>) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  );
+const ringOn = (term: ReturnType<typeof startClaude>, text: string | RegExp, timeout = 15_000) =>
+  expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
+
+// The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
+const STATUS = /tests running \(plain\)(?= +review)/;
 
 // The release test starts its own session: once it cuts a release, the status row may no longer say one is due.
 const session = claudeSession(start);
 
 // Down from the status row rings the first issue, and Escape there gives the prompt the keys back.
+// A Down sent as the ring lands can be dropped, so it is pressed again until #91 holds the ring (#3718).
 const backToPrompt = async (term: ReturnType<typeof startClaude>) => {
-  const onFirst = () => ringed(term)().some(text => /#91 /.test(text));
-  await pressUntil(term, '\x1b[B', onFirst, { timeout: 15_000 });
+  for (let tries = 0; tries < 3; tries += 1) {
+    term.write('\x1b[B');
+    const moved = await ringOn(term, /#91 /, 5000).then(
+      () => true,
+      () => false,
+    );
+    if (moved) {
+      break;
+    }
+  }
+  await ringOn(term, /#91 /);
   term.write('\x1b');
-  await vi.waitFor(
-    () => {
-      if (onFirst()) {
-        throw new Error('not yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
+  await expectTerminal(term.getByText(/#91 /)).notToBeHighlighted({ timeout: 15_000 });
 };
 
 /** With a release due, both buttons show on the same row as main's state. */
@@ -67,15 +65,15 @@ test("Enter on the review button opens the review site's URL, and back closes it
   // ctrl+x tab gives the pane the keys and rings the first issue; Up rings the status, and right walks the row.
   term.write('\x18');
   term.write('\t');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
+  await ringOn(term, /#91 /);
   term.write('\x1b[A');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
+  await ringOn(term, STATUS);
   term.write('\x1b[C');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
+  await ringOn(term, /review(?= +release)/);
   term.write('\r');
   await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).toBeVisible({ timeout: 15_000 });
   // The ring starts on the way back. Enter before it lands there missed back and left the URL up (#2810).
-  await expect.poll(ringed(term)).toContain('← back');
+  await ringOn(term, '← back');
   term.write('\r');
   await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).notToBeVisible();
   await expectTerminal(term.getByText(/review\s+release due/)).toBeVisible();
@@ -90,12 +88,12 @@ test("Enter on the release button asks first, and confirming cuts a GitHub Relea
   const { term, log, next } = await start(terminal);
   term.write('\x18');
   term.write('\t');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
+  await ringOn(term, /#91 /);
   term.write('\x1b[A');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
+  await ringOn(term, STATUS);
   term.write('\x1b[C');
   term.write('\x1b[C');
-  await expect.poll(ringed(term)).toContain('release due');
+  await ringOn(term, /release due(?= +🤖)/);
   term.write('\r');
   await expectTerminal(term.getByText(/Release ccccccc as v\d{4}\.\d{2}\.\d{2}-ccccccc\?/)).toBeVisible();
   await expectTerminal(term.getByText('3 commits since v2026.11.01-aaaaaaa')).toBeVisible();

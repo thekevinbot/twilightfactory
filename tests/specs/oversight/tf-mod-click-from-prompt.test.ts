@@ -11,13 +11,6 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 type Term = ReturnType<typeof startClaude>;
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: Term, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 // A plain left click, press then release, on the first cell of `text`.
 const click = (term: Term, text: string) => {
   const [{ row, col }] = term.getByText(text).cells;
@@ -37,6 +30,6 @@ test('One click on an issue row while the prompt has the keys puts the ring on i
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible({ timeout: 15_000 });
   await clickable(Date.now());
   click(term, '#90 A plain issue');
-  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
+  await expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted();
   expect(term.getByText('Esc back').cells).toEqual([]);
 });

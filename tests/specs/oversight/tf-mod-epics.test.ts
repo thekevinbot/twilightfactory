@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, onTestFinished, vi } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 import { claudeSession, claudeVersion, loopJournal, startClaude } from '../../utils/claude-code.ts';
+import { backToList, opens } from '../../utils/pane.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
@@ -27,73 +28,32 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   return term;
 };
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: Term, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
-// The rows drawn in reverse video, and the screen, so a ring off its row says where it went (#1897).
-const ringReport = (term: Term) => {
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen.
-  const lines = term._getScreenText().split('\n');
-  const ringed = lines.flatMap((line, row) => {
-    const text = [...line]
-      // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-      .map((char, col) => (term._getCharAt(row, col).reverse ? char : ' '))
-      .join('')
-      .trim();
-    return text ? [`${row}: ${text}`] : [];
-  });
-  return `reversed:\n${ringed.join('\n')}\nscreen:\n${lines.join('\n')}`;
-};
-
-// The ring holds `text`'s row by curtaincall's default poll, or the failure prints where it is.
-const ringStaysOn = (term: Term, text: string) =>
-  vi.waitFor(() => {
-    if (!holdsFocus(term, text)()) {
-      throw new Error(`${text} does not hold the ring\n${ringReport(term)}`);
-    }
-  });
-
 const session = claudeSession(start);
 
-// The epic collapsed and the keys back at the prompt, as start left them, so each test starts there.
+// The epic collapsed and the keys back at the prompt, as start left them, so each test starts there. Up from an empty
+// prompt takes the pane on #120 and from the list moves the ring, so g after it rings #120 either way.
 const restore = async (term: Term) => {
-  if (['#120 Nest the pane', 'show 1 closed', '#121 First child task', '#122 Second child task', '#90 A plain issue'].every(row => !holdsFocus(term, row)())) {
-    return;
+  if (term.getByText('Esc back').cells.length > 0) {
+    await backToList(term);
   }
-  if (!holdsFocus(term, '#120 Nest the pane')()) {
-    term.write('g');
-    await ringStaysOn(term, '#120 Nest the pane');
-  }
+  term.write('\x1b[A');
+  term.write('g');
   if (term.getByText('#121 First child task').cells.length > 0) {
+    await expectTerminal(term.getByText('e collapse')).toBeVisible({ timeout: 5000 });
     term.write('e');
     await expectTerminal(term.getByText('#121 First child task')).notToBeVisible({ timeout: 5000 });
   }
+  await expectTerminal(term.getByText('e expand')).toBeVisible({ timeout: 5000 });
   term.write('\x1b');
-  await vi.waitFor(
-    () => {
-      if (holdsFocus(term, '#120 Nest the pane')()) {
-        throw new Error('the pane still holds the keys');
-      }
-    },
-    { timeout: 5000 },
-  );
 };
 
-// ctrl+x tab gives the pane the keys, on its first row: the epic.
+// ctrl+x tab gives the pane the keys, on its first row: the epic, where the bar offers e.
 const onEpic = async () => {
   const term = session();
   onTestFinished(() => restore(term));
   term.write('\x18');
   term.write('\t');
-  await vi.waitFor(() => {
-    if (!holdsFocus(term, '#120 Nest the pane')()) {
-      throw new Error('#120 does not hold the ring');
-    }
-  });
+  await expectTerminal(term.getByText('e expand')).toBeVisible({ timeout: 15_000 });
   return term;
 };
 
@@ -128,31 +88,40 @@ test("e on an epic's row expands it to show its sub-issues indented under it", a
   const [child] = term.getByText('#121').cells;
   expect(child?.col).toBeGreaterThan(epic?.col ?? Number.POSITIVE_INFINITY);
   expect(child?.row).toBe((epic?.row ?? -3) + 2);
-  await ringStaysOn(term, '#120 Nest the pane');
+  // The bar offers e only on an epic's row: the ring stayed on #120.
+  await expectTerminal(term.getByText('e collapse')).toBeVisible();
 });
 
-/** Collapsing keeps the ring on the epic, so the next key acts where Kevin is looking (#1030). */
+/**
+ * Collapsing keeps the ring on the epic, so the next key acts where Kevin is looking (#1030). The bar still offering e
+ * shows it: only an epic's row does.
+ */
 test("e on an expanded epic's row collapses it", async () => {
   const term = await expanded();
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await expectTerminal(term.getByText('e collapse')).toBeVisible();
   term.write('e');
   await expectTerminal(term.getByText('#121')).notToBeVisible();
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane/)).toBeVisible();
-  expect(holdsFocus(term, '#120 Nest the pane')()).toBe(true);
+  await expectTerminal(term.getByText('e expand')).toBeVisible();
 });
 
-/** A sub-issue has no disclosure cell, and left no longer closes its epic (#980). */
+/**
+ * A sub-issue has no disclosure cell, and left no longer closes its epic (#980). Enter then opens #121, which the ring
+ * reaches by Up only from #122 with the epic open. The bar goes on the toggle row and comes back on #121's.
+ */
 test('Left on a sub-issue in the pane keeps the ring on it and the epic open', async () => {
   const term = await expanded();
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await expectTerminal(term.getByText('e collapse')).toBeVisible();
   term.write('\x1b[B');
+  await expectTerminal(term.getByText('x close')).notToBeVisible();
   term.write('\x1b[B');
+  await expectTerminal(term.getByText('x close')).toBeVisible();
   term.write('\x1b[B');
-  await expect.poll(holdsFocus(term, '#122 Second child task')).toBe(true);
   term.write('\x1b[D');
   // Up reaches #121 only from #122 with the epic open, so it shows Left moved nothing.
   term.write('\x1b[A');
-  await expect.poll(holdsFocus(term, '#121 First child task')).toBe(true);
+  await opens(term, 121);
+  await backToList(term);
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
 });
 
@@ -177,17 +146,19 @@ test('The ring stays on its row when a newer issue joins the list above it', asy
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await expectTerminal(term.getByText('e expand')).toBeVisible({ timeout: 15_000 });
+  // The bar offers e only on the epic, so it goes once the ring moves down to #90.
   term.write('\x1b[B');
-  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
+  await expectTerminal(term.getByText('e expand')).notToBeVisible();
   proxyEnv('pr-pane/epics-newer', log);
   await expect.poll(loopIssues, { timeout: 15_000 }).toContain(130);
   journal.write('changed: issues');
   await expectTerminal(term.getByText('#130 A newer issue')).toBeVisible({ timeout: 15_000 });
-  // A ring off its row prints where it went (#2026).
-  await ringStaysOn(term, '#90 A plain issue');
+  // The ring comes back on #90 once the redraw lands, however late (#2026). Up then reaches the epic, the one row that
+  // offers e, only from #90: a ring kept at its index would sit on #120 and go up to #130.
+  await expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted({ timeout: 15_000 });
   term.write('\x1b[A');
-  await ringStaysOn(term, '#120 Nest the pane');
+  await expectTerminal(term.getByText('e expand')).toBeVisible();
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
 }, 60_000);

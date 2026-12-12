@@ -49,21 +49,28 @@ const commandOf = (pid: number) => {
   }
 };
 
+// The shell gets the repo's path as its $0, the last word of its cmdline, which no other process here has.
+const shellIn = (cwd: string) =>
+  readdirSync('/proc')
+    .filter(name => /^\d+$/.test(name))
+    .map(Number)
+    .find(pid => commandOf(pid).split('\0').at(-2) === cwd);
+
 // tf runs under a shell that outlives it, as from a terminal, so tf leads no session and its death sends no SIGHUP.
 // The fake model's every turn runs `sleep 5`, so the issue agent's runner keeps running.
 const startTfWithAgent = async (terminal: Parameters<typeof startTf>[0]) => {
   const requests = await proxyRequests();
   const env = proxyEnv('subagents/working', requests.log);
   const shell = `${cli.join(' ')} pi; sleep 60`;
-  const term = terminal(`env -C ${await gitRepo()} bash -c '${shell}'`, {
+  const cwd = await gitRepo();
+  const term = terminal(`env -C ${cwd} bash -c '${shell}' ${cwd}`, {
     cols: 120,
     rows: 40,
     env: { ...env, GH_TOKEN: 'gho_issue_agent_start', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50', TF_REFRESH_MS: '200' },
   });
   await startIssueAgent(term);
   await requests.next(asksTheModel);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall keeps the pty private.
-  const shellPid = (term as unknown as { _child: { pid: number } })._child.pid;
+  const shellPid = shellIn(cwd) ?? 0;
   let tf = 0;
   let runner = 0;
   await vi.waitFor(

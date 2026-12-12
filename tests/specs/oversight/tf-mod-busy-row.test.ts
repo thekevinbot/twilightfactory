@@ -17,28 +17,8 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 // Claude Code's dark theme, drawn in truecolor.
 const WARNING = 'ffc107';
 
-type Term = ReturnType<typeof startClaude>;
-
-// The focus ring draws its row in reverse video. Read cell by cell, as getByText's columns run one right on #91's row (#1011).
-const ringedText = (term: Term, row: number) =>
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  Array.from({ length: 160 }, (_, col) => term._getCharAt(row, col))
-    .filter(cell => cell.reverse)
-    .map(cell => cell.data)
-    .join('')
-    .trim();
-const holdsFocus = (term: Term, text: string) => () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).includes(text);
-
-// The row's dot: the first dot glyph left of its text. getByText's columns run one right on #91's row (#1011).
-const dot = (term: Term, text: string) => () => {
-  const [cell] = term.getByText(text).cells;
-  if (cell === undefined) {
-    return { data: undefined, fg: undefined };
-  }
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  const found = Array.from({ length: cell.col }, (_, col) => term._getCharAt(cell.row, col)).find(({ data }) => /[●◯◐◓◑◒]/.test(data));
-  return { data: found?.data, fg: found?.fg };
-};
+// #91's busy mark: the spinner's first frame, in place of the row's own icon left of its text.
+const BUSY = /◐(?=\s+#91 Open and in review)/u;
 
 const closes = (log: string, part: string) =>
   requestLog(log).some(({ method, url, body }) => method === 'PATCH' && url.endsWith(part) && body.includes('"closed"'));
@@ -75,12 +55,12 @@ test("x marks the row at once, before tf's loop answers, and the mark clears onc
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   loop.kill('SIGSTOP');
   term.write('x');
-  await expect.poll(dot(term, '#91 Open and in review'), { timeout: 5000 }).toEqual({ data: '◐', fg: WARNING });
+  await expectTerminal(term.getByText(BUSY)).toHaveFgColor(WARNING, { timeout: 5000 });
   expect(closes(log, '/issues/91')).toBe(false);
   loop.kill('SIGCONT');
   await expect.poll(() => closes(log, '/issues/91'), { timeout: 15_000 }).toBe(true);
-  await expect.poll(() => dot(term, '#91 Open and in review')().fg, { timeout: 15_000 }).not.toBe(WARNING);
+  await expectTerminal(term.getByText(BUSY)).notToBeVisible({ timeout: 15_000 });
 }, 60_000);

@@ -4,9 +4,8 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { isGithubWrite, startReadOnly } from '../../utils/claude-code.ts';
-import { pressUntil } from '../../press-until.ts';
 import { answerDialog } from '../../dialog-grace.ts';
 import { requestLog } from '../../utils/proxy.ts';
 
@@ -17,24 +16,25 @@ const REFUSED = 'read-only: another session is active';
 
 type Term = Awaited<ReturnType<typeof startReadOnly>>['term'];
 
-// The focus ring draws its element in reverse video. Read by cell, since the emoji ahead of it on the row is two cells wide.
-const ringed = (term: Term) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  );
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
 
-const until = (check: () => boolean) =>
-  vi.waitFor(() => {
-    if (!check()) {
-      throw new Error('not yet');
+// The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
+const STATUS = /tests running \(plain\)(?= +review)/;
+
+// A key sent as the ring lands can be dropped, so it is pressed again until the ring reaches `to` (#3718).
+const press = async (term: Term, key: string, to: string | RegExp) => {
+  for (let tries = 0; tries < 3; tries += 1) {
+    term.write(key);
+    const moved = await ringOn(term, to, 5000).then(
+      () => true,
+      () => false,
+    );
+    if (moved) {
+      return;
     }
-  });
-
-const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
+  }
+  await ringOn(term, to);
+};
 
 /**
  * Goes all the way through the release dialog and confirms, so the refusal comes from the session, not from a dialog that
@@ -44,10 +44,10 @@ test('A read-only session cuts no release when Kevin confirms one', async ({ ter
   const { term, log } = await startReadOnly(terminal, { mod, fixture: 'pr-pane/release-due' });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
-  term.write('\x1b[A');
-  await until(ringHolds(term, /tests running \(plain\)/));
-  await pressUntil(term, '\x1b[C', ringHolds(term, /^release due$/));
+  await ringOn(term, /#91 /);
+  await press(term, '\x1b[A', STATUS);
+  await press(term, '\x1b[C', /review(?= +release)/);
+  await press(term, '\x1b[C', /release due(?= +🤖)/);
   term.write('\r');
   await expectTerminal(term.getByText(/Release ccccccc as v\d{4}\.\d{2}\.\d{2}-ccccccc\?/)).toBeVisible();
   await expectTerminal(term.getByText('❯ 1. Release')).toBeVisible();
@@ -60,12 +60,18 @@ test('A read-only session cuts no release when Kevin confirms one', async ({ ter
 const pickInMenu = async (term: Term, items: RegExp[]) => {
   term.write('\x18');
   term.write('\t');
-  await until(ringHolds(term, /#91 /));
-  await pressUntil(term, '\x1b[A', ringHolds(term, /tests running \(plain\)/));
+  await ringOn(term, /#91 /);
+  await press(term, '\x1b[A', STATUS);
   term.write('\r');
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   for (const item of items) {
-    await pressUntil(term, '\x1b[B', ringHolds(term, item));
+    const ringed = await ringOn(term, item, 100).then(
+      () => true,
+      () => false,
+    );
+    if (!ringed) {
+      await press(term, '\x1b[B', item);
+    }
   }
   term.write('\r');
 };

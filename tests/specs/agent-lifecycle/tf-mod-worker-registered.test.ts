@@ -15,13 +15,6 @@ import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 const startOn91 = async (terminal: Parameters<typeof startClaude>[0], modDir: string) => {
   const { log, next } = await proxyRequests();
   const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
@@ -37,7 +30,7 @@ test("a starts an issue agent of the mod's registered type in a repository with 
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('a');
   await expectTerminal(term.getByText(/tf: (?:no )?agent on #91/)).toBeVisible({ timeout: 15_000 });
   expect(term.getByText('tf: no agent on #91').cells.length, 'the pane says no agent started').toBe(0);
@@ -63,7 +56,7 @@ test('a failed registration of the tf-worker type shows in the pane', async ({ t
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('a');
   await expectTerminal(term.getByText("tf: no agent on #91: couldn't register tf-worker")).toBeVisible({ timeout: 15_000 });
 }, 60_000);

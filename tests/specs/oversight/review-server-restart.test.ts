@@ -13,15 +13,6 @@ import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-const ringed = (term: ReturnType<typeof startClaude>) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: 160 }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  );
-
 const URL_SHOWN = /http:\/\/localhost:\d+\/\S*/;
 
 const shownUrl = (term: ReturnType<typeof startClaude>) =>
@@ -62,11 +53,12 @@ test('The review site answers again after its server dies while the mod shows it
   await expectTerminal(term.getByText(/tests running/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/#91 /));
+  await expectTerminal(term.getByText('x close')).toBeVisible();
+  // Up from the list's first row rings the status, off the list, so the command bar goes. Right rings review, whose
+  // Enter shows the URL; on the status Enter would open the run menu instead.
   term.write('\x1b[A');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/tests running \(plain\)$/));
+  await expectTerminal(term.getByText('x close')).notToBeVisible();
   term.write('\x1b[C');
-  await expect.poll(ringed(term)).toContainEqual(expect.stringMatching(/^review$/));
   term.write('\r');
   await expect.poll(() => shownUrl(term), { timeout: 15_000 }).toBeDefined();
   const url = shownUrl(term) as string;

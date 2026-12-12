@@ -7,16 +7,13 @@ import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { claudeVersion, loopJournal, startClaude } from '../../utils/claude-code.ts';
 import { expectOnScreen } from '../../screen.ts';
+import { screenText } from '../../utils/pane.ts';
 import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 const RUNS = 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflows/tests.yml/runs';
-
-const screen = (term: ReturnType<typeof startClaude>) =>
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the whole screen.
-  term._getScreenText();
 
 /**
  * tf's state lives in the pane's top row; Claude Code's footer shows nothing from tf (#743, #133). After two refreshes the
@@ -36,7 +33,7 @@ test("It keeps tf's state out of Claude Code's footer across a refresh", async (
   proxyEnv('pr-pane/recent-measured', log);
   journal.write('changed: issues');
   await expectTerminal(term.getByText('tests running (measured)')).toBeVisible({ timeout: 15_000 });
-  const text = screen(term);
+  const text = screenText(term);
   expectOnScreen(text, /tests running \(/g, 1);
   expect(text).not.toMatch(/tf: tf/);
 });

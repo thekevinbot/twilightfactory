@@ -39,15 +39,21 @@ const conversation = (turn: { body: string }) => {
 };
 
 const ISSUE_URL = 'https://github.com/thekevinscott/twilightfactory/issues/91';
-const ROWS = ['#90', '#91'];
-const highlighted = (term: Term) =>
-  ROWS.filter(number => {
-    const [cell] = term.getByText(number).cells;
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's reverse-video flag
-    return cell !== undefined && term._getCharAt(cell.row, cell.col).reverse;
-  });
 
-// #91 is the newest open issue, so Up from the input box selects it.
+// Enter opens the selected row's drilldown over the whole window, headed by its number.
+const opensDrilldown = async (term: Term, number: number) => {
+  term.keyEnter();
+  await expectTerminal(term.getByText('PgUp PgDn scroll')).toBeVisible();
+  const title = new RegExp(`^ #${number}\\b`, 'u');
+  await vi.waitFor(() => {
+    if (!title.test(term.getViewableBuffer()[0]?.join('') ?? '')) {
+      throw new Error(`the drilldown is not #${number}'s`);
+    }
+  });
+};
+
+// #91 is the newest open issue, so Up from the input box selects it. The list's rule offers a only while an issue row
+// is selected; what a then starts proves which row.
 const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: string, log: string, token: string, given?: string) => {
   const cwd = given ?? (await gitRepo());
   const { term } = await startTf(terminal, {
@@ -60,11 +66,7 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], fixture: st
   });
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
-  await vi.waitFor(() => {
-    if (highlighted(term).join() !== '#91') {
-      throw new Error('#91 is not selected');
-    }
-  });
+  await expectTerminal(term.getByText(/Esc back · a agent/)).toBeVisible();
   return term;
 };
 
@@ -79,16 +81,16 @@ test('a on an issue row starts an agent on that issue and marks the row 🟡 whi
   expect(conversation(first).task).toContain(ISSUE_URL);
 }, 45_000);
 
-/** A second `a` must not start a second agent on the same issue. Only one session starts, and the row goes back to ● when the first one ends. */
+/** A second `a` must not start a second agent on the same issue. Only one session starts, the row goes back to ● when the first one ends, and Enter then opens #91, so both a went to its row. */
 test('a again on an issue that already has an agent starts nothing', async ({ terminal }) => {
   const requests = await proxyRequests();
   const term = await selectNewest(terminal, 'issue-agent/working', requests.log, 'gho_issue_agent_twice');
   term.write('a');
   await expectTerminal(term.getByText(/#91\s+🟡/)).toBeVisible({ timeout: 15_000 });
   term.write('a');
-  expect(highlighted(term)).toEqual(['#91']);
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 20_000 });
   expect(sessionStarts(requests.log)).toHaveLength(1);
+  await opensDrilldown(term, 91);
 }, 45_000);
 
 /** The key hint is how Kevin learns the key exists, so it shows whenever an issue row is selected. */

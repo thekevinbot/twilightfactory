@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { claudeSession, claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
@@ -51,19 +51,8 @@ const tallFixture = () => {
 
 const label = (number: number) => `#${number} Issue number ${number}`;
 
-// The focus ring draws its row in reverse video, so a ringed row is also a drawn one.
-const holdsFocus = (term: Term, text: string) => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
-const ringOn = (term: Term, text: string) =>
-  vi.waitFor(() => {
-    if (!holdsFocus(term, text)) {
-      throw new Error(`${text} does not hold the ring`);
-    }
-  });
+// The ring draws its row highlighted, so a ringed row is also a drawn one.
+const ringOn = (term: Term, text: string) => expectTerminal(term.getByText(text)).toBeHighlighted();
 
 // Newest first: #60 at the top, #1 at the bottom. ctrl+x tab gives the pane the keys on the top row. Each test starts
 // there and leaves the ring back on it. The ring is drawn before the pane grows a row for the command bar and draws

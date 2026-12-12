@@ -6,17 +6,11 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
+import { opens } from '../../utils/pane.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
-
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
 
 /**
  * The fake model starts a background agent described as `issue #91`, and never answers a later request, the agent's or
@@ -37,11 +31,10 @@ test("It shows the issue's agent in the issue view and opens its session on Ente
   await expectTerminal(term.getByText('Backgrounded agent')).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
-  term.write('\r');
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
+  await opens(term, 91);
   await expectTerminal(term.getByText('agent · running')).toBeVisible({ timeout: 15_000 });
-  // An agent already at work leaves nothing to start, so the ring opens on the agent's row (#938).
-  await expect.poll(holdsFocus(term, 'agent · running')).toBe(true);
+  // An agent already at work leaves nothing to start, so the ring opens on the agent's row, and Enter opens it (#938).
   expect(term.getByText('start agent').cells).toEqual([]);
   term.write('\r');
   await expectTerminal(term.getByText('Message @general-purpose')).toBeVisible({ timeout: 15_000 });

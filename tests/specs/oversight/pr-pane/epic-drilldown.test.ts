@@ -5,18 +5,11 @@ import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, vi } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { startTf } from '../../../utils/tf.ts';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
-
-const highlighted = (term: Term, number: string) => {
-  const [cell] = term.getByText(number).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's reverse-video flag
-  return cell !== undefined && term._getCharAt(cell.row, cell.col).reverse;
-};
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
@@ -26,12 +19,8 @@ const agentDir = () => {
 
 const openEpic = async (term: Term, epic: string) => {
   await expectTerminal(term.getByText(epic)).toBeVisible({ timeout: 15_000 });
+  // Up rings the newest issue, the list's bottom row; what Enter opens shows it was the epic.
   term.keyUp();
-  await vi.waitFor(() => {
-    if (!highlighted(term, epic)) {
-      throw new Error(`${epic} is not highlighted`);
-    }
-  });
   term.keyEnter();
 };
 
@@ -57,7 +46,6 @@ test("A sub-issue's drilldown has no sub-issue list", async ({ terminal }) => {
   term.keyRight();
   await expectTerminal(term.getByText(/#121\s+●\s+First child task/)).toBeVisible();
   term.keyDown();
-  await expect.poll(() => highlighted(term, '#121')).toBe(true);
   term.keyEnter();
   await expectTerminal(term.getByText('The first child body.')).toBeVisible();
   await expectTerminal(term.getByText('Sub-issues')).notToBeVisible();
@@ -76,16 +64,13 @@ test("An epic's drilldown marks the sub-issues an agent is working on with 🟡"
   });
   await expectTerminal(term.getByText('#120')).toBeVisible({ timeout: 15_000 });
   term.keyUp();
-  await expect.poll(() => highlighted(term, '#120')).toBe(true);
   term.keyRight();
   await expectTerminal(term.getByText(/#121\s+●\s+First child task/)).toBeVisible();
   term.keyDown();
-  await expect.poll(() => highlighted(term, '#121')).toBe(true);
   term.write('a');
   await expectTerminal(term.getByText(/#121\s+🟡/)).toBeVisible({ timeout: 15_000 });
-  // Left jumps to the epic and Left again collapses it, so only the drilldown lists #121.
+  // Left jumps to the epic and Left again collapses it, so only the drilldown lists #121. Left on #121 would leave it listed.
   term.keyLeft();
-  await expect.poll(() => highlighted(term, '#120')).toBe(true);
   term.keyLeft();
   await expectTerminal(term.getByText('#121')).notToBeVisible();
   term.keyEnter();

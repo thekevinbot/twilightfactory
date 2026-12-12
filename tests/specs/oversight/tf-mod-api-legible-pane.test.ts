@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { claudeSession, claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { rowText } from '../../utils/pane.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const COLS = 200;
@@ -33,6 +34,9 @@ const response = {
 const READ_ONLY = { kind: 'read-only', text: 'read-only: another session is active' };
 
 const agents = [{ name: 'qa', cron: '0 3 * * *', next: '2026-12-08T03:00:00.000Z' }];
+
+// Each agent's row in the robot popover: its name and next fire, in UTC.
+const agentRows = agents.map(({ name, next }) => new RegExp(`${name} +${next.slice(0, 10)} ${next.slice(11, 16)} UTC`));
 
 // `tf pane --json` prints the response, built ten minutes ago, and the scheduled agents, with the read-only warning when
 // the mod names its session; `tf active` says another session writes, so a mod that works read-only out itself shows it unasked.
@@ -66,11 +70,7 @@ const session = claudeSession(async terminal => {
 });
 
 // The whole text of the row a match sits on.
-const rowOf = (term: Term, text: string | RegExp) => {
-  const [cell] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell.
-  return Array.from({ length: COLS }, (_, col) => term._getCharAt(cell?.row ?? 0, col).data).join('');
-};
+const rowOf = (term: Term, text: string | RegExp) => rowText(term, term.getByText(text).cells[0]?.row ?? 0);
 
 const statusText = (term: Term) => {
   const row = rowOf(term, 'tests due');
@@ -102,80 +102,34 @@ test("An issue row's glyph follows the API's named status, not its icon", async 
   expect(row).not.toContain('🚀');
 }, 60_000);
 
-// The focus ring draws its element in reverse video.
-const ringed = (term: Term) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  );
-
-const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
-
-const until = (check: () => boolean) =>
-  vi.waitFor(
-    () => {
-      if (!check()) {
-        throw new Error('not yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
-
-// The text the ring holds, once it sits on one element.
-const ringLabel = (term: Term) => {
-  const labels = ringed(term)()
-    .map(text => text.trim())
-    .filter(Boolean);
-  return labels.length === 1 ? labels[0] : undefined;
-};
-
-// Presses the key until the check holds, each press waiting for the ring to move; a key sent as the ring lands can be
-// dropped, and the ring that stays put is pressed again. A move is the ring's text changing: a redraw that only shifts
-// blank reversed cells left the ring where it was, and a press sent on it overshot the robot onto ⚙ (#3718).
-const walk = async (term: Term, key: () => string, check: () => boolean) => {
-  for (let step = 0; step < 6 && !check(); step += 1) {
-    const before = ringLabel(term);
-    term.write(key());
-    await vi
-      .waitFor(
-        () => {
-          const now = ringLabel(term);
-          if (now === undefined || now === before) {
-            throw new Error('the ring has not moved');
-          }
-        },
-        { timeout: 5000 },
-      )
-      .catch(() => undefined);
-  }
-  await until(check);
-};
-
 /**
  * Scheduled agents and their next fire times come from tf's API, not from the mod reading their crons itself (#1281).
  */
 test("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async () => {
   const term = session();
-  // ctrl+x tab rings a cell, the issue's or one on the status row; walk from it to the robot button.
+  // ctrl+x tab rings a cell, the issue's or one on the status row. Up from either, or from the prompt, ends on the
+  // status row, and Right stops on ⚙ at its end. The robot sits just left of ⚙, and only its popover lists the agents.
   term.write('\x18');
   term.write('\t');
-  await until(() => ringed(term)().some(text => text.trim()));
-  await walk(term, () => '\x1b[A', ringHolds(term, /tests due|^🤖\s*$|^⚙/));
-  await walk(term, () => (ringHolds(term, /^⚙/)() ? '\x1b[D' : '\x1b[C'), ringHolds(term, /^🤖\s*$/));
-  await until(ringHolds(term, /^🤖\s*$/));
+  term.write('\x1b[A');
+  term.write('\x1b[A');
+  for (let i = 0; i < 8; i += 1) {
+    term.write('\x1b[C');
+  }
+  term.write('\x1b[D');
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
-  for (const { name, next } of agents) {
-    const fire = `${next.slice(0, 10)} ${next.slice(11, 16)} UTC`;
-    await expectTerminal(term.getByText(new RegExp(`${name} +${fire}`))).toBeVisible({ timeout: 15_000 });
+  for (const listed of agentRows) {
+    await expectTerminal(term.getByText(listed)).toBeVisible({ timeout: 15_000 });
   }
-  // Esc closes the popover onto the robot button, and Esc again hands the keys back to the prompt.
+  // Esc closes the popover onto the robot button, so Enter opens it again; Esc twice more hands the keys to the prompt.
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
-  await until(ringHolds(term, /^🤖\s*$/));
+  term.write('\r');
+  await expectTerminal(term.getByText(agentRows[0] as RegExp)).toBeVisible({ timeout: 15_000 });
   term.write('\x1b');
-  await until(() => !ringHolds(term, /^🤖\s*$/)());
+  await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
+  term.write('\x1b');
+  term.write('hello');
+  await expectTerminal(term.getByText('❯ hello')).toBeVisible({ timeout: 15_000 });
 }, 60_000);

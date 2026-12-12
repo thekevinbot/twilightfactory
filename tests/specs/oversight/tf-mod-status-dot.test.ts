@@ -6,6 +6,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
+import { rowText } from '../../utils/pane.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
@@ -18,7 +19,6 @@ test('The status row leaves the dot cell blank while main is passing', async ({ 
   const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
   await expectTerminal(term.getByText(/🟢.*release/)).toBeVisible({ timeout: 15_000 });
   const [state] = term.getByText('🟢').cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  const row = Array.from({ length: 160 }, (_, col) => term._getCharAt(state?.row ?? 0, col).data).join('');
+  const row = rowText(term, state?.row ?? 0);
   expect(row).not.toMatch(/[◯●]/);
 }, 60_000);

@@ -14,15 +14,7 @@ const COLS = 160;
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// The focus ring draws its element in reverse video: each row's reversed text, blank rows dropped.
-const ringed = (term: ReturnType<typeof startClaude>) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  ).filter(text => text.trim() !== '');
+const STATUS = 'tests running (plain)';
 
 const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   const { log } = await proxyRequests();
@@ -37,7 +29,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
 test('With an empty list, Up from the prompt rings the status', async ({ terminal }) => {
   const { term } = await start(terminal);
   term.write('\x1b[A');
-  await expect.poll(ringed(term)).toEqual([expect.stringMatching(/tests running \(plain\)$/)]);
+  await expectTerminal(term.getByText(STATUS)).toBeHighlighted();
 }, 60_000);
 
 /** With no list below, Down on the status walked the row left to right, which made Down act like Right (#1081). */
@@ -47,10 +39,10 @@ test('With an empty list, Down on the status leaves the ring there', async ({ te
   term.write('\x18');
   term.write('\t');
   term.write('\x1b[B');
-  await expect.poll(ringed(term)).toEqual([expect.stringMatching(/tests running \(plain\)$/)]);
+  await expectTerminal(term.getByText(STATUS)).toBeHighlighted();
   term.write('\x1b[B');
   // The ring staying put draws nothing new to wait on, so wait for three more ticks of the mod's clock past the key.
   const ticked = clockTicks(systemd);
   await expect.poll(() => clockTicks(systemd), { timeout: 15_000 }).toBeGreaterThan(ticked + 2);
-  expect(ringed(term)()).toEqual([expect.stringMatching(/tests running \(plain\)$/)]);
+  await expectTerminal(term.getByText(STATUS)).toBeHighlighted();
 }, 60_000);

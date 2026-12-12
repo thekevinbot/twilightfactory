@@ -11,13 +11,6 @@ import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 /**
  * a works from the list without opening the issue, and the agent gets its own worktree so it never touches the main
  * checkout (#569).
@@ -29,7 +22,7 @@ test('It starts an agent on the ringed issue row when a is pressed in the list, 
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('a start an agent')).toBeVisible({ timeout: 15_000 });
   term.write('a');
   const toAgent = ({ url, body: sent }: { url: string; body: string }) => url.includes('/v1/messages') && sent.includes('Work on issue #91');
   const { body } = await next(toAgent);

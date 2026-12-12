@@ -28,15 +28,10 @@ const oldRecordRepo = async () => {
   return cwd;
 };
 
-const fg = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const [cell] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cell === undefined ? undefined : term._getCharAt(cell.row, cell.col).fg;
-};
-
 /**
- * tf tracks no reviews, so the button reads only "review", in the row's plain colour (#1447). The repo holds an old
- * reviews/ record with 1500 lines past it, which the old meter would have counted.
+ * tf tracks no reviews, so the button reads only "review", in the row's plain colour: the terminal's default, as the
+ * status beside it (#1447). The repo holds an old reviews/ record with 1500 lines past it, which the old meter would have
+ * counted.
  */
 test('The status row shows a plain review button with no meter', async ({ terminal }) => {
   const { log } = await proxyRequests();
@@ -45,5 +40,6 @@ test('The status row shows a plain review button with no meter', async ({ termin
   await expectTerminal(term.getByText(/tests running \(plain\) +review +release due/)).toBeVisible({ timeout: 15_000 });
   expect(term.getByText(/[▱▰]/).cells).toHaveLength(0);
   expect(term.getByText(/\d+(?:\.\d+)?k lines/).cells).toHaveLength(0);
-  await expect.poll(fg(term, 'review')).toBe(fg(term, 'tests running (plain)')());
+  await expectTerminal(term.getByText('tests running (plain)')).toHaveFgColor('default');
+  await expectTerminal(term.getByText(/review(?= +release)/)).toHaveFgColor('default');
 }, 60_000);

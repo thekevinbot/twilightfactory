@@ -11,13 +11,6 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 type Term = ReturnType<typeof startClaude>;
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: Term, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 // A plain left click, press then release, on the first cell of `text`.
 const click = (term: Term, text: string) => {
   const [{ row, col }] = term.getByText(text).cells;
@@ -38,10 +31,10 @@ test('Enter after a click on an issue row opens the clicked issue', async ({ ter
   const seenAt = Date.now();
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await expectTerminal(term.getByText('#120 Nest the pane')).toBeHighlighted();
   await clickable(seenAt);
   click(term, '#90 A plain issue');
-  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
+  await expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted();
   term.write('\r');
   await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => term.getByText('#90').cells.length > 0, { timeout: 15_000 }).toBe(true);

@@ -7,34 +7,29 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { clockTicks, startClaude } from '../../utils/claude-code.ts';
-import { pressUntil } from '../../press-until.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
-// The status line under the prompt repeats the status, so only the pane's row, the first, counts.
-const ringsStatus = (term: ReturnType<typeof startClaude>) => () => {
-  const [first, ...rest] = term.getByText('tests running (plain)').cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return first !== undefined && [first, ...rest].filter(({ row }) => row === first.row).every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
-const until = (check: () => boolean) =>
-  vi.waitFor(() => {
-    if (!check()) {
-      throw new Error('not yet');
+// A key sent as the ring lands can be dropped, so it is pressed again until the ring reaches `to` (#3718).
+const press = async (term: ReturnType<typeof startClaude>, key: string, to: RegExp) => {
+  for (let tries = 0; tries < 3; tries += 1) {
+    term.write(key);
+    const moved = await expectTerminal(term.getByText(to))
+      .toBeHighlighted({ timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (moved) {
+      return;
     }
-  });
+  }
+  await expectTerminal(term.getByText(to)).toBeHighlighted();
+};
 
 const rowOf = (term: ReturnType<typeof startClaude>, text: string | RegExp) => term.getByText(text).cells[0]?.row;
 
@@ -47,8 +42,9 @@ test('The status row menu opens as a popover over the list, and the rows under i
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await until(holdsFocus(term, '#91 Open and in review'));
-  await pressUntil(term, '\x1b[A', ringsStatus(term));
+  await expectTerminal(term.getByText('#91 Open and in review')).toBeHighlighted();
+  // The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
+  await press(term, '\x1b[A', /tests running \(plain\)(?= +review)/);
   const before = rowOf(term, 'last week');
   term.write('\r');
   await expectTerminal(term.getByText('plain run')).toBeVisible();

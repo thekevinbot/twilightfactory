@@ -4,9 +4,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
 import { claudeVersion, clickable, startClaude } from '../../utils/claude-code.ts';
-import { pressUntil } from '../../press-until.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
@@ -14,28 +12,25 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 type Term = ReturnType<typeof startClaude>;
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: Term, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 // The status line under the prompt repeats the status, so only the pane's row, the first, counts.
 const statusCell = (term: Term) => term.getByText('tests running (plain)').cells[0];
 
-const ringsStatus = (term: Term) => () => {
-  const first = statusCell(term);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return first !== undefined && term._getCharAt(first.row, first.col).reverse;
-};
-
-const until = (check: () => boolean) =>
-  vi.waitFor(() => {
-    if (!check()) {
-      throw new Error('not yet');
+// A key sent as the ring lands can be dropped, so it is pressed again until the ring reaches `to` (#3718).
+const press = async (term: Term, key: string, to: RegExp) => {
+  for (let tries = 0; tries < 3; tries += 1) {
+    term.write(key);
+    const moved = await expectTerminal(term.getByText(to))
+      .toBeHighlighted({ timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (moved) {
+      return;
     }
-  });
+  }
+  await expectTerminal(term.getByText(to)).toBeHighlighted();
+};
 
 // The pr-pane/status-menu fixture: its last run is in progress, so the status row reads tests running (plain).
 const start = async (terminal: TerminalFactory, env: Record<string, string> = {}) => {
@@ -50,11 +45,11 @@ test('Enter on the status row opens its menu with the ring on its first item', a
   const term = await start(terminal);
   term.write('\x18');
   term.write('\t');
-  await until(holdsFocus(term, '#91 Open and in review'));
-  await pressUntil(term, '\x1b[A', ringsStatus(term));
+  await expectTerminal(term.getByText('#91 Open and in review')).toBeHighlighted();
+  await press(term, '\x1b[A', /tests running \(plain\)(?= +review)/);
   term.write('\r');
   await expectTerminal(term.getByText('plain run')).toBeVisible();
-  await expect.poll(holdsFocus(term, 'plain run')).toBe(true);
+  await expectTerminal(term.getByText('plain run')).toBeHighlighted();
 });
 
 /**
@@ -69,5 +64,5 @@ test('A click on the status row while the prompt has the keys opens its menu wit
   term.write(`\x1b[<0;${col + 1};${row + 1}M`);
   term.write(`\x1b[<0;${col + 1};${row + 1}m`);
   await expectTerminal(term.getByText('plain run')).toBeVisible();
-  await expect.poll(holdsFocus(term, 'plain run')).toBe(true);
+  await expectTerminal(term.getByText('plain run')).toBeHighlighted();
 });

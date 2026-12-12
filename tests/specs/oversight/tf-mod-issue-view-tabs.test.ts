@@ -7,16 +7,11 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
+import { opens } from '../../utils/pane.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
-
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
 
 /**
  * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 and no agent. Number keys switch tabs, and each tab
@@ -29,8 +24,8 @@ test('The issue view has tabs for its pull request and the diff, and none for an
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
-  term.write('\r');
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
+  await opens(term, 91);
   await expectTerminal(term.getByText('Last line of the body')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('PR #95')).toBeVisible();
   expect(term.getByText('Agent log').cells).toEqual([]);

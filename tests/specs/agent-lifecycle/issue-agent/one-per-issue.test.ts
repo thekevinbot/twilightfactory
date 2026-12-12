@@ -25,10 +25,16 @@ const isAgent = ({ url }: { url: string }) => url.startsWith('https://llm.fixtur
 const agentTurns = (log: string) => requestLog(log).filter(isAgent);
 const isRuns = ({ url }: { url: string }) => url.includes('/actions/workflows/tests.yml/runs');
 
-const highlighted = (term: Term, number: string) => {
-  const [cell] = term.getByText(number).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's reverse-video flag
-  return cell !== undefined && term._getCharAt(cell.row, cell.col).reverse;
+// Enter opens the selected row's drilldown over the whole window, headed by its number.
+const opensDrilldown = async (term: Term, number: number) => {
+  term.keyEnter();
+  await expectTerminal(term.getByText('PgUp PgDn scroll')).toBeVisible();
+  const title = new RegExp(`^ #${number}\\b`, 'u');
+  await vi.waitFor(() => {
+    if (!title.test(term.getViewableBuffer()[0]?.join('') ?? '')) {
+      throw new Error(`the drilldown is not #${number}'s`);
+    }
+  });
 };
 
 const start = async (terminal: Parameters<typeof startTf>[0], fixture: string, token: string, setUp: (cwd: string) => void = () => undefined) => {
@@ -64,20 +70,17 @@ const refreshes = async (log: string, count: number) => {
   );
 };
 
-/** A second agent on a fixed issue would only open a duplicate PR. #91's open PR #95 closes it, from a branch that is not issue-91, so tf must match on what the PR closes, not its branch name. */
+/** A second agent on a fixed issue would only open a duplicate PR. #91's open PR #95 closes it, from a branch that is not issue-91, so tf must match on what the PR closes, not its branch name. Enter after a opens #91, so a went to #91's row. */
 test('a on an issue that an open pull request already fixes starts no agent and makes no worktree', async ({ terminal }) => {
   const { term, requests, cwd } = await start(terminal, 'issue-agent/fixed', 'gho_one_per_issue_open');
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
-  await vi.waitFor(() => {
-    if (!highlighted(term, '#91')) {
-      throw new Error('#91 is not selected');
-    }
-  });
+  await expectTerminal(term.getByText(/Esc back · a agent/)).toBeVisible();
   term.write('a');
   await refreshes(requests.log, 10);
   expect(agentTurns(requests.log)).toEqual([]);
   expect(existsSync(path.join(cwd, '.worktrees', 'issue-91'))).toBe(false);
+  await opensDrilldown(term, 91);
 }, 45_000);
 
 const closes =

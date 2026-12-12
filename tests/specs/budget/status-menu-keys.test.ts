@@ -7,59 +7,26 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { backToList, opens } from '../../utils/pane.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 type Term = ReturnType<typeof startClaude>;
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: Term, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
+const MENU = 'trigger plain run';
+
+// Enter on the status opens its run menu, and Escape closes it.
+const menuOpens = async (term: Term) => {
+  term.write('\r');
+  await expectTerminal(term.getByText(MENU)).toBeVisible({ timeout: 15_000 });
 };
-
-// The status line under the prompt repeats the status, so only the pane's row, the first, counts.
-const ringsStatus = (term: Term) => () => {
-  const [first, ...rest] = term.getByText('tests running (plain)').cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return first !== undefined && [first, ...rest].filter(({ row }) => row === first.row).every(({ row, col }) => term._getCharAt(row, col).reverse);
+const menuCloses = async (term: Term) => {
+  term.write('\x1b');
+  await expectTerminal(term.getByText(MENU)).notToBeVisible({ timeout: 15_000 });
 };
-
-// What the ring holds on screen, row by row. Read by cell, since ⚙ is two cells wide.
-const ringRows = (term: Term) =>
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen's size.
-  Array.from({ length: term._rows }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: term._cols }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join('')
-      .trim(),
-  ).filter(Boolean);
-
-// Only the status row's button `text` is ringed.
-const ringsOnly = (term: Term, text: string) => () => ringRows(term).includes(text);
-
-// Waits for `check` after a key, and on a timeout names the key and shows what the ring holds and the screen.
-const reach = (term: Term, after: string, check: () => boolean) =>
-  vi
-    .waitFor(
-      () => {
-        if (!check()) {
-          throw new Error('not yet');
-        }
-      },
-      { timeout: 15_000 },
-    )
-    .catch(() => {
-      // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen.
-      throw new Error(`not reached after ${after}; ringed: ${ringRows(term).join(' | ') || 'nothing'}\n${term._getScreenText()}`);
-    });
 
 /**
  * Escape and the arrows reach the mod on a loaded runner. Their hooks read the mod's state before they answered, and
@@ -79,20 +46,30 @@ test('Escape and Left reach the status row menu on a loaded runner', async ({ te
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
   term.write('\x18');
   term.write('\t');
-  await reach(term, 'ctrl+x tab', holdsFocus(term, '#91 Open and in review'));
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   for (let round = 0; round < 3; round += 1) {
     term.write('\x1b[A');
-    await reach(term, `Up in round ${round}`, ringsStatus(term));
-    term.write('\r');
-    await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
-    term.write('\x1b');
-    await expectTerminal(term.getByText('trigger plain run')).notToBeVisible({ timeout: 15_000 });
-    await reach(term, `Escape in round ${round}`, ringsStatus(term));
+    await menuOpens(term);
+    await menuCloses(term);
+    // Escape left the ring on the status, so Enter opens its menu again.
+    await menuOpens(term);
+    await menuCloses(term);
+    // Right rings review, which Enter opens with the ring on its back button.
     term.write('\x1b[C');
-    await reach(term, `Right in round ${round}`, ringsOnly(term, 'review'));
+    term.write('\r');
+    await expectTerminal(term.getByText('copy link')).toBeVisible({ timeout: 15_000 });
+    term.write('\r');
+    await expectTerminal(term.getByText('copy link')).notToBeVisible({ timeout: 15_000 });
+    // Left from review back to the status. Had Right been lost, Left on the status would background the session.
+    term.write('g');
+    term.write('\x1b[A');
+    term.write('\x1b[C');
     term.write('\x1b[D');
-    await reach(term, `Left in round ${round}`, ringsStatus(term));
+    await menuOpens(term);
+    await menuCloses(term);
     term.write('\x1b[B');
-    await reach(term, `Down in round ${round}`, holdsFocus(term, '#91 Open and in review'));
+    await opens(term, 91);
+    await backToList(term);
+    term.write('g');
   }
 }, 240_000);

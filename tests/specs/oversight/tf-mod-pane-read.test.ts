@@ -8,7 +8,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { vi } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
@@ -45,56 +44,31 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
   return term;
 };
 
-// The focus ring draws its element in reverse video.
-const ringed = (term: Term) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
+// The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
+const STATUS = /tests due(?= +review)/;
+
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
+
+// Whether the ring is on `text` now: one look, no wait.
+const ringed = (term: Term, text: string | RegExp) =>
+  ringOn(term, text, 100).then(
+    () => true,
+    () => false,
   );
 
-const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
-
-const until = (check: () => boolean) =>
-  vi.waitFor(
-    () => {
-      if (!check()) {
-        throw new Error('not yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
-
-// The text the ring holds, once it sits on one element.
-const ringLabel = (term: Term) => {
-  const labels = ringed(term)()
-    .map(text => text.trim())
-    .filter(Boolean);
-  return labels.length === 1 ? labels[0] : undefined;
-};
-
-// Presses the key until the check holds, each press waiting for the ring to move; a key sent as the ring lands can be
-// dropped, and the ring that stays put is pressed again. A move is the ring's text changing: a redraw that only shifts
-// blank reversed cells left the ring where it was, and a press sent on it overshot the robot onto ⚙ (#3718, #3720).
-const walk = async (term: Term, key: () => string, check: () => boolean) => {
-  for (let step = 0; step < 6 && !check(); step += 1) {
-    const before = ringLabel(term);
-    term.write(key());
-    await vi
-      .waitFor(
-        () => {
-          const now = ringLabel(term);
-          if (now === undefined || now === before) {
-            throw new Error('the ring has not moved');
-          }
-        },
-        { timeout: 5000 },
-      )
-      .catch(() => undefined);
+// A key sent as the ring lands can be dropped, so it is pressed again until the ring reaches `to` (#3718).
+const press = async (term: Term, key: string, to: string | RegExp) => {
+  for (let tries = 0; tries < 3; tries += 1) {
+    term.write(key);
+    const moved = await ringOn(term, to, 5000).then(
+      () => true,
+      () => false,
+    );
+    if (moved) {
+      return;
+    }
   }
-  await until(check);
+  await ringOn(term, to);
 };
 
 /** The status row and the issue list come from the state part of `tf pane --json` (#2111). */
@@ -110,9 +84,17 @@ test("The robot popover lists the scheduled agents from tf's /pane read", async 
   await expectTerminal(term.getByText('#7 One read')).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await until(() => ringed(term)().some(text => text.trim()));
-  await walk(term, () => '\x1b[A', ringHolds(term, /tests due|^🤖\s*$|^⚙/));
-  await walk(term, () => (ringHolds(term, /^⚙/)() ? '\x1b[D' : '\x1b[C'), ringHolds(term, /^🤖\s*$/));
+  await ringOn(term, '#7 One read');
+  // Claude Code's own move for the Up can ring ⚙ at the row's end instead of the status (#3349); either way leads to 🤖.
+  term.write('\x1b[A');
+  await Promise.any([ringOn(term, STATUS), ringOn(term, '⚙')]);
+  if (await ringed(term, STATUS)) {
+    await press(term, '\x1b[C', /review(?= +release)/);
+    await press(term, '\x1b[C', /release(?: due)?(?= +🤖)/);
+    await press(term, '\x1b[C', '🤖');
+  } else {
+    await press(term, '\x1b[D', '🤖');
+  }
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/nightly +2026-12-10 03:00 UTC/)).toBeVisible({ timeout: 15_000 });

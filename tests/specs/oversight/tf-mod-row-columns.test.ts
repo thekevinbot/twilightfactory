@@ -11,13 +11,6 @@ import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 const column = (term: ReturnType<typeof startClaude>, text: string | RegExp) => term.getByText(text).cells[0]?.col;
 
 // The spinner holds its first frame, so the robot's row reads the same on every draw.
@@ -40,14 +33,14 @@ test('Each row draws its emoji, then a dot, then its text, each in a column of i
 }, 60_000);
 
 /**
- * Starting an agent with `a` turns the dot into a spinner beside a robot. The spinner is held to its first frame, and the
- * title must not shift.
+ * Starting an agent with `a` on #91, the first row, turns its dot into a spinner beside a robot. The spinner is held to
+ * its first frame, and the title must not shift.
  */
 test('The dot spins on a row whose agent is at work', async ({ terminal }) => {
   const term = await start(terminal);
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('a start an agent')).toBeVisible({ timeout: 15_000 });
   term.write('a');
   await expectTerminal(term.getByText(/🤖 +◐ #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   expect(column(term, '#91 Open and in review')).toBe(column(term, '#90 Open since last week'));

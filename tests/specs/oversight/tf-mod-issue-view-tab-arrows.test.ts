@@ -6,6 +6,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
+import { opens } from '../../utils/pane.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
@@ -16,13 +17,6 @@ const LEFT = '\x1b[D';
 const BODY = 'Last line of the body';
 const PR_BODY = 'The pane draws markdown now';
 const DIFF_LINE = '+export const draw = (text: string) => markdown(text);';
-
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
 
 /**
  * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 and no agent, so its tabs are Issue, PR and Diff.
@@ -35,8 +29,8 @@ test('Right and left move between an issue view’s tabs, stopping at the last (
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
-  term.write('\r');
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
+  await opens(term, 91);
   await expectTerminal(term.getByText(BODY)).toBeVisible({ timeout: 15_000 });
 
   term.write(RIGHT);

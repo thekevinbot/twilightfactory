@@ -4,19 +4,11 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
+import { screenText } from '../../utils/pane.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
-
-type Term = ReturnType<typeof startClaude>;
-
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: Term, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
 
 /**
  * A title too long for the pane cuts short, and the gap before a sub-issue's number used to shrink with it on some rows
@@ -32,8 +24,14 @@ test("A narrow pane keeps every sub-issue's number two cells right of its epic's
   await expectTerminal(term.getByText('#120')).toBeVisible({ timeout: 15_000 });
   // Up walks the ring from the prompt into the list, which ends with the plain issue under the epic.
   await vi.waitFor(
-    () => {
-      if (!holdsFocus(term, '#120')()) {
+    async () => {
+      const ringed = await expectTerminal(term.getByText('#120'))
+        .toBeHighlighted({ timeout: 100 })
+        .then(
+          () => true,
+          () => false,
+        );
+      if (!ringed) {
         term.write('\x1b[A');
         throw new Error('#120 does not hold the ring');
       }
@@ -43,8 +41,7 @@ test("A narrow pane keeps every sub-issue's number two cells right of its epic's
   term.write('e');
   await expectTerminal(term.getByText('#122')).toBeVisible();
   const [epic] = term.getByText('#120').cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen.
-  const screen = term._getScreenText();
+  const screen = screenText(term);
   expect({ child: term.getByText('#121').cells[0]?.col, screen }).toEqual({ child: (epic?.col ?? -9) + 2, screen });
   expect({ child: term.getByText('#122').cells[0]?.col, screen }).toEqual({ child: (epic?.col ?? -9) + 2, screen });
 }, 60_000);

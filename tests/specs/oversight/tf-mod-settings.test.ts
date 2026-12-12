@@ -9,7 +9,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect, vi } from 'vitest';
 import { claudeSession, clickable, startClaude } from '../../utils/claude-code.ts';
-import { pressUntil } from '../../press-until.ts';
+import { rowText } from '../../utils/pane.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
@@ -23,27 +23,32 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 type Term = ReturnType<typeof startClaude>;
 
-// The focus ring draws its element in reverse video.
-const ringed = (term: Term) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
+
+// Whether the ring is on `text` now: one look, no wait.
+const ringed = (term: Term, text: string | RegExp) =>
+  ringOn(term, text, 100).then(
+    () => true,
+    () => false,
   );
 
-const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
+// The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
+const STATUS = /tests running \(plain\)(?= +review)/;
 
-const until = (check: () => boolean) =>
-  vi.waitFor(
-    () => {
-      if (!check()) {
-        throw new Error('not yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
+// A key sent as the ring lands can be dropped, so it is pressed again until the ring reaches `to` (#3718).
+const press = async (term: Term, key: string, to: string | RegExp) => {
+  for (let tries = 0; tries < 3; tries += 1) {
+    term.write(key);
+    const moved = await ringOn(term, to, 5000).then(
+      () => true,
+      () => false,
+    );
+    if (moved) {
+      return;
+    }
+  }
+  await ringOn(term, to);
+};
 
 const withSettings = async (settings?: Record<string, unknown>) => {
   const cwd = await gitRepo();
@@ -60,10 +65,16 @@ const openSettings = async (term: Term) => {
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await until(ringHolds(term, /#91 /));
+  await ringOn(term, /#91 /);
+  // Claude Code's own move for the Up can ring ⚙ itself instead of the status (#3349).
   term.write('\x1b[A');
-  await until(ringHolds(term, /tests running \(plain\)$/));
-  await pressUntil(term, '\x1b[C', ringHolds(term, /^⚙$/), { timeout: 15_000 });
+  await Promise.any([ringOn(term, STATUS), ringOn(term, '⚙')]);
+  if (await ringed(term, STATUS)) {
+    await press(term, RIGHT, /review(?= +release)/);
+    await press(term, RIGHT, /release(?: due)?(?= +🤖)/);
+    await press(term, RIGHT, '🤖');
+    await press(term, RIGHT, '⚙');
+  }
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 };
@@ -86,10 +97,10 @@ const unset = sessionWith();
 
 // From ⚙ with the popover closed: Down rings the first issue, and Escape there gives the prompt the keys back.
 const backToPrompt = async (term: Term) => {
-  await until(ringHolds(term, /^⚙$/));
-  await pressUntil(term, DOWN, ringHolds(term, /#91 /), { timeout: 15_000 });
+  await ringOn(term, '⚙');
+  await press(term, DOWN, /#91 /);
   term.write('\x1b');
-  await until(() => !ringHolds(term, /#91 /)());
+  await expectTerminal(term.getByText(/#91 /)).notToBeHighlighted({ timeout: 15_000 });
 };
 
 const closeSettings = async (term: Term) => {
@@ -114,10 +125,10 @@ test('Enter on the settings button opens a popover of each setting over the list
   await expectTerminal(term.getByText('theme')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('light')).toBeVisible();
   expect(rowOf(term, '#90 Open since last week')).toBe(before);
-  await until(ringHolds(term, /theme|light/));
+  await ringOn(term, 'theme');
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
-  await until(ringHolds(term, /^⚙$/));
+  await ringOn(term, '⚙');
 }, 60_000);
 
 /** auto-pickup is listed before it is ever set, as a toggle Enter flips (#1084). Flipping it writes the file the loop reads. */
@@ -125,13 +136,13 @@ test('With no settings yet, the settings popover shows auto-pickup off, and Ente
   const { term, cwd } = unset();
   await openSettings(term);
   await expectTerminal(term.getByText(/auto-pickup +◯━ off/)).toBeVisible({ timeout: 15_000 });
-  await until(ringHolds(term, /off$/));
+  await ringOn(term, /(?<=━ )off/);
   term.write('\r');
   await expect
     .poll(() => JSON.parse(readFileSync(path.join(cwd, '.twilightfactory/state.json'), 'utf8')), { timeout: 15_000 })
     .toEqual({ 'auto-pickup': true });
   await expectTerminal(term.getByText(/auto-pickup +━● on/)).toBeVisible({ timeout: 15_000 });
-  await until(ringHolds(term, /on$/));
+  await ringOn(term, /(?<=● )on/);
   await clickable(Date.now());
   term.write('\r');
   await expectTerminal(term.getByText(/auto-pickup +◯━ off/)).toBeVisible({ timeout: 15_000 });
@@ -139,10 +150,7 @@ test('With no settings yet, the settings popover shows auto-pickup off, and Ente
 }, 60_000);
 
 // #1452: what the popover draws between its borders on the row with the given text.
-const popoverRow = (term: Term, row: number, text: string) =>
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  new RegExp(`│(?<inner>[^│]*${text}[^│]*)│`, 'u').exec(Array.from({ length: COLS }, (_, col) => term._getCharAt(row, col).data || ' ').join(''))?.groups
-    ?.inner;
+const popoverRow = (term: Term, row: number, text: string) => new RegExp(`│(?<inner>[^│]*${text}[^│]*)│`, 'u').exec(rowText(term, row))?.groups?.inner;
 
 /**
  * The toggle row fills the popover, so the long issue title beneath does not show through, and its value is a toggle at
@@ -164,19 +172,19 @@ test('A value edited in the settings popover is written to state.json', async ({
   const term = start(terminal, cwd, log);
   await openSettings(term);
   await expectTerminal(term.getByText('light')).toBeVisible({ timeout: 15_000 });
-  // Each edit waits for the field to draw it: the value, or its cursor, one reversed cell.
+  // Each edit waits for the field to draw it: the value, or its cursor, one highlighted cell.
   term.write('\x7f'.repeat('light'.length));
   await expectTerminal(term.getByText('light')).notToBeVisible({ timeout: 15_000 });
   term.write('drak');
   await expectTerminal(term.getByText('drak')).toBeVisible({ timeout: 15_000 });
   term.write(LEFT);
-  await until(ringHolds(term, /k$/));
+  await ringOn(term, /(?<=dra)k/);
   term.write(LEFT);
-  await until(ringHolds(term, /a$/));
+  await ringOn(term, /(?<=dr)a/);
   term.write('\x7f');
   await expectTerminal(term.getByText('dak')).toBeVisible({ timeout: 15_000 });
   term.write(RIGHT);
-  await until(ringHolds(term, /k$/));
+  await ringOn(term, /(?<=da)k/);
   term.write('r');
   await expectTerminal(term.getByText('dark')).toBeVisible({ timeout: 15_000 });
   term.write('\r');

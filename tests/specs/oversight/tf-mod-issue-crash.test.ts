@@ -5,7 +5,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
@@ -22,13 +21,6 @@ const tfCrashingOnIssue = () => {
   return path.join(pkg, 'mod');
 };
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 /** The view keeps a fixed label; the raw error and Node's version line are noise in its place (#704). */
 test("It shows a tf crash in the issue view as 'tf crashed', not its error or Node's version", async ({ terminal }) => {
   const { log } = await proxyRequests();
@@ -38,7 +30,7 @@ test("It shows a tf crash in the issue view as 'tf crashed', not its error or No
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('tf crashed')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('boom on issue')).notToBeVisible();

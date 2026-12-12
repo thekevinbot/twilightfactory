@@ -8,9 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { pressUntil } from '../../press-until.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
@@ -18,31 +16,6 @@ const COLS = 160;
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-
-// The ring covers the emoji's two cells, the second read as a space.
-const ROBOT_RING = /^🤖 ?$/;
-
-type Term = ReturnType<typeof startClaude>;
-
-// The focus ring draws its element in reverse video.
-const ringHolds = (term: Term, pattern: RegExp) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  ).some(text => pattern.test(text));
-
-const until = (check: () => boolean) =>
-  vi.waitFor(
-    () => {
-      if (!check()) {
-        throw new Error('not yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
 
 const DAY_MS = 86_400_000;
 
@@ -90,12 +63,16 @@ test("The robot list shows a terminal clock to each scheduled agent's next run",
     cwd: withAgent(),
   });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+  // The command bar shows while an issue row holds the ring and goes when Up leaves the list for the status.
   term.write('\x18');
   term.write('\t');
-  await until(ringHolds(term, /#91 /));
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('\x1b[A');
-  await until(ringHolds(term, /tests running \(plain\)$/));
-  await pressUntil(term, '\x1b[C', ringHolds(term, ROBOT_RING), { timeout: 15_000 });
+  await expectTerminal(term.getByText('x close')).notToBeVisible({ timeout: 15_000 });
+  // Right past review and release to the robot; only its popover lists the agents checked below.
+  term.write('\x1b[C');
+  term.write('\x1b[C');
+  term.write('\x1b[C');
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 

@@ -2,7 +2,7 @@
  * Issue rows whose pull request merged turn purple, hold, then fade out, so Kevin sees what landed before it leaves
  * the list (#367).
  */
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
 import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
@@ -28,18 +28,15 @@ const pane = async (terminal: TerminalFactory, { hold = HOLD_MS, fade = FADE_MS 
   return { term, merge: () => proxyEnv('pr-pane/fading-merged', requests.log) };
 };
 
-const titleCell = (term: Term, title: string) => {
-  const [cell] = term.getByText(title).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's style
-  return cell === undefined ? undefined : term._getCharAt(cell.row, cell.col);
-};
+// tf pi's pane rule says 'Esc back' while it has the keys, so the issue view is known by its footer's scroll keys.
+const VIEW = 'PgUp PgDn scroll';
 
-const highlighted = (term: Term, title: string) =>
-  vi.waitFor(() => {
-    if (!titleCell(term, title)?.reverse) {
-      throw new Error(`${title} is not highlighted`);
-    }
-  });
+// Enter on the ringed row opens issue `number`: its view replaces the list, headed by that number.
+const opens = async (term: Term, number: number) => {
+  term.keyEnter();
+  await expectTerminal(term.getByText(VIEW)).toBeVisible();
+  await expectTerminal(term.getByText(new RegExp(`#${number} `, 'u'))).toBeVisible();
+};
 
 /** Both merged rows show ✅ and then leave the pane, while the issue that stays open is untouched. */
 test('Merged issue rows turn purple, then disappear once they have faded', async ({ terminal }) => {
@@ -52,20 +49,21 @@ test('Merged issue rows turn purple, then disappear once they have faded', async
   await expectTerminal(term.getByText(/#39\s+●\s+Stays open/)).toBeVisible();
 }, 30_000);
 
-/** A row under the highlight doesn't fade from under Kevin. It fades once he moves off it. */
+/**
+ * A row under the ring doesn't fade from under Kevin. It fades once he moves off it. Up rings #41, the newest; once it
+ * has faded, Enter opens #39, so Up took the ring to the row above.
+ */
 test('A selected merged row stays at full purple while selected, and fades out once the selection moves off', async ({ terminal }) => {
   const { term, merge } = await pane(terminal);
   term.keyUp();
-  await highlighted(term, 'Merges second');
   merge();
   await expectTerminal(term.getByText(/#41\s+✅\s+Merges second/)).toBeVisible();
   // #40 faded from the same moment; once it is gone, #41's fade would have ended too.
   await expectTerminal(term.getByText('Merges first')).notToBeVisible({ timeout: (HOLD_MS + FADE_MS) * 3 });
   await expectTerminal(term.getByText('Merges second')).toHaveFgColor(MERGED_PURPLE);
-  await highlighted(term, 'Merges second');
   term.keyUp();
-  await highlighted(term, 'Stays open');
   await expectTerminal(term.getByText('Merges second')).notToBeVisible({ timeout: (HOLD_MS + FADE_MS) * 3 });
+  await opens(term, 39);
 }, 40_000);
 
 /** A merged row holds at full purple before it starts to fade, so a merge is not gone before Kevin can see it (#457). */

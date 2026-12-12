@@ -8,19 +8,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
-
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
 
 const claims = (log: string, issue: number) =>
   requestLog(log).some(({ method, url, body }) => method === 'POST' && url.endsWith(`/issues/${issue}/labels`) && body.includes('"claim"'));
@@ -46,11 +39,7 @@ const pressA = async (code: number, stderr: string, terminal: Parameters<typeof 
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await vi.waitFor(() => {
-    if (!holdsFocus(term, '#91 Open and in review')()) {
-      throw new Error('#91 does not hold the focus');
-    }
-  });
+  await expectTerminal(term.getByText('#91 Open and in review')).toBeHighlighted();
   term.write('a');
   return { term, log };
 };

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { startReadOnly } from '../../utils/claude-code.ts';
 import { requestLog } from '../../utils/proxy.ts';
 
@@ -16,21 +16,10 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 // The fixed label for a refused write, not tf's own words (#835).
 const REFUSED = 'read-only: another session is active';
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: Awaited<ReturnType<typeof startReadOnly>>['term'], text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 const openIssue = async (term: Awaited<ReturnType<typeof startReadOnly>>['term'], row: string) => {
   term.write('\x18');
   term.write('\t');
-  await vi.waitFor(() => {
-    if (!holdsFocus(term, row)()) {
-      throw new Error(`${row} does not hold the focus`);
-    }
-  });
+  await expectTerminal(term.getByText(row)).toBeHighlighted();
   term.write('\r');
 };
 

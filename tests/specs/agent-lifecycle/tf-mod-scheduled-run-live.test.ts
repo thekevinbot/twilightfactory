@@ -8,10 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { loopJournal, startClaude } from '../../utils/claude-code.ts';
-import { pressUntil } from '../../press-until.ts';
-import { answerDialog } from '../../dialog-grace.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
@@ -20,30 +18,13 @@ const COLS = 160;
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-const ROBOT_RING = /^🤖 ?$/;
+// Claude Code's question dialog drops answer keys read within a grace of the frame that draws it (#3465).
+const DIALOG_GRACE_MS = 1000;
 
-type Term = ReturnType<typeof startClaude>;
-
-const ringed = (term: Term) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  );
-
-const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
-
-const until = (check: () => boolean) =>
-  vi.waitFor(
-    () => {
-      if (!check()) {
-        throw new Error('not yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
+const pause = (ms: number) =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
 
 // origin/main holds qa, daily at 03:00 UTC, and the session's settings allow no tools, so its subagent does nothing.
 const withAgent = async () => {
@@ -94,20 +75,27 @@ test('Run now on a scheduled agent whose subagent is live says it is already run
   const complete = { state: 'complete', tries: 0, due: lastFire() };
   writeFileSync(stateFile, `${JSON.stringify(complete)}\n`);
 
+  // The command bar shows while an issue row holds the ring and goes when Up leaves the list for the status.
   term.write('\x18');
   term.write('\t');
-  await until(ringHolds(term, /#91 /));
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('\x1b[A');
-  await until(ringHolds(term, /tests running \(plain\)$/));
-  await pressUntil(term, '\x1b[C', ringHolds(term, ROBOT_RING), { timeout: 15_000 });
+  await expectTerminal(term.getByText('x close')).notToBeVisible({ timeout: 15_000 });
+  // Right past review and release to the robot; only its popover lists the agents checked below.
+  term.write('\x1b[C');
+  term.write('\x1b[C');
+  term.write('\x1b[C');
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
-  await pressUntil(term, '\x1b[B', ringHolds(term, /^qa\b/), { timeout: 15_000 });
+  // The popover rings its Esc hint a moment after it draws.
+  await expectTerminal(term.getByText('Esc close')).toBeHighlighted({ timeout: 15_000 });
+  term.write('\x1b[B');
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
-  await answerDialog(term);
+  await pause(DIALOG_GRACE_MS);
+  term.write('\r');
   await expectTerminal(term.getByText('tf: qa is already running')).toBeVisible({ timeout: 15_000 });
   expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual(complete);
 }, 90_000);

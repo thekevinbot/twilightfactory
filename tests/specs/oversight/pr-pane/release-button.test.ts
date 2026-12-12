@@ -5,7 +5,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { expect as expectTerminal } from 'curtaincall';
 import { test, type TerminalFactory } from 'curtaincall/vitest';
 import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
@@ -19,11 +19,11 @@ const HEAD = 'c'.repeat(40);
 
 const isRelease = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/releases');
 
-const cellAt = (term: Term, text: string | RegExp) => {
-  const [cell] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's style
-  return cell === undefined ? undefined : { ...cell, ...term._getCharAt(cell.row, cell.col) };
-};
+const cellAt = (term: Term, text: string | RegExp) => term.getByText(text).cells[0];
+
+const bold = (term: Term, cell?: { row: number; col: number }) =>
+  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's bold flag
+  cell !== undefined && term._getCharAt(cell.row, cell.col).bold;
 
 const pane = async (terminal: TerminalFactory, fixture: string) => {
   const requests = await proxyRequests();
@@ -40,17 +40,13 @@ const pane = async (terminal: TerminalFactory, fixture: string) => {
 };
 
 // The footer shows the worktree path, so the button is only ever looked for on the status row or by its due label.
-// Up takes the pane at the issue, Up again reaches the status row, Right moves to the button at its end.
+// Up takes the pane at the issue, Up again reaches the status row, Right moves to the button at its end. The confirm
+// Enter opens there shows the ring reached the button: on the status it opens the run menu instead.
 const toRelease = async (term: Term) => {
   await expectTerminal(term.getByText(/release/)).toBeVisible();
   term.keyUp();
   term.keyUp();
   term.keyRight();
-  await vi.waitFor(() => {
-    if (!cellAt(term, 'release due')?.reverse) {
-      throw new Error('the release button is not highlighted');
-    }
-  });
 };
 
 /** A due release shows bold at the far right of the status row, so Kevin can spot it without looking for it. */
@@ -61,7 +57,7 @@ test('A green main with code changes since the last release lights the release b
   const cell = cellAt(term, 'release due');
   expect(cell?.row).toBe(cellAt(term, 'tests running')?.row);
   expect(cell?.col).toBeGreaterThan(COLS - 'release due'.length - 4);
-  expect(cell?.bold).toBe(true);
+  expect(bold(term, cell)).toBe(true);
 });
 
 /** Changes that don't reach users don't call for a release, so the button stays plain. */

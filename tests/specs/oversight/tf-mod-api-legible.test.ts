@@ -8,6 +8,7 @@ import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { rowText } from '../../utils/pane.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const COLS = 200;
@@ -35,11 +36,7 @@ const tfAnswering = () => {
 };
 
 // The whole text of the row a match sits on.
-const rowOf = (term: ReturnType<typeof startClaude>, text: string) => {
-  const [cell] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell.
-  return Array.from({ length: COLS }, (_, col) => term._getCharAt(cell?.row ?? 0, col).data).join('');
-};
+const rowOf = (term: ReturnType<typeof startClaude>, text: string) => rowText(term, term.getByText(text).cells[0]?.row ?? 0);
 
 /**
  * The status row's text is the state's label and each warning's text and nothing else, so an item the mod works out on

@@ -117,12 +117,7 @@ test("It starts tf's loop as a systemd user unit named for the repository, stopp
     ]);
 });
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
+const ringOn = (term: ReturnType<typeof startClaude>, text: string) => expectTerminal(term.getByText(text)).toBeHighlighted();
 
 /** ctrl+x tab gives the pane the keys and rings the first row at once; Down moves the ring to the next issue. */
 test('It walks the issues in the pane with the arrow keys', async () => {
@@ -131,14 +126,14 @@ test('It walks the issues in the pane with the arrow keys', async () => {
   // ctrl+x tab gives the pane the keys and rings the first row at once.
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await ringOn(term, '#91 Open and in review');
   term.write('\x1b[B');
-  await expect.poll(holdsFocus(term, '#90 Open since last week')).toBe(true);
+  await ringOn(term, '#90 Open since last week');
   // Leave the shared session as found: ring back on the first row, keys back to the prompt.
   term.write('\x1b[A');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await ringOn(term, '#91 Open and in review');
   term.write('\x1b');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(false);
+  await expectTerminal(term.getByText('#91 Open and in review')).notToBeHighlighted();
 });
 
 /**
@@ -151,7 +146,7 @@ test('It opens the issue on Enter: its header, body and comments', async ({ term
   // ctrl+x tab rings the first row at once (#565), so no arrow is needed.
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await ringOn(term, '#91 Open and in review');
   term.write('\r');
   await expectTerminal(term.getByText('thekevinbot · bug')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('Last line of the body')).toBeVisible();
@@ -291,7 +286,7 @@ test('It starts an agent on the open issue from its start agent button, in a wor
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await ringOn(term, '#91 Open and in review');
   term.write('\r');
   await expectTerminal(term.getByText('start agent')).toBeVisible({ timeout: 15_000 });
   term.write('a');

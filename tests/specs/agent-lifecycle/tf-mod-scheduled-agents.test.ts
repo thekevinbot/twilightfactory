@@ -9,10 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { claudeSession, clockTicks, startClaude } from '../../utils/claude-code.ts';
-import { pressUntil } from '../../press-until.ts';
-import { answerDialog } from '../../dialog-grace.ts';
 import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
@@ -21,34 +19,17 @@ const COLS = 160;
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-// The ring covers the emoji's two cells, the second read as a space.
-const ROBOT_RING = /^🤖 ?$/;
+// Claude Code's question dialog drops answer keys read within a grace of the frame that draws it (#3465).
+const DIALOG_GRACE_MS = 1000;
 
 const BRIEF = 'Spec brief: read README.md and report what is stale.';
 
 type Term = ReturnType<typeof startClaude>;
 
-// The focus ring draws its element in reverse video.
-const ringed = (term: Term) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  );
-
-const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
-
-const until = (check: () => boolean) =>
-  vi.waitFor(
-    () => {
-      if (!check()) {
-        throw new Error('not yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
+const pause = (ms: number) =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
 
 // The next fire of `M H * * *` after now, read in UTC, as the drilldown shows it.
 const nextDaily = (hour: number) => {
@@ -108,17 +89,27 @@ const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: st
     cwd,
   });
 
-// Up from the first issue to the status, then right past review and release to the robot button.
+// Up from the first issue to the status, then right past review and release to the robot button. The command bar shows
+// while an issue row holds the ring and goes when Up leaves the list. Callers check the agents it lists, which only
+// the robot's popover does.
 const openAgents = async (term: Term) => {
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await until(ringHolds(term, /#91 /));
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('\x1b[A');
-  await until(ringHolds(term, /tests running \(plain\)$/));
-  await pressUntil(term, '\x1b[C', ringHolds(term, ROBOT_RING), { timeout: 15_000 });
+  await expectTerminal(term.getByText('x close')).notToBeVisible({ timeout: 15_000 });
+  term.write('\x1b[C');
+  term.write('\x1b[C');
+  term.write('\x1b[C');
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
+};
+
+// Answers a dialog already on screen with Enter, on the option its pointer starts on.
+const answerDialog = async (term: Term) => {
+  await pause(DIALOG_GRACE_MS);
+  term.write('\r');
 };
 
 // One session for the tests that use the repo's agents as committed and close what they open (#2933).
@@ -135,7 +126,10 @@ test('The status row shows a robot button between release and settings', async (
   await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
-/** Each agent's next run is the next fire of its cron, shown in UTC. Esc closes the list and leaves the ring on the button. */
+/**
+ * Each agent's next run is the next fire of its cron, shown in UTC. Esc closes the list and leaves the ring on the
+ * button, so Enter opens the list again; a second Esc hands the keys back to the prompt.
+ */
 test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async () => {
   const { term } = shared();
   await openAgents(term);
@@ -143,10 +137,18 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
   await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
-  await until(ringHolds(term, ROBOT_RING));
+  await expectTerminal(term.getByText('🤖')).toBeHighlighted({ timeout: 15_000 });
+  term.write('\r');
+  await expectTerminal(term.getByText(new RegExp(`nightly +${nextDaily(22)}`))).toBeVisible({ timeout: 15_000 });
+  term.write('\x1b');
+  await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('🤖')).toBeHighlighted({ timeout: 15_000 });
   // Hand the keys back to the prompt, as the shared session started.
   term.write('\x1b');
-  await until(() => !ringHolds(term, ROBOT_RING)());
+  term.write('ringoff');
+  await expectTerminal(term.getByText('❯ ringoff')).toBeVisible({ timeout: 15_000 });
+  term.write('\x7f'.repeat('ringoff'.length));
+  await expectTerminal(term.getByText('ringoff')).notToBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 /** An agent with `"active": false` reads as off in the list, in place of a next run its cron won't start (#2347). */
@@ -172,7 +174,11 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   const term = start(terminal, cwd, log, systemd);
   await openAgents(term);
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
-  await pressUntil(term, '\x1b[B', ringHolds(term, /^qa\b/), { timeout: 15_000 });
+  // The popover rings its Esc hint a moment after it draws.
+  await expectTerminal(term.getByText('Esc close')).toBeHighlighted({ timeout: 15_000 });
+  // Esc close, then nightly, then qa: the list is in name order.
+  term.write('\x1b[B');
+  term.write('\x1b[B');
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();

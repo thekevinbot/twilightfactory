@@ -9,6 +9,7 @@ import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
 import { expect } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
+import { rowText } from '../../utils/pane.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
@@ -49,8 +50,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0], snapshot: obje
 // The whole text of the row a match sits on.
 const rowOf = (term: ReturnType<typeof startClaude>, text: string | RegExp) => {
   const [cell] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell.
-  return Array.from({ length: COLS }, (_, col) => term._getCharAt(cell?.row ?? 0, col).data).join('');
+  return rowText(term, cell?.row ?? 0);
 };
 
 /** A run 412 of 840 in with no failures shows a bar and the count, and no failed text. */
@@ -68,11 +68,5 @@ test('Once a test has failed, the status row adds the failed count in the error 
   const row = rowOf(term, '2 failed');
   expect(row).toMatch(/release/);
   expect(row).not.toMatch(/end/);
-  await expect
-    .poll(() => {
-      const [cell] = term.getByText('2 failed').cells;
-      // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-      return cell === undefined ? undefined : term._getCharAt(cell.row, cell.col).fg;
-    })
-    .toBe(ERROR);
+  await expectTerminal(term.getByText('2 failed')).toHaveFgColor(ERROR);
 });

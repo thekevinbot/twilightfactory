@@ -18,16 +18,13 @@ const agentDir = () => {
   return dir;
 };
 
-const highlighted = (term: Term, number: string) => {
-  const [cell] = term.getByText(number).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's reverse-video flag
-  return cell !== undefined && term._getCharAt(cell.row, cell.col).reverse;
-};
-
 // The pane's own rule also says `a agent`; only the drilldown's key hint has `scroll` before it.
 const DISPATCH_HINT = /scroll · a agent/;
+// The list's rule offers a only while an issue row is selected.
+const LIST_HINT = /Esc back · a agent/;
 
-// #91 is the newest open issue, so Up from the input box selects it. Open PR #95 fixes #91.
+// #91 is the newest open issue, so Up from the input box selects it; only #91's body says "What happens", so opening it
+// proves the selection. Open PR #95 fixes #91.
 // The fake model keeps a dispatched agent busy running `sleep`.
 const selectNewest = async (terminal: Parameters<typeof startTf>[0], token: string) => {
   const { term } = await startTf(terminal, {
@@ -38,11 +35,7 @@ const selectNewest = async (terminal: Parameters<typeof startTf>[0], token: stri
   });
   await expectTerminal(term.getByText(/#91\s+●/)).toBeVisible({ timeout: 15_000 });
   term.keyUp();
-  await vi.waitFor(() => {
-    if (!highlighted(term, '#91')) {
-      throw new Error('#91 is not highlighted');
-    }
-  });
+  await expectTerminal(term.getByText(LIST_HINT)).toBeVisible();
   return term;
 };
 

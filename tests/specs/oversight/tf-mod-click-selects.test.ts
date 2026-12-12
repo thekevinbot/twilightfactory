@@ -11,13 +11,6 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 type Term = ReturnType<typeof startClaude>;
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: Term, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 // A plain left click, press then release, on the first cell of `text`.
 const click = (term: Term, text: string) => {
   const [{ row, col }] = term.getByText(text).cells;
@@ -38,15 +31,15 @@ test('A click on an issue row moves the ring to it and stays on the list', async
   const seenAt = Date.now();
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await expectTerminal(term.getByText('#120 Nest the pane')).toBeHighlighted();
   await clickable(seenAt);
   click(term, '#90 A plain issue');
-  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
+  await expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted();
   // An opened issue would take the list off the pane, so Up and back on the list's rows show the click opened nothing.
   term.write('\x1b[A');
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await expectTerminal(term.getByText('#120 Nest the pane')).toBeHighlighted();
   term.write('\x1b[B');
-  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
+  await expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted();
   expect(term.getByText('Esc back').cells).toEqual([]);
   term.write('\r');
   await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });

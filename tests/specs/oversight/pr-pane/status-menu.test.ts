@@ -17,10 +17,14 @@ const ROW_COUNT = 2;
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 
-const reversed = (term: Term, text: string | RegExp) => {
-  const [cell] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's reverse-video flag
-  return cell !== undefined && term._getCharAt(cell.row, cell.col).reverse;
+// tf pi's pane rule says 'Esc back' while it has the keys, so the issue view is known by its footer's scroll keys.
+const VIEW = 'PgUp PgDn scroll';
+
+// Enter on the ringed row opens issue `number`: its view replaces the list, headed by that number.
+const opens = async (term: Term, number: number) => {
+  term.keyEnter();
+  await expectTerminal(term.getByText(VIEW)).toBeVisible();
+  await expectTerminal(term.getByText(new RegExp(`#${number} `, 'u'))).toBeVisible();
 };
 
 // The fixture's last run is in progress, so tf itself dispatches nothing.
@@ -45,22 +49,21 @@ const toStatus = (term: Term) => {
   }
 };
 
-/** The status row is one more stop above the issues, and Down goes back to them. */
+/**
+ * The status row is one more stop above the issues, and Down goes back to them: Down from it rings #90, the oldest, so
+ * Enter opens #90. Had the Ups stopped on an issue, Down would ring #91. The next test opens the status row's menu.
+ */
 test('Up past the oldest row highlights the status row', async ({ terminal }) => {
   const { term } = await pane(terminal);
   toStatus(term);
-  await expect.poll(() => reversed(term, 'tests running')).toBe(true);
-  expect(reversed(term, '#90')).toBe(false);
   term.keyDown();
-  await expect.poll(() => reversed(term, '#90')).toBe(true);
-  expect(reversed(term, 'tests running')).toBe(false);
+  await opens(term, 90);
 });
 
 /** The menu offers both kinds of run. Closing it must not dispatch anything. */
 test('Enter on the status row opens a menu of runs, and Esc closes it without dispatching', async ({ terminal }) => {
   const { term, requests } = await pane(terminal);
   toStatus(term);
-  await expect.poll(() => reversed(term, 'tests running')).toBe(true);
   term.keyEnter();
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   await expectTerminal(term.getByText('measured run')).toBeVisible();
@@ -73,7 +76,6 @@ test('Enter on the status row opens a menu of runs, and Esc closes it without di
 test('Picking a run dispatches tests.yml on main and says so', async ({ terminal }) => {
   const { term, requests } = await pane(terminal);
   toStatus(term);
-  await expect.poll(() => reversed(term, 'tests running')).toBe(true);
   term.keyEnter();
   await expectTerminal(term.getByText('measured run')).toBeVisible();
   term.keyDown();

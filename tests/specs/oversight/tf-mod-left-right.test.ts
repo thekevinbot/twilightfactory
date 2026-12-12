@@ -4,23 +4,15 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall';
 import { test } from 'curtaincall/vitest';
-import { expect } from 'vitest';
 import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 /**
  * The pr-pane/epics fixture: epic #120, then plain issue #90. A plain row has nothing to fold, so the two keys do nothing,
- * and up still moves from #90 to #120.
+ * and k still moves from #90 to #120. The command bar offers e only on an epic's row, and e there opens #120.
  */
 test('Left then right on a plain issue row keeps the pane open with the ring on it', async ({ terminal }) => {
   const { log } = await proxyRequests();
@@ -30,13 +22,16 @@ test('Left then right on a plain issue row keeps the pane open with the ring on 
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  await expectTerminal(term.getByText('e expand')).toBeVisible({ timeout: 15_000 });
   term.write('\x1b[B');
-  await expect.poll(holdsFocus(term, '#90 A plain issue')).toBe(true);
+  await expectTerminal(term.getByText('e expand')).notToBeVisible();
   term.write('\x1b[D');
   term.write('\x1b[C');
-  // Up reaches the epic only from #90 on the open pane, so it shows the two keys left both where they were.
-  term.write('\x1b[A');
-  await expect.poll(holdsFocus(term, '#120 Nest the pane')).toBe(true);
+  // k reaches the epic only from #90 on the open pane, so it shows the two keys left both where they were. Up would not:
+  // from an empty prompt it takes the pane on the newest issue, #120.
+  term.write('k');
+  await expectTerminal(term.getByText('e expand')).toBeVisible();
+  term.write('e');
+  await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible();
 }, 60_000);
