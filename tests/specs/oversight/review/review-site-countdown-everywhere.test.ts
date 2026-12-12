@@ -8,8 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -112,7 +111,52 @@ const withTrain = async () => {
     pr20: { number: 20, title: 'Train', body: `A train.\n\nRiders:\n- #11 at ${rider}`, mergeable: 'MERGEABLE', closingIssuesReferences: { nodes: [] } },
   };
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
-  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
+  // biome-ignore lint/security/noSecrets: a GraphQL operation's name, not a secret
+  write(dir, 'graphql#PullRequestRecords.json', {
+    data: {
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: pulls.map(item => {
+            const listed = item as {
+              number: number;
+              title?: string;
+              body?: string | null;
+              draft?: boolean;
+              head: { ref: string; sha: string };
+              base?: { ref: string };
+            };
+            const detail = (
+              details as Record<
+                string,
+                { title?: string; body?: string; mergeable?: string; closingIssuesReferences?: { nodes: { number: number }[] } } | null | undefined
+              >
+            )[`pr${listed.number}`];
+            return {
+              number: listed.number,
+              title: detail?.title ?? listed.title ?? '',
+              body: detail?.body ?? listed.body ?? '',
+              url: `https://github.com/${REPO}/pull/${listed.number}`,
+              author: { login: 'thekevinbot' },
+              headRefName: listed.head.ref,
+              baseRefName: listed.base?.ref ?? 'main',
+              headRefOid: listed.head.sha,
+              state: 'OPEN',
+              isDraft: listed.draft ?? false,
+              mergeable: detail?.mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'MERGEABLE',
+              createdAt: '2026-12-01T00:00:00Z',
+              updatedAt: '2026-12-01T00:00:00Z',
+              mergedAt: null,
+              mergeCommit: null,
+              closingIssuesReferences: { nodes: detail?.closingIssuesReferences?.nodes ?? [] },
+              comments: { nodes: [] },
+              reviewThreads: { nodes: [] },
+            };
+          }),
+        },
+      },
+    },
+  });
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, {
     total_count: 1,
     workflow_runs: [apiRun(201, 'train', train, 'in_progress', null, ago(10 * MINUTE_MS), ago(MINUTE_MS))],
@@ -146,8 +190,8 @@ describe("The countdown clock on a testing train's run", () => {
    */
   test("A testing train's lane shows a clock with the time left against recent green train runs", async () => {
     const { cwd, dir } = await withTrain();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(dir, log, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     onTestFinished(() => page.close());
@@ -199,8 +243,8 @@ describe("The countdown clock on a scheduled agent's next run", () => {
    */
   test("The review site's scheduled agents list shows a clock to each active agent's next run", async () => {
     const cwd = await withAgents();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     onTestFinished(() => page.close());

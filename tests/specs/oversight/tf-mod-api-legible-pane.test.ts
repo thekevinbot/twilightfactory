@@ -7,14 +7,15 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { expect, test } from 'vitest';
-import { claudeSession, claudeVersion, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
-import { rowText } from '../../utils/pane.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
+import { expect } from 'vitest';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { screenText } from '../../utils/pane.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
-const COLS = 200;
+const rowText = (term: Parameters<typeof screenText>[0], row: number) => screenText(term).split('\n')[row] ?? '';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -60,14 +61,14 @@ process.stdout.write(JSON.stringify({ state, settings: {}, agents: ${JSON.string
 
 type Term = ReturnType<typeof startClaude>;
 
-const session = claudeSession(async terminal => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod: tfAnswering(), env, cols: COLS, cwd: await gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+const session = async (terminal: TerminalFactory) => {
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod') };
+  const term = startClaude(terminal, await gitRepo(), tfAnswering(), env, { cols: 200 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#7 Legible pane')).toBeVisible({ timeout: 15_000 });
   return term;
-});
+};
 
 // The whole text of the row a match sits on.
 const rowOf = (term: Term, text: string | RegExp) => rowText(term, term.getByText(text).cells[0]?.row ?? 0);
@@ -84,8 +85,8 @@ const statusText = (term: Term) => {
  * The mod adds no warnings of its own, such as a stale age it works out itself, so an agent reading the API sees what
  * Kevin sees (#1281).
  */
-test("The status row's stale age and read-only come from the API's warnings, and nothing else", async () => {
-  const term = session();
+test("The status row's stale age and read-only come from the API's warnings, and nothing else", async ({ terminal }) => {
+  const term = await session(terminal);
   const warnings = [READ_ONLY, ...response.warnings];
   const expected = [response.main.label, ...warnings.map(({ text }) => `⚠ ${text}`)].join(' · ');
   await expect.poll(() => statusText(term), { timeout: 15_000 }).toBe(expected);
@@ -95,8 +96,8 @@ test("The status row's stale age and read-only come from the API's warnings, and
  * The fixture's status says tests failed while its old icon says merging, so a row drawn from the icon would show the
  * wrong state (#1281).
  */
-test("An issue row's glyph follows the API's named status, not its icon", async () => {
-  const term = session();
+test("An issue row's glyph follows the API's named status, not its icon", async ({ terminal }) => {
+  const term = await session(terminal);
   const row = rowOf(term, '#7 Legible pane');
   expect(row).toContain('❌');
   expect(row).not.toContain('🚀');
@@ -105,8 +106,8 @@ test("An issue row's glyph follows the API's named status, not its icon", async 
 /**
  * Scheduled agents and their next fire times come from tf's API, not from the mod reading their crons itself (#1281).
  */
-test("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async () => {
-  const term = session();
+test("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async ({ terminal }) => {
+  const term = await session(terminal);
   // ctrl+x tab rings a cell, the issue's or one on the status row. Up from either, or from the prompt, ends on the
   // status row, and Right stops on ⚙ at its end. The robot sits just left of ⚙, and only its popover lists the agents.
   term.write('\x18');

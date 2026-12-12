@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -23,8 +23,8 @@ const close = async (files: Record<string, string>, token: string) => {
     mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     writeFileSync(path.join(repo, file), body);
   }
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: token };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, log, token) };
   // Async: the proxy answers in this process, so a sync spawn would block its answers.
   const child = spawn(cli[0], [...cli.slice(1), 'close', '91'], { cwd: await gitRepo(), env, stdio: ['ignore', 'ignore', 'ignore'] });
   const [status] = await once(child, 'close');

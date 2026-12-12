@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process';
 import { expect, onTestFinished, test } from 'vitest';
 import { feeder, github, repos } from './train-loop.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 /**
@@ -15,11 +15,11 @@ import { cli, runtimeDir } from '../../../utils/tf.ts';
 test('With --ticks, tf run prints a line for each finished train tick, so two ticks show as tick: train 1 then tick: train 2', async () => {
   const { checkout, heads } = await repos([12]);
   const fixture = github([feeder(12, heads[12] ?? '')]);
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture.dir, requests.log),
-    GH_TOKEN: 'gho_ticks',
+    ...wiremockEnv(fixture.dir, requests.log, 'gho_ticks'),
+
     XDG_RUNTIME_DIR: runtimeDir(),
     TF_WATCH_MS: '500',
     TF_REFRESH_MS: '1000',

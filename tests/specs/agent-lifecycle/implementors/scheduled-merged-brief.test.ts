@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
@@ -143,11 +143,11 @@ const worktree = (cwd: string) => path.join(cwd, '.worktrees', 'agent-review');
 
 // `tf run` in `cwd`, ticking slowly enough that the brief is read before the next tick starts the agent.
 const loop = async (cwd: string) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture(), log),
-    GH_TOKEN: 'gho_scheduled',
+    ...wiremockEnv(fixture(), log, 'gho_scheduled'),
+
     TF_WATCH_MS: '3000',
     TF_REFRESH_MS: '3000',
     XDG_RUNTIME_DIR: runtimeDir(),

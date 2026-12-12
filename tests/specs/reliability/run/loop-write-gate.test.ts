@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -37,8 +37,8 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 test('The review site takes a write at its plain address, and not from a page on another site', async () => {
   const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('run/go-plain', log), GH_TOKEN: 'gho_write_gate' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('run/go-plain', log, 'gho_write_gate') });
   const tf = (...args: string[]) => promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' });
   const site = await serve(cwd, env);
   const write = (name: string, headers: Record<string, string> = {}) =>

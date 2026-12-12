@@ -5,7 +5,7 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -19,8 +19,8 @@ afterEach(() => {
 const isFiled = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/repos/thekevinscott/twilightfactory/issues');
 
 const runTf = async (fixture: string, token: string) => {
-  const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: token, XDG_RUNTIME_DIR: runtimeDir() };
+  const requests = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, requests.log, token), XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(child);
   let output = '';

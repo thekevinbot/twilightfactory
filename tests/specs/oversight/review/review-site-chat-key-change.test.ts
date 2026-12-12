@@ -11,7 +11,7 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -89,11 +89,11 @@ test('A message sent from an open review page after tf loop restarts with anothe
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const config = mkdtempSync(path.join(tmpdir(), 'tf-config-'));
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = startLoop(cwd, {
     ...process.env,
-    ...proxyEnv('review/review-files', log),
-    GH_TOKEN: 'gho_review',
+    ...wiremockEnv('review/review-files', log, 'gho_review'),
+
     XDG_CONFIG_HOME: config,
     ...sessionEnv(),
   });
@@ -106,7 +106,7 @@ test('A message sent from an open review page after tf loop restarts with anothe
   await chat.getByText('Ready.').waitFor({ timeout: WAIT_MS });
 
   stopLoops(realpathSync(cwd));
-  runLoop(cwd, { ...env, GH_TOKEN: 'gho_rotated' });
+  runLoop(cwd, { ...env, ...wiremockEnv('review/review-files', log, 'gho_rotated') });
   const active = `${new URL(url).origin}/api/active`;
   await expect.poll(async () => (await fetch(active).catch(() => undefined))?.status, { timeout: WAIT_MS }).toBe(200);
   // The session's relay reopens its request to the new loop a moment later; a turn shown in the page says it has.

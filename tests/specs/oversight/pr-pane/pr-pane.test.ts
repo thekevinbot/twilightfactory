@@ -7,8 +7,8 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import { expect as expectTerminal, type Terminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal, type Terminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
 import { startTf } from '../../../utils/tf.ts';
 
 // The fixture has two open issues, six closed ones and two pull requests.

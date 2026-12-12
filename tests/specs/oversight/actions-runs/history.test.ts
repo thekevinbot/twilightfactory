@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -43,8 +43,8 @@ const fixture = (given: Record<string, unknown>) => {
 const loop = (cwd: string, fixtureDir: string, log: string) => {
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_runs_history',
+    ...wiremockEnv(fixtureDir, log, 'gho_runs_history'),
+
     TF_WATCH_MS: '200',
     TF_POLL_MS: '200',
     TF_REFRESH_MS: '200',
@@ -127,7 +127,7 @@ const GITHUB = {
 describe('The local runs copy', () => {
   /** A run older than the newest hundred, which ended months before tf started, is copied with its jobs and failing tests. */
   test('holds runs older than the newest hundred, with the failing tests of one that ended long before tf started', async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await gitRepo();
     loop(cwd, fixture(GITHUB), log);
 
@@ -143,7 +143,7 @@ describe('The local runs copy', () => {
    * (#3450).
    */
   test('lists only runs newer than the newest run on disk', async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await gitRepo();
     const dir = path.join(cwd, '.twilightfactory/runs');
     mkdirSync(dir, { recursive: true });

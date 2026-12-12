@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const REMAINING = 10;
@@ -43,7 +43,7 @@ const calls = async (next: (match: (request: Logged) => boolean) => Promise<Logg
  */
 test('With few calls left it spaces GitHub calls out to last until the reset', async ({ terminal }) => {
   const reset = Math.ceil(Date.now() / 1000) + 20;
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: nearlySpent(reset),
     log: requests.log,

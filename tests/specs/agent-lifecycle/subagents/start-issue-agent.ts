@@ -1,4 +1,4 @@
-import { expect as expectTerminal } from 'curtaincall';
+import { expect as expectTerminal } from 'curtaincall-cli';
 import type { startTf } from '../../../utils/tf.ts';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];

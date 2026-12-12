@@ -4,9 +4,9 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import type { Terminal } from 'curtaincall';
+import type { Terminal } from 'curtaincall-cli';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const statusLine = (term: Terminal) => term.getViewableBuffer()[0].join('');
@@ -44,7 +44,8 @@ test('It shows a yellow dot while waiting for GitHub sign-in', ({ terminal }) =>
   shows(terminal, 'token/sign-in-pending', /🟡\s+sign in to GitHub/, {
     XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')),
     GH_CONFIG_DIR: mkdtempSync(path.join(tmpdir(), 'tf-gh-')),
-    TF_GITHUB_CLIENT_ID: 'Iv1.fixtureclientid',
+    GH_TOKEN: '',
+    GITHUB_TOKEN: '',
   }));
 
 /** An unreachable GitHub shows the error itself, so it can't be mistaken for a failing main. */

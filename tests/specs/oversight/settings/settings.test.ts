@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startTf } from '../../../utils/tf.ts';
 
 /**

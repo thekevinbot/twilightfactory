@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, test, vi } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
 
@@ -86,7 +86,7 @@ const copied = (cwd: string, plugin: string) => vi.waitUntil(async () => (await 
 const setup = async (answer: 'yes' | 'no') => {
   const cwd = await gitRepo();
   const { bin, plugin, claudeLog } = stubs(answer);
-  const shared = startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issue_duplicates' });
+  const shared = startLoop(cwd, { ...process.env, ...wiremockEnv('pane-issues/list', undefined, 'gho_issue_duplicates') });
   await copied(cwd, plugin);
   const github = mkdtempSync(path.join(tmpdir(), 'tf-dup-gh-'));
   const repo = path.join(github, 'api.github.com/repos/thekevinscott/twilightfactory');
@@ -95,8 +95,8 @@ const setup = async (answer: 'yes' | 'no') => {
     path.join(repo, 'issues.json'),
     JSON.stringify({ number: 120, id: 5120, html_url: 'https://github.com/thekevinscott/twilightfactory/issues/120' }),
   );
-  const { log } = await proxyRequests();
-  const env = { ...shared, ...proxyEnv(github, log), GH_TOKEN: 'gho_issue_duplicates', PATH: `${bin}:${process.env.PATH}` };
+  const { log } = await wiremockRequests();
+  const env = { ...shared, ...wiremockEnv(github, log, 'gho_issue_duplicates'), PATH: `${bin}:${process.env.PATH}` };
   const create = (...args: string[]) =>
     promisify(execFile)(cli[0], [...cli.slice(1), 'issue', 'create', '--title', 'An epic', '--body', 'Track the epic.', '--json', ...args], {
       cwd,

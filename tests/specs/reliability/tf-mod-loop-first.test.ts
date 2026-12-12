@@ -5,10 +5,11 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { startClaude, systemdCalls } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { cleanUpUnits, loopUnit, specRepo, units } from '../../utils/systemd.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -27,11 +28,9 @@ const silentTf = () => {
  * (#724).
  */
 test("It starts tf's loop without waiting on tf's state", async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd };
-  startClaude(terminal, { mod: silentTf(), env, cols: 160, cwd: await gitRepo() });
-  await expect
-    .poll(() => systemdCalls(systemd).map(call => call.find(arg => arg.startsWith('--unit=tf-run-'))), { timeout: 15_000 })
-    .toContain('--unit=tf-run-thekevinscott-twilightfactory');
+  const { log } = await wiremockRequests();
+  const repo = specRepo();
+  cleanUpUnits(repo);
+  startClaude(terminal, gitRepo(repo), silentTf(), wiremockEnv('pr-pane/recent', log, 'gho_mod'), { cols: 160 });
+  await expect.poll(() => units(repo), { timeout: 15_000 }).toContain(loopUnit(repo));
 });

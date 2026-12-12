@@ -1,10 +1,10 @@
 /** The status row warns when main lags origin/main, which means tf's pulls are failing (#706). */
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -29,10 +29,10 @@ const behindRepo = async (ahead: number, minutes: number) => {
 };
 
 const start = async (terminal: Parameters<typeof startClaude>[0], cwd: string) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TZ: 'UTC' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod'), TZ: 'UTC' };
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   return term;
 };
 

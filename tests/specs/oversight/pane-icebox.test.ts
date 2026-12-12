@@ -6,7 +6,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test, vi } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
 
@@ -43,7 +43,7 @@ const filled = ({ issues }: State) => issues.every(({ progress, subIssues = [] }
 
 const read = async (fixture: string) => {
   const cwd = await gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_pane_icebox' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture, undefined, 'gho_pane_icebox') });
   const once = async () => {
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
     return JSON.parse(stdout) as State;

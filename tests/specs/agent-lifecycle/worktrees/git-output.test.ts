@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>

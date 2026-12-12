@@ -4,11 +4,11 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -38,7 +38,7 @@ test('An agent the mod starts signs its commits with the bot key from GIT_CONFIG
     `[user]\n\tname = Kevin\n\temail = kevin@example.com\n\tsigningkey = KEVIN\n[gpg]\n\tprogram = ${kevinGpg}\n[commit]\n\tgpgsign = true\n`,
   );
 
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.claude'));
   writeFileSync(
@@ -46,8 +46,8 @@ test('An agent the mod starts signs its commits with the bot key from GIT_CONFIG
     JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(git commit:*)', 'Bash(sleep:*)'] } }),
   );
   const env = {
-    ...proxyEnv('claude-code/agent-signing', log),
-    GH_TOKEN: 'gho_mod',
+    ...wiremockEnv('claude-code/agent-signing', log, 'gho_mod'),
+
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     GIT_CONFIG_GLOBAL: kevinConfig,
     GIT_CONFIG_COUNT: '3',
@@ -58,7 +58,7 @@ test('An agent the mod starts signs its commits with the bot key from GIT_CONFIG
     GIT_CONFIG_KEY_2: 'gpg.ssh.program',
     GIT_CONFIG_VALUE_2: botSigner,
   };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

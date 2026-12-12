@@ -10,18 +10,18 @@ import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 /** Takes over a running `issue #91` subagent with a start request, then checks the worktree's state file once it answers (#1990). */
 test("A start request that takes over a running subagent marks the worktree's state file complete when it answers", async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
@@ -37,8 +37,8 @@ test("A start request that takes over a running subagent marks the worktree's st
     journal.end();
   });
   // The model starts a background subagent named `issue #91`; it and the session each wait for a `release` file, then answer.
-  const env = { ...proxyEnv('tf-mod/adopted-agent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const env = { ...wiremockEnv('tf-mod/adopted-agent', log, 'gho_mod'), TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 20_000 });
   term.submit('work on #91');
   const messages = () => requestLog(log).filter(({ url }) => url.includes('/v1/messages'));

@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
 
@@ -85,7 +85,7 @@ test('tf throughput times each issue from its opening to its merge on main', asy
   const cwd = await gitRepo();
   merged(cwd, 'issue-2', 7, 1, '2026-01-03T00:00:00Z');
   merged(cwd, 'agent-tests-speed', 8, 1, '2026-01-03T01:00:00Z');
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_throughput' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('issues-history', undefined, 'gho_throughput') });
 
   await expect
     .poll(async () => JSON.parse(await throughputIn(cwd, env, '--since', '2026-01-03', '--json')), { timeout: 20_000, interval: 500 })

@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -19,7 +19,7 @@ const prompt = async (name: string) => {
   writeFileSync(path.join(cwd, 'agents', name, 'system.md'), 'Check the pane.\n');
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', 'add', 'agents'], { cwd });
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', 'commit', '-q', '-m', 'agents'], { cwd });
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('prompts/issue-and-pr'), GH_TOKEN: 'gho_prompts' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('prompts/issue-and-pr', undefined, 'gho_prompts') });
   return (await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'agent', name], { cwd, env, encoding: 'utf8' })).stdout;
 };
 

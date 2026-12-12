@@ -2,11 +2,11 @@
  * How an issue row marks an open pull request: a 🏷️ icon and a dimmed dot, with the title still aligned (#1011).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -48,17 +48,17 @@ const dotStyle = (term: Term, text: string) => () => {
  * The title must still start in the same column as the other rows.
  */
 test('It shows 🏷️ on an issue with an open pull request, its title in the column of the other rows', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('tf-mod/issue-states', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/🏷️? +● #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => colOf(term, '#91 Open and in review')).toBe(colOf(term, '#90 Open since last week'));
 }, 60_000);
 
 /** Its dot takes the unclaimed issue's dim and colour; only the character differs. */
 test('It dims the dot of an issue with an open pull request as it dims an unclaimed one', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('tf-mod/issue-states', log, 'gho_mod'), COLORTERM: 'truecolor' };
+  const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/◯ #90 Open since last week/)).toBeVisible();
   const { chars: _empty, ...unclaimed } = dotStyle(term, '#90 Open since last week')() ?? {};

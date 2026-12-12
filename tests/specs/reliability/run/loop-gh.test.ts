@@ -7,8 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli } from '../../../utils/tf.ts';
 
@@ -31,17 +30,16 @@ const answered = (ready: () => boolean) =>
 
 // tf's loop on `fixture`. The commands get a proxy session of their own, so their requests log apart from the loop's.
 const loop = async (fixture: string) => {
-  const { log: loopLog } = await proxyRequests();
-  const { log: commandLog } = await proxyRequests();
+  const { log: loopLog } = await wiremockRequests();
+  const { log: commandLog } = await wiremockRequests();
   const cwd = await gitRepo();
   const shared = {
     ...process.env,
     GH_TOKEN: 'gho_loop_gh',
-    PATH: `${stubBin()}:${process.env.PATH}`,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv(fixture, loopLog) }, stdio: 'ignore' }));
-  const env = { ...shared, ...proxyEnv(fixture, commandLog) };
+  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...wiremockEnv(fixture, loopLog) }, stdio: 'ignore' }));
+  const env = { ...shared, ...wiremockEnv(fixture, commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
   // Not spawnSync: the proxy answers from this process, so a blocked event loop would stall the loop's reads.
   const tf = (...args: string[]) =>

@@ -3,13 +3,13 @@
  * the pane goes with it (#947).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 import { repo } from './review/review-repos.ts';
 import { backToList, opens } from '../../utils/pane.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -29,10 +29,10 @@ const LEFT = '\x1b[D';
  * moved it a row.
  */
 test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/epics', log, 'gho_epics') };
+  const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
@@ -72,9 +72,9 @@ test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async 
  * pane must survive it.
  */
 test('Left in the issue view goes back to the list and keeps the pane', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-tabs', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('claude-code/issue-tabs', log, 'gho_mod') }, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
@@ -91,10 +91,10 @@ test('Left in the issue view goes back to the list and keeps the pane', async ({
  * Up from #91 and right reach review, and Enter there opens it.
  */
 test('Left in the review keeps the review shown', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: (await repo()).dir });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod') };
+  const term = startClaude(terminal, (await repo()).dir, mod, env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

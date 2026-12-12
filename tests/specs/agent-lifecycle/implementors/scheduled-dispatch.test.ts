@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -87,11 +87,11 @@ const repo = async () => {
 };
 
 const loop = async (fixtureDir: string) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_scheduled_dispatch',
+    ...wiremockEnv(fixtureDir, log, 'gho_scheduled_dispatch'),
+
     TF_WATCH_MS: '500',
     TF_REFRESH_MS: '500',
     XDG_RUNTIME_DIR: runtimeDir(),

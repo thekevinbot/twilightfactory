@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
 
@@ -28,8 +28,8 @@ const setUp = async () => {
  */
 test("tf run-agent asks the loop to run a scheduled agent on its next tick and prints the loop's answer", async () => {
   const cwd = await setUp();
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_run_agent' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_run_agent') });
   const ask = (name: string) => JSON.parse(execFileSync(cli[0], [...cli.slice(1), 'run-agent', name, '--json'], { cwd, env, encoding: 'utf8' }));
   expect(ask('nightly')).toEqual({ queued: true, message: "nightly runs on tf's next tick" });
   expect(JSON.parse(readFileSync(path.join(cwd, STATE_FILE), 'utf8'))).toEqual({ state: 'complete', tries: 1 });

@@ -1,7 +1,7 @@
 /** The pane keeps taking focus from the input box after `/tf-reload`, which once rebuilt the keys without it (#504). */
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startTf } from '../../../utils/tf.ts';
 
 const HINT = '↑↓ move · Enter open · Esc back';

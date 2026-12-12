@@ -9,8 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
 import { pushingCheckout } from './review-repos.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
-import { startLoop } from '../../../utils/tf.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const cli = `${root}packages/twilight-factory/dist/cli.js`;
@@ -42,7 +42,7 @@ const checkout = async () => {
 
 const serve = (cwd: string, log: string) => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
@@ -88,7 +88,7 @@ const pending = async (url: string) => ((await (await fetch(`${url}api/reviews`)
 /** Three "Mark reviewed" clicks, one after another, land on one branch behind one pull request (#2592). */
 test('Marking three review files one by one opens one pull request that marks all three', async () => {
   const { cwd, bare, main } = await checkout();
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const url = await serve(cwd, log);
 
   for (const hash of HASHES) {
@@ -104,7 +104,7 @@ test('Marking three review files one by one opens one pull request that marks al
 /** "Mark all on this pull request reviewed" marks every named flag in one go, on that same one pull request (#2592). */
 test('Marking several review files at once opens one pull request that marks them all', async () => {
   const { cwd, bare, main } = await checkout();
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const url = await serve(cwd, log);
 
   const answer = await fetch(`${url}api/reviews/reviewed?hashes=${HASHES.join(',')}`, { method: 'POST' });

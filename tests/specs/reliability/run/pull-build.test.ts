@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
@@ -67,8 +67,8 @@ test('tf run waits for after_pull to finish before it exits on its new code', as
   // A build that writes one package, holds still a while, then writes the next.
   const build = `echo '// half' >> ${path.join(copy, 'dist/status-row.js')}; sleep 6; echo '// rest' >> ${path.join(copy, 'dist/core.js')}`;
   const repo = await repoBehind(build);
-  const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('worktrees/closed', requests.log), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50', XDG_RUNTIME_DIR: runtimeDir() };
+  const requests = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv('worktrees/closed', requests.log, 'gho_worktrees'), TF_POLL_MS: '50', XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';

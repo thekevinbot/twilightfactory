@@ -6,11 +6,11 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -31,10 +31,10 @@ const crashing = `process.stderr.write(${JSON.stringify(
 )});\nprocess.exit(1);\n`;
 
 const start = async (terminal: Parameters<typeof startClaude>[0], pkg: string, extra: Record<string, string> = {}) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', ...extra };
-  const term = startClaude(terminal, { mod: path.join(pkg, 'mod'), env, cols: 160, cwd: await gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod'), ...extra };
+  const term = startClaude(terminal, await gitRepo(), path.join(pkg, 'mod'), env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   return term;
 };
 

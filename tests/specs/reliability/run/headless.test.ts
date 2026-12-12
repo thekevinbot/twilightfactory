@@ -3,7 +3,7 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -16,8 +16,8 @@ afterEach(() => {
 
 // `tf run` is tf's loop with no screen: no terminal, no Pi.
 const run = async (fixture: string) => {
-  const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_run', XDG_RUNTIME_DIR: runtimeDir() };
+  const requests = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, requests.log, 'gho_run'), XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -35,7 +35,7 @@ const withBlockers = () => {
 /** #90 has one open blocker and is marked blocked. #122's only blocker closed, so it is not, and neither is #120, with none. */
 test('The pane marks an issue blocked only while GitHub counts an open blocker on it', async () => {
   const cwd = await gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(withBlockers()), GH_TOKEN: 'gho_blocked_count' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(withBlockers(), undefined, 'gho_blocked_count') });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'pane', '--json'], { cwd, env, encoding: 'utf8' });
   const issues: { number: number; blocked?: boolean; subIssues?: { number: number; blocked?: boolean }[] }[] = JSON.parse(stdout).state.issues;
   const rows = [...issues, ...issues.flatMap(({ subIssues = [] }) => subIssues)];

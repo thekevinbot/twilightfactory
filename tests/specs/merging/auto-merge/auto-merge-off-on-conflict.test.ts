@@ -3,7 +3,7 @@
  * replaces, from outside, the pull-request machine's unit row for a conflict with auto-merge on (#2372).
  */
 import { expect, test } from 'vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 const isDisable = ({ method, url, body }: { method: string; url: string; body: string }) =>
@@ -14,7 +14,7 @@ const isDisable = ({ method, url, body }: { method: string; url: string; body: s
  * conflict can't land, and never turns it back on while the conflict stands.
  */
 test('It turns auto-merge off on a pull request that conflicts with main', async () => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   await runTf({ fixture: 'auto-merge/conflicted', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_conflicted', TF_POLL_MS: '50' } });
   const mutation = await requests.next(isDisable);
   expect(JSON.parse(mutation.body as string).variables).toEqual({ pullRequestId: 'PR_node33' });

@@ -2,16 +2,17 @@
  * Only the oldest Claude Code session in a repository writes; later ones show read-only (#623).
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { afterEach, expect, vi } from 'vitest';
-import { startClaude, stubBin } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { sessionUnit } from '../../utils/systemd.ts';
 import { cli } from '../../utils/tf.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -23,20 +24,20 @@ afterEach(() => {
   }
 });
 
-// tf's loop, which the stub systemd-run never starts, answering before a Claude Code session starts beside
-// it. `others` are the pids of sessions already open in the repository.
+// tf's loop answering before a Claude Code session starts beside it. `others` are the pids of sessions already open
+// in the repository, each a real session unit.
 const startWithLoop = async (terminal: Parameters<typeof startClaude>[0], others: number[]) => {
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  writeFileSync(systemd, others.map(pid => `--user\n--unit=tf-session-thekevinscott-twilightfactory-${pid}\n\n`).join(''));
-  const { log } = await proxyRequests();
+  for (const pid of others) {
+    sessionUnit('thekevinscott/twilightfactory', pid);
+  }
+  const { log } = await wiremockRequests();
   const cwd = await gitRepo();
   const env = {
-    ...proxyEnv('pr-pane/recent', log),
-    GH_TOKEN: 'gho_mod',
-    TF_SYSTEMD_LOG: systemd,
+    ...wiremockEnv('pr-pane/recent', log, 'gho_mod'),
+
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  const loopEnv = { ...process.env, ...env, PATH: `${stubBin()}:${process.env.PATH}` };
+  const loopEnv = { ...process.env, ...env };
   loops.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' }));
   await vi.waitFor(
     () => {
@@ -46,7 +47,7 @@ const startWithLoop = async (terminal: Parameters<typeof startClaude>[0], others
     },
     { timeout: 15_000 },
   );
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   return term;
 };

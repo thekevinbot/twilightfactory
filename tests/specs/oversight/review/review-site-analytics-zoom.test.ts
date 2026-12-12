@@ -10,7 +10,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -72,7 +72,7 @@ describe('Zoomable throughput charts on the system tab', () => {
     merged(cwd, 'issue-5', 7, 10, new Date(first).toISOString());
     merged(cwd, 'agent-tests-speed', 8, 4, new Date(second).toISOString());
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review' });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('state/red', undefined, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());

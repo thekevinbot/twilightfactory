@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -81,7 +81,7 @@ describe('Issues filed by source on the system tab', () => {
     issue(cwd, 14, second, 'thekevinbot', []);
     issue(cwd, 13, first + 1000, 'thekevinbot', ['speed']);
     issue(cwd, 12, first, 'thekevinbot', ['red', 'claim']);
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review' });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('state/red', undefined, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());

@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { cli } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
@@ -100,11 +100,11 @@ const branchHead = (cwd: string, branch: string) => {
  */
 test('A train tick whose ruleset read never answers prints a train error within the bound, and a later tick builds the train', async () => {
   const { dir, origin, checkout, head } = await repos();
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture(dir, head), requests.log),
-    GH_TOKEN: 'gho_train_tick_bound',
+    ...wiremockEnv(fixture(dir, head), requests.log, 'gho_train_tick_bound'),
+
     // A tick here takes about two seconds, and one past its bound pushes nothing (#2384), so the bound leaves room.
     TF_TRAIN_TICK_MS: '6000',
     TF_GITHUB_STALL_MS: '1000',

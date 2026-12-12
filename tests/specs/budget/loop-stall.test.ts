@@ -13,8 +13,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
-import { pullRequestRecords, RECORDS_OPERATION } from '../../pull-request-records.js';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -39,11 +38,26 @@ const fixture = () => {
   cpSync(fileURLToPath(new URL('../../fixtures/state/waiting', import.meta.url)), dir, { recursive: true });
   const merged = Array.from({ length: CLOSED_PULLS }, (_, index) => ({
     number: 1000 + index,
-    head: `issue-${1000 + index}`,
-    headSha: `head${index}`,
-    state: 'MERGED' as const,
+    title: '',
+    body: '',
+    url: `https://github.com/${REPO}/pull/${1000 + index}`,
+    author: { login: 'thekevinbot' },
+    headRefName: `issue-${1000 + index}`,
+    baseRefName: 'main',
+    headRefOid: `head${index}`,
+    state: 'MERGED',
+    isDraft: false,
+    mergeable: 'MERGEABLE',
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    mergedAt: null,
+    mergeCommit: null,
+    closingIssuesReferences: { nodes: [] },
+    comments: { nodes: [] },
+    reviewThreads: { nodes: [] },
   }));
-  writeFileSync(path.join(dir, `api.github.com/${RECORDS_OPERATION}.json`), JSON.stringify(pullRequestRecords(REPO, merged)));
+  const records = { data: { repository: { pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: merged } } } };
+  writeFileSync(path.join(dir, 'api.github.com/graphql#PullRequestRecords.json'), JSON.stringify(records));
   return dir;
 };
 
@@ -74,8 +88,8 @@ test(`tf's idle loop starts at most ${GIT_PER_SECOND} git processes a second and
   const git = countingGit();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture()),
-    GH_TOKEN: 'gho_stall',
+    ...wiremockEnv(fixture(), undefined, 'gho_stall'),
+
     TF_REFRESH_MS: String(REFRESH_MS),
     TF_POLL_MS: String(REFRESH_MS),
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),

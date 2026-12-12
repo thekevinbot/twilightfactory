@@ -2,10 +2,10 @@
  * Left then right on a plain issue row leaves the pane and its focus where they were (#928).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -15,10 +15,10 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * and k still moves from #90 to #120. The command bar offers e only on an epic's row, and e there opens #120.
  */
 test('Left then right on a plain issue row keeps the pane open with the ring on it', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/epics', log, 'gho_epics') };
+  const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

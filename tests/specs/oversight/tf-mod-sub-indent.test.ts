@@ -1,12 +1,12 @@
 /** Sub-issue rows under one epic line up in one column, however narrow the pane (#2163). */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
 import { screenText } from '../../utils/pane.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { systemdEnv } from '../../utils/user-manager.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -17,9 +17,12 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * narrow for Claude Code to seat the pane unasked, so /twilightfactory opens it.
  */
 test("A narrow pane keeps every sub-issue's number two cells right of its epic's", async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/sub-indent-long', log), GH_TOKEN: 'gho_epics' }, cols: 38, cwd: await gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const term = terminal(`env -C ${await gitRepo()} claude --plugin-dir ${mod}`, {
+    cols: 38,
+    env: { ...systemdEnv(), ...wiremockEnv('claude-code/sub-indent-long', log, 'gho_epics') },
+  });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   term.submit('/twilightfactory');
   await expectTerminal(term.getByText('#120')).toBeVisible({ timeout: 15_000 });
   // Up walks the ring from the prompt into the list, which ends with the plain issue under the epic.

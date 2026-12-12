@@ -1,7 +1,7 @@
 /** The status dot stands alone on the status row, with no halftone dots beside it (#505). */
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
-import type { Terminal } from 'curtaincall';
+import { test } from 'curtaincall-cli/vitest';
+import type { Terminal } from 'curtaincall-cli';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const dots = /[•●]|·{2}/;

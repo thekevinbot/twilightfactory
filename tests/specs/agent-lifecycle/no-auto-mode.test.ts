@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { cli } from '../../utils/tf.ts';
 
 const help = async () => (await promisify(execFile)(cli[0], [...cli.slice(1), '--help'], { encoding: 'utf8' })).stdout;

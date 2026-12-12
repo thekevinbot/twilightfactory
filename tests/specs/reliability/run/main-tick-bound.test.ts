@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli } from '../../../utils/tf.ts';
 
@@ -21,11 +21,11 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
 
 /** A dispatch that never answered hung main's tick for hours, with no `main:` line, and every later tick folded into it (#1575). Now the tick logs an error at the bound and the next tick dispatches again. */
 test('A main tick whose dispatch never answers logs a main: error within the bound, and the next tick runs', async () => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv('run/dispatch-hangs', requests.log),
-    GH_TOKEN: 'gho_main_tick_bound',
+    ...wiremockEnv('run/dispatch-hangs', requests.log, 'gho_main_tick_bound'),
+
     TF_MAIN_TICK_MS: '2000',
     // Past the tick's bound, so the bound fires first; the stall then frees the line for the next tick's dispatch.
     TF_GITHUB_STALL_MS: '3000',

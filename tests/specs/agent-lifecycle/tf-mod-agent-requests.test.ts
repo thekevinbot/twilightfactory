@@ -8,10 +8,10 @@ import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeF
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -27,7 +27,7 @@ const isAgent = ({ url, body }: Request) => url.includes('/v1/messages') && body
 // A repo with the tf-worker agent type and an issue worktree whose state file tf's CREATE_WORKTREE wrote. The journal
 // is a pipe the spec keeps open, so it can write a line at any time.
 const start = async (terminal: Parameters<typeof startClaude>[0], fixture: string) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const cwd = await gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
@@ -42,8 +42,8 @@ const start = async (terminal: Parameters<typeof startClaude>[0], fixture: strin
   onTestFinished(() => {
     journal.end();
   });
-  const env = { ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
-  startClaude(terminal, { mod, env, cols: 160, cwd });
+  const env = { ...wiremockEnv(fixture, requests.log, 'gho_mod'), TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  startClaude(terminal, cwd, mod, env, { cols: 160 });
   const request = { kind: 'issue', number: 91, dir, stateFile, seen: '2026-12-01T00:00:00Z' };
   journal.write(`agent: start ${JSON.stringify(request)}\n`);
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));

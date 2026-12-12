@@ -2,11 +2,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -18,9 +18,9 @@ const BAR = 'a start an agent';
  * makes no worktree (#1028).
  */
 test("It leaves a off the bar on an epic's row, and a there starts no agent", async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await gitRepo();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics' }, cols: 160, cwd });
+  const term = startClaude(terminal, cwd, mod, { ...wiremockEnv('pr-pane/epics', log, 'gho_epics') }, { cols: 160 });
   await expectTerminal(term.getByText(/#120 Nest the pane/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

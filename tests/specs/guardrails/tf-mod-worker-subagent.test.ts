@@ -3,7 +3,7 @@
  * guard knows a subagent only by its parent chain, so the chain is real here: Claude Code with the mod loaded, and a fake model
  * whose agents each start the next and wait on it (#2370).
  */
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { describe, expect } from 'vitest';
 import { guardSession, MAIN, type Outcome, ranElsewhere, verdict } from './worker-guard-session.ts';
 

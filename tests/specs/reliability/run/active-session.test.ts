@@ -2,13 +2,13 @@
  * Which Claude Code session may write through tf's loop. Only one session in a repository acts at a time, so two screens can't issue clashing writes (#623).
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { stubBin } from '../../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
+import { sessionUnit, specRepo } from '../../../utils/systemd.ts';
 import { cli } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
@@ -19,19 +19,15 @@ afterEach(() => {
 });
 
 // Two Claude Code sessions in the repository: pid 1, the oldest process there is, and this test's own.
-const session = (pid: number) => `--user\n--unit=tf-session-thekevinscott-twilightfactory-${pid}\n\n`;
-
 const loop = async () => {
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  writeFileSync(systemd, session(1) + session(process.pid));
-  const { log } = await proxyRequests();
-  const cwd = await gitRepo();
+  const repo = specRepo();
+  sessionUnit(repo, 1);
+  sessionUnit(repo, process.pid);
+  const { log } = await wiremockRequests();
+  const cwd = await gitRepo(repo);
   const env = {
     ...process.env,
-    ...proxyEnv('pr-pane/recent', log),
-    GH_TOKEN: 'gho_run',
-    PATH: `${stubBin()}:${process.env.PATH}`,
-    TF_SYSTEMD_LOG: systemd,
+    ...wiremockEnv('pr-pane/recent', log, 'gho_run'),
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: 'ignore' });

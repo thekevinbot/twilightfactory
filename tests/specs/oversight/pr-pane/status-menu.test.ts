@@ -6,9 +6,9 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
@@ -29,7 +29,7 @@ const opens = async (term: Term, number: number) => {
 
 // The fixture's last run is in progress, so tf itself dispatches nothing.
 const pane = async (terminal: TerminalFactory) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/status-menu',
     log: requests.log,

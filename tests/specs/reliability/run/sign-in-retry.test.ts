@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -17,14 +17,13 @@ afterEach(() => {
 
 /** The first device-flow sign-in expires and the second succeeds. The issue machines must start then, not only on a first sign-in that worked (#1384). */
 test('A claimed issue gets its agent once sign-in succeeds after a failed first try', async () => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, ...outer } = process.env;
   const env = {
     ...outer,
-    ...proxyEnv('run/sign-in-retry', log),
+    ...wiremockEnv('run/sign-in-retry', log, ''),
     XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')),
     GH_CONFIG_DIR: mkdtempSync(path.join(tmpdir(), 'tf-gh-')),
-    TF_GITHUB_CLIENT_ID: 'Iv1.fixtureclientid',
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),

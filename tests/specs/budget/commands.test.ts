@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -30,7 +30,7 @@ const tf = async (cwd: string, env: NodeJS.ProcessEnv, args: string[]) => {
 
 // The loop in a runtime folder of its own, so the commands find its socket and no other loop's.
 const startLoop = (cwd: string) => {
-  const env = { ...process.env, ...proxyEnv('state/waiting'), GH_TOKEN: 'gho_budget', XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')) };
+  const env = { ...process.env, ...wiremockEnv('state/waiting', undefined, 'gho_budget'), XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')) };
   const started = performance.now();
   const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: 'ignore' });
   onTestFinished(() => {

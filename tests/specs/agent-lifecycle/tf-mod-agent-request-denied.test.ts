@@ -4,11 +4,11 @@ import { createWriteStream, mkdirSync, mkdtempSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { onTestFinished } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -18,7 +18,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * hook's own text (#835, #1294).
  */
 test('A refused start request shows why on the pane', async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
   const deny = { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'no agents here' } };
@@ -35,8 +35,8 @@ test('A refused start request shows why on the pane', async ({ terminal }) => {
   onTestFinished(() => {
     journal.end();
   });
-  const env = { ...proxyEnv('tf-mod/agent-request', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const env = { ...wiremockEnv('tf-mod/agent-request', log, 'gho_mod'), TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile })}\n`);
   await expectTerminal(term.getByText('tf: no agent on #91: a hook or permission rule refused it')).toBeVisible({ timeout: 20_000 });
   await expectTerminal(term.getByText('no agents here')).notToBeVisible();

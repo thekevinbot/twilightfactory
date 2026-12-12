@@ -3,7 +3,7 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -20,11 +20,11 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
 
 // Hourly timers, so only the loop's first tick and first poll can dispatch.
 const runOnce = async (fixture: string, token: string) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture, requests.log),
-    GH_TOKEN: token,
+    ...wiremockEnv(fixture, requests.log, token),
+
     TF_REFRESH_MS: HOUR_MS,
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,

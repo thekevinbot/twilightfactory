@@ -8,8 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -138,7 +137,52 @@ const setUp = async () => {
   ]);
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
   // The system tab reads them from tf's store, which this query fills (#3390).
-  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
+  // biome-ignore lint/security/noSecrets: a GraphQL operation's name, not a secret
+  write(dir, 'graphql#PullRequestRecords.json', {
+    data: {
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: pulls.map(item => {
+            const listed = item as {
+              number: number;
+              title?: string;
+              body?: string | null;
+              draft?: boolean;
+              head: { ref: string; sha: string };
+              base?: { ref: string };
+            };
+            const detail = (
+              details as Record<
+                string,
+                { title?: string; body?: string; mergeable?: string; closingIssuesReferences?: { nodes: { number: number }[] } } | null | undefined
+              >
+            )[`pr${listed.number}`];
+            return {
+              number: listed.number,
+              title: detail?.title ?? listed.title ?? '',
+              body: detail?.body ?? listed.body ?? '',
+              url: `https://github.com/${REPO}/pull/${listed.number}`,
+              author: { login: 'thekevinbot' },
+              headRefName: listed.head.ref,
+              baseRefName: listed.base?.ref ?? 'main',
+              headRefOid: listed.head.sha,
+              state: 'OPEN',
+              isDraft: listed.draft ?? false,
+              mergeable: detail?.mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'MERGEABLE',
+              createdAt: '2026-12-01T00:00:00Z',
+              updatedAt: '2026-12-01T00:00:00Z',
+              mergedAt: null,
+              mergeCommit: null,
+              closingIssuesReferences: { nodes: detail?.closingIssuesReferences?.nodes ?? [] },
+              comments: { nodes: [] },
+              reviewThreads: { nodes: [] },
+            };
+          }),
+        },
+      },
+    },
+  });
   const runs: [keyof typeof trains, string, number][] = [
     ['train', 'queued', 5],
     ['split-30-a', 'queued', 10],
@@ -162,8 +206,8 @@ describe("A waiting train's place in line", () => {
    */
   test('Each train waiting for a runner shows its place in line, oldest first, and a running train shows none', async () => {
     const { cwd, dir } = await setUp();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(dir, log, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     onTestFinished(() => page.close());

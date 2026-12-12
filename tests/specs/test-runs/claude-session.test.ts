@@ -4,26 +4,24 @@
  * session's loop must outlive each test, or the second test finds a mod with no loop to answer it.
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal, type Terminal } from 'curtaincall';
-import { createTerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal, type Terminal } from 'curtaincall-cli';
+import { createTerminalFactory } from 'curtaincall-cli/vitest';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { claudeVersion, loopJournal, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { loopUnit, modTicks } from '../../utils/systemd.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 const terminals: Terminal[] = [];
 let term: ReturnType<typeof startClaude>;
 let log: string;
-let journal: ReturnType<typeof loopJournal>;
 
 beforeAll(async () => {
-  ({ log } = await proxyRequests());
-  journal = loopJournal();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file };
-  term = startClaude(createTerminalFactory(terminals), { mod, env, cols: 160, cwd: await gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  ({ log } = await wiremockRequests());
+  term = startClaude(createTerminalFactory(terminals), gitRepo(), mod, wiremockEnv('pr-pane/recent', log, 'gho_mod'));
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
 });
 
@@ -42,7 +40,7 @@ test('A test runs against the Claude Code session its file started before it', a
 /** The next test finds the same session, and the mod still reads tf's state from the session's loop. */
 test("A later test finds the same session, and the session's loop still answers it", async () => {
   expect(terminals).toHaveLength(1);
-  await journal.refreshes(() => requestLog(loopLog(log)).length, 1);
+  await modTicks(loopUnit('thekevinscott/twilightfactory'), 1);
   await expectTerminal(term.getByText(/#91 /)).toBeVisible();
   await expectTerminal(term.getByText('did not answer')).notToBeVisible();
 });

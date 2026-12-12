@@ -4,7 +4,7 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { contains, env, fixture, git, opened, pushed, pushTrain, trainRepo } from './train-harness.ts';
-import { proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 /** What tf does under `merge = "train"`, seen from the repo's origin and GitHub's side (#2376). */
@@ -15,7 +15,7 @@ describe('Trains, from outside', () => {
    */
   test('It builds the train from main with each open head and opens its pull request into main with auto-merge on', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads), log: requests.log, cwd, env });
 
     const train = await pushed(origin, 'train');
@@ -36,7 +36,7 @@ describe('Trains, from outside', () => {
   test('It splits a failed train of two pull requests into two fix trains, each with its pull request into main', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
     const first = await pushed(origin, 'split-40-a');
@@ -63,7 +63,7 @@ describe('Trains, from outside', () => {
   test('It holds the lone pull request of a failed train at the failed head as the culprit, opening no pull request', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12]);
     const train = pushTrain(cwd, main, heads);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
     expect(await pushed(origin, 'culprit-12')).toBe(train);

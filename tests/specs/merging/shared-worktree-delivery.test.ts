@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { cli, runtimeDir } from '../../utils/tf.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
@@ -118,11 +118,11 @@ test("A pull request agent's finished commits are pushed by its own machine, whi
   write(path.join(dir, '.state/agent/agent.json'), { state: 'complete', tries: 1 });
   write(path.join(dir, '.state/pr/agent.json'), { state: 'complete', tries: 1 });
 
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture(), log),
-    GH_TOKEN: 'gho_shared_delivery',
+    ...wiremockEnv(fixture(), log, 'gho_shared_delivery'),
+
     TF_WATCH_MS: '200',
     TF_REFRESH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),

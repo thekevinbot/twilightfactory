@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -42,8 +42,8 @@ const fixture = (given: Record<string, unknown>) => {
 const loop = (cwd: string, fixtureDir: string, log: string) => {
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_actions_runs',
+    ...wiremockEnv(fixtureDir, log, 'gho_actions_runs'),
+
     TF_WATCH_MS: '200',
     TF_POLL_MS: '200',
     TF_REFRESH_MS: '200',
@@ -148,7 +148,7 @@ describe('Actions runs in dirsql', () => {
    * Both carry what the bug-rate query joins on: workflow, branch, commit, event and pull requests.
    */
   test("Each Actions run, its jobs and its failing tests can be queried with dirsql from tf's checkout", async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await gitRepo();
     loop(cwd, fixture(GITHUB), log);
 
@@ -190,7 +190,7 @@ describe('Actions runs in dirsql', () => {
 
   /** Jobs and logs are read once per finished run, never on every poll, and not at all for a run still going: they share tf's rate limit. */
   test("tf reads a finished run's jobs once, and none of a run still going", async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await gitRepo();
     loop(cwd, fixture(GITHUB), log);
     const reads = (part: string) => requestLog(log).filter(({ url }) => new URL(url).pathname.endsWith(part)).length;
@@ -244,7 +244,7 @@ const PAST = {
 describe('Failed tests of past runs', () => {
   /** A failed run that ended long before tf started, and is not among the newest runs, still lands in `run_failures`. */
   test('A failed run that ended before tf started has its failing tests in dirsql', async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await gitRepo();
     loop(cwd, fixture(PAST), log);
 
@@ -256,7 +256,7 @@ describe('Failed tests of past runs', () => {
 
   /** The backfill happens once: a restarted tf finds the failures on disk and reads no past run's jobs or logs again. */
   test("A restarted tf reads a past run's jobs no more", async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await gitRepo();
     const github = fixture(PAST);
     loop(cwd, github, log);

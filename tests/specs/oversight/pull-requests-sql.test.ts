@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { startLoop } from '../../utils/tf.ts';
 
@@ -37,7 +37,7 @@ describe('pull requests on disk', () => {
    */
   test('tf writes each pull request to its folder, and dirsql reads them as the pull_requests table', async () => {
     const cwd = await gitRepo();
-    startLoop(cwd, { ...process.env, ...proxyEnv('pull-request-files/list'), GH_TOKEN: 'gho_pull_requests_sql' });
+    startLoop(cwd, { ...process.env, ...wiremockEnv('pull-request-files/list', undefined, 'gho_pull_requests_sql') });
     await expect
       .poll(
         () =>

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, runtimeDir } from '../../utils/tf.ts';
 
@@ -217,12 +217,12 @@ const mb = (kb: number) => Math.round(kb / 1024);
 /** Runs the real loop against 22 claimed issues with delivered agents and open pull requests, with a gh listener per pull request as the live loop has, and samples the resident memory of the loop and every process under it (#2236). It takes the median of those samples once the loop has settled, so one sample that lands on a child forked a moment before it runs its program, still sharing the loop's pages, doesn't count them twice (#2373). The median and the peak are logged so the ceiling can be ratcheted down. The stand-in listeners hold about 1 MB each where the real gh holds about 18 MB, so the loop itself is most of what this measures. */
 test(`tf's loop and its children stay under ${CEILING_MB} MB resident with ${PULLS.length} open pull requests`, { timeout: 120_000 }, async () => {
   const cwd = await repoWithAgents();
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture(), requests.log),
+    ...wiremockEnv(fixture(), requests.log, 'gho_memory'),
     PATH: ghOnPath(),
-    GH_TOKEN: 'gho_memory',
+
     XDG_RUNTIME_DIR: runtimeDir(),
     TF_REFRESH_MS: String(REFRESH_MS),
     TF_WATCH_MS: String(REFRESH_MS / 4),

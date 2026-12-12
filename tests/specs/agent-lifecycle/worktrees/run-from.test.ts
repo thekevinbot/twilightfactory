@@ -1,13 +1,39 @@
 /** The retired `run_from = "green"` setting moves no green branch and makes no green worktree (#1698). Both specs run tf itself (#2370). */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
-import { greenFixture } from '../../../green-run.ts';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
+
+const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
+const RUNS = `${REPO}/actions/workflows/tests.yml/runs.json`;
+const REFS = `${REPO}/git/refs/heads`;
+
+// A copy of `fixture` whose newest tests run on main is green on `sha`, and where GitHub takes a move of the green branch (#1698).
+const greenFixture = (fixture: string, sha: string) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-green-'));
+  cpSync(fileURLToPath(new URL(`../../../fixtures/${fixture}`, import.meta.url)), dir, { recursive: true });
+  const green = {
+    id: 9,
+    status: 'completed',
+    conclusion: 'success',
+    created_at: '2026-01-01T00:00:00Z',
+    run_started_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:10:00Z',
+    head_sha: sha,
+    display_title: 'Tests (plain)',
+    html_url: 'https://github.com/thekevinscott/twilightfactory/actions/runs/9',
+  };
+  mkdirSync(path.dirname(path.join(dir, RUNS)), { recursive: true });
+  writeFileSync(path.join(dir, RUNS), JSON.stringify({ total_count: 1, workflow_runs: [green] }));
+  mkdirSync(path.join(dir, REFS), { recursive: true });
+  writeFileSync(path.join(dir, REFS, 'green.json'), JSON.stringify({ ref: 'refs/heads/green', object: { sha, type: 'commit' } }));
+  return dir;
+};
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -47,7 +73,7 @@ const buildBehind = (config: string) => {
 };
 
 const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, green: string) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const fixture = greenFixture('worktrees/none', green);
   const { term } = await startTf(terminal, { fixture, log: requests.log, cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
   return { term, requests: () => requestLog(requests.log) };

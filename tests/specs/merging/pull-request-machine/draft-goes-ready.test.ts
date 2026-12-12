@@ -4,9 +4,9 @@
  * sent GitHub (#2370).
  */
 import { expect, test, vi } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { startLoop } from '../../../utils/tf.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 interface Sent {
   method: string;
@@ -17,8 +17,8 @@ interface Sent {
 const isEnable = ({ url, body }: Sent) => url.endsWith('/graphql') && String(body).includes('enablePullRequestAutoMerge');
 
 const loopRequests = async (token: string) => {
-  const { log } = await proxyRequests();
-  startLoop(await gitRepo(), { ...process.env, ...proxyEnv('pull-request-machine/draft', log), GH_TOKEN: token });
+  const { log } = await wiremockRequests();
+  startLoop(await gitRepo(), { ...process.env, ...wiremockEnv('pull-request-machine/draft', log, token) });
   await vi.waitFor(
     () => {
       if (!requestLog(loopLog(log)).some(isEnable)) {

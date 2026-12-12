@@ -1,14 +1,12 @@
 /**
  * The mod passes the bot's git identity and signing config to tf's loop (#1905, #1910).
  */
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { startClaude, systemdCalls } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { cleanUpUnits, dropIn, loopUnit, specRepo, unitEnvironment } from '../../utils/systemd.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -30,28 +28,16 @@ const identity = {
  * Kevin's global config, cannot sign, and every build fails (#1905, #1910).
  */
 test("It gives tf's loop the session's git identity and signing config, so the loop can sign the train's merge commits", async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
-  const env = {
-    ...proxyEnv('pr-pane/recent', log),
-    GH_TOKEN: 'gho_mod',
-    GIT_SSH_COMMAND: 'ssh -i /robot',
-    TF_SYSTEMD_LOG: systemd,
-    XDG_RUNTIME_DIR: runtime,
-    ...identity,
-  };
-  startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
-  const loopUnit = () =>
-    systemdCalls(systemd)
-      .filter(call => call[1] === '--collect' && call.includes('--unit=tf-run-thekevinscott-twilightfactory'))
-      .map(call => call.filter(arg => arg.startsWith('--setenv=')))
-      .at(0);
-  await expect
-    .poll(loopUnit, { timeout: 15_000 })
-    .toEqual(['--setenv=GH_TOKEN', '--setenv=GIT_SSH_COMMAND', ...Object.keys(identity).map(name => `--setenv=${name}`)]);
-  const dropIn = path.join(runtime, 'systemd/user/tf-run-thekevinscott-twilightfactory.service.d/git-identity.conf');
-  expect(existsSync(dropIn) ? readFileSync(dropIn, 'utf8') : '').toBe(
+  const { log } = await wiremockRequests();
+  const repo = specRepo();
+  cleanUpUnits(repo);
+  startClaude(terminal, gitRepo(repo), mod, { ...wiremockEnv('pr-pane/recent', log, 'gho_mod'), GIT_SSH_COMMAND: 'ssh -i /robot', ...identity }, { cols: 160 });
+  const loop = loopUnit(repo);
+  await expect.poll(() => unitEnvironment(loop), { timeout: 15_000 }).toContain('GIT_SSH_COMMAND=ssh -i /robot');
+  for (const [name, value] of Object.entries(identity)) {
+    expect(unitEnvironment(loop)).toContain(`${name}=${value}`);
+  }
+  expect(dropIn(loop, 'git-identity.conf')).toBe(
     ['[Service]', ...Object.entries(identity).map(([name, value]) => `Environment="${name}=${value}"`), ''].join('\n'),
   );
 });

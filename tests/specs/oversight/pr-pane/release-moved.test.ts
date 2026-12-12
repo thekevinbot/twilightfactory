@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { cli, startLoop } from '../../../utils/tf.ts';
+import { cli, startLoop, loopLog } from '../../../utils/tf.ts';
 
 // In release-due, the release on offer is at main's head c…, so a confirm for a…, offered before main moved, is stale.
 const STALE = 'a'.repeat(40);
@@ -20,12 +20,12 @@ const isRelease = ({ method, url }: { method: string; url: string }) => method =
 /** A stale sha exits with an error and makes no release request at all. */
 test('tf release refuses a commit that is no longer the release on offer, and cuts nothing', async () => {
   const cwd = await gitRepo();
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   // Only tf's loop reads the store's releases, so `tf release` asks it (#3397); it waits until the loop offers one.
   const env = startLoop(cwd, {
     ...process.env,
-    ...proxyEnv('pr-pane/release-due', log),
-    GH_TOKEN: 'gho_release',
+    ...wiremockEnv('pr-pane/release-due', log, 'gho_release'),
+
     XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')),
   });
   const offered = async () => {

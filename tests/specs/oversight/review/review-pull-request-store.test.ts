@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { storePullRequest } from './pull-request-store.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { cli, startLoop } from '../../../utils/tf.ts';
+import { cli, startLoop, loopLog } from '../../../utils/tf.ts';
 
 const ATTACHMENT = 'https://github.com/user-attachments/assets/0f5e-before';
 
@@ -60,9 +60,9 @@ test("A pr card's pull request comes from the store, with no GitHub read", async
     title: 'Cards read the store',
     body: `Reads the **stored body**.\n\n![before](${ATTACHMENT})\n`,
   });
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const empty = mkdtempSync(path.join(tmpdir(), 'tf-review-store-'));
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(empty, log), GH_TOKEN: 'gho_review_store' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(empty, log, 'gho_review_store') });
   const url = await serve(cwd, env);
 
   const answer = await fetch(`${url}api/reviews/ffff/pull-request`);

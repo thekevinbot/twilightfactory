@@ -2,13 +2,11 @@
  * Keyboard moves on the status row: up from the list reaches it, and left and right walk its buttons (#954).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
-
-const COLS = 160;
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -21,13 +19,8 @@ const RELEASE = /release(?: due)?(?= +🤖)/;
 
 /** Walks status, review, release and back, one key at a time, so each button is reachable without a mouse. */
 test('Up from the first issue rings the status, and left and right walk the status row', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, {
-    mod,
-    env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' },
-    cols: COLS,
-    cwd: await gitRepo(),
-  });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('claude-code/issue-row-robot-long', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

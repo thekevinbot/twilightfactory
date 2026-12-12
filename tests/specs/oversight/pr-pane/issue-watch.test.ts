@@ -3,8 +3,9 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { startTf } from '../../../utils/tf.ts';
 
 const ISSUES = 'api.github.com/repos/thekevinscott/twilightfactory/issues';
@@ -17,7 +18,6 @@ const fixture = () => {
   return dir;
 };
 
-// The proxy reads fixtures on each request, so rewriting the list is GitHub gaining an issue.
 const fileIssue = (dir: string, number: number) => {
   const file = path.join(dir, `${ISSUES}.json`);
   const issues = JSON.parse(readFileSync(file, 'utf8'));
@@ -38,8 +38,9 @@ const fileIssue = (dir: string, number: number) => {
  */
 test('A newly filed issue shows in the pane within seconds, not at the next refresh', async ({ terminal }) => {
   const dir = fixture();
-  const { term } = await startTf(terminal, { fixture: dir, env: { GH_TOKEN: 'gho_issue_watch' }, cols: 100, rows: 30 });
+  const { term, log } = await startTf(terminal, { fixture: dir, env: { GH_TOKEN: 'gho_issue_watch' }, cols: 100, rows: 30 });
   await expectTerminal(term.getByText(/#112\s+●/)).toBeVisible({ timeout: 15_000 });
   fileIssue(dir, 113);
+  wiremockEnv(dir, log);
   await expectTerminal(term.getByText(/#113\s+●/)).toBeVisible({ timeout: 15_000 });
 }, 40_000);

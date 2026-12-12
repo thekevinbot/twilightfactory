@@ -5,7 +5,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'vitest';
-import { proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { runTf } from '../../../utils/tf.ts';
 
@@ -20,7 +20,7 @@ const isAutoMerge = ({ method, url, body }: { method: string; url: string; body:
 
 /** With `poll_ms = 50`, tf polls pull requests fast enough to turn on auto-merge within the test. */
 test('poll_ms sets how often tf polls pull requests', async () => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   await runTf({ fixture: 'auto-merge/opened', log: requests.log, cwd: await repoWith('poll_ms = 50\n'), env: { GH_TOKEN: 'gho_auto_merge' } });
   await requests.next(isAutoMerge);
 });
@@ -31,7 +31,7 @@ test('poll_ms sets how often tf polls pull requests', async () => {
  * sends (#3396).
  */
 test('refresh_ms sets how often tf refreshes its status', async () => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   await runTf({ fixture: 'run/dispatch-failed', log: requests.log, cwd: await repoWith('refresh_ms = 200\n'), env: { GH_TOKEN: 'gho_footer' } });
   let dispatches = 0;
   await requests.next(({ method, url }) => {
@@ -44,7 +44,7 @@ test('refresh_ms sets how often tf refreshes its status', async () => {
 
 /** The env var wins over the file, so a spec or a one-off run can speed tf up without editing config. */
 test('TF_POLL_MS overrides poll_ms', async () => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   await runTf({
     fixture: 'auto-merge/opened',
     log: requests.log,

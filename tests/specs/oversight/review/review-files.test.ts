@@ -9,9 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
 import { pushingCheckout } from './review-repos.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { startLoop } from '../../../utils/tf.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const cli = `${root}packages/twilight-factory/dist/cli.js`;
@@ -33,7 +33,7 @@ const flag = (level: number, comment: string, reviewed = '') =>
 
 const serve = (cwd: string, log: string) => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
@@ -72,7 +72,7 @@ test('The review site lists review files unreviewed first, by level, with the co
   review(cwd, 'aaaa', flag(2, 'A **guess** made alone.'));
   review(cwd, 'bbbb', flag(0, 'Already seen.', '\n[reviewed]\nby = "Kevin"\non = 2026-12-01\n'));
   review(cwd, 'cccc', flag(0, 'Changes a machine.'), { 'shot.png': PNG });
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const url = await serve(cwd, log);
 
   const answer = await fetch(`${url}api/reviews`);
@@ -109,7 +109,7 @@ test('Marking a review file reviewed pushes [reviewed] by and on on a branch fro
     git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   });
   const main = git(cwd, 'rev-parse', 'HEAD');
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const url = await serve(cwd, log);
 
   const answer = await fetch(`${url}api/reviews/dddd/reviewed`, { method: 'POST' });
@@ -151,7 +151,7 @@ test('A comment in labeled parts renders each part under its label with Check se
     ),
   );
   review(cwd, 'ffff', flag(2, 'A **guess** made alone. Check: nothing, for the record.'));
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const url = await serve(cwd, log);
 
   const rows = await list(url);

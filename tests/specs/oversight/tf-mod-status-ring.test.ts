@@ -2,13 +2,11 @@
  * The focus ring on a passing main's status must be visible (#1068).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
-
-const COLS = 160;
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -22,9 +20,9 @@ const ringOff = (term: ReturnType<typeof startClaude>, text: string | RegExp) =>
  * on the visible word passing, and not on #91, review, release or ⚙.
  */
 test('Up from the first issue rings a passing status where it can be seen', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('claude-code/status-ring-green', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: COLS, cwd: await gitRepo() });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('claude-code/status-ring-green', log, 'gho_mod') };
+  const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/🟢.*release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

@@ -4,15 +4,46 @@
  * source, and the tree order lives in the shared pane look, so the browser copy of the pane lists the same rows. Read
  * through that browser copy and `tf state` (#2370).
  */
-import { execFile } from 'node:child_process';
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { pageSeen } from '../../page-seen.ts';
-import { freeReviewPort, serveReview } from '../../review-server.ts';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 
@@ -40,15 +71,14 @@ let url: string;
 const drawn = async (issues: ReturnType<typeof issue>[]) => {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
-  const told = pageSeen(page);
   const state = { builtAt: new Date().toISOString(), main: { state: 'GO', label: 'tests due', tone: 'blue' }, issues };
   await page.route('**/api/pane*', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ state, settings: {}, agents: [] }) }),
   );
   const read = page.waitForResponse('**/api/pane*', { timeout: WAIT_MS });
-  await told(page.goto(new URL('mod/', url).href, { timeout: WAIT_MS }));
-  await told(read);
-  await told(page.locator(`.mod-pane .issue-row[data-number="${issues[0]?.number}"]`).waitFor({ timeout: WAIT_MS }));
+  await page.goto(new URL('mod/', url).href, { timeout: WAIT_MS });
+  await read;
+  await page.locator(`.mod-pane .issue-row[data-number="${issues[0]?.number}"]`).waitFor({ timeout: WAIT_MS });
   const rows = await page
     .locator('.mod-pane .issue-row')
     .evaluateAll(each => each.map(row => ({ number: (row as HTMLElement).dataset.number, sub: row.classList.contains('sub') })));
@@ -104,7 +134,7 @@ describe("The pane's issue list", () => {
    */
   test('It names the open blockers of each blocked issue', async () => {
     const cwd = await gitRepo();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_blockers' });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('pane-issues/list', undefined, 'gho_blockers') });
     const state = async () => {
       const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
       const rows: { number: number; blockedBy?: number[] }[] = JSON.parse(stdout).issues;

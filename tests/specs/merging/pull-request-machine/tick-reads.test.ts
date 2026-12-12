@@ -8,9 +8,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { startLoop } from '../../../utils/tf.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 const write = (file: string, body: unknown) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -66,8 +66,8 @@ const disables = ({ url, body }: Sent) => url.endsWith('/graphql') && String(bod
  * first step: auto-merge off.
  */
 test('Ticking every open pull request reads their conflicts in one query, not one read each', async () => {
-  const { log } = await proxyRequests();
-  startLoop(await gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_tick_reads' });
+  const { log } = await wiremockRequests();
+  startLoop(await gitRepo(), { ...process.env, ...wiremockEnv(fixture(), log, 'gho_tick_reads') });
   const sent = () => requestLog(loopLog(log)) as Sent[];
   await expect.poll(() => sent().filter(disables).length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(

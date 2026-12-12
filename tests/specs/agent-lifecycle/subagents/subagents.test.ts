@@ -5,10 +5,10 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
 import { startIssueAgent } from './start-issue-agent.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, type startTf } from '../../../utils/tf.ts';
 
@@ -59,14 +59,14 @@ const shellIn = (cwd: string) =>
 // tf runs under a shell that outlives it, as from a terminal, so tf leads no session and its death sends no SIGHUP.
 // The fake model's every turn runs `sleep 5`, so the issue agent's runner keeps running.
 const startTfWithAgent = async (terminal: Parameters<typeof startTf>[0]) => {
-  const requests = await proxyRequests();
-  const env = proxyEnv('subagents/working', requests.log);
+  const requests = await wiremockRequests();
+  const env = wiremockEnv('subagents/working', requests.log, 'gho_issue_agent_start');
   const shell = `${cli.join(' ')} pi; sleep 60`;
   const cwd = await gitRepo();
   const term = terminal(`env -C ${cwd} bash -c '${shell}' ${cwd}`, {
     cols: 120,
     rows: 40,
-    env: { ...env, GH_TOKEN: 'gho_issue_agent_start', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50', TF_REFRESH_MS: '200' },
+    env: { ...env, PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50', TF_REFRESH_MS: '200' },
   });
   await startIssueAgent(term);
   await requests.next(asksTheModel);

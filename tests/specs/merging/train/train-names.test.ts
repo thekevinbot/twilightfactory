@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, git, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from './train-loop.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 // Every branch on origin but main, the regular train and the pull requests' own.
@@ -99,8 +99,8 @@ describe('Under merge = train, a train is named by what it is', () => {
     const { origin, checkout, heads } = await repos([12, 15]);
     const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
     fixture.write('pulls.json', listed({ number: 41, ref: 'fork-15', sha: '' }));
-    const { log } = await proxyRequests();
-    const env = { ...process.env, ...proxyEnv(fixture.dir, log), GH_TOKEN: 'gho_fork', XDG_RUNTIME_DIR: runtimeDir() };
+    const { log } = await wiremockRequests();
+    const env = { ...process.env, ...wiremockEnv(fixture.dir, log, 'gho_fork'), XDG_RUNTIME_DIR: runtimeDir() };
     await promisify(execFile)(cli[0], [...cli.slice(1), 'fork', '15'], { cwd: checkout, env, encoding: 'utf8' });
     expect(trainBranches(origin)).toEqual(['fork-15']);
     expect(opened(requestLog(log) as Sent[])).toEqual([['fork-15', 'Fork of #15']]);

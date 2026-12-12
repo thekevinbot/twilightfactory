@@ -8,7 +8,7 @@ import { request, createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, loopSocket } from '../../../utils/tf.ts';
 
@@ -27,7 +27,7 @@ const answered = (socketPath: string) =>
 const runLoop = async (repo: string, runtime: string) => {
   const loop = spawn(cli[0], [...cli.slice(1), 'run'], {
     cwd: await gitRepo(repo),
-    env: { ...process.env, ...proxyEnv('chat-context/repo'), GH_TOKEN: 'gho_loop_port', XDG_RUNTIME_DIR: runtime },
+    env: { ...process.env, ...wiremockEnv('chat-context/repo', undefined, 'gho_loop_port'), XDG_RUNTIME_DIR: runtime },
     stdio: 'ignore',
   });
   onTestFinished(() => {

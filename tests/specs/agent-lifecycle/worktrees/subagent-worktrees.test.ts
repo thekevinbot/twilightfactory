@@ -7,9 +7,9 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, onTestFinished } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { cli, runtimeDir, startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -42,8 +42,8 @@ const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, fi
 
 // `tf run` on the repo, with what it has printed so far. The pane's notices scroll off under the fixture's warnings.
 const runIn = async (repo: string, fixture: string) => {
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_worktrees', TF_HUNG_MS: '1', XDG_RUNTIME_DIR: runtimeDir() };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, log, 'gho_worktrees'), TF_HUNG_MS: '1', XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');

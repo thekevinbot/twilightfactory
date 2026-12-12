@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
 
@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 /** The prompt also tells the agent not to rerun the spec after the fix, since the train's run is the green check. */
 test("The issue agent's task asks for the failing spec alone in the first commit, with its failure under Red:", async () => {
   const cwd = await gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('prompts/issue-and-pr'), GH_TOKEN: 'gho_prompts' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('prompts/issue-and-pr', undefined, 'gho_prompts') });
   const { stdout: prompt } = await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'issue', '12'], { cwd, env, encoding: 'utf8' });
   expect(prompt).toContain('first commit holds only the new or changed spec');
   expect(prompt).toContain('`Red:`');

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -20,8 +20,8 @@ test('tf close leaves the issue open when closing its pull request fails', async
   mkdirSync(path.join(repo, 'issues'), { recursive: true });
   writeFileSync(path.join(repo, 'pulls', '92.500.json'), JSON.stringify({ message: 'Server Error' }));
   writeFileSync(path.join(repo, 'issues', '91.json'), JSON.stringify({ number: 91, state: 'closed' }));
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_close' };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, log, 'gho_close') };
   const close = spawn(cli[0], [...cli.slice(1), 'close', '91', '92'], { cwd: await gitRepo(), env, stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   close.stderr.on('data', (chunk: Buffer) => {

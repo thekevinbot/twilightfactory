@@ -5,9 +5,9 @@ import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
+import { expect as expectTerminal } from 'curtaincall-cli';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { startIssueAgent } from './start-issue-agent.ts';
 import { startTf } from '../../../utils/tf.ts';
 

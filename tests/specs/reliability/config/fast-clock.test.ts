@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 const repo = () => {
@@ -29,7 +29,7 @@ const fastClock = (rate: number) => ({
  * seconds, past this spec's ten-second timeout; on a clock ten times as fast they take two (#3656).
  */
 test('a sped-up clock makes tf refresh sooner', async () => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   await runTf({ fixture: 'state/tests-due', log: requests.log, cwd: repo(), env: { GH_TOKEN: 'gho_footer', ...fastClock(10) } });
   let reads = 0;
   await requests.next(({ method, url }) => {

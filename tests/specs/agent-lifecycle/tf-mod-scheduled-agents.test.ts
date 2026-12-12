@@ -3,33 +3,23 @@
  * now (#1239). Running one now asks tf's loop for the run, so it is delivered as a cron run is (#1253).
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { claudeSession, clockTicks, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
-
-const COLS = 160;
+import { loopUnit, modTicks } from '../../utils/systemd.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
-// Claude Code's question dialog drops answer keys read within a grace of the frame that draws it (#3465).
-const DIALOG_GRACE_MS = 1000;
-
 const BRIEF = 'Spec brief: read README.md and report what is stale.';
 
 type Term = ReturnType<typeof startClaude>;
-
-const pause = (ms: number) =>
-  new Promise(resolve => {
-    setTimeout(resolve, ms);
-  });
 
 // The next fire of `M H * * *` after now, read in UTC, as the drilldown shows it.
 const nextDaily = (hour: number) => {
@@ -76,18 +66,19 @@ const withAgents = async () => {
   return cwd;
 };
 
-const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string, systemd?: string) =>
-  startClaude(terminal, {
-    mod,
-    env: {
-      ...proxyEnv('claude-code/issue-row-robot-long', log),
-      GH_TOKEN: 'gho_mod',
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-      ...(systemd ? { TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' } : {}),
-    },
-    cols: COLS,
+const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string, extra: Record<string, string> = {}) =>
+  startClaude(
+    terminal,
     cwd,
-  });
+    mod,
+    {
+      ...wiremockEnv('claude-code/issue-row-robot-long', log, 'gho_mod'),
+
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      ...extra,
+    },
+    { cols: 160 },
+  );
 
 // Up from the first issue to the status, then right past review and release to the robot button. The command bar shows
 // while an issue row holds the ring and goes when Up leaves the list. Callers check the agents it lists, which only
@@ -106,23 +97,35 @@ const openAgents = async (term: Term) => {
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 };
 
-// Answers a dialog already on screen with Enter, on the option its pointer starts on.
-const answerDialog = async (term: Term) => {
-  await pause(DIALOG_GRACE_MS);
-  term.write('\r');
+// Claude Code's question dialog drops answer keys read within a grace of the frame that draws it: 150 ms, or 600 ms when
+// it comes back from behind the prompt or a field. Nothing on screen marks the grace's end, so Enter goes again until
+// the dialog closes (#3465).
+const answerDialog = async (term: Term, option: string) => {
+  for (let tries = 0; tries < 5; tries += 1) {
+    term.write('\r');
+    const closed = await expectTerminal(term.getByText(option))
+      .notToBeVisible({ timeout: 700 })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (closed) {
+      return;
+    }
+  }
+  await expectTerminal(term.getByText(option)).notToBeVisible();
 };
 
-// One session for the tests that use the repo's agents as committed and close what they open (#2933).
-const shared = claudeSession(async terminal => {
-  const { log } = await proxyRequests();
+const shared = async (terminal: TerminalFactory) => {
+  const { log } = await wiremockRequests();
   const term = start(terminal, await withAgents(), log);
   await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
   return { term };
-});
+};
 
 /** The repo holds two scheduled agents, qa and nightly; the button sits in a fixed place on the status row. */
-test('The status row shows a robot button between release and settings', async () => {
-  const { term } = shared();
+test('The status row shows a robot button between release and settings', async ({ terminal }) => {
+  const { term } = await shared(terminal);
   await expectTerminal(term.getByText(/release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
@@ -130,8 +133,8 @@ test('The status row shows a robot button between release and settings', async (
  * Each agent's next run is the next fire of its cron, shown in UTC. Esc closes the list and leaves the ring on the
  * button, so Enter opens the list again; a second Esc hands the keys back to the prompt.
  */
-test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async () => {
-  const { term } = shared();
+test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async ({ terminal }) => {
+  const { term } = await shared(terminal);
   await openAgents(term);
   await expectTerminal(term.getByText(new RegExp(`nightly +${nextDaily(22)}`))).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
@@ -153,7 +156,7 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
 
 /** An agent with `"active": false` reads as off in the list, in place of a next run its cron won't start (#2347). */
 test('The robot list shows an inactive agent as off', async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await withAgents();
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 22 * * *', label: 'nightly', active: false }));
   const term = start(terminal, cwd, log);
@@ -167,11 +170,10 @@ test('The robot list shows an inactive agent as off', async ({ terminal }) => {
  * the run on tf's next tick. The mod itself sends no prompt for qa (#1253).
  */
 test("Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf's loop and starts nothing itself", async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await withAgents();
   const qaState = stateFile(cwd, 'qa');
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const term = start(terminal, cwd, log, systemd);
+  const term = start(terminal, cwd, log, { TF_REFRESH_MS: '300' });
   await openAgents(term);
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
   // The popover rings its Esc hint a moment after it draws.
@@ -182,11 +184,10 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
-  await answerDialog(term);
+  await answerDialog(term, '❯ 1. Run');
   // A state file with no `due` counts as due, so the scheduled machine starts the run on tf's next tick.
   await expect.poll(() => JSON.parse(readFileSync(qaState, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
-  // Two more ticks of the mod's clock: a prompt it sent for Run would have gone by then.
-  const ticked = clockTicks(systemd);
-  await expect.poll(() => clockTicks(systemd), { timeout: 15_000 }).toBeGreaterThan(ticked + 1);
+  // Five refreshes of the mod: a prompt it sent for Run would have gone by then.
+  await modTicks(loopUnit('thekevinscott/twilightfactory'), 5);
   expect(requestLog(log).some(({ body }) => body.includes(`${BRIEF} (qa)`))).toBe(false);
 }, 60_000);

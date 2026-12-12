@@ -5,9 +5,9 @@ import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { startTf } from '../../../utils/tf.ts';
 
 const agentDir = () => {
@@ -40,7 +40,7 @@ test('It turns 🩹 into 🏷️ once the pull request is still open but no long
     rows: 40,
   });
   await expectTerminal(term.getByText(/#40\s+🩹\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
-  proxyEnv('pr-pane/conflict-cleared', log);
+  wiremockEnv('pr-pane/conflict-cleared', log);
   await expectTerminal(term.getByText(/#40\s+🏷️\s+Its pull request conflicts/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#39\s+●\s+Nobody is working on this/)).toBeVisible();
 }, 30_000);

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import { describe, expect, onTestFinished, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -125,8 +125,8 @@ describe('How often pull requests break trains, on the system tab', () => {
    */
   test('The system answer counts how many pull requests rode trains, were culprits and failed trains in the last 24 hours, and main shows none of it', async () => {
     const { cwd, dir } = await setUp();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(dir, log, 'gho_review') });
     const url = await serve(cwd, env);
     const breaks = async () => {
       const answer = await fetch(new URL('/api/system', url));

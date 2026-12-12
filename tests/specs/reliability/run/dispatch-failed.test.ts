@@ -1,6 +1,6 @@
 /** What tf does when GitHub refuses its dispatch of tests on main (#1343). */
 import { expect, test, vi } from 'vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
@@ -8,7 +8,7 @@ const isMark = ({ method, url }: { method: string; url: string }) => method === 
 
 /** tf marks the head's `tf/tests` status as an error, so the pane can show the refusal instead of a silent stall (#1343). */
 test("When GitHub refuses tf's dispatch of tests on main, tf marks the head's tf/tests status as an error", async () => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   await runTf({ fixture: 'run/dispatch-refused', log: requests.log, env: { GH_TOKEN: 'gho_refused', TF_REFRESH_MS: '200' } });
   await vi.waitFor(
     () => {

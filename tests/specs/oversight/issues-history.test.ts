@@ -10,9 +10,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
-import { startLoop } from '../../utils/tf.ts';
+import { startLoop, loopLog } from '../../utils/tf.ts';
 
 const DIRSQL = fileURLToPath(new URL('../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
@@ -34,7 +34,7 @@ describe('The local issue copy', () => {
   /** A closed issue no machine ever sees, and comments made before tf started, still land in the copy. */
   test('holds every issue, closed ones included, with comments from before tf started', async () => {
     const cwd = await gitRepo();
-    startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_issues_history' });
+    startLoop(cwd, { ...process.env, ...wiremockEnv('issues-history', undefined, 'gho_issues_history') });
     await expect
       .poll(
         async () => ({
@@ -62,7 +62,7 @@ describe('The local issue copy', () => {
    */
   test("holds each issue's epic, open blockers and close reason", async () => {
     const cwd = await gitRepo();
-    startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_issues_links' });
+    startLoop(cwd, { ...process.env, ...wiremockEnv('issues-history', undefined, 'gho_issues_links') });
     await expect
       .poll(() => query(cwd, 'SELECT number, parent, blocked_by, state_reason FROM issues ORDER BY number'), { timeout: 20_000, interval: 500 })
       .toEqual([
@@ -86,8 +86,8 @@ describe('The local issue copy', () => {
         comments: [{ id: 101, issue: 2, body: 'On the closed issue', createdAt: '2026-01-15T00:00:00Z', updatedAt: '2026-01-15T00:00:00Z' }],
       }),
     );
-    const requests = await proxyRequests();
-    startLoop(cwd, { ...process.env, ...proxyEnv('issues-history', requests.log), GH_TOKEN: 'gho_issues_since' });
+    const requests = await wiremockRequests();
+    startLoop(cwd, { ...process.env, ...wiremockEnv('issues-history', requests.log, 'gho_issues_since') });
     const reads = () =>
       requestLog(loopLog(requests.log))
         .filter(({ method }) => method === 'GET')

@@ -7,8 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli } from '../../../utils/tf.ts';
 
@@ -31,19 +30,18 @@ const answered = (ready: () => boolean) =>
 
 // Starts the loop on its own proxy log and returns a `tf` that runs on another.
 const loopWithScreen = async (timers: Record<string, string>) => {
-  const { log: loopLog } = await proxyRequests();
-  const { log: commandLog } = await proxyRequests();
+  const { log: loopLog } = await wiremockRequests();
+  const { log: commandLog } = await wiremockRequests();
   const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...timers,
     GH_TOKEN: 'gho_state_no_reads',
-    PATH: `${stubBin()}:${process.env.PATH}`,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
   const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], {
     cwd,
-    env: { ...shared, ...proxyEnv('pr-pane/recent', loopLog) },
+    env: { ...shared, ...wiremockEnv('pr-pane/recent', loopLog) },
     stdio: ['ignore', 'pipe', 'ignore'],
   });
   started.push(loop);
@@ -55,7 +53,7 @@ const loopWithScreen = async (timers: Record<string, string>) => {
   // Under --ticks the loop prints how many state reads it has answered each time it goes quiet: every watched
   // endpoint's first poll answered, no request in flight and no machine running (#3681).
   const answeredReads = () => Math.max(0, ...[...output.matchAll(/^settled: (?<count>\d+) state reads$/gm)].map(match => Number(match.groups?.count)));
-  const env = { ...shared, ...proxyEnv('pr-pane/recent', commandLog) };
+  const env = { ...shared, ...wiremockEnv('pr-pane/recent', commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
   const tf = (...args: string[]) =>
     promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' }).then(

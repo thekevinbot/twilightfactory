@@ -3,10 +3,10 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
+import { expect as expectTerminal } from 'curtaincall-cli';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const REPO = 'api.github.com/repos/thekevinscott/twilightfactory';
@@ -61,7 +61,7 @@ test('On a rate limit it shows one status line, stops calling GitHub until the r
   const reset = Math.ceil(Date.now() / 1000) + 8;
   const hhmm = new Date(reset * 1000).toISOString().slice(11, 16);
   const fixture = rateLimited(reset);
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: fixture.dir,
     log: requests.log,
@@ -74,5 +74,6 @@ test('On a rate limit it shows one status line, stops calling GitHub until the r
   await expectTerminal(term.getByText(/Warning|rate limit exceeded/i)).notToBeVisible();
 
   fixture.lift();
+  wiremockEnv(fixture.dir, requests.log);
   await waitForStatus(term, /🔵\s+tests due/);
 }, 60_000);

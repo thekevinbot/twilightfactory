@@ -4,12 +4,12 @@
  */
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 import { repo } from './review/review-repos.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -43,11 +43,11 @@ const status = (url: string) =>
 
 /** A review server that dies while the pane shows its URL comes back on that URL, as when a mod reload kills it. */
 test('The review site answers again after its server dies while the mod shows its URL', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod') };
   const { dir } = await repo();
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: dir });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const term = startClaude(terminal, dir, mod, env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/tests running/)).toBeVisible({ timeout: 15_000 });

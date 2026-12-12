@@ -6,15 +6,46 @@
  * words mod/hooks/notices.ts shows, never a process's output. The status row sits in the page's top row (#2181). The
  * pane is the right column's `mod` tab, at `/mod/` (#2182). The loop's side runs a real loop (#2370).
  */
+import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { startLoop } from '../../../utils/tf.ts';
+import { startLoop, cli, loopLog } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 
@@ -166,11 +197,11 @@ test("tf's loop starts a plain run", async () => {
   }
   const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n\n[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = startLoop(cwd, {
     ...process.env,
-    ...proxyEnv(fixture, log),
-    GH_TOKEN: 'gho_dispatch_loop',
+    ...wiremockEnv(fixture, log, 'gho_dispatch_loop'),
+
     XDG_CONFIG_HOME: mkdtempSync(path.join(tmpdir(), 'tf-config-')),
   });
   const url = await serveReview(cwd, env);

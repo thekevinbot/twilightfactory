@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -18,8 +18,8 @@ const checkout = async (stored?: object) => {
     mkdirSync(path.join(cwd, '.twilightfactory'));
     writeFileSync(path.join(cwd, '.twilightfactory/state.json'), JSON.stringify(stored));
   }
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('run/go-plain', log), GH_TOKEN: 'gho_settings_store' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('run/go-plain', log, 'gho_settings_store') });
   const tf = async (...args: string[]) => (await promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' })).stdout;
   const settings = async () => JSON.parse(await tf('settings', '--json'));
   return { cwd, tf, settings };

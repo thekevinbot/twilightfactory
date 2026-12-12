@@ -5,11 +5,11 @@
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { describe, expect, vi } from 'vitest';
 import { branch, contains, env, fixture, git, listed, moveMain, opened, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { startTf } from '../../../utils/tf.ts';
 
 // The origin's update hook logs each ref a push changes, in order, and refuses the ref named in `locked`, as a
@@ -100,7 +100,7 @@ describe('A train build git cannot finish', () => {
     git(cwd, 'config', 'commit.gpgsign', 'true');
     git(cwd, 'config', 'gpg.format', 'openpgp');
     git(cwd, 'config', 'gpg.program', 'false');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const { term } = await startTf(terminal, { fixture: fixture(heads), log: requests.log, cwd, env });
 
     await expectTerminal(term.getByText(/tf: train: .*git merge/)).toBeVisible({ timeout: 15_000 });
@@ -121,7 +121,7 @@ describe('A train build git cannot finish', () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const { pushes, lock, unlock } = watchPushes(origin);
     lock('refs/heads/train');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const { term } = await startTf(terminal, { fixture: fixture(heads), log: requests.log, cwd, env });
 
     await expectTerminal(term.getByText(/tf: train: .*git push/)).toBeVisible({ timeout: 15_000 });
@@ -145,7 +145,7 @@ describe('A train removed by hand', () => {
   test('With train deleted and its pull request closed mid-run, it builds a new train from main and opens a new pull request', async ({ terminal }) => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await startTf(terminal, {
       fixture: fixture(heads, { train, runs: { [train]: { status: 'in_progress' } } }),
       log: requests.log,
@@ -156,7 +156,7 @@ describe('A train removed by hand', () => {
     expect(trainOpened(requests.log)).toEqual([]);
 
     git(origin, 'update-ref', '-d', 'refs/heads/train');
-    proxyEnv(fixture(heads), requests.log);
+    wiremockEnv(fixture(heads), requests.log);
 
     const rebuilt = await pushed(origin, 'train');
     expect(ridersOf(origin, main, rebuilt)).toEqual([...heads.values()].toSorted());
@@ -173,7 +173,7 @@ describe('A train removed by hand', () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const stale = pushTrain(cwd, main, heads);
     const current = moveMain(cwd);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await startTf(terminal, { fixture: fixture(heads), log: requests.log, cwd, env });
 
     const rebuilt = await pushed(origin, 'train', head => head !== stale && contains(origin, current, head));
@@ -200,7 +200,7 @@ describe('GitHub failing mid-tick', () => {
     const { pushes } = watchPushes(origin);
     const pulls = [...[...heads].map(([number, sha]) => listed(number, `issue-${number}`, sha)), listed(TRAIN_PR, 'train', train, true)];
     const list = `repos/${repo}/pulls?state=open`;
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await startTf(terminal, {
       fixture: fixture(heads, {
         train,
@@ -234,7 +234,7 @@ describe('GitHub failing mid-tick', () => {
     const reset = String(Math.ceil(Date.now() / 1000) + 4);
     const limited = { 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset };
     const runs = runsPath(train);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await startTf(terminal, {
       fixture: fixture(heads, {
         train,
@@ -265,7 +265,7 @@ describe('GitHub failing mid-tick', () => {
   test('A tick hung on a GitHub read shows that the tick did not finish, and a later tick builds the train', async ({ terminal }) => {
     const { cwd, origin, main, heads } = await trainRepo([12]);
     const rules = `repos/${repo}/rulesets`;
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const { term } = await startTf(terminal, {
       fixture: fixture(heads, {
         files: {
@@ -297,7 +297,7 @@ describe('tf restarting mid-train', () => {
     const train = pushTrain(cwd, main, heads);
     const { pushes } = watchPushes(origin);
     const runs = runsPath(train);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const options = { fixture: fixture(heads, { train, runs: { [train]: { status: 'in_progress' } } }), log: requests.log, cwd, env };
 
     const first = await startTf(terminal, options);

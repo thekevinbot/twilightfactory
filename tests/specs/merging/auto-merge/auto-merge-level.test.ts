@@ -1,6 +1,6 @@
 /** tf turning on auto-merge for pull requests that were already open when it started (#434). */
 import { expect, test, vi } from 'vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 const isMutation =
@@ -17,7 +17,7 @@ const idOf = (request: { body?: unknown }) => JSON.parse(request.body as string)
  * across several refreshes.
  */
 test('It turns on auto-merge for an open pull request that was opened before tf started', async () => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   await runTf({ fixture: 'auto-merge/before-start', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge_level', TF_WATCH_MS: '200' } });
   const mutation = await requests.next(isEnable);
   expect(JSON.parse(mutation.body as string).variables).toEqual({ pullRequestId: 'PR_node35', mergeMethod: 'MERGE' });

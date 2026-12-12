@@ -5,7 +5,7 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { branch, commitOn, contains, env, fixture, moveMain, opened, otherTrains, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 type Logged = ReturnType<typeof requestLog>[number];
@@ -43,7 +43,7 @@ describe('A feeder that conflicts with main', () => {
   /** With another feeder open, tf builds the train from that one alone and never names the conflicting one (#2379, #1799). */
   test('It leaves a feeder GitHub marks as conflicting off the train it builds', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { conflicting: [15] }), log: requests.log, cwd, env });
 
     const train = await pushed(origin, 'train');
@@ -61,7 +61,7 @@ describe('A feeder that conflicts with main', () => {
   /** With only the conflicting feeder open there is nothing to ride, so tf pushes no train and opens no pull request (#2379, #1799). */
   test('It opens no train when the only feeder conflicts with main', async () => {
     const { cwd, origin, heads } = await trainRepo([12]);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { conflicting: [12] }), log: requests.log, cwd, env });
 
     await ticks(requests.log, isConflictsRead, 5);
@@ -78,7 +78,7 @@ describe('A feeder that conflicts with another feeder', () => {
   /** The lower pull request rides; the other is aborted, left off `train` and listed under "Left out" (#2379, #2053). */
   test('It merges the first of two clashing feeders and lists the second as left out in the train body', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15], { clash: [12, 15] });
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads), log: requests.log, cwd, env });
 
     const train = await pushed(origin, 'train');
@@ -103,7 +103,7 @@ describe('A feeder that conflicts with another feeder', () => {
   test('It does not rebuild a failed train for a feeder its last build left out', async () => {
     const { cwd, origin, heads } = await trainRepo([15], { clash: [15] });
     const main = moveMain(cwd, 'clash.txt');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads), log: requests.log, cwd, env });
 
     const first = await requests.next(({ method, url }) => method === 'POST' && new URL(url).pathname === `/repos/${repo}/pulls`);
@@ -112,7 +112,7 @@ describe('A feeder that conflicts with another feeder', () => {
     expect(await pushed(origin, 'train')).toBe(main);
 
     const from = requestLog(requests.log).length;
-    proxyEnv(fixture(heads, { train: main, failed: '2099-01-01T01:00:00Z', trainBody }), requests.log);
+    wiremockEnv(fixture(heads, { train: main, failed: '2099-01-01T01:00:00Z', trainBody }), requests.log);
     await ticks(requests.log, isRunsRead(main), 5, from);
     expect(requestLog(requests.log).slice(from).filter(isTrainBodyWrite)).toEqual([]);
     expect(branch(origin, 'train')).toBe(main);
@@ -130,7 +130,7 @@ describe('A feeder pushed mid-train', () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const pushedHeads = new Map(heads).set(15, commitOn(cwd, headOf(heads, 15), 'refs/pull/15/head', 'pr-15.txt', '15 again\n'));
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(pushedHeads, { train, runs: { [train]: { status: 'in_progress' } } }), log: requests.log, cwd, env });
 
     await ticks(requests.log, isRunsRead(train), 5);
@@ -147,7 +147,7 @@ describe('A feeder pushed mid-train', () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15, 18]);
     const train = pushTrain(cwd, main, heads);
     const moved = commitOn(cwd, headOf(heads, 15), 'refs/pull/15/head', 'pr-15.txt', '15 again\n');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({
       fixture: fixture(new Map(heads).set(15, moved), { train, failed: '2099-01-01T01:00:00Z' }),
       log: requests.log,
@@ -192,7 +192,7 @@ describe('A feeder closed mid-train', () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15, 18, 21]);
     const riding = new Map([...heads].filter(([pull]) => pull !== 21));
     const train = pushTrain(cwd, main, riding);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z', closed: [15] }), log: requests.log, cwd, env });
 
     const twelve = await pushed(origin, 'split-40-a');

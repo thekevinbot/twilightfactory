@@ -1,15 +1,13 @@
 /**
  * The status row's menu, which starts a tests run on main from the pane (#588).
  */
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
-import { claudeSession, clockTicks, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { startClaude, startLoaded } from '../../utils/claude-code.ts';
+import { loopUnit, modTicks } from '../../utils/systemd.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -48,24 +46,10 @@ const press = async (term: Term, key: string, to: string | RegExp) => {
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 
-// A tick of the mod's clock every 300 ms, logged as a start of tf's loop.
-const clock = () => {
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  return { systemd, env: { TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' } };
-};
-
-// Two more ticks: the mod has moved on past the last key, so a move it would make for that key has drawn.
-const ticked = async (systemd: string) => {
-  const seen = clockTicks(systemd);
-  await vi.waitFor(
-    () => {
-      if (clockTicks(systemd) <= seen + 1) {
-        throw new Error('the mod has not ticked yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
-};
+// A tick of the mod's clock every 300 ms. Two more ticks: the mod has moved on past the last key, so a move it would
+// make for that key has drawn.
+const REFRESH = { TF_REFRESH_MS: '300' };
+const ticked = () => modTicks(loopUnit('thekevinscott/twilightfactory'), 2);
 
 // ctrl+x tab rings the first issue; one Up rings the status, and Enter on that opens its menu. On a loaded runner Claude
 // Code's own move for the Up can ring ⚙ instead, where Up stays put; Left walks back to the status (#3349, #3369).
@@ -96,13 +80,12 @@ const pickInMenu = async (term: Term, items: string[]) => {
 };
 
 // The dispatch test starts its own session: its chat line says "plain run", which the Esc test checks is gone.
-const session = claudeSession(async terminal => {
-  const { log } = await proxyRequests();
-  const { systemd, env } = clock();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env }, cols: 160, cwd: await gitRepo() });
+const session = async (terminal: TerminalFactory) => {
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), ...REFRESH }, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
-  return { term, log, systemd };
-});
+  return { term, log };
+};
 
 // From the status with the menu closed: Down rings the first issue, and Escape there gives the prompt the keys back.
 const backToPrompt = async (term: Term) => {
@@ -114,8 +97,8 @@ const backToPrompt = async (term: Term) => {
 
 /** Picking trigger plain run posts a `tests.yml` dispatch on main with kind plain, and the chat confirms it. */
 test('The status row opens a menu, and picking a run dispatches tests.yml on main', async ({ terminal }) => {
-  const { log, next } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
+  const { log, next } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod') }, { cols: 160 });
   await openMenu(term);
   await pickInMenu(term, ['trigger plain run']);
   const dispatch = await next(isDispatch);
@@ -124,10 +107,10 @@ test('The status row opens a menu, and picking a run dispatches tests.yml on mai
 });
 
 /** The measured run kind was dropped, so the menu must not offer it (#957). */
-test('The status row menu offers no measured run', async () => {
-  const { term, systemd } = session();
+test('The status row menu offers no measured run', async ({ terminal }) => {
+  const { term } = await session(terminal);
   await openMenu(term);
-  await ticked(systemd);
+  await ticked();
   await expectTerminal(term.getByText('measured run')).notToBeVisible();
   term.write('\x1b');
   await expectTerminal(term.getByText('plain run')).notToBeVisible();
@@ -135,14 +118,14 @@ test('The status row menu offers no measured run', async () => {
 });
 
 /** Esc is a safe way out: nothing is dispatched, and the ring goes back to the status where it started (#952). */
-test('Esc closes the status row menu without a dispatch, and the ring goes back to the status', async () => {
-  const { term, log, systemd } = session();
+test('Esc closes the status row menu without a dispatch, and the ring goes back to the status', async ({ terminal }) => {
+  const { term, log } = await session(terminal);
   const seen = requestLog(log).length;
   await openMenu(term);
   term.write('\x1b');
   await expectTerminal(term.getByText('plain run')).notToBeVisible();
   await ringOn(term, STATUS);
-  await ticked(systemd);
+  await ticked();
   expect(requestLog(log).slice(seen).filter(isDispatch)).toEqual([]);
   await backToPrompt(term);
 });
@@ -153,8 +136,8 @@ test('Esc closes the status row menu without a dispatch, and the ring goes back 
  * gear taking the Enter on a loaded runner, which the next test pins (#2850).
  */
 test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
@@ -194,14 +177,8 @@ const upThenEnter = async (term: Term) => {
  * status row, and the Enter opened the settings instead (#2782, #2855).
  */
 test('Enter right after the Up that rings the status opens its menu on a loaded runner', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, {
-    mod,
-    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
-    cols: 160,
-    cwd: await gitRepo(),
-    loaded: true,
-  });
+  const { log } = await wiremockRequests();
+  const term = startLoaded(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
   term.write('\x18');
   term.write('\t');
@@ -217,15 +194,8 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
  * ring for the person's own move (#3349, #3428).
  */
 test('Up from the first issue rings the status, not the settings button, on a loaded runner', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const { systemd, env } = clock();
-  const term = startClaude(terminal, {
-    mod,
-    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', ...env },
-    cols: 160,
-    cwd: await gitRepo(),
-    loaded: true,
-  });
+  const { log } = await wiremockRequests();
+  const term = startLoaded(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), ...REFRESH }, { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
   for (let round = 0; round < 5; round += 1) {
     term.write('\x18');
@@ -233,7 +203,7 @@ test('Up from the first issue rings the status, not the settings button, on a lo
     await ringOn(term, ROW_91);
     term.write('\x1b[A');
     await ringOff(term, ROW_91);
-    await ticked(systemd);
+    await ticked();
     await ringOff(term, SETTINGS_BUTTON, 100);
     await ringOn(term, STATUS, 100);
     term.write('\x1b[B');

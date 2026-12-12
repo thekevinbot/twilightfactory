@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -22,8 +22,8 @@ const claimWith = async (fixture: string, state: object | undefined) => {
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(state));
   }
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_claim' };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, log, 'gho_claim') };
   await promisify(execFile)(cli[0], [...cli.slice(1), 'claim', '12'], { cwd, env, encoding: 'utf8' });
   return requestLog(log)
     .filter(({ method, url }) => method === 'POST' && /\/issues\/\d+\/comments$/.test(url))

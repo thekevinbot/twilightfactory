@@ -3,7 +3,7 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -26,8 +26,8 @@ const isOpenList = ({ url }: { url: string }) => {
 
 /** Ten changes, each a watch apart, as when issues are filed and labeled at once, must cost at most two rereads, not one per change (#1139). */
 test('tf run folds a burst of open issue list changes into a few changed: issues lines', async () => {
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_run_burst', TF_WATCH_MS: String(WATCH_MS), XDG_RUNTIME_DIR: runtimeDir() };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv('pr-pane/fading', log, 'gho_run_burst'), TF_WATCH_MS: String(WATCH_MS), XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
@@ -45,7 +45,7 @@ test('tf run folds a burst of open issue list changes into a few changed: issues
   const before = changes();
   // Each change waits for the loop's next read of the list, a watch, so the burst ends inside one fold.
   for (let flip = 0; flip < 10; flip += 1) {
-    proxyEnv(flip % 2 === 0 ? 'pr-pane/fading-merged' : 'pr-pane/fading', log);
+    wiremockEnv(flip % 2 === 0 ? 'pr-pane/fading-merged' : 'pr-pane/fading', log);
     const read = listReads();
     await expect.poll(listReads, { timeout: 15_000 }).toBeGreaterThan(read);
   }

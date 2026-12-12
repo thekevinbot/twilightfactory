@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, runtimeDir } from '../../utils/tf.ts';
 
@@ -55,8 +55,8 @@ const workingIn = async (stateFile: string) => {
 const loop = (cwd: string, fixtureDir: string, log: string) => {
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_shared_worktree',
+    ...wiremockEnv(fixtureDir, log, 'gho_shared_worktree'),
+
     TF_WATCH_MS: '200',
     TF_REFRESH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),
@@ -134,7 +134,7 @@ const disabled = (sent: Sent[], nodeId: string) =>
  * it only turns auto-merge off and waits.
  */
 test('A conflicted pull request with auto-merge on turns it off and starts no agent while its issue agent works', async () => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await workingIn('.state/agent/agent.json');
   const journal = loop(cwd, conflicted(true), log);
   await expect.poll(() => disabled(requestLog(log) as Sent[], 'PR_40'), poll).toBe(true);
@@ -143,7 +143,7 @@ test('A conflicted pull request with auto-merge on turns it off and starts no ag
 
 /** With auto-merge already off, the pull request just waits for the issue's agent to finish. */
 test('A conflicted pull request with auto-merge off keeps it off and starts no agent while its issue agent works', async () => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await workingIn('.state/agent/agent.json');
   const journal = loop(cwd, conflicted(false), log);
   await expect.poll(() => disabled(requestLog(log) as Sent[], 'PR_41'), poll).toBe(true);
@@ -171,7 +171,7 @@ const issue = (number: number) => ({
  * nothing and writes nothing to GitHub. #13, claimed with no agent beside it, starts one, which marks the ticks.
  */
 test('A claimed issue starts no agent while its pull request agent works in the worktree', async () => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await workingIn('.state/pr/agent.json');
   const journal = loop(
     cwd,

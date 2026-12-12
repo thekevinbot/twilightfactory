@@ -9,17 +9,17 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockRequests, requestLog, wiremockToken, installationId } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 
-// A throwaway key made for this run; the proxy never checks the signature.
-const appConfig = () => {
+// A throwaway key made for this run; WireMock never checks the signature.
+const appConfig = (log: string) => {
   const config = mkdtempSync(path.join(tmpdir(), 'tf-config-'));
   const dir = path.join(config, 'twilightfactory');
   mkdirSync(dir);
-  writeFileSync(path.join(dir, 'github-app.json'), JSON.stringify({ appId: 123, installationId: 456 }));
+  writeFileSync(path.join(dir, 'github-app.json'), JSON.stringify({ appId: 123, installationId: installationId(log) }));
   const { privateKey } = generateKeyPairSync('rsa', {
     modulusLength: 2048,
     privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
@@ -31,12 +31,12 @@ const appConfig = () => {
 
 /** The app's dispatch is denied, and the same dispatch follows with the user's token, so main's run still starts. */
 test("It starts the run with the user token when GitHub denies the app's dispatch", async () => {
-  const requests = await proxyRequests();
-  await runTf({ fixture: 'run/go-plain-app-denied', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig() } });
-  await requests.next(request => isDispatch(request) && request.authorization === 'token gho_run');
+  const requests = await wiremockRequests();
+  await runTf({ fixture: 'run/go-plain-app-denied', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig(requests.log) } });
+  await requests.next(request => isDispatch(request) && request.authorization === `token ${wiremockToken(requests.log, 'gho_run')}`);
   expect(
     requestLog(requests.log)
       .filter(isDispatch)
       .map(request => request.authorization),
-  ).toEqual(['token ghs_fromapp', 'token gho_run']);
+  ).toEqual([`token ${wiremockToken(requests.log, 'ghs_fromapp')}`, `token ${wiremockToken(requests.log, 'gho_run')}`]);
 });

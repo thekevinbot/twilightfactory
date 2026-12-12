@@ -1,23 +1,38 @@
 /** The e key expands and collapses epics in the pane (#1030). */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { expect, onTestFinished } from 'vitest';
-import { claudeSession, claudeVersion, clickable, startClaude } from '../../utils/claude-code.ts';
-import { backToList, opens } from '../../utils/pane.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { expect } from 'vitest';
+import { startClaude } from '../../utils/claude-code.ts';
+import { opens } from '../../utils/pane.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
-const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
+// Claude Code ignores clicks for 300 ms after it mounts a view (its mountSettleMs), which shows on no screen, so the
+// click goes again until it takes.
+const clickUntil = async (clickOnce: () => void, took: (timeout?: number) => Promise<unknown>) => {
+  for (let tries = 0; tries < 5; tries += 1) {
+    clickOnce();
+    if (
+      await took(500).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      return;
+    }
+  }
+  await took();
+};
 
-type Term = ReturnType<typeof startClaude>;
+const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 // The pr-pane/epics fixture: epic #120 with sub-issues #121, #122 and #123, then plain issue #90.
 // ctrl+x tab gives the pane the keys, on the epic, where the bar offers e.
 const onEpic = async (terminal: Parameters<typeof startClaude>[0], env: Record<string, string> = {}) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('pr-pane/epics', log), GH_TOKEN: 'gho_epics', ...env }, cols: 160, cwd: await gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/epics', log, 'gho_epics'), ...env }, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
@@ -25,33 +40,9 @@ const onEpic = async (terminal: Parameters<typeof startClaude>[0], env: Record<s
   return { term };
 };
 
-const session = claudeSession(terminal => onEpic(terminal));
-
-// Back to the list with the epic collapsed and the ring on it, as onEpic left them, so each test starts there. Up from
-// an empty prompt takes the pane on #120 and from the list moves the ring, so g after it rings #120 either way.
-const restore = async ({ term }: { term: Term }) => {
-  if (term.getByText('Esc back').cells.length > 0) {
-    await backToList(term);
-  }
-  term.write('\x1b[A');
-  term.write('g');
-  if (term.getByText('#121 First child task').cells.length > 0) {
-    await expectTerminal(term.getByText('e collapse')).toBeVisible({ timeout: 5000 });
-    term.write('e');
-    await expectTerminal(term.getByText('#121 First child task')).notToBeVisible({ timeout: 5000 });
-  }
-  await expectTerminal(term.getByText('e expand')).toBeVisible({ timeout: 5000 });
-};
-
-const shared = () => {
-  const started = session();
-  onTestFinished(() => restore(started));
-  return started;
-};
-
 /** One key both ways, with the bar naming the next action, so Kevin can see what e will do (#1030). */
-test("e on an epic's row expands and collapses it, and the bar names the key", async () => {
-  const { term } = shared();
+test("e on an epic's row expands and collapses it, and the bar names the key", async ({ terminal }) => {
+  const { term } = await onEpic(terminal);
   await expectTerminal(term.getByText('e expand')).toBeVisible();
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
@@ -67,8 +58,8 @@ test("e on an epic's row expands and collapses it, and the bar names the key", a
  * The disclosure cell is drawn, not a stop for the ring; landing there would leave the bar with no row's keys (#1030).
  * The bar offering e collapse after the expansion shows the ring is on the epic's own row.
  */
-test("Left on an epic's row keeps the ring on the epic, never on its disclosure cell", async () => {
-  const { term } = shared();
+test("Left on an epic's row keeps the ring on the epic, never on its disclosure cell", async ({ terminal }) => {
+  const { term } = await onEpic(terminal);
   term.write('\x1b[D');
   // Keys land in order, so e's expansion shows Left was handled; on the disclosure cell e would not expand.
   term.write('e');
@@ -77,8 +68,8 @@ test("Left on an epic's row keeps the ring on the epic, never on its disclosure 
 }, 60_000);
 
 /** e has nothing to expand on a plain issue, so the bar does not offer it and the key is a no-op (#1030). */
-test('A row that is no epic leaves e off the bar, and e there does nothing', async () => {
-  const { term } = shared();
+test('A row that is no epic leaves e off the bar, and e there does nothing', async ({ terminal }) => {
+  const { term } = await onEpic(terminal);
   term.write('\x1b[B');
   // #90's own key on the bar shows the bar was drawn for #90.
   await expectTerminal(term.getByText('a start an agent')).toBeVisible();
@@ -105,9 +96,14 @@ test("A click on the bar's e expand expands the epic", async ({ terminal }) => {
   const { term } = await onEpic(terminal, { CLAUDE_CODE_NO_FLICKER: '1' });
   await expectTerminal(term.getByText('e expand')).toBeVisible();
   // The bar's Button mounts only once the epic holds the ring, well after the epic's row first shows.
-  await clickable(Date.now());
-  const [{ row, col }] = term.getByText('e expand').cells;
-  term.write(`\x1b[<0;${col + 1};${row + 1}M`);
-  term.write(`\x1b[<0;${col + 1};${row + 1}m`);
-  await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
+  await clickUntil(
+    () => {
+      const [cell] = term.getByText('e expand').cells;
+      if (cell && term.getByText('#121 First child task').cells.length === 0) {
+        term.write(`\x1b[<0;${cell.col + 1};${cell.row + 1}M`);
+        term.write(`\x1b[<0;${cell.col + 1};${cell.row + 1}m`);
+      }
+    },
+    timeout => expectTerminal(term.getByText('#121 First child task')).toBeVisible({ timeout }),
+  );
 }, 60_000);

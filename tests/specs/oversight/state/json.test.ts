@@ -2,13 +2,13 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
 const state = async (fixture: string, log?: string) => {
   const cwd = await gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_state' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture, log, 'gho_state') });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
   return JSON.parse(stdout);
 };
@@ -23,7 +23,7 @@ test('It prints the main state and the open issues as JSON', async () => {
 
 /** In tf's screen the same fixture dispatches a run. Reading the state must change nothing, so the log holds no write. */
 test('It names a due run without dispatching it', async () => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const { main } = await state('state/tests-due', log);
   expect(main.state).toBe('GO');
   expect(requestLog(log).filter(request => request.method !== 'GET')).toEqual([]);

@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
 
@@ -131,7 +131,7 @@ const flakyRepo = async () => {
   }
   // GitHub lists none of these runs, so every count comes from tf's copy of them. The loop holds the checkout's one
   // dirsql instance, so `tf throughput` asks it (#1474, #3335).
-  return { cwd, env: startLoop(cwd, { ...process.env, ...proxyEnv('run/go-plain'), GH_TOKEN: 'gho_flakes' }) };
+  return { cwd, env: startLoop(cwd, { ...process.env, ...wiremockEnv('run/go-plain', undefined, 'gho_flakes') }) };
 };
 
 const throughput = async (cwd: string, env: NodeJS.ProcessEnv, ...args: string[]) =>

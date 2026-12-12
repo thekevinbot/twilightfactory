@@ -3,10 +3,10 @@
  * status.
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 
 const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
@@ -18,7 +18,7 @@ const chat = async (
 ) =>
   terminal(['env', '-C', await gitRepo(), 'node', session, ...tools].join(' '), {
     cols: 300,
-    env: { ...proxyEnv(fixture, log), GH_TOKEN: 'gho_chat', TOOL_ARGS: JSON.stringify(args) },
+    env: { ...wiremockEnv(fixture, log, 'gho_chat'), TOOL_ARGS: JSON.stringify(args) },
   });
 
 /** The chat's role is to file issues and answer questions. Code changes go through issues and tf's agents. */
@@ -64,7 +64,7 @@ test('It tells the chat to quote Kevin only where fit, cleaned up, and never to 
 
 /** The filed issue's title and body reach GitHub as given, and the chat sees the new issue's number and link. */
 test("It files an issue with Kevin's words in the body", async ({ terminal }) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const issue = { title: 'Status row flickers', body: 'Kevin: "the status row flickers when a run starts"' };
   const term = await chat(terminal, { fixture: 'chat-context/file-issue', log: requests.log, args: { tf_file_issue: issue } }, 'tf_file_issue');
   const post = await requests.next(({ method, url }) => method === 'POST' && url.endsWith('/repos/thekevinscott/twilightfactory/issues'));
@@ -74,7 +74,7 @@ test("It files an issue with Kevin's words in the body", async ({ terminal }) =>
 
 /** Labels pass through to GitHub, so the chat can file an issue straight into `icebox`. */
 test('It files an issue with labels', async ({ terminal }) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const issue = { title: 'Later', body: 'Kevin: "not now"', labels: ['icebox'] };
   chat(terminal, { fixture: 'chat-context/file-issue', log: requests.log, args: { tf_file_issue: issue } }, 'tf_file_issue');
   const post = await requests.next(({ method, url }) => method === 'POST' && url.endsWith('/repos/thekevinscott/twilightfactory/issues'));

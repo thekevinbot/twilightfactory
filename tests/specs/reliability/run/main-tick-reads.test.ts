@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli } from '../../../utils/tf.ts';
 
@@ -31,12 +31,12 @@ const copy = (fixture: string) => {
 
 // tf run on `fixture`, its main machine ticking every 50ms while its GH polls hourly, so only the first poll reads.
 const ticks = async (fixture: string, token: string, count = TICKS) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   // A runtime folder of its own: another spec's loop on this repo holds the shared one's socket, and this loop would exit.
   const env = {
     ...process.env,
-    ...proxyEnv(fixture, log),
-    GH_TOKEN: token,
+    ...wiremockEnv(fixture, log, token),
+
     TF_REFRESH_MS: String(TICK_MS),
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,

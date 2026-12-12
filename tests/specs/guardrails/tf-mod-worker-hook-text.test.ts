@@ -4,7 +4,7 @@
  * or a wrapper command still runs, so it is still refused (#2070). Driven through Claude Code with the mod loaded, so the mod's own
  * guard is the one checked (#2370).
  */
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { guardSession, MAIN, ranElsewhere, verdict } from './worker-guard-session.ts';
 

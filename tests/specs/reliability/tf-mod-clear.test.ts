@@ -3,11 +3,11 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { loopJournal, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -32,12 +32,10 @@ const tfLoggingState = () => {
  * from the loop with no GitHub read of its own (#1391), so it asks tf for its state again (#1714).
  */
 test('After /clear the pane asks tf for its state again and shows main and the issues, with no change on GitHub', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const journal = loopJournal();
+  const { log } = await wiremockRequests();
   const tf = tfLoggingState();
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const env = { ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' };
-  const term = startClaude(terminal, { mod: tf.mod, env, cols: 160, cwd: await gitRepo() });
+  const env = { ...wiremockEnv('pr-pane/fading', log, 'gho_mod'), TF_REFRESH_MS: '300' };
+  const term = startClaude(terminal, await gitRepo(), tf.mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#41 Merges second/)).toBeVisible({ timeout: 15_000 });
   const reads = tf.stateReads();
   term.write('/clear');

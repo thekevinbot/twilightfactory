@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, vi } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { startTf } from '../../../utils/tf.ts';
 
@@ -38,7 +38,7 @@ const opensDrilldown = async (term: Term, number: number) => {
 };
 
 const start = async (terminal: Parameters<typeof startTf>[0], fixture: string, token: string, setUp: (cwd: string) => void = () => undefined) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const cwd = await gitRepo();
   setUp(cwd);
   const { term } = await startTf(terminal, {

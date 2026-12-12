@@ -4,8 +4,8 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -34,7 +34,7 @@ test('It removes the worktree of a pull request that merges while tf runs, witho
     env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '600000', TF_WATCH_MS: '50', TF_HUNG_MS: '1' },
   });
   expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(true);
-  proxyEnv('worktrees/closed', log);
+  wiremockEnv('worktrees/closed', log);
   await waitForStatus(term, '#44 merged: removed .worktrees/merged and branch merged');
   expect(existsSync(path.join(repo, '.worktrees/merged'))).toBe(false);
 }, 30_000);

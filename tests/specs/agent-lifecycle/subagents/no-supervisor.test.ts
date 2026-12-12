@@ -5,10 +5,10 @@ import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startIssueAgent } from './start-issue-agent.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, type startTf } from '../../../utils/tf.ts';
 
@@ -19,12 +19,12 @@ const agentDir = () => {
 };
 
 const firstAgentRequest = async (terminal: Parameters<typeof startTf>[0]) => {
-  const requests = await proxyRequests();
-  const env = proxyEnv('subagents/working', requests.log);
+  const requests = await wiremockRequests();
+  const env = wiremockEnv('subagents/working', requests.log, 'gho_issue_agent_start');
   const term = terminal(`env -C ${await gitRepo()} ${cli.join(' ')} pi`, {
     cols: 120,
     rows: 40,
-    env: { ...env, GH_TOKEN: 'gho_issue_agent_start', PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50', TF_REFRESH_MS: '200' },
+    env: { ...env, PI_CODING_AGENT_DIR: agentDir(), TF_POLL_MS: '50', TF_REFRESH_MS: '200' },
   });
   await startIssueAgent(term);
   const request = await requests.next(({ url }) => url.includes('/chat/completions'));

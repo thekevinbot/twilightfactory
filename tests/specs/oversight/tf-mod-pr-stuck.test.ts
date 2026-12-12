@@ -2,10 +2,10 @@
  * A pull request GitHub has blocked for hours shows as stuck in its issue's row (#1274).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -15,7 +15,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * shows a fixed label, never GitHub's reason (#835).
  */
 test('It labels a stuck pull request stuck', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/pr-stuck', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('tf-mod/pr-stuck', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/#91 Open and in review.*#92 stuck/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);

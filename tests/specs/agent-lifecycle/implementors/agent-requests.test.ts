@@ -7,7 +7,7 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -19,11 +19,11 @@ afterEach(() => {
 });
 
 const run = async (fixture: string, cwd: string) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture, log),
-    GH_TOKEN: 'gho_agent_requests',
+    ...wiremockEnv(fixture, log, 'gho_agent_requests'),
+
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),

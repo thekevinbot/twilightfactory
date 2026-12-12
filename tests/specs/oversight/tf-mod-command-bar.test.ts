@@ -1,11 +1,11 @@
 /** The command bar shows the keys that work on the ringed issue row (#978). */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { opens } from '../../utils/pane.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -16,8 +16,8 @@ const BAR = 'a start an agent';
  * The bar shows only while the ring is on the list, so it never lists keys that do nothing where the ring is (#978).
  */
 test('It shows the keys for the ringed issue row on the pane bottom row, and hides them off the list', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo() });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('claude-code/issue-view', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   expect(term.getByText(BAR).cells).toEqual([]);
   term.write('\x18');
@@ -30,13 +30,8 @@ test('It shows the keys for the ringed issue row on the pane bottom row, and hid
 
 /** Pull request #92 closes #91, so no agent can start on it and the bar must not offer a (#978). */
 test('It leaves a off the bar for an issue row an agent cannot start on', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, {
-    mod,
-    env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' },
-    cols: 160,
-    cwd: await gitRepo(),
-  });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('claude-code/issue-view-open-pr', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

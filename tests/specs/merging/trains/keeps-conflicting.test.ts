@@ -4,10 +4,10 @@
  * agent has merged main in and it conflicts again, newer pull requests that would conflict with it wait for it. The
  * spec watches only what tf pushes to the repo's origin and what it sends GitHub (#2367).
  */
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { describe, expect, vi } from 'vitest';
 import { commitOn, contains, env, fixture, git, moveMain, opened, pushed, trainRepo } from './train-harness.ts';
-import { proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { startTf } from '../../../utils/tf.ts';
 
 const headOf = (heads: Map<number, string>, pull: number) => heads.get(pull) ?? '';
@@ -29,7 +29,7 @@ describe('A pull request that keeps conflicting with main', () => {
     const main = moveMain(cwd, 'clash.txt', 'main\n');
     heads.set(15, commitOn(cwd, main, 'refs/pull/15/head', 'clash.txt', '15\n'));
     heads.set(18, commitOn(cwd, main, 'refs/pull/18/head', 'pr-18.txt', '18\n'));
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await startTf(terminal, { fixture: fixture(heads, { conflicting: [12] }), log: requests.log, cwd, env });
 
     const train = await pushed(origin, 'train');

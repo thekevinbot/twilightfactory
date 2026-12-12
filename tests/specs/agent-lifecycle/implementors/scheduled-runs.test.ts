@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -72,8 +72,8 @@ const stateOf = (cwd: string, name: string) => {
 const loop = (cwd: string, fixtureDir: string, log: string, every = 200) => {
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_scheduled',
+    ...wiremockEnv(fixtureDir, log, 'gho_scheduled'),
+
     TF_WATCH_MS: String(every),
     TF_REFRESH_MS: String(every),
     XDG_RUNTIME_DIR: runtimeDir(),
@@ -112,7 +112,7 @@ const readRuns = (cwd: string, name: string, file = 'runs.json') => JSON.parse(r
 describe('runs of tests.yml on main', () => {
   /** tf writes runs.json, a jobs.json per run and a log per job under .state/runs/, so the speed agent can read timings without touching GitHub. */
   test("A new run of an agent that asks for runs gets main's last tests runs, their jobs and the job logs", async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await repoWith({ 'tests-speed': SPEED });
     const github = fixture({
       [`${TESTS_RUNS}.json`]: listing([RUN]),
@@ -131,7 +131,7 @@ describe('runs of tests.yml on main', () => {
    * already in the store reaches the agent with no read of it, and one read from GitHub lands in the store.
    */
   test("A new run's job logs come from tf's store, and a log read from GitHub lands there", async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await repoWith({ 'tests-speed': SPEED });
     const store = path.join(cwd, '.twilightfactory', 'job-logs');
     mkdirSync(store, { recursive: true });
@@ -154,7 +154,7 @@ describe('runs of tests.yml on main', () => {
 
   /** With no runs on main, runs.json is an empty list and the run still starts (#1564). An empty history is not an error. */
   test('A new run of an agent that asks for runs starts when main has none', async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await repoWith({ 'tests-speed': SPEED });
     loop(cwd, fixture(), log, 3000);
     await expect.poll(() => stateOf(cwd, 'tests-speed'), poll).toMatchObject({ state: 'not-started' });
@@ -163,7 +163,7 @@ describe('runs of tests.yml on main', () => {
 
   /** A failed read must not leave a half-started run behind. No state file is written, so the next tick tries the whole step again. */
   test('A new run whose runs read fails leaves the state file as it was and is tried again on the next tick', async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await repoWith({ 'tests-speed': SPEED });
     const github = fixture({
       [`${TESTS_RUNS}?per_page=2@1.500.json`]: { message: 'Server Error' },
@@ -181,7 +181,7 @@ describe('runs of tests.yml on main', () => {
 
   /** Only agents that ask for runs pay for the Actions reads, which share tf's rate limit. */
   test('A new run of an agent that asks for no runs reads none', async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await repoWith({ qa: { cron: YEARLY } });
     loop(cwd, fixture({ [`${TESTS_RUNS}.json`]: listing([RUN]) }), log, 3000);
     await expect.poll(() => stateOf(cwd, 'qa'), poll).toMatchObject({ state: 'not-started' });
@@ -201,7 +201,7 @@ describe('runs of tests.yml on main', () => {
 describe('runs of the workflow an agent names', () => {
   /** With `workflow` set, tf reads that workflow's runs instead of tests.yml's, so the tests-flaky agent can read flaky.yml (#1682). */
   test("A new run of an agent that names a workflow gets that workflow's runs", async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await repoWith({ 'tests-flaky': { cron: YEARLY, label: 'flaky', runs: 1, workflow: 'flaky.yml' } });
     const flaky = { ...RUN, id: 9, conclusion: 'failure', display_title: 'Flaky (10)' };
     const github = fixture({
@@ -242,7 +242,7 @@ describe('runs of trains', () => {
    * its branch.
    */
   test('A new run of an agent that asks for train runs gets the last finished Train tests runs of train and the other trains', async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const cwd = await repoWith({ 'tests-flaky': { cron: YEARLY, label: 'flaky', runs: 2, trains: true } });
     const github = fixture({
       [`${API}/actions/workflows/train-tests.yml/runs.json`]: listing(RUNS),

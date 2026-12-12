@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { startLoop } from '../../utils/tf.ts';
 
@@ -81,7 +81,7 @@ const query = async (cwd: string, plugin: string, sql: string): Promise<Record<s
 test('the issues tf keeps can be searched by similarity', async () => {
   const cwd = await gitRepo();
   const plugin = pluginStandIn();
-  startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issues_embeddings' });
+  startLoop(cwd, { ...process.env, ...wiremockEnv('pane-issues/list', undefined, 'gho_issues_embeddings') });
   await expect
     .poll(() => query(cwd, plugin, NEAREST('an epic', 1)).then(rows => rows.map(({ number, title }) => ({ number, title }))), {
       timeout: 20_000,

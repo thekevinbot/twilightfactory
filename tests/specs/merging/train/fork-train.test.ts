@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, github, listed, mutation, pathOf, repos, type Sent, trainRun } from './train-loop.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 // An origin with #12 and #15 on the regular train, its pull request #40 in the middle of its run, and `tf fork 15`
@@ -19,8 +19,8 @@ const forked = async () => {
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
   fixture.runs(train, trainRun(9, train, null, 'in_progress'));
   fixture.write('pulls.json', listed({ number: 41, ref: 'fork-15', sha: '' }));
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture.dir, log), GH_TOKEN: 'gho_fork', XDG_RUNTIME_DIR: runtimeDir() };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture.dir, log, 'gho_fork'), XDG_RUNTIME_DIR: runtimeDir() };
   await promisify(execFile)(cli[0], [...cli.slice(1), 'fork', '15'], { cwd: checkout, env, encoding: 'utf8' });
   return { origin, heads, sent: requestLog(log) as Sent[] };
 };

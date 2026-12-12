@@ -1,8 +1,8 @@
 /**
  * The status row while a tests run on main is in progress: the green dot, "tests running" and the run's kind (#233).
  */
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const status = async (terminal: TerminalFactory, fixture: string) => (await startTf(terminal, { fixture, env: { GH_TOKEN: 'gho_pane' }, cols: 120 })).term;

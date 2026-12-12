@@ -1,15 +1,13 @@
 /**
  * The status row's menu opens as a popover over the list instead of pushing it down (#950).
  */
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { clockTicks, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { loopUnit, modTicks } from '../../utils/systemd.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -35,10 +33,9 @@ const rowOf = (term: ReturnType<typeof startClaude>, text: string | RegExp) => t
 
 /** The #90 row keeps its row when the menu opens, so the list doesn't jump under Kevin's eyes. */
 test('The status row menu opens as a popover over the list, and the rows under it stay where they are', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const env = { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod', TF_SYSTEMD_LOG: systemd, TF_REFRESH_MS: '300' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), TF_REFRESH_MS: '300' };
+  const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
@@ -49,7 +46,6 @@ test('The status row menu opens as a popover over the list, and the rows under i
   term.write('\r');
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   // Two more clock ticks: the mod has moved on past the open, so a resize it asked for has drawn.
-  const ticked = clockTicks(systemd);
-  await expect.poll(() => clockTicks(systemd), { timeout: 15_000 }).toBeGreaterThan(ticked + 1);
+  await modTicks(loopUnit('thekevinscott/twilightfactory'), 2);
   expect(rowOf(term, 'last week')).toBe(before);
 });

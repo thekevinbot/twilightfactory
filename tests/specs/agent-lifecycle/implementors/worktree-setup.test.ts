@@ -6,7 +6,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -22,11 +22,11 @@ afterEach(() => {
 const setup = async (config: string) => {
   const cwd = realpathSync(await gitRepo());
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), config);
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv('agent-requests/start', log),
-    GH_TOKEN: 'gho_worktree_setup',
+    ...wiremockEnv('agent-requests/start', log, 'gho_worktree_setup'),
+
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),

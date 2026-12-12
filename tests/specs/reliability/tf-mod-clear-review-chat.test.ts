@@ -2,19 +2,49 @@
  * After /clear, the review site's chat follows the new session's transcript (#2266). /clear starts a new session in
  * the same Claude Code, so the mod points the chat at the new transcript and the page drops the old one.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { freeReviewPort, serveReview } from '../../review-server.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
-import { runtimeDir } from '../../utils/tf.ts';
+import { runtimeDir, cli } from '../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -51,10 +81,10 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => serveRev
  * old turn and shows the new prompt, without a reload. Pins #2266: each half was covered alone, never together.
  */
 test("After /clear the review site's chat shows the new session, not the old transcript", async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await flaggedRepo();
-  const env = { ...proxyEnv('review/session-chat', log), GH_TOKEN: 'gho_mod', XDG_RUNTIME_DIR: runtimeDir() };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const env = { ...wiremockEnv('review/session-chat', log, 'gho_mod'), XDG_RUNTIME_DIR: runtimeDir() };
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/review/)).toBeVisible({ timeout: WAIT_MS });
 
   const url = await serve(cwd, { ...process.env, ...env });

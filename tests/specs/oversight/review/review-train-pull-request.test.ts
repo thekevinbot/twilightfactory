@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { storePullRequest } from './pull-request-store.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -73,8 +73,8 @@ test("A pr flag that landed through a train names its own pull request and diffs
   const cwd = await gitRepo();
   trainRepo(cwd);
   storePullRequest(cwd, 77, { title: 'Cards show the PR', body: 'Shows the **PR body** on a card.\n' });
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/pull-request-body', log), GH_TOKEN: 'gho_review_train' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/pull-request-body', log, 'gho_review_train') });
   const url = await serve(cwd, env);
 
   const rows = (await (await fetch(`${url}api/reviews`)).json()) as { hash: string; pr: { number: number } | null }[];

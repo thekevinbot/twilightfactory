@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
 
@@ -18,7 +18,7 @@ test('The robot popover hides a disabled agent, as the loop never runs it', asyn
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
     writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, ...config }));
   }
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files'), GH_TOKEN: 'gho_scheduled' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', undefined, 'gho_scheduled') });
   const tf = (...args: string[]) => JSON.parse(execFileSync(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' }));
   expect(tf('agents', '--json').map(({ name }: { name: string }) => name)).toEqual(['on']);
   expect(tf('run-agent', 'off', '--json')).toEqual({ queued: false, message: 'off is not a scheduled agent' });
@@ -32,7 +32,7 @@ test('An agent is active unless its agent.json sets active to false, and the lis
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
     writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, label: name, ...config }));
   }
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files'), GH_TOKEN: 'gho_scheduled' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', undefined, 'gho_scheduled') });
   const tf = (...args: string[]) => JSON.parse(execFileSync(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' }));
   expect(tf('agents', '--json').map(({ name, active }: { name: string; active: boolean }) => ({ name, active }))).toEqual([
     { name: 'bare', active: true },

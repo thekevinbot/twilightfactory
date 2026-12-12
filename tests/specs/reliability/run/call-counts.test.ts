@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { runtimeDir } from '../../../utils/tf.ts';
 
@@ -45,11 +45,11 @@ const counts = (when: string) => new RegExp(`^github calls: ${when}: pr \\d+, is
 /** The loop restarts on every merge, so an hourly count alone never prints (#1140). The count prints on exit instead. */
 test('tf run prints its GitHub call counts when it exits on new code', async () => {
   const copy = tfCopy();
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const { out, exited } = await tfRun(path.join(copy, 'dist/cli.js'), {
     ...process.env,
-    ...proxyEnv('pr-pane/recent', requests.log),
-    GH_TOKEN: 'gho_counts_exit',
+    ...wiremockEnv('pr-pane/recent', requests.log, 'gho_counts_exit'),
+
     XDG_RUNTIME_DIR: runtimeDir(),
   });
   await expect.poll(() => out.text, { timeout: 15_000 }).toMatch(/^main: /m);
@@ -86,12 +86,12 @@ const rateLimited = (reset: number) => {
 /** Every endpoint answers 403 with no calls left. The counts print right then, when they explain the most. */
 test('tf run prints its GitHub call counts when it hits the rate limit', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const cli = path.join(pkg, 'dist/cli.js');
   const { out } = await tfRun(cli, {
     ...process.env,
-    ...proxyEnv(rateLimited(reset), requests.log),
-    GH_TOKEN: 'gho_counts_limit',
+    ...wiremockEnv(rateLimited(reset), requests.log, 'gho_counts_limit'),
+
     XDG_RUNTIME_DIR: runtimeDir(),
   });
   await expect.poll(() => out.text, { timeout: 15_000 }).toMatch(/^main: ⏸ GitHub rate limit/m);

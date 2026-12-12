@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { originRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -67,8 +67,8 @@ test('tf test runs the specs on Actions itself when the running loop does not se
     oldLoop.listen(socket, resolve);
   });
 
-  const { log: commands } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, commands), GH_TOKEN: 'gho_tf_test', XDG_RUNTIME_DIR: runtime, TF_WATCH_MS: '1000' };
+  const { log: commands } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, commands, 'gho_tf_test'), XDG_RUNTIME_DIR: runtime, TF_WATCH_MS: '1000' };
   const result = await promisify(execFile)(cli[0], [...cli.slice(1), 'test', 'tests/specs/fails.test.ts'], { cwd, env, encoding: 'utf8' }).then(
     ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
     (error: { code: number; stdout: string; stderr: string }) => ({ code: error.code, stdout: error.stdout, stderr: error.stderr }),

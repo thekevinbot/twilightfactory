@@ -7,9 +7,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { startLoop } from '../../../utils/tf.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 const write = (file: string, body: unknown) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -65,8 +65,8 @@ const mergeStateReads = ({ url, body }: Sent) => url.endsWith('/graphql') && Str
  * that fills the copy: no tick sends that query as a read of its own (#3400).
  */
 test("A pull request's merge state comes from tf's local copy, which only gh's poll asks GitHub for", async () => {
-  const { log } = await proxyRequests();
-  startLoop(await gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_merge_states_store', TF_REFRESH_MS: '200' });
+  const { log } = await wiremockRequests();
+  startLoop(await gitRepo(), { ...process.env, ...wiremockEnv(fixture(), log, 'gho_merge_states_store'), TF_REFRESH_MS: '200' });
   const sent = () => requestLog(loopLog(log)) as Sent[];
   await expect.poll(() => sent().filter(disables).length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(

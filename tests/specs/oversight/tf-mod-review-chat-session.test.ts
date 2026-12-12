@@ -7,12 +7,12 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, runtimeDir } from '../../utils/tf.ts';
 
@@ -67,10 +67,10 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
  * shows in the page once the session has it.
  */
 test("The review site's chat follows the mod's Claude Code session and sends into it", async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await flaggedRepo();
-  const env = { ...proxyEnv('review/session-chat', log), GH_TOKEN: 'gho_mod', XDG_RUNTIME_DIR: runtimeDir() };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const env = { ...wiremockEnv('review/session-chat', log, 'gho_mod'), XDG_RUNTIME_DIR: runtimeDir() };
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/review/)).toBeVisible({ timeout: WAIT_MS });
 
   const url = await serve(cwd, { ...process.env, ...env });

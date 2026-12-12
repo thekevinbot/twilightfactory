@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { startLoop } from '../../utils/tf.ts';
 
@@ -34,7 +34,7 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
  */
 test('tf writes each issue to its folder, and dirsql reads them as the issues table', async () => {
   const cwd = await gitRepo();
-  startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issues_sql' });
+  startLoop(cwd, { ...process.env, ...wiremockEnv('pane-issues/list', undefined, 'gho_issues_sql') });
   await expect
     .poll(() => query(cwd, 'SELECT number, title, body, state, labels FROM issues ORDER BY number'), { timeout: 20_000, interval: 500 })
     .toEqual([

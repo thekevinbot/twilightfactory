@@ -1,6 +1,6 @@
 /** Issue state as an icon rather than a word, so the pane's rows stay narrow and easy to scan (#195). */
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
 import { startTf } from '../../../utils/tf.ts';
 
 const pane = async (terminal: TerminalFactory) =>

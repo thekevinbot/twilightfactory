@@ -8,8 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli } from '../../../utils/tf.ts';
 
@@ -36,7 +35,6 @@ const runtime = () => ({
   ...process.env,
   ...slow,
   GH_TOKEN: 'gho_issue_command',
-  PATH: `${stubBin()}:${process.env.PATH}`,
   XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
 });
 
@@ -48,12 +46,12 @@ const command =
 
 // The loop on pr-pane/recent, whose issue list holds open issues #91 and #90, closed ones, and pull requests.
 const withLoop = async () => {
-  const { log: loopLog } = await proxyRequests();
-  const { log: commandLog } = await proxyRequests();
+  const { log: loopLog } = await wiremockRequests();
+  const { log: commandLog } = await wiremockRequests();
   const cwd = await gitRepo();
   const shared = runtime();
-  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv('pr-pane/recent', loopLog) }, stdio: 'ignore' }));
-  const env = { ...shared, ...proxyEnv('pr-pane/recent', commandLog) };
+  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...wiremockEnv('pr-pane/recent', loopLog) }, stdio: 'ignore' }));
+  const env = { ...shared, ...wiremockEnv('pr-pane/recent', commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
   return { tf: command(cwd, env), commandLog };
 };
@@ -108,8 +106,8 @@ describe('tf issue create', () => {
       path.join(repo, 'issues.json'),
       JSON.stringify({ number: 120, id: 5120, html_url: 'https://github.com/thekevinscott/twilightfactory/issues/120' }),
     );
-    const { log } = await proxyRequests();
-    const env = { ...runtime(), ...proxyEnv(dir, log) };
+    const { log } = await wiremockRequests();
+    const env = { ...runtime(), ...wiremockEnv(dir, log) };
     const tf = command(await gitRepo(), env);
     const filed = await tf('issue', 'create', '--title', 'A new issue', '--body', 'What it is.', '--label', 'icebox', '--json');
     expect(filed).toEqual({ number: 120, url: 'https://github.com/thekevinscott/twilightfactory/issues/120' });

@@ -8,8 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli } from '../../../utils/tf.ts';
 
@@ -25,18 +24,17 @@ afterEach(() => {
 
 // Each test starts its own loop on the fixture, as run/prompt-no-reads.test.ts does, and asks it for one prompt.
 const prompt = async (kind: 'issue' | 'pr', number: number) => {
-  const { log: loopLog } = await proxyRequests();
-  const { log: commandLog } = await proxyRequests();
+  const { log: loopLog } = await wiremockRequests();
+  const { log: commandLog } = await wiremockRequests();
   const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...slow,
     GH_TOKEN: 'gho_agent_prompt',
-    PATH: `${stubBin()}:${process.env.PATH}`,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv(FIXTURE, loopLog) }, stdio: 'ignore' }));
-  const env = { ...shared, ...proxyEnv(FIXTURE, commandLog) };
+  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...wiremockEnv(FIXTURE, loopLog) }, stdio: 'ignore' }));
+  const env = { ...shared, ...wiremockEnv(FIXTURE, commandLog) };
   await vi.waitUntil(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0, { timeout: 15_000, interval: 50 });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', kind, String(number)], { cwd, env, encoding: 'utf8' });
   return stdout;

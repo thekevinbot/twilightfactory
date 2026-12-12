@@ -3,9 +3,9 @@
  * the list (#367).
  */
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { startTf } from '../../../utils/tf.ts';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
@@ -16,7 +16,7 @@ const HOLD_MS = 100;
 
 // #41 and #40 are open, then both close at once; #39 stays open. #41 is the newest, on the bottom row.
 const pane = async (terminal: TerminalFactory, { hold = HOLD_MS, fade = FADE_MS } = {}) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: 'pr-pane/fading',
     log: requests.log,
@@ -25,7 +25,7 @@ const pane = async (terminal: TerminalFactory, { hold = HOLD_MS, fade = FADE_MS 
     rows: 40,
   });
   await expectTerminal(term.getByText(/#41\s+●\s+Merges second/)).toBeVisible();
-  return { term, merge: () => proxyEnv('pr-pane/fading-merged', requests.log) };
+  return { term, merge: () => wiremockEnv('pr-pane/fading-merged', requests.log) };
 };
 
 // tf pi's pane rule says 'Esc back' while it has the keys, so the issue view is known by its footer's scroll keys.

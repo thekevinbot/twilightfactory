@@ -1,10 +1,10 @@
 /** The status row for a failing main whose fixer once asked Kevin (#612). */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -14,10 +14,10 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * fixing.
  */
 test('It says fixing in the status row even where tf once asked Kevin on the red issue', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('tf-mod/fixer-asked', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('tf-mod/fixer-asked', log, 'gho_mod') };
+  const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('fixing #93')).toBeVisible({ timeout: 15_000 });
   expect(term.getByText('waiting on Kevin').cells).toEqual([]);
 });

@@ -1,14 +1,12 @@
 /**
  * The session's SSH command goes on the loop's unit itself, so it survives systemd's restarts (#1328).
  */
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { startClaude, systemdCalls } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { cleanUpUnits, loopUnit, specRepo, unitEnvironment } from '../../utils/systemd.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -18,14 +16,12 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * the unit carries the key through that.
  */
 test("It puts the session's SSH command on tf's loop's unit, so the loop keeps it when systemd starts it again on new code", async ({ terminal }) => {
-  const calls = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', GIT_SSH_COMMAND: 'ssh -i /robot', TF_SYSTEMD_LOG: calls };
-  startClaude(terminal, { mod, env, cwd: await gitRepo() });
-  const loopUnit = () =>
-    systemdCalls(calls)
-      .filter(call => call[1] === '--collect' && call.includes('--unit=tf-run-thekevinscott-twilightfactory'))
-      .map(call => call.filter(arg => arg.startsWith('--setenv=')))
-      .at(0);
-  await expect.poll(loopUnit, { timeout: 15_000 }).toEqual(['--setenv=GH_TOKEN', '--setenv=GIT_SSH_COMMAND']);
+  const { log } = await wiremockRequests();
+  const repo = specRepo();
+  cleanUpUnits(repo);
+  const env: Record<string, string> = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod'), GIT_SSH_COMMAND: 'ssh -i /robot' };
+  startClaude(terminal, gitRepo(repo), mod, env);
+  const loop = loopUnit(repo);
+  await expect.poll(() => unitEnvironment(loop), { timeout: 15_000 }).toContain(`GH_TOKEN=${env.GH_TOKEN}`);
+  expect(unitEnvironment(loop)).toContain('GIT_SSH_COMMAND=ssh -i /robot');
 });

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
-import { requestLog } from '../../../utils/proxy.ts';
+import { requestLog } from '../../../utils/wiremock.ts';
 import { originRepo } from '../../../utils/repos.ts';
 
 // What the train specs share (#2376, #2379): a repo whose origin is a local bare repo, trains pushed to it as tf pushes

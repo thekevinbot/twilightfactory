@@ -8,7 +8,7 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, realpathSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { askLoop, startLoop } from '../../utils/tf.ts';
 
@@ -97,7 +97,7 @@ test(`the analytics tab's read answers within ${ANSWER_MS} ms`, { timeout: 180_0
   landedTrains(cwd);
   const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
   transcripts(config, cwd);
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_analytics', CLAUDE_CONFIG_DIR: config });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('state/red', undefined, 'gho_analytics'), CLAUDE_CONFIG_DIR: config });
   await expect
     .poll(
       () =>

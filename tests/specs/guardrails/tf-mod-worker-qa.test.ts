@@ -6,7 +6,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { guardSession, MAIN, ranElsewhere, verdict } from './worker-guard-session.ts';
 import { gitRepo } from '../../utils/repos.ts';

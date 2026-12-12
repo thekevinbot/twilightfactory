@@ -1,15 +1,15 @@
 /** The context and tools tf gives its chat: what tf is, the repository, and read-only views of pull requests, issues and runs on `main`. */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 
 const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
 
 // In a repo whose origin is the one the fixture answers for, not this checkout's.
 const chatIn = (terminal: TerminalFactory, cwd: string, ...tools: string[]) =>
-  terminal(['env', '-C', cwd, 'node', session, ...tools].join(' '), { cols: 300, env: { ...proxyEnv('chat-context/repo'), GH_TOKEN: 'gho_chat' } });
+  terminal(['env', '-C', cwd, 'node', session, ...tools].join(' '), { cols: 300, env: { ...wiremockEnv('chat-context/repo', undefined, 'gho_chat') } });
 
 const chat = async (terminal: TerminalFactory, ...tools: string[]) => chatIn(terminal, await gitRepo(), ...tools);
 

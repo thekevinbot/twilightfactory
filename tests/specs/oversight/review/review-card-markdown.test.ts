@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -75,8 +75,8 @@ test("A flag's diff carries a markdown file's rendered HTML at the commit, and n
   git('commit', '-q', '-am', 'after');
   const commit = git('rev-parse', 'HEAD');
   flag(cwd, 'cccc', `target = "commit"\ncommit = "${commit}"\nlevel = 3\ncomment = "A shortcut."\n`);
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review_markdown' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review_markdown') });
   const url = await serve(cwd, env);
 
   const { files } = (await (await fetch(`${url}api/reviews/cccc/diff`)).json()) as { files: DiffFile[] };

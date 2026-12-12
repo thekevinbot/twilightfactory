@@ -3,7 +3,7 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test, vi } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -28,11 +28,11 @@ afterEach(() => {
  * The issue machine closes epics, and it runs in tf's loop, `tf run` (#805).
  */
 test('It closes an open epic once every sub-issue is closed, and leaves the others open', async () => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv('pr-pane/epic-close', requests.log),
-    GH_TOKEN: 'gho_epic_close',
+    ...wiremockEnv('pr-pane/epic-close', requests.log, 'gho_epic_close'),
+
     TF_WATCH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),
   };

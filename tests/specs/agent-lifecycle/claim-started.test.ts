@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -18,8 +18,8 @@ test('Claiming an issue whose agent the pane already started posts no comment an
   const file = path.join(cwd, '.worktrees', 'issue-12', '.state', 'agent', 'agent.json');
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify({ state: 'complete', tries: 1, finished: true }));
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_claim' };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv('claim/issue', log, 'gho_claim') };
   await promisify(execFile)(cli[0], [...cli.slice(1), 'claim', '12', '--started'], { cwd, env, encoding: 'utf8' });
   expect(requestLog(log).map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
     'POST /repos/thekevinscott/twilightfactory/issues/12/labels',

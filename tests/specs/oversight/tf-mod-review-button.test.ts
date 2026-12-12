@@ -5,11 +5,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -34,9 +34,9 @@ const oldRecordRepo = async () => {
  * counted.
  */
 test('The status row shows a plain review button with no meter', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/release-due', log), GH_TOKEN: 'gho_mod', COLORTERM: 'truecolor' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: oldRecordRepo() });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/release-due', log, 'gho_mod'), COLORTERM: 'truecolor' };
+  const term = startClaude(terminal, await oldRecordRepo(), mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/tests running \(plain\) +review +release due/)).toBeVisible({ timeout: 15_000 });
   expect(term.getByText(/[▱▰]/).cells).toHaveLength(0);
   expect(term.getByText(/\d+(?:\.\d+)?k lines/).cells).toHaveLength(0);

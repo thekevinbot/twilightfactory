@@ -2,11 +2,11 @@
  * Every row of the pane lines up its emoji, dot and text in fixed columns, so the list reads as a table (#961).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -15,9 +15,9 @@ const column = (term: ReturnType<typeof startClaude>, text: string | RegExp) => 
 
 // The spinner holds its first frame, so the robot's row reads the same on every draw.
 const start = async (terminal: Parameters<typeof startClaude>[0]) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod', TF_SPIN_FRAME: '0' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('claude-code/issue-view', log, 'gho_mod'), TF_SPIN_FRAME: '0' };
+  const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#90 Open since last week/)).toBeVisible({ timeout: 15_000 });
   return term;
 };

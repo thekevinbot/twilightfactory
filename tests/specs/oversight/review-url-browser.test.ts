@@ -2,13 +2,13 @@
  * The URL the pane shows, as the mod's own review server serves it, opened in a real browser (#1627).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { chromium } from 'playwright-core';
 import { expect, onTestFinished } from 'vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 import { repo } from './review/review-repos.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -26,10 +26,10 @@ const FLAG = 'target = "pr"\nlevel = 2\ncomment = "Opened from the pane."\nsourc
 /** A flag in .tf/review shows up as one card on the page, so the served site reads the repository it runs in. */
 test('The review URL the pane shows opens the review page with its card', async ({ terminal }) => {
   const { dir } = await repo({ '.tf/review/abcd/comment.toml': FLAG, '.twilightfactory.toml': '[review.server]\nport = 0\n' });
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: dir });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod') };
+  const term = startClaude(terminal, dir, mod, env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/tests running/)).toBeVisible({ timeout: 15_000 });

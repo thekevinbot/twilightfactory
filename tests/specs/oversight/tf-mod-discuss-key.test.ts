@@ -1,11 +1,11 @@
 /** The d key asks the session to explain a question tf put to Kevin (#1167). */
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -34,10 +34,10 @@ const ringRow90 = async (term: ReturnType<typeof startClaude>) => {
  * can explain the question in place (#1167). A failing issue's fixer never asks (#1481).
  */
 test('d on a row where tf asked Kevin sends the session a prompt to explain the question, with links', async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '-b', 'issue-90', '.worktrees/issue-90'], { cwd, stdio: 'ignore' });
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/needs-kevin', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd });
+  const term = startClaude(terminal, cwd, mod, { ...wiremockEnv('tf-mod/needs-kevin', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
@@ -54,13 +54,8 @@ test('d on a row where tf asked Kevin sends the session a prompt to explain the 
 
 /** #91 has an open pull request and no question on it, so d has nothing to discuss there (#1167). */
 test('It leaves d off the bar for a row where nobody is asking a question', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, {
-    mod,
-    env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' },
-    cols: 160,
-    cwd: await gitRepo(),
-  });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('claude-code/issue-view-open-pr', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

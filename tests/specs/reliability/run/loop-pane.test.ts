@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -32,8 +32,8 @@ test("tf's loop serves the mod pane's snapshot at /pane", async () => {
   mkdirSync(path.join(cwd, '.twilightfactory'));
   writeFileSync(path.join(cwd, '.twilightfactory/state.json'), JSON.stringify({ theme: 'light' }));
   withAgent(cwd, 'nightly');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_loop_pane' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('pr-pane/recent', log, 'gho_loop_pane') });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'pane', '--json'], { cwd, env, encoding: 'utf8' });
   expect(JSON.parse(stdout)).toMatchObject({
     state: { issues: [{ number: 91 }, { number: 90 }] },

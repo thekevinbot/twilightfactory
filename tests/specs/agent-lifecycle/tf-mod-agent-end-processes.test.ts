@@ -8,10 +8,10 @@ import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeF
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -38,7 +38,7 @@ const idler = (cwd: string, ...args: string[]) => {
  * keeps running.
  */
 test("An agent's end stops the processes it left running from its worktree, and only those", async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
@@ -57,8 +57,8 @@ test("An agent's end stops the processes it left running from its worktree, and 
   onTestFinished(() => {
     journal.end();
   });
-  const env = { ...proxyEnv('tf-mod/agent-request', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
-  startClaude(terminal, { mod, env, cols: 160, cwd });
+  const env = { ...wiremockEnv('tf-mod/agent-request', log, 'gho_mod'), TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  startClaude(terminal, cwd, mod, env, { cols: 160 });
   journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile, seen: '2026-12-01T00:00:00Z' })}\n`);
   await vi.waitFor(() => expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'complete' }), { timeout: 20_000 });
   await vi.waitFor(() => expect({ inWorktree: inWorktree.exited(), fromWorktree: fromWorktree.exited() }).toEqual({ inWorktree: true, fromWorktree: true }), {

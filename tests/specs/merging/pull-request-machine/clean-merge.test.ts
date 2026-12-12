@@ -6,13 +6,13 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
 const pullRequestPrompt = async (token: string) => {
   const cwd = await gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('prompts/pr-thread'), GH_TOKEN: token });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('prompts/pr-thread', undefined, token) });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'pr', '40'], { cwd, env, encoding: 'utf8' });
   return stdout;
 };

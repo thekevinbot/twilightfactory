@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -177,11 +177,11 @@ const costs = (request: { url: string; ifNoneMatch?: string }) => request.ifNone
 /** Runs the real loop against six claimed issues with delivered agents and open pull requests, with nothing changing. Unchanged REST reads answer 304 and cost nothing, so only fresh reads and GraphQL count. The tally is logged so the limit can be ratcheted down. */
 test(`an idle tf costs at most ${CALLS_PER_REFRESH} GitHub calls a refresh`, { timeout: 90_000 }, async () => {
   const cwd = await repoWithAgents();
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture(), requests.log),
-    GH_TOKEN: 'gho_idle',
+    ...wiremockEnv(fixture(), requests.log, 'gho_idle'),
+
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
     TF_REFRESH_MS: String(REFRESH_MS),
     TF_WATCH_MS: String(REFRESH_MS / 4),
@@ -190,10 +190,9 @@ test(`an idle tf costs at most ${CALLS_PER_REFRESH} GitHub calls a refresh`, { t
   const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd, env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(loop);
   await settled(loop);
-  const log = requestLog(requests.log);
-  const from = log.length;
+  const from = requestLog(requests.log).length;
   await sleep(MEASURED_MS);
-  const measured = log.slice(from);
+  const measured = requestLog(requests.log).slice(from);
   const costly = measured.filter(costs);
   const refreshes = MEASURED_MS / REFRESH_MS;
   const tally = new Map<string, number>();

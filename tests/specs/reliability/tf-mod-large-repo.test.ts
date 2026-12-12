@@ -6,12 +6,12 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { systemdEnv } from '../../utils/user-manager.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -88,10 +88,13 @@ const drawn = (debugFile: string) =>
  * drawn. Claude Code skips a ui.render whose tree passes 20000 nodes and says so in the pane (#870, #1437).
  */
 test('With thousands of issues and pull requests, the pane draws and no render is skipped', async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const debugFile = path.join(mkdtempSync(path.join(tmpdir(), 'tf-large-repo-debug-')), 'debug.log');
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv(largeFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: await gitRepo(), debugFile });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const term = terminal(`env -C ${gitRepo()} claude --plugin-dir ${mod} --debug-file ${debugFile}`, {
+    env: { ...systemdEnv(), ...wiremockEnv(largeFixture(), log, 'gho_mod') },
+    cols: 160,
+  });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#\d+ Issue number \d+/)).toBeVisible({ timeout: 15_000 });
   await drawn(debugFile);

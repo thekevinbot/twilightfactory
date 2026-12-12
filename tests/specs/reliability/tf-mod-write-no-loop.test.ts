@@ -6,11 +6,11 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -28,14 +28,14 @@ const writeExits = (code: number, stderr: string) => {
 };
 
 const pressA = async (code: number, stderr: string, terminal: Parameters<typeof startClaude>[0]) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
-    ...proxyEnv('claude-code/issue-view', log),
-    GH_TOKEN: 'gho_mod',
+    ...wiremockEnv('claude-code/issue-view', log, 'gho_mod'),
+
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     PATH: writeExits(code, stderr),
   };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd: await gitRepo() });
+  const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');

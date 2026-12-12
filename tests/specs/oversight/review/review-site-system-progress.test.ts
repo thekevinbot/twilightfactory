@@ -5,7 +5,7 @@
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { lane, run, serve, setUp, WAIT_MS, write } from './system-fixture.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { startLoop } from '../../../utils/tf.ts';
 
 let browser: Browser;
@@ -23,7 +23,7 @@ afterAll(async () => {
  */
 test('A running train shows its specs count, its failures so far with their messages, and its time elapsed and left', async () => {
   const { cwd, train, fixture } = await setUp();
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const id = Number.parseInt(train.slice(0, 6), 16);
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const running = run(train, 'in_progress', null);
@@ -77,7 +77,7 @@ test('A running train shows its specs count, its failures so far with their mess
       workflow_runs: [green(1, 38), green(2, 40), green(3, 42)],
     });
   };
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(running, progress), log), GH_TOKEN: 'gho_review' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture(running, progress), log, 'gho_review') });
   const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());

@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, startLoop } from '../../utils/tf.ts';
 
@@ -51,7 +51,7 @@ test('tf throughput counts bugs and red issues filed and fixed per day, apart', 
   merged(cwd, 'issue-26', 8, '2030-12-08T10:00:00Z');
   merged(cwd, 'issue-32', 9, '2030-12-08T11:00:00Z');
 
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_throughput_bugs' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('issues-history', undefined, 'gho_throughput_bugs') });
 
   const bugs = async () => JSON.parse(await throughput(cwd, env, '--since', '2030-12-07', '--json')).bugs;
 

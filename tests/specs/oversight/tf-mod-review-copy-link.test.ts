@@ -3,17 +3,18 @@
  * opens only its first: the plain address, which carries no key, so the page's chat can't send (#2736). The view's
  * copy link button copies the whole link instead.
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { freeReviewPort } from '../../review-server.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
-const COLS = 160;
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
 const WAIT_MS = 20_000;
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -30,13 +31,8 @@ const reviewRepo = async () => {
  * tf tells him the link is copied.
  */
 test('The review view copies the review site’s link', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, {
-    mod,
-    env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' },
-    cols: COLS,
-    cwd: reviewRepo(),
-  });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await reviewRepo(), mod, { ...wiremockEnv('claude-code/issue-row-robot-long', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');

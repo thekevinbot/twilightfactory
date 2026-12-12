@@ -5,15 +5,15 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
-import { claudeSession, clickable, startClaude } from '../../utils/claude-code.ts';
-import { rowText } from '../../utils/pane.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { screenText } from '../../utils/pane.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
-const COLS = 160;
+const rowText = (term: Parameters<typeof screenText>[0], row: number) => screenText(term).split('\n')[row] ?? '';
 
 const LEFT = '\x1b[D';
 const RIGHT = '\x1b[C';
@@ -82,18 +82,15 @@ const openSettings = async (term: Term) => {
 const rowOf = (term: Term, text: string) => term.getByText(text).cells[0]?.row;
 
 const start = (terminal: Parameters<typeof startClaude>[0], cwd: string, log: string) =>
-  startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd });
+  startClaude(terminal, cwd, mod, { ...wiremockEnv('claude-code/issue-row-robot-long', log, 'gho_mod') }, { cols: 160 });
 
-// A session per settings file the tests start from, shared by the tests that start from it (#2933).
-const sessionWith = (settings?: Record<string, unknown>) =>
-  claudeSession(async terminal => {
-    const { log } = await proxyRequests();
-    const cwd = await withSettings(settings);
-    const term = start(terminal, cwd, log);
-    await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
-    return { term, cwd };
-  });
-const unset = sessionWith();
+const unset = async (terminal: TerminalFactory) => {
+  const { log } = await wiremockRequests();
+  const cwd = await withSettings();
+  const term = start(terminal, cwd, log);
+  await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+  return { term, cwd };
+};
 
 // From ⚙ with the popover closed: Down rings the first issue, and Escape there gives the prompt the keys back.
 const backToPrompt = async (term: Term) => {
@@ -110,14 +107,14 @@ const closeSettings = async (term: Term) => {
 };
 
 /** The scheduled agents' robot button arrived later and sits between release and ⚙ (#1239), so ⚙ stays last. */
-test('The status row ends in a settings button, right of release and the robot button (#1239)', async () => {
-  const { term } = unset();
+test('The status row ends in a settings button, right of release and the robot button (#1239)', async ({ terminal }) => {
+  const { term } = await unset(terminal);
   await expectTerminal(term.getByText(/tests running \(plain\) +review +release +🤖 +⚙/)).toBeVisible({ timeout: 15_000 });
 }, 60_000);
 
 /** The popover draws over the list, so #90 stays on its row, and Esc hands the ring back to ⚙. */
 test('Enter on the settings button opens a popover of each setting over the list, and Esc in it closes it and rings ⚙', async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const term = start(terminal, await withSettings({ theme: 'light' }), log);
   await expectTerminal(term.getByText('#90 Open since last week')).toBeVisible({ timeout: 15_000 });
   const before = rowOf(term, '#90 Open since last week');
@@ -132,8 +129,8 @@ test('Enter on the settings button opens a popover of each setting over the list
 }, 60_000);
 
 /** auto-pickup is listed before it is ever set, as a toggle Enter flips (#1084). Flipping it writes the file the loop reads. */
-test('With no settings yet, the settings popover shows auto-pickup off, and Enter on it turns it on in state.json', async () => {
-  const { term, cwd } = unset();
+test('With no settings yet, the settings popover shows auto-pickup off, and Enter on it turns it on in state.json', async ({ terminal }) => {
+  const { term, cwd } = await unset(terminal);
   await openSettings(term);
   await expectTerminal(term.getByText(/auto-pickup +◯━ off/)).toBeVisible({ timeout: 15_000 });
   await ringOn(term, /(?<=━ )off/);
@@ -143,8 +140,22 @@ test('With no settings yet, the settings popover shows auto-pickup off, and Ente
     .toEqual({ 'auto-pickup': true });
   await expectTerminal(term.getByText(/auto-pickup +━● on/)).toBeVisible({ timeout: 15_000 });
   await ringOn(term, /(?<=● )on/);
-  await clickable(Date.now());
-  term.write('\r');
+  // Claude Code drops input on a view for 300 ms after it mounts it (its mountSettleMs), which shows on no screen.
+  for (
+    let tries = 0;
+    tries < 5 &&
+    !(await expectTerminal(term.getByText(/auto-pickup +◯━ off/))
+      .toBeVisible({ timeout: 700 })
+      .then(
+        () => true,
+        () => false,
+      ));
+    tries += 1
+  ) {
+    if (term.getByText(/auto-pickup +━● on/).cells.length > 0) {
+      term.write('\r');
+    }
+  }
   await expectTerminal(term.getByText(/auto-pickup +◯━ off/)).toBeVisible({ timeout: 15_000 });
   await closeSettings(term);
 }, 60_000);
@@ -157,7 +168,7 @@ const popoverRow = (term: Term, row: number, text: string) => new RegExp(`│(?<
  * the right edge (#1452).
  */
 test('The settings popover draws auto-pickup as a toggle at the right edge, over the row beneath', async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const term = start(terminal, await withSettings({ 'auto-pickup': true }), log);
   await openSettings(term);
   await expectTerminal(term.getByText('auto-pickup')).toBeVisible({ timeout: 15_000 });
@@ -167,7 +178,7 @@ test('The settings popover draws auto-pickup as a toggle at the right edge, over
 
 /** Left and right move the input's cursor: "drak" is fixed to "dark" in place. Enter saves the edited value. */
 test('A value edited in the settings popover is written to state.json', async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await withSettings({ theme: 'light' });
   const term = start(terminal, cwd, log);
   await openSettings(term);

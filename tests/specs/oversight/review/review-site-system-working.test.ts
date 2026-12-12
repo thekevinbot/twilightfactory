@@ -8,10 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { cli, startLoop } from '../../../utils/tf.ts';
+import { cli, startLoop, loopLog } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -107,7 +106,52 @@ const setUp = async () => {
       : {};
     write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
     // The system tab reads them, and the issue, from tf's store, which these reads fill (#3390).
-    write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
+    // biome-ignore lint/security/noSecrets: a GraphQL operation's name, not a secret
+    write(dir, 'graphql#PullRequestRecords.json', {
+      data: {
+        repository: {
+          pullRequests: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: pulls.map(item => {
+              const listed = item as {
+                number: number;
+                title?: string;
+                body?: string | null;
+                draft?: boolean;
+                head: { ref: string; sha: string };
+                base?: { ref: string };
+              };
+              const detail = (
+                details as Record<
+                  string,
+                  { title?: string; body?: string; mergeable?: string; closingIssuesReferences?: { nodes: { number: number }[] } } | null | undefined
+                >
+              )[`pr${listed.number}`];
+              return {
+                number: listed.number,
+                title: detail?.title ?? listed.title ?? '',
+                body: detail?.body ?? listed.body ?? '',
+                url: `https://github.com/${REPO}/pull/${listed.number}`,
+                author: { login: 'thekevinbot' },
+                headRefName: listed.head.ref,
+                baseRefName: listed.base?.ref ?? 'main',
+                headRefOid: listed.head.sha,
+                state: 'OPEN',
+                isDraft: listed.draft ?? false,
+                mergeable: detail?.mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'MERGEABLE',
+                createdAt: '2026-12-01T00:00:00Z',
+                updatedAt: '2026-12-01T00:00:00Z',
+                mergedAt: null,
+                mergeCommit: null,
+                closingIssuesReferences: { nodes: detail?.closingIssuesReferences?.nodes ?? [] },
+                comments: { nodes: [] },
+                reviewThreads: { nodes: [] },
+              };
+            }),
+          },
+        },
+      },
+    });
     return dir;
   };
   return { cwd, fixture };
@@ -120,8 +164,8 @@ describe('Working issues on the system tab', () => {
   /** Its agent's worktree is enough for a circle; its pull request then takes the issue over, in the queued column. */
   test('An issue with an agent and no pull request shows as its own circle, then once on its pull request', async () => {
     const { cwd, fixture } = await setUp();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(false), log), GH_TOKEN: 'gho_review' });
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture(false), log, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
@@ -148,7 +192,7 @@ describe('Working issues on the system tab', () => {
     const circle = await working.boundingBox();
     expect(circle && board && circle.x - board.x).toBeLessThan(30);
 
-    proxyEnv(fixture(true), log);
+    wiremockEnv(fixture(true), loopLog(log));
     await page.locator('section.apart li.cell[data-pull="31"]').waitFor({ timeout: WAIT_MS });
     expect(await issueCells(page, 30).count()).toBe(1);
     expect(await page.locator('section.apart li.cell[data-pull="31"] a.issue').getAttribute('href')).toBe(`https://github.com/${REPO}/issues/30`);

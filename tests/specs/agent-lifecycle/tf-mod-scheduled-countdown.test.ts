@@ -6,13 +6,11 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
-
-const COLS = 160;
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -55,13 +53,17 @@ const withAgent = async () => {
  * left in hours or minutes. The day between two fires of a daily cron is the whole.
  */
 test("The robot list shows a terminal clock to each scheduled agent's next run", async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, {
+  const { log } = await wiremockRequests();
+  const term = startClaude(
+    terminal,
+    await withAgent(),
     mod,
-    env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
-    cols: COLS,
-    cwd: withAgent(),
-  });
+    {
+      ...wiremockEnv('claude-code/issue-row-robot-long', log, 'gho_mod'),
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    },
+    { cols: 160 },
+  );
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
   // The command bar shows while an issue row holds the ring and goes when Up leaves the list for the status.
   term.write('\x18');

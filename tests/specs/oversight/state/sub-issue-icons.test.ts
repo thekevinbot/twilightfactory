@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test, vi } from 'vitest';
-import { proxyEnv } from '../../../utils/proxy.ts';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';
 
@@ -36,7 +36,7 @@ const settled = <T>(load: () => Promise<T>, done: (value: T) => boolean): Promis
  */
 test('It gives sub-issue rows the same icon and status as top-level rows', async () => {
   const cwd = await gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/epics'), GH_TOKEN: 'gho_epics' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('pr-pane/epics', undefined, 'gho_epics') });
   const subIssues = async () => {
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
     return (JSON.parse(stdout).issues as Row[]).find(({ number }) => number === 120)?.subIssues ?? [];

@@ -6,10 +6,10 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -34,10 +34,10 @@ const tfWithLoop = () => {
  * within seconds (#1309).
  */
 test("It picks tf's loop back up within seconds of it answering, not at the next minute's refresh", async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const { pkg, back } = tfWithLoop();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod: path.join(pkg, 'mod'), env, cols: 160, cwd: await gitRepo() });
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod') };
+  const term = startClaude(terminal, await gitRepo(), path.join(pkg, 'mod'), env, { cols: 160 });
   await expectTerminal(term.getByText('tf crashed')).toBeVisible({ timeout: 15_000 });
   back();
   await expectTerminal(term.getByText(/#\d+ /)).toBeVisible({ timeout: 20_000 });

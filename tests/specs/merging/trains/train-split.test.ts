@@ -5,11 +5,21 @@
  * the culprit. No spec here imports tf's code, as #2367 asks.
  */
 import { describe, expect, test, vi } from 'vitest';
-import { standInAgents } from '../../../stand-in-agents.ts';
 import { branchHead, contains, env, fixture, git, listed, members, opened, pushed, pushFixTrain, pushTrain, repo, trainRepo } from './train-repos.ts';
 import { moveMain } from './train-harness.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
+
+const EVERY = { TF_WATCH_MS: '500', TF_REFRESH_MS: '500', TF_POLL_MS: '500' };
+
+type Loop = Awaited<ReturnType<typeof runTf>>;
+
+// The agents `tf run` asked its mod to start, by name, and the task `tf prompt` gives one.
+const names = (agents: Loop) => [...new Set(agents.requests().flatMap(({ kind, name }) => (kind === 'stop' ? [] : [name])))];
+const taskOf = (agents: Loop, name: string) => {
+  const [kind = '', number = ''] = name.split(' #');
+  return agents.tf('prompt', kind, number);
+};
 
 /** A failed train or fix train narrowing down to its culprit (#2401). */
 describe('A failed train splits', () => {
@@ -21,7 +31,7 @@ describe('A failed train splits', () => {
   test('It splits a failed train of four pull requests into its lower and upper halves', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15, 18, 21]);
     const train = pushTrain(cwd, main, heads);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
     const lower = await pushed(origin, 'split-40-a');
@@ -44,7 +54,7 @@ describe('A failed train splits', () => {
   test("Each fix train's pull request body lists its members", async () => {
     const { cwd, main, heads } = await trainRepo([12, 15, 18]);
     const train = pushTrain(cwd, main, heads);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
     const listedIn = (head: string) =>
@@ -68,7 +78,7 @@ describe('A failed train splits', () => {
   test('It splits a failed fix train of two pull requests into one fix train per pull request', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const fixTrain = pushFixTrain(cwd, main, heads, [12, 15], 'split-39-a');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { fixTrains: [{ number: 40, ...fixTrain }] }), log: requests.log, cwd, env });
 
     const twelve = await pushed(origin, 'split-39-aa');
@@ -90,7 +100,7 @@ describe('A failed train splits', () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15, 18, 21]);
     const train = pushTrain(cwd, main, heads);
     const moved = moveMain(cwd);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
     const lower = await pushed(origin, 'split-40-a');
@@ -107,7 +117,7 @@ describe('A failed train splits', () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const fixTrain = pushFixTrain(cwd, main, heads, [12, 15], 'split-39-a');
     const moved = moveMain(cwd);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { fixTrains: [{ number: 40, ...fixTrain }] }), log: requests.log, cwd, env });
 
     const twelve = await pushed(origin, 'split-39-aa');
@@ -118,7 +128,7 @@ describe('A failed train splits', () => {
 
   /**
    * A fix train whose run failed with one pull request on it names that one the culprit (#2401): tf starts the pull
-   * request's agent, and its task carries the failed run, so the agent knows what to fix. A stand-in for Claude Code
+   * request's agent, and its task carries the failed run, so the agent knows what to fix. `tf run`'s output
    * shows from outside which agents tf starts.
    */
   test('It names the lone pull request of a failed fix train the culprit and starts its agent with the failed run', async () => {
@@ -137,10 +147,15 @@ describe('A failed train splits', () => {
       [`${at}/issues.json`]: [],
       [`${at}/issues/comments.json`]: [],
     };
-    const { log } = await proxyRequests();
-    const agents = standInAgents(cwd, { ...proxyEnv(fixture(heads, { fixTrains: [{ number: 40, ...fixTrain }], extra }), log), GH_TOKEN: env.GH_TOKEN });
+    const { log } = await wiremockRequests();
+    const agents = await runTf({
+      fixture: fixture(heads, { fixTrains: [{ number: 40, ...fixTrain }], extra }),
+      log,
+      cwd,
+      env: { ...EVERY, GH_TOKEN: env.GH_TOKEN },
+    });
 
-    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toContain('pr #15'), { timeout: 30_000, interval: 200 });
-    expect(agents.started.find(({ name }) => name === 'pr #15')?.task).toContain(`https://github.com/${repo}/actions/runs/40`);
+    await vi.waitFor(() => expect(names(agents)).toContain('pr #15'), { timeout: 30_000, interval: 200 });
+    expect(taskOf(agents, 'pr #15')).toContain(`https://github.com/${repo}/actions/runs/40`);
   }, 60_000);
 });

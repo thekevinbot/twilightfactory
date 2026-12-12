@@ -6,11 +6,11 @@ import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeF
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
@@ -21,7 +21,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
  * records no model answers, so the agent keeps retrying and stays at work. The spinner holds its first frame.
  */
 test('The dot spins on a row whose pull request has an agent at work, though the row shows no robot', async ({ terminal }) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const cwd = await gitRepo();
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(node:*)'] } }));
@@ -37,13 +37,13 @@ test('The dot spins on a row whose pull request has an agent at work, though the
     journal.end();
   });
   const env = {
-    ...proxyEnv('claude-code/spin-pr-agent', log),
-    GH_TOKEN: 'gho_mod',
+    ...wiremockEnv('claude-code/spin-pr-agent', log, 'gho_mod'),
+
     TF_JOURNAL: fifo,
     TF_SPIN_FRAME: '0',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
   };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   journal.write(`agent: start ${JSON.stringify({ kind: 'pr', number: 92, dir, stateFile })}\n`);
   await vi.waitFor(() => expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'working' }), { timeout: 20_000 });

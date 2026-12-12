@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, test, vi } from 'vitest';
 import { branch, closedPulls, contains, env, fixture, git, opened, otherTrains, pushed, TRAIN_PR, trainRepo } from './train-harness.ts';
-import { proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 // A train pushed as tf builds one, but dated long ago, so tf's own rebuild on the same main can never share its sha.
@@ -58,7 +58,7 @@ describe('A train whose run was cancelled', () => {
   test('It rebuilds a cancelled train of two pull requests with both, and splits nothing', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = oldTrain(cwd, main, heads);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const runs = { [train]: { status: 'completed' as const, conclusion: 'cancelled' as const } };
     const loop = await runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
@@ -80,7 +80,7 @@ describe('A train whose run was cancelled', () => {
   test('It rebuilds a cancelled train of one pull request with it, and holds no culprit', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12]);
     const train = oldTrain(cwd, main, heads);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const runs = { [train]: { status: 'completed' as const, conclusion: 'cancelled' as const } };
     const loop = await runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
@@ -98,7 +98,7 @@ describe('A train whose run was cancelled', () => {
   test('It rebuilds a cancelled fix train on the current main with its members, and splits nothing', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const fixTrain = oldTrain(cwd, main, heads, 'split-40-b');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const options = {
       fixTrains: [{ number: 42, branch: 'split-40-b', sha: fixTrain }],
       runs: { [fixTrain]: { status: 'completed' as const, conclusion: 'cancelled' as const, branch: 'split-40-b' } },
@@ -132,7 +132,7 @@ describe('A train run waiting for a runner', () => {
     const riders = new Map([...heads].filter(([pull]) => pull !== 20));
     const fixTrain = oldTrain(cwd, main, new Map([[20, heads.get(20) ?? '']]), 'train-2');
     const train = oldTrain(cwd, main, riders);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const options = {
       train,
       failed: '2099-01-01T01:00:00Z',
@@ -155,7 +155,7 @@ describe('A train run waiting for a runner', () => {
   test("It builds no train for a new pull request while another train's run is queued", async () => {
     const { cwd, origin, main, heads } = await trainRepo([12, 20]);
     const fixTrain = oldTrain(cwd, main, new Map([[20, heads.get(20) ?? '']]), 'train-2');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const options = {
       fixTrains: [{ number: 42, branch: 'train-2', sha: fixTrain }],
       runs: { [fixTrain]: { status: 'queued' as const, branch: 'train-2' } },
@@ -174,7 +174,7 @@ describe('A train run waiting for a runner', () => {
   test('It starts no next train for pull requests waiting over 30 minutes while the train run is queued', async () => {
     const { cwd, origin, main, heads } = await longWaiting([12, 21, 22, 23]);
     const train = oldTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const runs = { [train]: { status: 'queued' as const } };
     const loop = await runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
@@ -191,7 +191,7 @@ describe('A train run waiting for a runner', () => {
   test('It starts the next train for pull requests waiting over 30 minutes once the train run has a runner', async () => {
     const { cwd, origin, main, heads } = await longWaiting([12, 21, 22, 23]);
     const train = oldTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const runs = { [train]: { status: 'in_progress' as const } };
     await runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
@@ -212,7 +212,7 @@ describe('An empty train', () => {
   test('It closes the open train pull request once its only rider closed, and opens none', async () => {
     const { cwd, origin, main, heads } = await trainRepo([12]);
     const train = oldTrain(cwd, main, heads);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const loop = await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z', closed: [12] }), log: requests.log, cwd, env });
 
     await vi.waitFor(() => expect(closedPulls(requests.log)).toContain(TRAIN_PR), { timeout: 15_000 });
@@ -231,7 +231,7 @@ describe('An empty train', () => {
     git(cwd, 'merge', '-q', '--no-ff', '-m', 'Merge pull request #12', heads.get(12) ?? '');
     git(cwd, 'push', '-q', 'origin', 'HEAD:main');
     const merged = git(cwd, 'rev-parse', 'HEAD');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const runs = { [train]: { status: 'completed' as const, conclusion: 'cancelled' as const } };
     const loop = await runTf({ fixture: fixture(heads, { train, runs }), log: requests.log, cwd, env });
 
@@ -244,7 +244,7 @@ describe('An empty train', () => {
   /** With no train and only a pull request GitHub marks as conflicting, there is nothing to build a train with. */
   test('It builds and opens no train when no pull request can ride one', async () => {
     const { cwd, origin, heads } = await trainRepo([12]);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const loop = await runTf({ fixture: fixture(heads, { conflicting: [12] }), log: requests.log, cwd, env });
 
     await ticks(loop);

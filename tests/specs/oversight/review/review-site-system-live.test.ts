@@ -8,10 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
-import { cli, startLoop } from '../../../utils/tf.ts';
+import { cli, startLoop, loopLog } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 // Longer than the old 3 s poll, twice over, so a page that still polls asks again inside it. Run on the page's own
@@ -97,7 +96,52 @@ const setUp = async () => {
     );
     write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
     // The system tab reads them from tf's store, which this query fills (#3390).
-    write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
+    // biome-ignore lint/security/noSecrets: a GraphQL operation's name, not a secret
+    write(dir, 'graphql#PullRequestRecords.json', {
+      data: {
+        repository: {
+          pullRequests: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: pulls.map(item => {
+              const listed = item as {
+                number: number;
+                title?: string;
+                body?: string | null;
+                draft?: boolean;
+                head: { ref: string; sha: string };
+                base?: { ref: string };
+              };
+              const detail = (
+                details as Record<
+                  string,
+                  { title?: string; body?: string; mergeable?: string; closingIssuesReferences?: { nodes: { number: number }[] } } | null | undefined
+                >
+              )[`pr${listed.number}`];
+              return {
+                number: listed.number,
+                title: detail?.title ?? listed.title ?? '',
+                body: detail?.body ?? listed.body ?? '',
+                url: `https://github.com/${REPO}/pull/${listed.number}`,
+                author: { login: 'thekevinbot' },
+                headRefName: listed.head.ref,
+                baseRefName: listed.base?.ref ?? 'main',
+                headRefOid: listed.head.sha,
+                state: 'OPEN',
+                isDraft: listed.draft ?? false,
+                mergeable: detail?.mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'MERGEABLE',
+                createdAt: '2026-12-01T00:00:00Z',
+                updatedAt: '2026-12-01T00:00:00Z',
+                mergedAt: null,
+                mergeCommit: null,
+                closingIssuesReferences: { nodes: detail?.closingIssuesReferences?.nodes ?? [] },
+                comments: { nodes: [] },
+                reviewThreads: { nodes: [] },
+              };
+            }),
+          },
+        },
+      },
+    });
     return dir;
   };
   return { cwd, fixture };
@@ -141,8 +185,8 @@ describe('The live system tab', () => {
    */
   test('A new pull request shows in the open system tab with no reload and no polling', async () => {
     const { cwd, fixture } = await setUp();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture([13]), log), GH_TOKEN: 'gho_review' });
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture([13]), log, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
@@ -151,7 +195,7 @@ describe('The live system tab', () => {
     await page.goto(new URL('/trains/', url).href);
     await page.locator('section.apart li.cell[data-pull="13"]').waitFor({ timeout: WAIT_MS });
 
-    proxyEnv(fixture([13, 14]), log);
+    wiremockEnv(fixture([13, 14]), loopLog(log));
     await page.locator('section.apart li.cell[data-pull="14"]').waitFor({ timeout: WAIT_MS });
     await page.clock.runFor(QUIET_MS);
 
@@ -165,8 +209,8 @@ describe('The live system tab', () => {
    */
   test('The system tab picks its stream up again after tf loop restarts, without a reload', async () => {
     const { cwd, fixture } = await setUp();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture([13]), log), GH_TOKEN: 'gho_review' });
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture([13]), log, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());
@@ -179,7 +223,7 @@ describe('The live system tab', () => {
     });
     stopLoops(realpathSync(cwd));
     await down;
-    proxyEnv(fixture([13, 14]), log);
+    wiremockEnv(fixture([13, 14]), loopLog(log));
 
     await page.locator('section.apart li.cell[data-pull="14"]').waitFor({ timeout: WAIT_MS });
   }, 90_000);

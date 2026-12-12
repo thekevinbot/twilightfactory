@@ -1,20 +1,23 @@
 /**
  * The harness that runs a pinned Claude Code with a mod and no network, which every spec in this folder builds on (#541).
  */
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 
 const mod = fileURLToPath(new URL('../../fixtures/claude-code/mod', import.meta.url));
 
 // No fixture answers Anthropic's hosts, so the proxy refuses every request Claude Code makes.
 const start = async (terminal: Parameters<typeof startClaude>[0]) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: proxyEnv('claude-code', log) });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, mkdtempSync(path.join(tmpdir(), 'tf-claude-cwd-')), mod, wiremockEnv('claude-code', log));
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   return { term, log };
 };
 

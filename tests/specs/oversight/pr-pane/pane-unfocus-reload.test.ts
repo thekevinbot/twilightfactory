@@ -3,8 +3,8 @@
  * exists (#509).
  */
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
 import { startTf } from '../../../utils/tf.ts';
 
 const HINT = '↑↓ move · Enter open · Esc back';

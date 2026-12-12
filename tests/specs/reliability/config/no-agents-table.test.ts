@@ -1,7 +1,7 @@
 /** The retired `[agents]` config table (#810). */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { gitRepo } from '../../../utils/repos.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 

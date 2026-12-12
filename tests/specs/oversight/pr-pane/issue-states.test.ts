@@ -1,7 +1,7 @@
 /** Each issue-row state has its own icon: unclaimed, open pull request, and the two ways a sub-issue closes (#439). */
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
 import { startTf } from '../../../utils/tf.ts';
 
 // The pr-pane/issue-states fixture: #50 is open with nothing on it, open pull request #60 closes #51,

@@ -5,8 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli } from '../../../utils/tf.ts';
 
@@ -43,18 +42,17 @@ const fixture = () => {
 
 const withLoop = async () => {
   const dir = fixture();
-  const { log: loopLog } = await proxyRequests();
-  const { log: commandLog } = await proxyRequests();
+  const { log: loopLog } = await wiremockRequests();
+  const { log: commandLog } = await wiremockRequests();
   const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...slow,
     GH_TOKEN: 'gho_missing_target',
-    PATH: `${stubBin()}:${process.env.PATH}`,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv(dir, loopLog) }, stdio: 'ignore' }));
-  const env = { ...shared, ...proxyEnv(dir, commandLog) };
+  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...wiremockEnv(dir, loopLog) }, stdio: 'ignore' }));
+  const env = { ...shared, ...wiremockEnv(dir, commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
   // Async, since the test proxy answers the loop from this process: a sync run would block it until the command times out.
   return (...args: string[]) =>

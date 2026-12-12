@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, vi } from 'vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 const API = 'https://api.github.com/repos/thekevinscott/twilightfactory';
@@ -31,7 +31,7 @@ const polls = (log: string, pathname: string) =>
 
 // Runs tf until its pull-request poll has read WINDOW times, then counts the issue poll's reads in the same span.
 const issuePollsPer = async (files: Record<string, string>, token: string) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   await runTf({ fixture: fixture(files), log, env: { GH_TOKEN: token, TF_REFRESH_MS: '200', TF_POLL_MS: '100' } });
   await vi.waitUntil(() => polls(log, '/pulls') >= WINDOW, { timeout: 30_000, interval: 50 });
   return polls(log, '/issues');

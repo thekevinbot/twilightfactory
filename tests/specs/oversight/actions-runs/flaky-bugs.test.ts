@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -41,8 +41,8 @@ const fixture = (given: Record<string, unknown>) => {
 const loop = (cwd: string, fixtureDir: string, log: string) => {
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_flaky_bugs',
+    ...wiremockEnv(fixtureDir, log, 'gho_flaky_bugs'),
+
     TF_WATCH_MS: '200',
     TF_POLL_MS: '200',
     TF_REFRESH_MS: '200',
@@ -126,7 +126,7 @@ const bodyOf = (request: Sent | undefined) => JSON.parse(request?.body || '{}') 
 describe('Flaky tests become bugs', () => {
   /** The bug names the spec, quotes the failure, and links the run and the job, so whoever fixes it can find the log. */
   test('A test that failed and then passed on a retry in a train gets a bug with its name, message and links', async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     loop(await gitRepo(), fixture(GITHUB), log);
 
     await expect.poll(() => sent(log, 'POST', '/issues').length, poll).toBe(1);
@@ -139,7 +139,7 @@ describe('Flaky tests become bugs', () => {
 
   /** A test with an open bug gets the new run added to that bug, not a second bug. */
   test('A later flake of a test with an open bug adds to that bug instead of filing another', async () => {
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const open = {
       number: 90,
       title: TITLE,

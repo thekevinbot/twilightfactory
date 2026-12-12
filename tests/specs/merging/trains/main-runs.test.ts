@@ -5,7 +5,7 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { env, fixture, repo, trainRepo } from './train-harness.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
@@ -63,13 +63,13 @@ describe('Tests on main under trains', () => {
    */
   test("It runs main's tests one at a time under trains, and tests main's newest head once the run in flight ends", async () => {
     const { cwd, heads } = await trainRepo([]);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await runTf({ fixture: fixture(heads, { files: mainFiles('in_progress') }), log: requests.log, cwd, env });
 
     await ticked(requests.log);
     expect(dispatched(requests.log)).toEqual([]);
 
-    proxyEnv(fixture(heads, { files: mainFiles('completed') }), requests.log);
+    wiremockEnv(fixture(heads, { files: mainFiles('completed') }), requests.log);
     await vi.waitFor(
       () => expect(dispatched(requests.log).map(({ body }) => JSON.parse(body as string))).toContainEqual(expect.objectContaining({ ref: 'main' })),
       {

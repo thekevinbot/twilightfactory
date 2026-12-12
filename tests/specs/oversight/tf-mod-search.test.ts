@@ -2,13 +2,11 @@
  * A search field, hidden by default, that / opens and that narrows the issue list as Kevin types (#1648).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
-
-const COLS = 160;
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -17,8 +15,8 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * issues for good.
  */
 test('/ opens a search field that narrows the list to matching issues, and Esc shows the full list again', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('tf-mod/issue-states', log), GH_TOKEN: 'gho_mod' }, cols: COLS, cwd: await gitRepo() });
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('tf-mod/issue-states', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#90 Open since last week/)).toBeVisible();
   await expectTerminal(term.getByText('Search')).notToBeVisible();

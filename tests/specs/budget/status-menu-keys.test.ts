@@ -5,16 +5,16 @@
  * the mod's hook ran at all, failing trains that held no cause (#3603).
  */
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { startClaude } from '../../utils/claude-code.ts';
-import { proxyEnv, proxyRequests } from '../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { startLoaded } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { backToList, opens } from '../../utils/pane.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-type Term = ReturnType<typeof startClaude>;
+type Term = ReturnType<typeof startLoaded>;
 
 const MENU = 'trigger plain run';
 
@@ -35,14 +35,8 @@ const menuCloses = async (term: Term) => {
  * (#3349, #3369).
  */
 test('Escape and Left reach the status row menu on a loaded runner', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, {
-    mod,
-    env: { ...proxyEnv('pr-pane/status-menu', log), GH_TOKEN: 'gho_mod' },
-    cols: 160,
-    cwd: await gitRepo(),
-    loaded: true,
-  });
+  const { log } = await wiremockRequests();
+  const term = startLoaded(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
   term.write('\x18');
   term.write('\t');

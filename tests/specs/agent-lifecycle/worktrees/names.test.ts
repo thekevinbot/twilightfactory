@@ -7,10 +7,10 @@ import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
-import { proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { startTf } from '../../../utils/tf.ts';
 
 const agentDir = () => {
@@ -23,7 +23,7 @@ const asksTheModel = ({ url }: { url: string }) => url.startsWith('https://llm.f
 
 /** The auditor's prompt must say `issue-<issue>`, not `flake-<issue>`, so tf can match each fix's worktree to its issue (#701). */
 test("The flake auditor names each fix's worktree after its issue", async ({ terminal }) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: 'flake-auditor/audit',
     log: requests.log,

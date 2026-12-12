@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -12,8 +12,8 @@ const run = promisify(execFile);
 const claimFrom = async (origin: string) => {
   const cwd = await gitRepo();
   await run('git', ['remote', 'set-url', 'origin', origin], { cwd });
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_claim' };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv('claim/issue', log, 'gho_claim') };
   const result = await run(cli[0], [...cli.slice(1), 'claim', '12', '--started'], { cwd, env, encoding: 'utf8' }).then(
     ({ stderr }) => ({ code: 0, stderr }),
     (error: { code: number; stderr: string }) => ({ code: error.code, stderr: error.stderr }),

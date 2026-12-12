@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 
@@ -79,8 +79,8 @@ const ranBefore = (cwd: string, name: string, state: object) => {
 const loop = (cwd: string, fixtureDir: string, log: string, every = 200) => {
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_scheduled',
+    ...wiremockEnv(fixtureDir, log, 'gho_scheduled'),
+
     TF_WATCH_MS: String(every),
     TF_REFRESH_MS: String(every),
     XDG_RUNTIME_DIR: runtimeDir(),
@@ -122,7 +122,7 @@ const filed = (log: string) =>
  * posted.
  */
 test('It files each issue an agent reports, with its label and a link back to the run, and posts no comment', async () => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const { cwd } = await reported({
     'slow-start.md': '# Start takes ten seconds\n\n`tf` waits on the network before it draws.\n',
     'typo.md': 'A typo in the README\n\nIt says "teh".\n',
@@ -140,7 +140,7 @@ test('It files each issue an agent reports, with its label and a link back to th
 
 /** A scheduled agent can find the same problem every run. Matching on title keeps it from filing a duplicate of an open issue. */
 test('It skips a reported issue whose title matches an open issue', async () => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const { cwd } = await reported({ 'stale.md': '# Help text is stale\n\nAgain.\n', 'new.md': '# Something new\n\nBody.\n' });
   loop(cwd, fixture({ [`${API}/issues.json`]: [openIssue] }), log);
   await expect.poll(() => filed(log).length, poll).toBe(1);
@@ -149,7 +149,7 @@ test('It skips a reported issue whose title matches an open issue', async () => 
 
 /** Reports are deleted after filing, so a restarted step or the next tick can't file them again. */
 test('It removes each report once it is filed or skipped, so the next run files nothing twice', async () => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const { cwd, dir } = await reported({ 'stale.md': '# Help text is stale\n', 'new.md': '# Something new\n\nBody.\n' });
   loop(cwd, fixture({ [`${API}/issues.json`]: [openIssue] }), log);
   await expect.poll(() => stateOf(cwd, 'qa')?.finished, poll).toBe(true);

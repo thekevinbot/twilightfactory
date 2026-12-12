@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
-import { proxyRequests } from '../../../utils/proxy.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const RUNS = 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflows/tests.yml/runs';
@@ -47,7 +47,7 @@ const isRunList = ({ method, url }: { method: string; url: string }) => method =
 // The refresh stays at its default of a minute, past the wait below, so only the dispatch itself can show the run.
 const pickPlainRun = async (terminal: TerminalFactory, beforePick: (dir: string) => void = () => undefined) => {
   const dir = fixture();
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: dir,
     log: requests.log,
@@ -65,6 +65,7 @@ const pickPlainRun = async (terminal: TerminalFactory, beforePick: (dir: string)
   term.keyEnter();
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   beforePick(dir);
+  wiremockEnv(dir, requests.log);
   term.keyEnter();
   const dispatch = await requests.next(isDispatch);
   return { term, dir, requests, dispatch };
@@ -92,5 +93,6 @@ test('After a plain run from the status menu, the status row shows it running on
     return dispatched && isRunList(request);
   });
   listRuns(dir, started);
+  wiremockEnv(dir, requests.log);
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
 }, 40_000);

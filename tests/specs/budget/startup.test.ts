@@ -1,10 +1,10 @@
 /**
  * tf's start-up budget: how long from spawn to its first status row, and to a status past `checking` (#268). Kevin's aim is that tf starts and is ready almost at once.
  */
-import { expect as expectTerminal, type Terminal } from 'curtaincall';
-import { type TerminalFactory, test } from 'curtaincall/vitest';
+import { expect as expectTerminal, type Terminal } from 'curtaincall-cli';
+import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
-import { proxyEnv } from '../../utils/proxy.ts';
+import { wiremockEnv } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
 
@@ -46,7 +46,7 @@ const until = async (term: Terminal, ready: (screen: string) => boolean) => {
 
 const launch = async (terminal: TerminalFactory) => {
   const command = ['env', '-C', await gitRepo(), ...cli, 'pi'].join(' ');
-  const env = { ...proxyEnv('state/waiting'), GH_TOKEN: 'gho_budget' };
+  const env = { ...wiremockEnv('state/waiting', undefined, 'gho_budget') };
   const started = performance.now();
   const term = terminal(command, { env });
   const status = await until(term, screen => statusRow.test(screen));

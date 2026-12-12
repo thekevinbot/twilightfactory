@@ -1,8 +1,8 @@
 /**
  * The agent cell beside the status row, which only shows when this tf started a fixer it can open (#288).
  */
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 /**

@@ -130,7 +130,7 @@ describe('Shared files', () => {
     'tests/utils/setup.ts',
     'tests/vitest.config.ts',
     'tests/docker/Dockerfile',
-    'packages/test-proxy/src/index.ts',
+    'tests/docker/compose.yaml',
     'package.json',
     'packages/twilight-factory/package.json',
     'packages/twilight-factory/patches/pi-subagents@0.90.0.patch',
@@ -149,7 +149,7 @@ describe('Shared files', () => {
 /** Packages' unit tests are for agents' own use and never run in CI (#2361). */
 describe('Package tests', () => {
   /** A change to a package test runs no specs. */
-  test.each(['packages/gh/tests/gh.test.ts', 'packages/test-proxy/tests/proxy.test.ts', 'packages/state-machines/state-machine/tests/machine.test.ts'])(
+  test.each(['packages/gh/tests/gh.test.ts', 'packages/docs/tests/spec-prose.test.ts', 'packages/state-machines/state-machine/tests/machine.test.ts'])(
     'a change to %s runs no specs',
     path => {
       expect(pick(path)).toMatchObject({ mode: 'none', specs: [] });

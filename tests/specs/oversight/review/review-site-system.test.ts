@@ -5,8 +5,8 @@
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { cells, lane, REPO, run, serve, setUp, WAIT_MS, write } from './system-fixture.ts';
-import { proxyEnv, proxyRequests, requestLog } from '../../../utils/proxy.ts';
-import { startLoop } from '../../../utils/tf.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -22,8 +22,8 @@ afterAll(async () => {
  */
 test('The system tab shows each train as a lane of the pull requests riding it, the rest apart with why, and the culprit', async () => {
   const { cwd, train, fixture } = await setUp();
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(run(train, 'in_progress', null)), log), GH_TOKEN: 'gho_review' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture(run(train, 'in_progress', null)), log, 'gho_review') });
   const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());
@@ -60,7 +60,7 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
   expect(await reason(14)).toBe('conflicts with main');
   expect(await reason(15)).toBe('left out of the last build');
 
-  proxyEnv(fixture(run(train, 'completed', 'success')), log);
+  wiremockEnv(fixture(run(train, 'completed', 'success')), loopLog(log));
   await lane(page, 'train').locator('.state', { hasText: 'passed' }).waitFor({ timeout: WAIT_MS });
 }, 90_000);
 
@@ -70,7 +70,7 @@ test('The system tab shows each train as a lane of the pull requests riding it, 
  */
 test('A train whose run is in its specs shows the step and the specs count, with no "Train tests" label', async () => {
   const { cwd, train, fixture } = await setUp();
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const id = Number.parseInt(train.slice(0, 6), 16);
   const progress = (dir: string, repo: string) => {
     write(dir, `${repo}/actions/runs/${id}/jobs.json`, {
@@ -96,7 +96,7 @@ test('A train whose run is in its specs shows the step and the specs count, with
       check_runs: [{ id: 8, name: 'tests progress', status: 'in_progress', conclusion: null, output: { title: '312/545', summary: '' } }],
     });
   };
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture(run(train, 'in_progress', null), progress), log), GH_TOKEN: 'gho_review' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture(run(train, 'in_progress', null), progress), log, 'gho_review') });
   const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());
@@ -115,7 +115,7 @@ test('A train whose run is in its specs shows the step and the specs count, with
  */
 test("A running train's step and specs count come from gh's watch, with no jobs or check-run read outside it", async () => {
   const { cwd, train, fixture } = await setUp();
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const id = Number.parseInt(train.slice(0, 6), 16);
   const jobs = `/repos/${REPO}/actions/runs/${id}/jobs`;
   const checks = `/repos/${REPO}/commits/${train}/check-runs`;
@@ -148,8 +148,8 @@ test("A running train's step and specs count come from gh's watch, with no jobs 
   // gh watches a running train each minute; the spec's loop watches it as often as it polls pull requests.
   const env = startLoop(cwd, {
     ...process.env,
-    ...proxyEnv(fixture(run(train, 'in_progress', null), progress), log),
-    GH_TOKEN: 'gho_review',
+    ...wiremockEnv(fixture(run(train, 'in_progress', null), progress), log, 'gho_review'),
+
     TF_TRAIN_RUN_MS: '300',
     TF_WATCH_MS: '300',
   });

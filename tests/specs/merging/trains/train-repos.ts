@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
-import { requestLog } from '../../../utils/proxy.ts';
+import { requestLog } from '../../../utils/wiremock.ts';
 import { originRepo } from '../../../utils/repos.ts';
 
 export const repo = 'thekevinscott/twilightfactory';
