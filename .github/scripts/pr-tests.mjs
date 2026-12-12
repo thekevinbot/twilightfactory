@@ -13,7 +13,6 @@ const MAPPED = {
 const SHARED = [
   /^tests\/[^/]+\.ts$/,
   /^tests\/docker\//,
-  /^packages\/test-proxy\//,
   /(?:^|\/)package\.json$/,
   /(?:^|\/)pnpm-(?:lock|workspace)\.yaml$/,
   /(?:^|\/)patches\//,

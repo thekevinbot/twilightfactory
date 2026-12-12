@@ -22,7 +22,6 @@ const testFiles = (dir: string): string[] =>
 const packageTestDirs = [
   'packages/docs/tests',
   'packages/gh/tests',
-  'packages/test-proxy/tests',
   ...readdirSync(path.join(root, 'packages/state-machines')).map(name => `packages/state-machines/${name}/tests`),
 ].filter(dir => existsSync(path.join(root, dir)));
 

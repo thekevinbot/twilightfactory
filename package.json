@@ -6,7 +6,7 @@
     "@anthropic-ai/claude-code": "2.1.334",
     "@biomejs/biome": "2.6.8",
     "@types/node": "^24.0.0",
-    "curtaincall": "github:thekevinscott/curtaincall#677efda532b761a45a455ef4c36f4dcad084b511&path:packages/ts",
+    "curtaincall-cli": "0.1.0",
     "lefthook": "2.2.2",
     "playwright-core": "1.65.2",
     "sqlite-vec": "^0.1.9",
@@ -24,7 +24,6 @@
   "wireit": {
     "build": {
       "dependencies": [
-        "./packages/test-proxy:build",
         "./packages/state-machines/state-machine:build",
         "./packages/state-machines/agent:build",
         "./packages/state-machines/issue:build",
@@ -38,7 +37,6 @@
     },
     "typecheck": {
       "dependencies": [
-        "./packages/test-proxy:typecheck",
         "./packages/state-machines/state-machine:typecheck",
         "./packages/state-machines/agent:typecheck",
         "./packages/state-machines/issue:typecheck",
@@ -54,7 +52,6 @@
     "typecheck:tests": {
       "command": "tsc -p tests/tsconfig.json",
       "dependencies": [
-        "./packages/test-proxy:build",
         "./packages/state-machines/state-machine:build",
         "./packages/state-machines/agent:build",
         "./packages/state-machines/issue:build",

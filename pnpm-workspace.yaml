@@ -2,14 +2,14 @@ packages:
   - packages/*
   - packages/state-machines/*
 allowBuilds:
+  # curtaincall-cli's terminal; its native module is built at install.
+  node-pty: true
   # lefthook's postinstall would install the hook itself; `just install` does it explicitly.
   lefthook: false
   # Claude Code's only links its launcher; the specs run the platform binary directly.
   "@anthropic-ai/claude-code": false
   # esbuild ships its binary as an optional dependency; its postinstall only checks it.
   esbuild: false
-  # Ships prebuilt binaries; mockttp only uses it for TLS fingerprinting on passthrough.
-  tls-impersonate: false
   "@google/genai": false
   protobufjs: false
 patchedDependencies:
@@ -20,3 +20,5 @@ patchedDependencies:
 minimumReleaseAgeExclude:
   - "@anthropic-ai/claude-code"
   - "@anthropic-ai/claude-code-*"
+  # Kevin's own package.
+  - curtaincall-cli

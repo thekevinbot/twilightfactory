@@ -1,0 +1,12 @@
+{
+  "priority": 2147483647,
+  "request": {
+    "method": "ANY",
+    "urlPattern": ".*"
+  },
+  "response": {
+    "status": 502,
+    "body": "No WireMock fixture for {{request.method}} {{{request.baseUrl}}}{{{request.url}}}",
+    "transformers": ["response-template"]
+  }
+}

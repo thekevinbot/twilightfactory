@@ -1,10 +1,10 @@
 /**
  * gh checks open pull requests for merge conflicts when a webhook says something moved, and fires `pull_request.conflicted` for each one that conflicts (#127).
  */
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
-import { proxySession } from '../../../tests/utils/proxy.js';
+import { requestLog, wiremockEnv, wiremockToken } from '../../../tests/utils/wiremock.js';
 
 const repo = 'thekevinscott/twilightfactory';
 const secret = 'shh';
@@ -13,10 +13,11 @@ const detail = (number: number) => `https://api.github.com/repos/${repo}/pulls/$
 // 51 conflicts, 52 merges cleanly, 53 is a conflicted draft.
 // `unknown` makes the first N reads of a pull request say GitHub has not computed mergeability yet.
 const setup = ({ unknown = {} as Record<number, number>, interval = 60_000 } = {}) => {
-  const session = proxySession('gh/conflicts');
+  const log = randomUUID();
+  wiremockEnv('gh/conflicts', log, 'gho_gh');
   const counts = new Map<number, number>();
   const fetch = async (url: string, init: RequestInit) => {
-    const response = await session.fetch(url, init);
+    const response = await globalThis.fetch(url, init);
     const number = Number(/\/pulls\/(?<number>\d+)$/.exec(new URL(url).pathname)?.groups?.number);
     const count = (counts.get(number) ?? 0) + 1;
     counts.set(number, count);
@@ -26,11 +27,11 @@ const setup = ({ unknown = {} as Record<number, number>, interval = 60_000 } = {
     const body = { ...(await response.json()), mergeable: null, mergeable_state: 'unknown' };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  const events = new gh.GH({ github: gh.client('gho_gh', { request: { fetch } }), repo, secret, interval, delay: 10 });
+  const events = new gh.GH({ github: gh.client(wiremockToken(log, 'gho_gh'), { request: { fetch } }), repo, secret, interval, delay: 10 });
   const seen: gh.GitHubEvent[] = [];
   events.on('pull_request.conflicted', event => void seen.push(event));
-  const read = (number: number) => session.requests.filter(({ url }) => url === detail(number)).length;
-  return { events, seen, reads: read, requests: session.requests };
+  const read = (number: number) => requestLog(log).filter(({ url }) => url === detail(number)).length;
+  return { events, seen, reads: read, requests: () => requestLog(log) };
 };
 
 const deliver = (events: gh.GH, name: string, body: object) => {
@@ -74,7 +75,7 @@ test('A push to another branch checks nothing', async () => {
   await deliver(events, 'push', { ref: 'refs/heads/branch-52', repository });
   await events.stop();
   expect(seen).toEqual([]);
-  expect(requests).toEqual([]);
+  expect(requests()).toEqual([]);
 });
 
 /** A merge moves main, the same as a push to it. */
@@ -92,7 +93,7 @@ test('A pull request closed without merging checks nothing', async () => {
   await deliver(events, 'pull_request', { action: 'closed', number: 50, pull_request: { ...pullRequest(50), merged: false }, repository });
   await events.stop();
   expect(seen).toEqual([]);
-  expect(requests).toEqual([]);
+  expect(requests()).toEqual([]);
 });
 
 /** A new head can bring its own conflict, so only that pull request is read. */
@@ -110,7 +111,7 @@ test('A push to a draft pull request checks nothing', async () => {
   await deliver(events, 'pull_request', { action: 'synchronize', number: 53, pull_request: pullRequest(53, true), repository });
   await events.stop();
   expect(seen).toEqual([]);
-  expect(requests).toEqual([]);
+  expect(requests()).toEqual([]);
 });
 
 /** GitHub computes mergeability lazily and says unknown at first, so gh reads again until it has an answer. */
@@ -134,7 +135,7 @@ test('A check that never gets past unknown fires nothing', async () => {
 test('A conflict seen by poll and then by webhook fires once', async () => {
   // The first poll runs at once (#949), so it sees the conflict before the webhook does.
   const { events, seen, requests } = setup({ interval: 300 });
-  const lists = () => requests.filter(({ url }) => url.endsWith('/pulls?state=open&per_page=100')).length;
+  const lists = () => requests().filter(({ url }) => url.endsWith('/pulls?state=open&per_page=100')).length;
   await vi.waitFor(() => expect(lists()).toBe(1));
   await events.idle();
   await deliver(events, 'push', { ref: 'refs/heads/main', repository });

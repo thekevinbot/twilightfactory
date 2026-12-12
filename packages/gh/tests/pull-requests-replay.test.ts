@@ -1,24 +1,26 @@
 /**
  * gh's pull request poll: which events it fires from the list of pull requests, across polls (#71).
  */
+import { randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
-import { proxySession } from '../../../tests/utils/proxy.js';
+import { requestLog, wiremockEnv, wiremockToken } from '../../../tests/utils/wiremock.js';
 
 const repo = 'thekevinscott/twilightfactory';
 
 // The fixture's recent changes are stamped 2099, so they fall after any real `since`; the rest are stamped 2020.
 // Each poll reads the pull request list once, so `polls` reads of it are `polls` polls.
 const poll = async (polls: number) => {
-  const session = proxySession('gh/pulls');
+  const log = randomUUID();
+  wiremockEnv('gh/pulls', log, 'gho_gh');
   let reads = 0;
   let done: () => void = () => undefined;
   const finished = new Promise<void>(resolve => {
     done = resolve;
   });
   const fetch = async (url: string, init: RequestInit) => {
-    const response = await session.fetch(url, init);
+    const response = await globalThis.fetch(url, init);
     reads += 1;
     if (reads >= polls) {
       done();
@@ -26,7 +28,7 @@ const poll = async (polls: number) => {
     return response;
   };
   const hub = new gh.GH({
-    github: gh.client('gho_gh', { request: { fetch } }),
+    github: gh.client(wiremockToken(log, 'gho_gh'), { request: { fetch } }),
     repo,
     interval: 10,
     onError: error => process.stderr.write(`${inspect(error)}\n`),
@@ -37,7 +39,7 @@ const poll = async (polls: number) => {
   }
   await finished;
   await hub.stop();
-  return { events: seen, requests: session.requests };
+  return { events: seen, requests: requestLog(log) };
 };
 
 const pr = (number: number, title: string) => ({
@@ -93,8 +95,9 @@ test('It fires no edit when nothing about a pull request changed between polls',
 
 /** A listener added late still gets the current open pull requests at once, rather than waiting an hour for the next poll. */
 test('It emits the open pull requests to a new pull_request listener at once, with an hour between polls', async () => {
-  const session = proxySession('gh/pulls');
-  const hub = new gh.GH({ github: gh.client('gho_gh', { request: { fetch: session.fetch } }), repo, interval: 3_600_000, onError: () => undefined });
+  const log = randomUUID();
+  wiremockEnv('gh/pulls', log, 'gho_gh');
+  const hub = new gh.GH({ github: gh.client(wiremockToken(log, 'gho_gh')), repo, interval: 3_600_000, onError: () => undefined });
   const seen: gh.GitHubEvent[] = [];
   hub.on('pull_request', event => void seen.push(event));
   await vi.waitFor(() => expect(seen).toHaveLength(2));
