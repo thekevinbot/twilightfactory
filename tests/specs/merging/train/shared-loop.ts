@@ -11,8 +11,9 @@ const tfIn = (cwd: string, env: NodeJS.ProcessEnv, command: string) => promisify
 // One `tf run` and fixture session for every test in a file, instead of a loop started in each (#3669). The loop starts
 // in beforeAll and dies in afterAll. A test's `repos` pauses it and rebuilds its repo in place with git, and its
 // `runLoop` points the session at the test's fixture, forgets the session's requests and resumes the loop, which then
-// acts as a fresh loop would. Its `runLoop` takes only the fixture: the checkout is the one `repos` rebuilt.
-export const sharedLoop = () => {
+// acts as a fresh loop would. Its `runLoop` takes only the fixture: the checkout is the one `repos` rebuilt. `refresh` is
+// the loop's, as runLoop's own, for every test in the file.
+export const sharedLoop = ({ refresh = 2000 } = {}) => {
   const root = mkdtempSync(path.join(tmpdir(), 'tf-train-shared-'));
   const checkout = path.join(root, 'checkout');
   let shared: { env: NodeJS.ProcessEnv; log: string; spawned: ReturnType<typeof spawnLoop> } | undefined;
@@ -27,7 +28,7 @@ export const sharedLoop = () => {
     repos([], 'train', root);
     const fixture = github([]);
     const requests = await proxyRequests();
-    const env = loopEnv(fixture.dir, requests.log, 2000, runtimeDir());
+    const env = loopEnv(fixture.dir, requests.log, refresh, runtimeDir());
     shared = { env, log: requests.log, spawned: spawnLoop(checkout, env, () => mod) };
     // Paused until the first test's runLoop, once its socket answers.
     await vi.waitFor(() => tfIn(checkout, env, 'pause'), { timeout: 30_000, interval: 200 });

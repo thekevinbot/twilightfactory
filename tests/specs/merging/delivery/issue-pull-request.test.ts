@@ -1,13 +1,13 @@
 /**
  * An issue agent's finished commits are pushed and open its pull request (#251, #1188, #1359, #1802). These specs once
- * called tf's delivery code with a fake GitHub; they now drive `tf run` against a bare origin and fixture GitHub, and read
- * what reached the origin and which requests tf sent (#2370).
+ * called tf's delivery code with a fake GitHub; they now drive `tf run` against a bare origin and fixture GitHub, and
+ * read what reached the origin and which requests tf sent (#2370). The file's tests share one loop, reset between them
+ * (#3677).
  */
 import { expect, test } from 'vitest';
 import {
   change,
   created,
-  delivery,
   deliveryCalls,
   git,
   ISSUE_STATE,
@@ -16,11 +16,13 @@ import {
   poll,
   readState,
   remoteHead,
-  runLoop,
   sentTo,
+  sharedDelivery,
   worktree,
   writeState,
 } from './delivery-loop.ts';
+
+const { delivery, runLoop } = sharedDelivery();
 
 /**
  * The pull request targets main from `issue-12`, takes the issue's title, opens ready and says `Fixes #12`, so merging
@@ -28,13 +30,13 @@ import {
  * no label (#1808). The models behind the commits go in one `Model:` line, each named once in order (#1359).
  */
 test.skip("An issue agent's commits are pushed and open a pull request that fixes the issue, names its models and has auto-merge on", async () => {
-  const { origin, checkout, fixture, branchPulls } = delivery({ issue: issueEntry({ labels: ['claim', 'red'] }) });
+  const { origin, checkout, fixture, branchPulls } = await delivery({ issue: issueEntry({ labels: ['claim', 'red'] }) });
   const dir = worktree(checkout);
   change(dir, 'a.txt', 'a\n', 'Fix the thing', 'Model: anthropic/claude-opus-5-5');
   change(dir, 'b.txt', 'b\n', 'Test the thing', 'Model: anthropic/claude-sonnet-5');
   const head = change(dir, 'c.txt', 'c\n', 'Tidy the thing', 'Model: anthropic/claude-opus-5-5');
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(fixture.dir);
   await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
   branchPulls([{ sha: head }]);
   expect(remoteHead(origin, 'issue-12')).toBe(head);
@@ -52,8 +54,8 @@ test.skip("An issue agent's commits are pushed and open a pull request that fixe
  * whole path runs here: claim, worktree, agent start, the agent's commit, delivery.
  */
 test.skip('Under merge = train, an issue agent that finishes opens a ready pull request that fixes the issue, without auto-merge', async () => {
-  const { origin, checkout, fixture, branchPulls } = delivery({ merge: 'train', issue: issueEntry() });
-  const loop = await runLoop(checkout, fixture.dir, { mod: true });
+  const { origin, checkout, fixture, branchPulls } = await delivery({ merge: 'train', issue: issueEntry() });
+  const loop = await runLoop(fixture.dir, { mod: true });
   const dir = `${checkout}/.worktrees/issue-12`;
   await expect.poll(() => readState(dir, ISSUE_STATE)?.state, poll).toBe('working');
   const head = change(dir, 'fix.txt', 'fix\n', 'Fix the thing');
@@ -71,14 +73,14 @@ test.skip('Under merge = train, an issue agent that finishes opens a ready pull 
 
 /** With its pull request open, delivery is a push and a new body, never a second pull request for the same branch (#1188). */
 test.skip("An issue agent's new commits go to its open pull request, whose body is rewritten from the branch", async () => {
-  const { origin, checkout, fixture, branchPulls } = delivery({ issue: issueEntry() });
+  const { origin, checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   const first = change(dir, 'a.txt', 'a\n', 'Fix the thing', 'The thing now returns early on empty input.');
   git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/issue-12');
   branchPulls([{ sha: first }]);
   const head = change(dir, 'b.txt', 'b\n', 'Rework the thing', 'The thing now throws on empty input.');
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(fixture.dir);
   await expect.poll(() => sentTo(loop.sent(), 'PATCH', '/pulls/40').length, poll).toBeGreaterThan(0);
   branchPulls([{ sha: head }]);
   expect(remoteHead(origin, 'issue-12')).toBe(head);
@@ -89,11 +91,11 @@ test.skip("An issue agent's new commits go to its open pull request, whose body 
 }, 90_000);
 
 const firstBody = async (commits: (dir: string) => void) => {
-  const { checkout, fixture, branchPulls } = delivery({ issue: issueEntry() });
+  const { checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   commits(dir);
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(fixture.dir);
   // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
   await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
   branchPulls([{ sha: git(dir, 'rev-parse', 'HEAD') }]);
@@ -127,14 +129,14 @@ const readme = (lines: string[]) => ['# Issue', '', '```mermaid', 'flowchart TD'
 test.skip("A pull request that changes a machine's diagram carries it Before and After", async () => {
   const file = 'packages/state-machines/issue/README.md';
   const old = ['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> O[OLD]'];
-  const { checkout, fixture, branchPulls } = delivery({ issue: issueEntry() });
+  const { checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   change(checkout, file, readme(old), 'Document the issue machine');
   git(checkout, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
   git(checkout, 'fetch', '-q', 'origin');
   const dir = worktree(checkout);
   const head = change(dir, file, readme(['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> W[WAIT]']), 'Wait on an open issue');
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(fixture.dir);
   await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
   branchPulls([{ sha: head }]);
   const body = created(loop.sent())[0]?.body ?? '';
@@ -157,11 +159,11 @@ test.skip("A pull request that changes a machine's diagram carries it Before and
  * (#1383). Otherwise the next restart sends the agent after a refusal that no longer applies.
  */
 test.skip('A delivered push drops the old refusal from the state file', async () => {
-  const { checkout, fixture, branchPulls } = delivery({ issue: issueEntry() });
+  const { checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   const head = change(dir, 'a.txt', 'a\n', 'Fix the thing');
   writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1, refused: 'lint: tab.ts is unformatted' });
-  const loop = await runLoop(checkout, fixture.dir);
+  const loop = await runLoop(fixture.dir);
   await expect.poll(() => created(loop.sent()).length, poll).toBeGreaterThan(0);
   branchPulls([{ sha: head }]);
   await expect.poll(() => readState(dir, ISSUE_STATE), poll).toEqual({ state: 'complete', tries: 1 });
