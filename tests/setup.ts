@@ -9,7 +9,7 @@ import { launch, type Mode, type Proxy as TestProxy, startProxy } from 'test-pro
 import { afterAll, afterEach, expect, onTestFinished } from 'vitest';
 import { handOver, harnessPort, listeners } from './loop-swap.ts';
 import { label } from '../packages/twilight-factory/src/status-row.ts';
-import { copied } from './fixture-copy.ts';
+import { copiedGitRepo } from './fixture-copy.ts';
 import { retire } from './loop-retire.ts';
 import * as origins from './origin-repo.ts';
 import { offPath } from './request-paths.ts';
@@ -60,7 +60,7 @@ const cli = ['node', fileURLToPath(new URL('../packages/twilight-factory/dist/cl
 // A file counts when it, or a file it imports by relative path up to two deep, names a helper below.
 const usesProxy = (file: string, depth = 2): boolean => {
   const source = readFileSync(file, 'utf8');
-  if (/\b(?:startTf|runTf|proxyEnv|proxySession|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
+  if (/\b(?:startTf|runTf|proxyEnv|proxySession|proxyReset|requestLog|proxyRequests|startLoop|loopLog)\b/.test(source)) {
     return true;
   }
   if (depth === 0) {
@@ -146,6 +146,11 @@ const proxyEnv = (fixture: string, log?: string) => {
   return env;
 };
 
+// Points a session at the next test's fixture and forgets its requests, for a loop shared by a file's tests (#3669).
+const proxyReset = (log: string, fixture: string) => {
+  proxy.session(fixtures(fixture), log).reset();
+};
+
 // For code that runs in the test's own process: pass `session.fetch` to it, read `session.requests`.
 const proxySession = (fixture: string) => proxy.session(fixtures(fixture));
 
@@ -163,18 +168,7 @@ const checking = new RegExp(label('…', undefined, []).split(' ').join('\\s+'))
 
 // A repo of the test's own, since tf makes worktrees for its agents in the repo it runs in.
 // origin names the repo the fixture answers for, as tf reads it, but https is off, so a pull fails at once instead of fetching.
-const gitRepo = (repo = 'thekevinscott/twilightfactory') => copied(`git:${repo}`, 'tf-repo-', () => buildGitRepo(repo)).dir;
-
-const buildGitRepo = (repo: string) => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-repo-template-'));
-  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, stdio: 'ignore' });
-  git('init', '-q', '-b', 'main');
-  git('config', 'protocol.https.allow', 'never');
-  git('remote', 'add', 'origin', `https://github.com/${repo}.git`);
-  git('commit', '-q', '--allow-empty', '-m', 'init');
-  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-  return dir;
-};
+const gitRepo = (repo = 'thekevinscott/twilightfactory') => copiedGitRepo(repo);
 
 // Each open pull request's head, one commit past main on origin, as a fetch would leave it: tf makes a resolver's
 // worktree on it (#726).
@@ -328,6 +322,7 @@ const helpers = {
   originRepo: origins.originRepo,
   proxyEnv,
   proxySession,
+  proxyReset,
   startTf,
   runTf,
   waitForStatus,
@@ -348,6 +343,7 @@ declare global {
   var originRepo: typeof helpers.originRepo;
   var proxyEnv: typeof helpers.proxyEnv;
   var proxySession: typeof helpers.proxySession;
+  var proxyReset: typeof helpers.proxyReset;
   var startTf: typeof helpers.startTf;
   var runTf: typeof helpers.runTf;
   var waitForStatus: typeof helpers.waitForStatus;

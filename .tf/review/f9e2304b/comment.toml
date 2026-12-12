@@ -1,0 +1,14 @@
+target = "file"
+commit = "b60b89e3e"
+file = "tests/specs/oversight/pull-request-diffs.test.ts"
+line = 31
+column = 1
+level = 2
+comment = """
+Changed: This pull request's new pull request diff specs are skipped, like every other test on main.
+Why: Main now skips every test while trains are clogged (#3769), and this spec was added after that sweep.
+Risk: A guess made without Kevin. The new behaviour lands with no running spec until the skips come off.
+Check: That these two describes lose their skip when #3769's skips are lifted.
+"""
+source = "pr #3424"
+created = 2026-12-12T12:35:05Z
