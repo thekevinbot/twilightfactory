@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { copiedRepos } from '../../../fixture-copy.ts';
@@ -65,8 +65,8 @@ const buildRepos = (pulls: number[], merge: string) => {
   return root;
 };
 
-// A checkout a shared loop already runs in, brought to origin as a fresh clone would be: tf's worktrees, branches and
-// files from the last test go (#3669).
+// A checkout a shared loop already runs in, brought to origin as a fresh clone would be: tf's worktrees, branches, refs
+// and files from the last test go (#3669).
 const resetCheckout = (checkout: string) => {
   git(checkout, 'fetch', '-q', '--prune', 'origin', '+refs/heads/*:refs/remotes/origin/*');
   git(checkout, 'checkout', '-q', '-f', '-B', 'main', 'origin/main');
@@ -77,12 +77,21 @@ const resetCheckout = (checkout: string) => {
       git(checkout, 'branch', '-q', '-D', branch);
     }
   }
+  for (const ref of git(checkout, 'for-each-ref', '--format=%(refname)', 'refs/tf/').split('\n')) {
+    if (ref !== '') {
+      git(checkout, 'update-ref', '-d', ref);
+    }
+  }
 };
 
-// Origin and author rebuilt in a root a shared loop runs in; its checkout, where the loop runs, is kept and reset.
+// Origin and author rebuilt in a root a shared loop runs in; its checkout, where the loop runs, is kept and reset. All
+// else the last test left in the root, such as another clone, goes.
 const reposIn = (root: string, pulls: number[], merge: string) => {
-  rmSync(path.join(root, 'github.com'), { recursive: true, force: true });
-  rmSync(path.join(root, 'author'), { recursive: true, force: true });
+  for (const entry of readdirSync(root)) {
+    if (entry !== 'checkout') {
+      rmSync(path.join(root, entry), { recursive: true, force: true });
+    }
+  }
   const { origin, author, main, heads } = buildOrigin(root, pulls);
   const checkout = path.join(root, 'checkout');
   if (existsSync(checkout)) {

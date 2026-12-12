@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from 'vitest';
+import { sharedLoop } from '../train/shared-loop.ts';
 import { bodyOf, git, github, type Listed, listed, repo, repos, type Sent } from '../train/train-loop.ts';
 
 export { git, repo, runLoop } from '../train/train-loop.ts';
@@ -39,8 +40,15 @@ const branchPull = ({ sha, state = 'open', merged = false }: BranchPull) => ({
   closed_at: state === 'closed' ? '2026-12-01T00:00:00Z' : null,
 });
 
-export const delivery = ({ merge = 'main', issue, open = [] }: { merge?: string; issue?: ReturnType<typeof issueEntry>; open?: Listed[] } = {}) => {
-  const { origin, checkout } = repos([], merge);
+interface Delivery {
+  merge?: string;
+  issue?: ReturnType<typeof issueEntry>;
+  open?: Listed[];
+  made?: ReturnType<typeof repos>;
+}
+
+export const delivery = ({ merge = 'main', issue, open = [], made = repos([], merge) }: Delivery = {}) => {
+  const { origin, checkout } = made;
   git(checkout, 'config', 'user.name', 'tf');
   git(checkout, 'config', 'user.email', 'tf@example.com');
   // Absolute, so a hook a spec writes runs from every worktree whatever the global config says.
@@ -89,6 +97,20 @@ export const delivery = ({ merge = 'main', issue, open = [] }: { merge?: string;
   const recent = (pulls: BranchPull[]) => fixture.write('pulls?state=all&sort=updated.json', pulls.map(branchPull));
   recent([]);
   return { origin, checkout, fixture, openPulls, branchPulls, recent };
+};
+
+// One loop for every test in a file (#3677): `delivery` rebuilds the repos the loop runs in, and `runLoop` takes only
+// the fixture. A hook the last test wrote goes with its repos.
+export const sharedDelivery = () => {
+  const shared = sharedLoop();
+  return {
+    delivery: async (options: Omit<Delivery, 'made'> = {}) => {
+      const made = await shared.repos([], options.merge ?? 'main');
+      rmSync(path.join(made.checkout, '.git', 'hooks'), { recursive: true, force: true });
+      return delivery({ ...options, made });
+    },
+    runLoop: shared.runLoop,
+  };
 };
 
 // tf's store copy of pull request #40 from issue-12, as its loop writes it from GitHub (#2694). The pull request machine
