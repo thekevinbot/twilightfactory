@@ -2,14 +2,11 @@
  * Which Claude Code session may write through tf's loop. Only one session in a repository acts at a time, so two screens can't issue clashing writes (#623).
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { sessionUnit, specRepo } from '../../../utils/systemd.ts';
-import { cli } from '../../../utils/tf.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -28,7 +25,7 @@ const loop = async () => {
   const env = {
     ...process.env,
     ...wiremockEnv('pr-pane/recent', log, 'gho_run'),
-    XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
+    XDG_RUNTIME_DIR: runtimeDir(),
   };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: 'ignore' });
   started.push(child);

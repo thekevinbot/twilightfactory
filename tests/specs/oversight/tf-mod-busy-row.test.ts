@@ -1,8 +1,5 @@
 /** The x key marks an issue row as busy before tf's loop answers (#1070). */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
@@ -11,6 +8,7 @@ import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
+import { systemdEnv } from '../../utils/user-manager.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -42,7 +40,7 @@ test("x marks the row at once, before tf's loop answers, and the mark clears onc
 
     COLORTERM: 'truecolor',
     TF_SPIN_FRAME: '0',
-    XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
+    XDG_RUNTIME_DIR: systemdEnv().XDG_RUNTIME_DIR,
   };
   const loopEnv = { ...process.env, ...env };
   const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });

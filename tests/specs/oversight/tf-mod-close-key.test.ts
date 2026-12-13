@@ -11,6 +11,7 @@ import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli } from '../../utils/tf.ts';
+import { systemdEnv } from '../../utils/user-manager.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -50,7 +51,7 @@ test("x closes the issue and its pull request while tf's loop runs", async ({ te
     ...wiremockEnv('claude-code/issue-view-open-pr', log, 'gho_mod'),
 
     TF_SYSTEMD_LOG: systemd,
-    XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
+    XDG_RUNTIME_DIR: systemdEnv().XDG_RUNTIME_DIR,
   };
   const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });

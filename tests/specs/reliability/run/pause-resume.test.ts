@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { cli } from '../../../utils/tf.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 import { buildBranch, feeder, fixTrains, git, github, repo, repos, runLoop, trainRun } from '../../merging/train/train-loop.ts';
 
 // `tf <command>` in the checkout, with the loop's env so it finds the loop's socket. Resolves to its exit code.
@@ -63,7 +63,7 @@ test('tf pause stops the loop, and tf resume starts it again on the repo and Git
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
   fixture.runs(train, trainRun(900, train, 'failure'));
   const clock = drivenClock();
-  const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+  const runtime = runtimeDir();
   const loop = await runLoop(checkout, fixture.dir, { refresh: REFRESH_MS, runtime, env: clock.env });
   await expect.poll(() => fixTrains(origin), { timeout: 30_000 }).toEqual(['split-40-a', 'split-40-b']);
 

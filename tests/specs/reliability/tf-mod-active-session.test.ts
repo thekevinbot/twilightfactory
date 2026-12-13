@@ -2,9 +2,6 @@
  * Only the oldest Claude Code session in a repository writes; later ones show read-only (#623).
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
@@ -14,6 +11,7 @@ import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { sessionUnit } from '../../utils/systemd.ts';
 import { cli } from '../../utils/tf.ts';
+import { systemdEnv } from '../../utils/user-manager.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -35,7 +33,7 @@ const startWithLoop = async (terminal: Parameters<typeof startClaude>[0], others
   const env = {
     ...wiremockEnv('pr-pane/recent', log, 'gho_mod'),
 
-    XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
+    XDG_RUNTIME_DIR: systemdEnv().XDG_RUNTIME_DIR,
   };
   const loopEnv = { ...process.env, ...env };
   loops.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' }));

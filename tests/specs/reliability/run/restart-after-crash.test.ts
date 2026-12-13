@@ -1,14 +1,13 @@
 /** tf's loop after a crash (#1542). */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { sessionUnit, specRepo } from '../../../utils/systemd.ts';
-import { cli } from '../../../utils/tf.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -23,7 +22,7 @@ test("tf's loop restarted after a crash answers on the socket the dead loop left
   sessionUnit(repo, 1);
   const { log } = await wiremockRequests();
   const cwd = await gitRepo(repo);
-  const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+  const runtime = runtimeDir();
   const env = {
     ...process.env,
     ...wiremockEnv('pr-pane/recent', log, 'gho_run'),
