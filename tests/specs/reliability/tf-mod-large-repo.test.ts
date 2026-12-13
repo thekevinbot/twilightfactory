@@ -12,6 +12,7 @@ import { expect, vi } from 'vitest';
 import { gitRepo } from '../../utils/repos.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { systemdEnv } from '../../utils/user-manager.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -90,10 +91,16 @@ const drawn = (debugFile: string) =>
 test('With thousands of issues and pull requests, the pane draws and no render is skipped', async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const debugFile = path.join(mkdtempSync(path.join(tmpdir(), 'tf-large-repo-debug-')), 'debug.log');
-  const term = terminal(`env -C ${gitRepo()} claude --plugin-dir ${mod} --debug-file ${debugFile}`, {
-    env: { ...systemdEnv(), ...wiremockEnv(largeFixture(), log, 'gho_mod') },
-    cols: 160,
-  });
+  const term = startClaude(
+    terminal,
+    gitRepo(),
+    mod,
+    { ...systemdEnv(), ...wiremockEnv(largeFixture(), log, 'gho_mod') },
+    {
+      cols: 160,
+      args: ['--debug-file', debugFile],
+    },
+  );
   await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#\d+ Issue number \d+/)).toBeVisible({ timeout: 15_000 });

@@ -24,13 +24,28 @@ const configured = (cwd: string, env: Record<string, string>) => {
   return { CLAUDE_CONFIG_DIR: dir, ...systemdEnv(), ...env };
 };
 
-export const startClaude = (
-  terminal: TerminalFactory,
-  cwd: string,
-  mod: string,
-  env: Record<string, string>,
-  { cols = 120, rows = 40 }: { cols?: number; rows?: number } = {},
-) => terminal(`env -C ${cwd} ${claude} --plugin-dir ${mod}`, { env: configured(cwd, env), cols, rows });
+interface ClaudeOptions {
+  cols?: number;
+  rows?: number;
+  // The name of the process Claude Code runs under, as a background job runs under `claude bg-pty-host`.
+  parent?: string;
+  // The name Claude Code's own process goes by, as a background spare's does.
+  argv0?: string;
+  args?: string[];
+}
+
+const command = (mod: string, { parent, argv0, args = [] }: ClaudeOptions) => {
+  const line = [claude, '--plugin-dir', mod, ...args].join(' ');
+  if (parent) {
+    return `bash -c 'exec -a "${parent}" bash -c "${line}; exit"'`;
+  }
+  return argv0 ? `bash -c 'exec -a "${argv0}" ${line}'` : line;
+};
+
+export const startClaude = (terminal: TerminalFactory, cwd: string, mod: string, env: Record<string, string>, options: ClaudeOptions = {}) => {
+  const { cols = 120, rows = 40 } = options;
+  return terminal(`env -C ${cwd} ${command(mod, options)}`, { env: configured(cwd, env), cols, rows });
+};
 
 // A loaded runner starves Claude Code (#2855): it runs pinned to one core beside busy loops, stopped when the test ends.
 export const startLoaded = (

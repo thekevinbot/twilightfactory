@@ -7,6 +7,7 @@ import { screenText } from '../../utils/pane.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { systemdEnv } from '../../utils/user-manager.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -18,10 +19,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  */
 test("A narrow pane keeps every sub-issue's number two cells right of its epic's", async ({ terminal }) => {
   const { log } = await wiremockRequests();
-  const term = terminal(`env -C ${await gitRepo()} claude --plugin-dir ${mod}`, {
-    cols: 38,
-    env: { ...systemdEnv(), ...wiremockEnv('claude-code/sub-indent-long', log, 'gho_epics') },
-  });
+  const term = startClaude(terminal, await gitRepo(), mod, { ...systemdEnv(), ...wiremockEnv('claude-code/sub-indent-long', log, 'gho_epics') }, { cols: 38 });
   await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   term.submit('/twilightfactory');
   await expectTerminal(term.getByText('#120')).toBeVisible({ timeout: 15_000 });

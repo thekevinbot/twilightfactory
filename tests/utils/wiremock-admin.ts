@@ -8,7 +8,8 @@ export const admin = <T = unknown>(route: string, data?: unknown, method = data 
     result = execFileSync('curl', [...args, ...(data === undefined ? [] : ['--data-binary', '@-']), endpoint], {
       input: data === undefined ? undefined : JSON.stringify(data),
       encoding: 'utf8',
-      maxBuffer: 32 * 1024 * 1024,
+      // A large fixture's mappings come back whole from the calls that list or remove them.
+      maxBuffer: 256 * 1024 * 1024,
     });
   } catch (error) {
     // biome-ignore lint/style/useErrorCause: the cause carries curl's whole output, which vitest copies to its main process with each failure.

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import type { startClaude } from '../../utils/claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
 import { systemdEnv } from '../../utils/user-manager.ts';
@@ -19,10 +19,13 @@ const column = (term: ReturnType<typeof startClaude>, text: string) => term.getB
  */
 test('It keeps the robot row title in the column of the other rows when the terminal draws the robot narrow', async ({ terminal }) => {
   const { log } = await wiremockRequests();
-  const term = terminal(`env -C ${await gitRepo()} claude --plugin-dir ${mod}`, {
-    cols: 84,
-    env: { ...systemdEnv(), ...wiremockEnv('claude-code/issue-row-robot-long', log, 'gho_mod') },
-  });
+  const term = startClaude(
+    terminal,
+    await gitRepo(),
+    mod,
+    { ...systemdEnv(), ...wiremockEnv('claude-code/issue-row-robot-long', log, 'gho_mod') },
+    { cols: 84 },
+  );
   // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall sets the width table on its private emulator only.
   (term as unknown as { _screen: { unicode: { activeVersion: string } } })._screen.unicode.activeVersion = '6';
   await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
