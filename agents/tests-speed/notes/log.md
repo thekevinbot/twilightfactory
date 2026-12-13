@@ -51,3 +51,13 @@ Runs read (all green Train tests): 48916071350 (fork-3642), 48919255207 (fork-36
 - Vitest also prints "595 workers spawned, ~133ms each, ~26 s faster with isolate: false". Not filed: small, and shared module state across files is a risk.
 - Seen, not speed: tests/vitest.config.ts has `globalSetup` twice (#3644 and #3647 fixes both landed), so global-setup.ts never runs, only warm-review-cache.ts.
 - Still the slowest files: dispatch 56-67 s, worktrees 56-73 s, tf-mod 48-61 s, memory budget 45 s, trains/breakage 35-48 s.
+
+## 2026-12-12 (second pass)
+
+Runs read: 48977826369, 48978489874 (failed in budgets: every-command writes), 48979370150, 48979382427, 48979407462. All after 981ecf127 (#3769) skipped every test, so no spec timings and no start-up budget numbers. Only memory, every-command, every-api-route and pane-actions budgets run.
+
+- Specs step with 605 files all skipped: 172-264 s, setup 92%. Clean floor for setup.ts per file. Filed as an extension of the setup.ts finding.
+- Filed: every-api-route writes 46 s and every-command writes 21-26 s, almost all spent timing EXEMPT entries 6 times (1 s write spacing, fork 15 at ~2.3 s).
+- Setup-tests action now uses docker load (11 s) instead of buildx; pre-vitest setup about 55-70 s.
+- Branches touching setup.ts exist (split into modules, global-setup deletion). Check whether they landed next pass.
+- Once tests are unskipped, re-read dispatch, worktrees, tf-mod and the start-up budget.
