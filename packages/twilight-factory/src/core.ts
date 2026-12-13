@@ -158,7 +158,12 @@ export const tfCore = ({
         ),
         // What a screen's state shows, read here so a screen's read sends nothing (#1391).
         state: whenSignedIn(async (token, repo) => {
-          await readState?.({ github: socketClient(token), repo, main: (await inputsFor(token, repo)).first, blockers })
+          // Main's tick shows why its inputs failed. Left unhandled, a pause's "tf stopped" here ended the loop (#3669).
+          const main = await inputsFor(token, repo).catch(() => undefined);
+          if (!main) {
+            return;
+          }
+          await readState?.({ github: socketClient(token), repo, main: main.first, blockers })
             .catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)))
             .finally(stateRead.resolve);
         }),
