@@ -14,7 +14,8 @@ import { afterAll, beforeAll, expect, onTestFinished } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
-import { cli, runtimeDir } from '../../utils/tf.ts';
+import { cli } from '../../utils/tf.ts';
+import { systemdEnv } from '../../utils/user-manager.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -69,7 +70,7 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 test("The review site's chat follows the mod's Claude Code session and sends into it", async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const cwd = await flaggedRepo();
-  const env = { ...wiremockEnv('review/session-chat', log, 'gho_mod'), XDG_RUNTIME_DIR: runtimeDir() };
+  const env = { ...wiremockEnv('review/session-chat', log, 'gho_mod'), ...systemdEnv() };
   const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/review/)).toBeVisible({ timeout: WAIT_MS });
 

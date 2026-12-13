@@ -13,7 +13,8 @@ import { afterAll, beforeAll, expect, onTestFinished } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
-import { runtimeDir, cli } from '../../utils/tf.ts';
+import { cli } from '../../utils/tf.ts';
+import { systemdEnv } from '../../utils/user-manager.ts';
 
 // Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
 const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
@@ -83,7 +84,7 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => serveRev
 test("After /clear the review site's chat shows the new session, not the old transcript", async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const cwd = await flaggedRepo();
-  const env = { ...wiremockEnv('review/session-chat', log, 'gho_mod'), XDG_RUNTIME_DIR: runtimeDir() };
+  const env = { ...wiremockEnv('review/session-chat', log, 'gho_mod'), ...systemdEnv() };
   const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/review/)).toBeVisible({ timeout: WAIT_MS });
 
