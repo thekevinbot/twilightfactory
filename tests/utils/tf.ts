@@ -1,4 +1,4 @@
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, symlinkSync } from 'node:fs';
 import { request } from 'node:http';
@@ -10,6 +10,9 @@ import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { afterAll, onTestFinished } from 'vitest';
 import { sessionFixtures, sessionLogs, wiremockEnv } from './wiremock.ts';
 import { gitRepo } from './repos.ts';
+import { retire } from './loop-retire.ts';
+import { handOver, harnessPort, listeners } from './loop-swap.ts';
+import { switched } from './wiremock-follow.ts';
 import { systemdEnv } from './user-manager.ts';
 
 // Inside a test it ends with the test; from a beforeAll, with the file.
@@ -109,13 +112,35 @@ export const startLoop = <Env extends Record<string, string | undefined>>(cwd: s
   if (fixture === undefined || log === undefined) {
     return shared;
   }
-  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...process.env, ...shared, ...wiremockEnv(fixture, loopLog(log)) }, stdio: 'ignore' });
+  const loopEnv = { ...process.env, ...shared, ...wiremockEnv(fixture, loopLog(log)) };
+  const sockets = path.join(shared.XDG_RUNTIME_DIR, 'twilightfactory');
+  let port = harnessPort(cwd, sockets);
+  // A new loop listens in a runtime folder of its own and shares the port; its socket then replaces the old one, so a
+  // read finds one loop or the other, never none (#2415).
+  const begin = (previous?: string) => {
+    const loopRuntime = previous === undefined ? shared.XDG_RUNTIME_DIR : runtimeDir();
+    const portEnv = port === undefined ? {} : { TF_LOOP_PORT: String(port) };
+    const live = previous !== undefined && (port === undefined || listeners(port) !== 0);
+    const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...loopEnv, ...portEnv, XDG_RUNTIME_DIR: loopRuntime }, stdio: 'ignore' });
+    const { socket, port: loopPort } = handOver(path.join(loopRuntime, 'twilightfactory'), sockets, previous, port, live);
+    port = loopPort;
+    return { loop, socket };
+  };
+  const running = [begin()];
   whenDone(() => {
-    loop.kill('SIGKILL');
+    for (const { loop } of running) {
+      loop.kill('SIGKILL');
+    }
   });
-  // A command sent before the loop listens finds no loop, so the loop is up once this returns.
-  const listening = 'for _ in $(seq 600); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.05; done; exit 1';
-  spawnSync('sh', ['-c', listening, 'sh', path.join(shared.XDG_RUNTIME_DIR, 'twilightfactory')]);
+  // The loop reads GitHub again only when its watch sees a change, so a spec that moves the loop to a new fixture gets
+  // a new loop on it. The old one answers the reads it took, then exits (#1635, #2301).
+  switched.set(loopLog(log), () => {
+    const old = running.at(-1);
+    running.push(begin(old?.socket));
+    if (old) {
+      void retire(old.loop, old.socket === undefined ? sockets : path.dirname(old.socket));
+    }
+  });
   return shared;
 };
 
