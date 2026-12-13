@@ -1,6 +1,6 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, symlinkSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,6 +10,7 @@ import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { afterAll, onTestFinished } from 'vitest';
 import { sessionFixtures, sessionLogs, wiremockEnv } from './wiremock.ts';
 import { gitRepo } from './repos.ts';
+import { systemdEnv } from './user-manager.ts';
 
 // Inside a test it ends with the test; from a beforeAll, with the file.
 const whenDone = (done: () => void | Promise<void>) => {
@@ -46,7 +47,15 @@ export const startTf = async (terminal: TerminalFactory, { fixture, log = random
 // `tf state` and `tf status` ask a loop (#1159). Its socket goes in a runtime folder of the spec's own, so loops of specs
 // running at once never find each other's (#1920).
 
-export const runtimeDir = () => mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+// A loop's own socket folder. Its systemctl reaches the test's user manager, where the spec's session units are.
+export const runtimeDir = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
+  const manager = systemdEnv().XDG_RUNTIME_DIR;
+  if (manager) {
+    symlinkSync(path.join(manager, 'systemd'), path.join(dir, 'systemd'));
+  }
+  return dir;
+};
 
 // `ticks` counts the ticks a machine has finished, from the loop's own tick lines (#2757). `requests` are the agent
 // starts and stops the loop prints for tf's mod, in order, and `tf` runs a tf command against this loop.
