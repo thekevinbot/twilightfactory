@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { request } from 'node:http';
@@ -104,6 +104,9 @@ export const startLoop = <Env extends Record<string, string | undefined>>(cwd: s
   whenDone(() => {
     loop.kill('SIGKILL');
   });
+  // A command sent before the loop listens finds no loop, so the loop is up once this returns.
+  const listening = 'for _ in $(seq 600); do ls "$1"/*.sock >/dev/null 2>&1 && exit 0; sleep 0.05; done; exit 1';
+  spawnSync('sh', ['-c', listening, 'sh', path.join(shared.XDG_RUNTIME_DIR, 'twilightfactory')]);
   return shared;
 };
 
