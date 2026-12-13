@@ -4,6 +4,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll } from 'vitest';
 import { admin } from './wiremock-admin.ts';
+import { loadAndFollow } from './wiremock-follow.ts';
 import { fixturePath, id, installationId, regexEscape, wiremockToken } from './wiremock-names.ts';
 
 export { fixturePath, installationId, wiremockToken } from './wiremock-names.ts';
@@ -205,7 +206,7 @@ export const wiremockEnv = (fixture: string, log: string = randomUUID(), token?:
   const dir = fixturePath(fixture);
   session.fixture = dir;
   sessions.set(log, session);
-  load(log, session);
+  loadAndFollow(log, dir, () => load(log, session));
   sessionFixtures.set(session.token, dir);
   sessionLogs.set(session.token, log);
   return {
