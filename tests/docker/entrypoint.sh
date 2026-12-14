@@ -11,8 +11,10 @@ export XDG_RUNTIME_DIR=/run/user/$uid
 mkdir -p "$XDG_RUNTIME_DIR" /run/systemd/system "$HOME"
 chown "$uid:$gid" "$XDG_RUNTIME_DIR" "$HOME"
 chmod 700 "$XDG_RUNTIME_DIR"
-# cgroup v2 allows no processes in a cgroup that hands controllers to children, so everything starts outside the root.
+# cgroup v2 allows no processes in a cgroup that hands controllers to children, so everything, init included, starts
+# outside the root.
 mkdir /sys/fs/cgroup/init
+echo 1 > /sys/fs/cgroup/init/cgroup.procs
 echo $$ > /sys/fs/cgroup/init/cgroup.procs
 # The mod follows the loop with journalctl --user, which reads only a per-user journal file: journald writes one
 # only to persistent storage, so it flushes there at start.

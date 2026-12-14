@@ -23,6 +23,8 @@ services:
     # Privileged, with a cgroup namespace of its own, so that manager can make cgroups for the loop's units.
     privileged: true
     cgroup: private
+    # PID 1 reaps the processes a spec's killed tf or user manager orphans. Without it their zombies filled the pids limit.
+    init: true
     working_dir: ${WORKTREE}
     environment:
       HOST_UID: ${HOST_UID}
