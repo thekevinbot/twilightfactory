@@ -10,9 +10,6 @@ import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { afterAll, onTestFinished } from 'vitest';
 import { sessionFixtures, sessionLogs, sessionRepos, wiremockEnv } from './wiremock.ts';
 import { gitRepo } from './repos.ts';
-import { retire } from './loop-retire.ts';
-import { handOver, harnessPort, listeners } from './loop-swap.ts';
-import { switched } from './wiremock-follow.ts';
 import { systemdEnv } from './user-manager.ts';
 
 // Inside a test it ends with the test; from a beforeAll, with the file.
@@ -114,33 +111,9 @@ export const startLoop = <Env extends Record<string, string | undefined>>(cwd: s
     return shared;
   }
   const loopEnv = { ...process.env, ...shared, ...wiremockEnv(fixture, loopLog(log), undefined, sessionRepos.get(log) || undefined) };
-  const sockets = path.join(shared.XDG_RUNTIME_DIR, 'twilightfactory');
-  let port = harnessPort(cwd, sockets);
-  // A new loop listens in a runtime folder of its own and shares the port; its socket then replaces the old one, so a
-  // read finds one loop or the other, never none (#2415).
-  const begin = (previous?: string) => {
-    const loopRuntime = previous === undefined ? shared.XDG_RUNTIME_DIR : runtimeDir();
-    const portEnv = port === undefined ? {} : { TF_LOOP_PORT: String(port) };
-    const live = previous !== undefined && (port === undefined || listeners(port) !== 0);
-    const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...loopEnv, ...portEnv, XDG_RUNTIME_DIR: loopRuntime }, stdio: 'ignore' });
-    const { socket, port: loopPort } = handOver(path.join(loopRuntime, 'twilightfactory'), sockets, previous, port, live);
-    port = loopPort;
-    return { loop, socket };
-  };
-  const running = [begin()];
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: loopEnv, stdio: 'ignore' });
   whenDone(() => {
-    for (const { loop } of running) {
-      loop.kill('SIGKILL');
-    }
-  });
-  // The loop reads GitHub again only when its watch sees a change, so a spec that moves the loop to a new fixture gets
-  // a new loop on it. The old one answers the reads it took, then exits (#1635, #2301).
-  switched.set(loopLog(log), () => {
-    const old = running.at(-1);
-    running.push(begin(old?.socket));
-    if (old) {
-      void retire(old.loop, old.socket === undefined ? sockets : path.dirname(old.socket));
-    }
+    loop.kill('SIGKILL');
   });
   return shared;
 };
