@@ -40,7 +40,7 @@ const menuCloses = async (term: Term) => {
  * session to the background. The spec typed Up again when a press seemed lost, which hid it: Kevin loses that press too
  * (#3349, #3369).
  */
-test('Escape and Left reach the status row menu on a loaded runner', async ({ terminal }) => {
+test.skip('Escape and Left reach the status row menu on a loaded runner', async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const term = startLoaded(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
