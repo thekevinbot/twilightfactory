@@ -177,6 +177,8 @@ const upThenEnter = async (term: Term) => {
  * status row, and the Enter opened the settings instead (#2782, #2855).
  */
 test('Enter right after the Up that rings the status opens its menu on a loaded runner', async ({ terminal }) => {
+  throw new Error('No loaded runner: the test needs a reliable way to make the mod answer a key late.');
+  // biome-ignore lint/correctness/noUnreachable: the test fails until it can load the runner.
   const { log } = await wiremockRequests();
   const term = startClaude(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
@@ -194,6 +196,8 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
  * ring for the person's own move (#3349, #3428).
  */
 test('Up from the first issue rings the status, not the settings button, on a loaded runner', async ({ terminal }) => {
+  throw new Error('No loaded runner: the test needs a reliable way to make the mod answer a key late.');
+  // biome-ignore lint/correctness/noUnreachable: the test fails until it can load the runner.
   const { log } = await wiremockRequests();
   const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), ...REFRESH }, { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });

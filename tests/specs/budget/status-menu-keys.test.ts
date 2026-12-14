@@ -41,6 +41,8 @@ const menuCloses = async (term: Term) => {
  * (#3349, #3369).
  */
 test.skip('Escape and Left reach the status row menu on a loaded runner', async ({ terminal }) => {
+  throw new Error('No loaded runner: the test needs a reliable way to make the mod answer a key late.');
+  // biome-ignore lint/correctness/noUnreachable: the test fails until it can load the runner.
   const { log } = await wiremockRequests();
   const term = startClaude(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
