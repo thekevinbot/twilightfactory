@@ -32,7 +32,8 @@
         "./packages/state-machines/scheduled:build",
         "./packages/state-machines/train:build",
         "./packages/gh:build",
-        "./packages/twilight-factory:build"
+        "./packages/twilight-factory:build",
+        "./packages/docs:build"
       ]
     },
     "typecheck": {

@@ -3,11 +3,32 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vitepress build",
+    "build": "wireit",
     "dev": "vitepress dev"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
     "vitepress": "^1.6.4"
+  },
+  "wireit": {
+    "build": {
+      "command": "vitepress build",
+      "files": [
+        "**/*.md",
+        ".vitepress/**",
+        "!.vitepress/dist/**",
+        "!.vitepress/cache/**",
+        "!node_modules/**",
+        "../../tests/specs/**",
+        "../*/tests/**",
+        "../state-machines/*/tests/**"
+      ],
+      "output": [
+        ".vitepress/dist/**"
+      ],
+      "packageLocks": [
+        "pnpm-lock.yaml"
+      ]
+    }
   }
 }
