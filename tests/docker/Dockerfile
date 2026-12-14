@@ -16,13 +16,6 @@ RUN corepack enable \
   && mkdir -p /tmp/warm && cd /tmp/warm && echo '{"scripts":{"warm":"true"}}' > package.json && pnpm run warm \
   && rm -rf /tmp/warm \
   && chmod -R a+rX /opt/corepack
-RUN pnpm add -g @anthropic-ai/claude-code@2.1.334 --allow-build=@anthropic-ai/claude-code \
-  && chmod -R a+rX /opt/pnpm
-# Claude Code starts at its prompt: no first-run screens, and the specs' repos under /tmp already trusted.
-# The auto mode notice grew mid-test and pushed the pane off screen (#3604).
-RUN mkdir -p /tmp/home \
-  && echo '{"hasCompletedOnboarding":true,"hasSeenAutoDefaultNotice":true,"theme":"dark","projects":{"/tmp":{"hasTrustDialogAccepted":true}}}' > /tmp/home/.claude.json \
-  && chmod 666 /tmp/home/.claude.json
 # tf's own commits and rebases, as in DELIVER and the review site's mark, need an identity, as they have on a real machine.
 RUN git config --system user.name tf && git config --system user.email tf@example.com
 # corepack made Node's default compile cache as root above; specs run as the host user.
@@ -33,6 +26,15 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 RUN HOME=/root pnpm dlx playwright-core@1.65.2 install --with-deps --only-shell chromium \
   && rm -rf /var/lib/apt/lists/* /root/.cache /root/.local \
   && chmod -R a+rX /opt/ms-playwright
+# Last, so a Claude Code bump rebuilds only these layers.
+RUN pnpm add -g @anthropic-ai/claude-code@2.1.334 --allow-build=@anthropic-ai/claude-code \
+  && chmod -R a+rX /opt/pnpm \
+  && chmod -R a+rwX /tmp/node-compile-cache
+# Claude Code starts at its prompt: no first-run screens, and the specs' repos under /tmp already trusted.
+# The auto mode notice grew mid-test and pushed the pane off screen (#3604).
+RUN mkdir -p /tmp/home \
+  && echo '{"hasCompletedOnboarding":true,"hasSeenAutoDefaultNotice":true,"theme":"dark","projects":{"/tmp":{"hasTrustDialogAccepted":true}}}' > /tmp/home/.claude.json \
+  && chmod 666 /tmp/home/.claude.json
 # The mod starts tf's loop under systemd; each run gets a user manager of its own (entrypoint.sh).
 COPY entrypoint.sh /usr/local/bin/tests-entrypoint
 ENTRYPOINT ["/usr/local/bin/tests-entrypoint"]
