@@ -36,11 +36,15 @@ if [ -z "${TF_TEST_IMAGE:-}" ]; then
   export TF_TEST_IMAGE=tf-tests:$(sha256sum tests/docker/Dockerfile tests/docker/test-ca.crt | sha256sum | cut -c1-12)
   docker image inspect "$TF_TEST_IMAGE" >/dev/null 2>&1 || docker build -t "$TF_TEST_IMAGE" tests/docker
 fi
-# Removing a container takes this daemon about 25s, so wiremock stays up between runs and the tests' container is
-# removed in the background.
-if [ "$NETWORK" = replay ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "$COMPOSE_PROJECT_NAME-wiremock-1" 2>/dev/null)" != healthy ]; then
-  $compose up -d --wait --wait-timeout 60 wiremock
+# Creating and removing containers is slow on a busy daemon (removal took 25s), so the containers stay up between runs
+# and each run is an exec. A new image or network recreates them.
+tests=$COMPOSE_PROJECT_NAME-tests-1
+if [ "$(docker inspect -f '{{.State.Running}} {{index .Config.Labels "tf.tests"}}' "$tests" 2>/dev/null)" != "true $TF_TEST_IMAGE-$NETWORK" ]; then
+  $compose up -d --wait --wait-timeout 60 tests $([ "$NETWORK" = replay ] && echo wiremock)
 fi
-run=$COMPOSE_PROJECT_NAME-tests-$$
-trap '(docker rm -f "$run" >/dev/null 2>&1 &)' EXIT
-$compose run --name "$run" tests just _test-host "$@"
+# A killed exec leaves its process running in the container, so the run gets its own session to kill on exit.
+sid=/tmp/run-$$.sid
+trap 'docker exec "$tests" sh -c "kill -- -\$(cat $sid); rm -f $sid" >/dev/null 2>&1' EXIT
+trap 'exit 143' INT TERM HUP
+docker exec $([ -t 1 ] && echo -t) -e SUITE="${SUITE:-}" -e RETRY="${RETRY:-0}" -w "$WORKTREE" "$tests" \
+  setsid -w sh -c 'echo $$ > "$0"; exec just _test-host "$@"' "$sid" "$@"
