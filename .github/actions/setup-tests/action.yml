@@ -17,7 +17,7 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: ${{ runner.temp }}/test-image
-        key: test-image-${{ hashFiles('tests/docker/Dockerfile', 'tests/docker/entrypoint.sh', 'tests/docker/test-ca.crt') }}
+        key: test-image-${{ hashFiles('tests/docker/Dockerfile') }}-${{ hashFiles('tests/docker/entrypoint.sh', 'tests/docker/test-ca.crt') }}
     - if: steps.test-image.outputs.cache-hit == 'true'
       shell: bash
       run: |
@@ -44,7 +44,7 @@ runs:
       uses: actions/cache/save@v5
       with:
         path: ${{ runner.temp }}/test-image
-        key: test-image-${{ hashFiles('tests/docker/Dockerfile', 'tests/docker/entrypoint.sh', 'tests/docker/test-ca.crt') }}
+        key: test-image-${{ hashFiles('tests/docker/Dockerfile') }}-${{ hashFiles('tests/docker/entrypoint.sh', 'tests/docker/test-ca.crt') }}
     # The packages as built by the last run on main, with wireit's fingerprints, so `just test` rebuilds
     # only the packages whose sources changed: a cold build is 10.6s of each job (#274).
     - uses: actions/cache/restore@v5
