@@ -21,6 +21,8 @@ import {
   TRAIN_PR,
   trainRepo,
 } from './train-harness.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 // How many times tf has asked GitHub for the run on `sha`: once per train tick for each open train at that head.
 const asked = (log: string, sha: string) => requestLog(log).filter(({ url }) => url.includes(`head_sha=${sha}`)).length;
@@ -51,36 +53,30 @@ const land = (cwd: string, head: string, message: string) => {
 
 // A pull request whose head was committed `minutes` ago: tf counts how long a pull request has waited from its head's
 // commit time.
-const pullAt = (cwd: string, main: string, pull: number, minutes: number) => {
-  process.env.GIT_COMMITTER_DATE = new Date(Date.now() - minutes * 60_000).toISOString();
-  try {
-    return commitOn(cwd, main, `refs/pull/${pull}/head`, `pr-${pull}.txt`, `${pull}\n`);
-  } finally {
-    delete process.env.GIT_COMMITTER_DATE;
-  }
-};
+const pullAt = (cwd: string, main: string, pull: number, minutes: number) =>
+  commitOn(cwd, main, `refs/pull/${pull}/head`, `pr-${pull}.txt`, `${pull}\n`, new Date(Date.now() - minutes * 60_000));
 
 const running: RunOn = { status: 'in_progress', at: '2099-01-01T01:00:00Z' };
 const ended = (conclusion: 'success' | 'failure'): RunOn => ({ status: 'completed', conclusion, at: '2099-01-01T01:30:00Z' });
 
 /** What tf does to trains when main moves under them, and to pull requests waiting behind a train in flight (#2379). */
-describe.skip('Trains when main moves', () => {
+describe('Trains when main moves', () => {
   /**
    * The regular train's run tests the train as built, and rebuilding the branch mid-run would cancel it. So while its
    * run is in progress tf leaves `train` alone even behind main. Main requires its check but not up to date, so once the
    * run passes, auto-merge lands the train as it is: tf rebuilds nothing for main moving alone (#2379, #2462).
    */
   test('It leaves the regular train alone behind main while its run is in progress, and after the run passes', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     moveMain(cwd);
-    const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    const requests = await wiremockRequests();
+    await runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     await ticked(requests.log, train);
     expect(branch(origin, 'train')).toBe(train);
 
-    proxyEnv(fixture(heads, { train, runs: { [train]: ended('success') } }), requests.log);
+    wiremockEnv(fixture(heads, { train, runs: { [train]: ended('success') } }), requests.log);
     await ticked(requests.log, train);
     expect(branch(origin, 'train')).toBe(train);
     expect(opened(requests.log)).toEqual([]);
@@ -91,17 +87,17 @@ describe.skip('Trains when main moves', () => {
    * run. tf leaves it until the run ends, then rebuilds it on the new main with its riders (#2379, #2462).
    */
   test('It leaves a conflicting regular train alone while its run is in progress, then rebuilds it on the new main once the run fails', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const newMain = moveMain(cwd);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const conflicting = [TRAIN_PR];
-    runTf({ fixture: fixture(heads, { train, conflicting, runs: { [train]: running } }), log: requests.log, cwd, env });
+    await runTf({ fixture: fixture(heads, { train, conflicting, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     await ticked(requests.log, train);
     expect(branch(origin, 'train')).toBe(train);
 
-    proxyEnv(fixture(heads, { train, conflicting, runs: { [train]: ended('failure') } }), requests.log);
+    wiremockEnv(fixture(heads, { train, conflicting, runs: { [train]: ended('failure') } }), requests.log);
     const rebuilt = await pushed(origin, 'train', head => head !== train);
     expect([contains(origin, newMain, rebuilt), ...[...heads.values()].map(head => contains(origin, head, rebuilt))]).toEqual([true, true, true]);
   }, 45_000);
@@ -113,13 +109,13 @@ describe.skip('Trains when main moves', () => {
    * #2462).
    */
   test('It leaves a conflicting fix train alone while its run is in progress, then rebuilds it on the new main once the run ends', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const fixTrain = pushTrain(cwd, main, heads, 'train-2');
     const newMain = moveMain(cwd);
     const fixTrains = [{ number: 50, branch: 'train-2', sha: fixTrain }];
     const conflicting = [50];
-    const requests = await proxyRequests();
-    runTf({
+    const requests = await wiremockRequests();
+    await runTf({
       fixture: fixture(heads, { fixTrains, conflicting, runs: { [fixTrain]: { ...running, branch: 'train-2' } } }),
       log: requests.log,
       cwd,
@@ -129,7 +125,7 @@ describe.skip('Trains when main moves', () => {
     await ticked(requests.log, fixTrain);
     expect(branch(origin, 'train-2')).toBe(fixTrain);
 
-    proxyEnv(fixture(heads, { fixTrains, conflicting, runs: { [fixTrain]: { ...ended('success'), branch: 'train-2' } } }), requests.log);
+    wiremockEnv(fixture(heads, { fixTrains, conflicting, runs: { [fixTrain]: { ...ended('success'), branch: 'train-2' } } }), requests.log);
     const rebuilt = await pushed(origin, 'train-2', head => head !== fixTrain);
     expect([contains(origin, newMain, rebuilt), ...[...heads.values()].map(head => contains(origin, head, rebuilt))]).toEqual([true, true, true]);
     expect(branch(origin, 'train')).toBe('');
@@ -141,12 +137,12 @@ describe.skip('Trains when main moves', () => {
    * train again, so nothing rebuilds them and no pull request opens for them (#2379, #2320).
    */
   test('It keeps a fix train mid-run when another lands, and deletes the landed one without rebuilding its members', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const landed = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]), 'split-40-a');
     const testing = pushTrain(cwd, main, new Map([[15, heads.get(15) ?? '']]), 'split-40-b');
     const newMain = land(cwd, landed, 'Merge pull request #50 from thekevinbot/split-40-a');
-    const requests = await proxyRequests();
-    runTf({
+    const requests = await wiremockRequests();
+    await runTf({
       fixture: fixture(heads, {
         fixTrains: [{ number: 51, branch: 'split-40-b', sha: testing }],
         runs: { [testing]: { ...running, branch: 'split-40-b' } },
@@ -169,10 +165,10 @@ describe.skip('Trains when main moves', () => {
    * flight finishes, and starts nothing for one pull request that has waited only a moment (#2379, #2217).
    */
   test('It leaves the train in flight alone and starts no other train for one new pull request that has just arrived', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
-    const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    const requests = await wiremockRequests();
+    await runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     await ticked(requests.log, train, 5);
     expect([branch(origin, 'train'), otherTrains(origin)]).toEqual([train, []]);
@@ -185,7 +181,7 @@ describe.skip('Trains when main moves', () => {
    * other train: they wait for the one in flight (#2618).
    */
   test('It starts no other train for five pull requests opened within 10 minutes behind the train in flight', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     for (const [pull, ago] of [
       [15, 10],
       [17, 8],
@@ -196,8 +192,8 @@ describe.skip('Trains when main moves', () => {
       heads.set(pull, pullAt(cwd, main, pull, ago));
     }
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
-    const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    const requests = await wiremockRequests();
+    await runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     await ticked(requests.log, train, 5);
     expect([branch(origin, 'train'), otherTrains(origin)]).toEqual([train, []]);
@@ -210,7 +206,7 @@ describe.skip('Trains when main moves', () => {
    * (#2379, #2217, #2618).
    */
   test('It starts one train on main as train-2 carrying all five once the oldest has waited over 30 minutes', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     for (const [pull, ago] of [
       [15, 35],
       [17, 33],
@@ -221,8 +217,8 @@ describe.skip('Trains when main moves', () => {
       heads.set(pull, pullAt(cwd, main, pull, ago));
     }
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
-    const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    const requests = await wiremockRequests();
+    await runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     const next = await pushed(origin, 'train-2');
     expect([15, 17, 19, 21, 23, 12].map(pull => contains(origin, heads.get(pull) ?? '', next))).toEqual([true, true, true, true, true, false]);
@@ -239,16 +235,11 @@ describe.skip('Trains when main moves', () => {
    * so a lone pull request is not held back by a long train run (#2379, #2217).
    */
   test('It starts another train on main as train-2 for one pull request waiting over 30 minutes behind the train in flight', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
-    process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    try {
-      heads.set(15, commitOn(cwd, main, 'refs/pull/15/head', 'pr-15.txt', '15\n'));
-    } finally {
-      delete process.env.GIT_COMMITTER_DATE;
-    }
+    const { cwd, origin, main, heads } = await trainRepo([12]);
+    heads.set(15, commitOn(cwd, main, 'refs/pull/15/head', 'pr-15.txt', '15\n', new Date(Date.now() - 60 * 60 * 1000)));
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
-    const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
+    const requests = await wiremockRequests();
+    await runTf({ fixture: fixture(heads, { train, runs: { [train]: running } }), log: requests.log, cwd, env });
 
     const next = await pushed(origin, 'train-2');
     expect([contains(origin, main, next), contains(origin, heads.get(15) ?? '', next), contains(origin, heads.get(12) ?? '', next)]).toEqual([

@@ -22,7 +22,6 @@ const testFiles = (dir: string): string[] =>
 const packageTestDirs = [
   'packages/docs/tests',
   'packages/gh/tests',
-  'packages/test-proxy/tests',
   ...readdirSync(path.join(root, 'packages/state-machines')).map(name => `packages/state-machines/${name}/tests`),
 ].filter(dir => existsSync(path.join(root, dir)));
 
@@ -36,8 +35,8 @@ const undocumented = (entries: Entry[], at: string[] = []): string[] =>
   entries.flatMap(entry => [...(entry.doc ? [] : [[...at, entry.name].join(' > ')]), ...undocumented(entry.children ?? [], [...at, entry.name])]);
 
 /** Lists every spec file, and every describe and test in it, that lacks a leading doc comment. */
-test.skip('Every spec file, describe and test has a leading doc comment for the docs', () => {
-  const expected = [...testFiles('tests/specs'), ...testFiles('tests/budget'), ...packageTestDirs.flatMap(testFiles)].sort();
+test('Every spec file, describe and test has a leading doc comment for the docs', () => {
+  const expected = [...testFiles('tests/specs'), ...packageTestDirs.flatMap(testFiles)].sort();
   const all = specs() as { file: string; doc?: string; entries: Entry[] }[];
   const byFile = new Map(all.map(spec => [spec.file, spec]));
 
@@ -52,12 +51,11 @@ test.skip('Every spec file, describe and test has a leading doc comment for the 
 });
 
 /** Each area's intro page comes from a README beside its tests. */
-test.skip('Every test area has a README for its intro page', () => {
+test('Every test area has a README for its intro page', () => {
   const areas = [
     ...readdirSync(path.join(root, 'tests/specs'), { withFileTypes: true })
       .filter(entry => entry.isDirectory())
       .map(entry => `tests/specs/${entry.name}`),
-    'tests/budget',
     ...packageTestDirs,
   ];
   expect(areas.filter(area => !existsSync(path.join(root, area, 'README.md')))).toEqual([]);

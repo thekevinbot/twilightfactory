@@ -9,6 +9,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 
@@ -40,8 +43,8 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 const STATE_FILE = '.worktrees/agent-nightly/.state/scheduled/agent.json';
 
 // A checkout with one scheduled agent that ran already and is due again next year.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   mkdirSync(path.join(cwd, 'agents', 'nightly'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 3 * * *' }));
@@ -63,10 +66,10 @@ const readJson = (file: string) => {
  * scheduled agent with its next run in UTC and, once confirmed, marks it to run on the loop's next tick. There is no
  * separate pane page, since the mod has none (#2117). The pane is the right column's `mod` tab (#2182).
  */
-test.skip("The mod pane's settings and scheduled views open from its status row and act through tf's loop", async () => {
-  const cwd = setUp();
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+test("The mod pane's settings and scheduled views open from its status row and act through tf's loop", async () => {
+  const cwd = await setUp();
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());

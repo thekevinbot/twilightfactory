@@ -5,12 +5,14 @@
  * and serves it in the pane's one read (#2144). The spec runs `tf run` and reads it with `tf pane --json` (#2370).
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { sessionUnit } from '../../../utils/systemd.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, stdio: 'ignore' });
@@ -35,27 +37,22 @@ const withAgent = (cwd: string, name: string) => {
   writeFileSync(path.join(state, 'scheduled/agent.json'), JSON.stringify({ state: 'complete', tries: 1, due: '2099-01-01T03:00:00.000Z' }));
 };
 
-// tf's loop in a repository whose Claude Code sessions are the units listed in `systemd`, which the stub systemctl reads
-// on each ask, so the spec names the session that runs tf by rewriting it.
+// tf's loop in a repository whose Claude Code sessions are real session units, so the spec names the session that runs tf by starting one.
 const loop = async (cwd: string) => {
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = startLoop(cwd, {
     ...process.env,
-    ...proxyEnv('pr-pane/recent', log),
-    GH_TOKEN: 'gho_loop_pane_live',
-    PATH: `${stubBin()}:${process.env.PATH}`,
-    TF_SYSTEMD_LOG: systemd,
+    ...wiremockEnv('pr-pane/recent', log, 'gho_loop_pane_live'),
   });
   const pane = async () =>
     JSON.parse((await promisify(execFile)(cli[0], [...cli.slice(1), 'pane', '--json'], { cwd, env, encoding: 'utf8' })).stdout) as { live?: object[] };
-  const runsTf = (pid: number) => writeFileSync(systemd, `--user\n--unit=tf-session-thekevinscott-twilightfactory-${pid}\n\n`);
+  const runsTf = (pid: number) => sessionUnit('thekevinscott/twilightfactory', pid);
   return { pane, runsTf };
 };
 
 /** One read of the pane answers the session's live agents beside the state, settings and scheduled agents (#2144). */
-test.skip("tf's loop serves the session's live agents in the pane's one read", async () => {
-  const cwd = gitRepo();
+test("tf's loop serves the session's live agents in the pane's one read", async () => {
+  const cwd = await gitRepo();
   withAgent(cwd, 'nightly');
   stateFile(cwd, 'issue-5', 'agent', { state: 'working', pid: process.pid, agent: 'a5' });
   const { pane } = await loop(cwd);
@@ -72,8 +69,8 @@ test.skip("tf's loop serves the session's live agents in the pane's one read", a
  * request's by its worktree, each with the worktree as its folder. One whose session is gone, or that finished, doesn't.
  * With a session running tf, only its own agents count, as only they are in the mod's list (#2144).
  */
-test.skip('The live agents are the working state files of the session that runs tf', async () => {
-  const cwd = gitRepo();
+test('The live agents are the working state files of the session that runs tf', async () => {
+  const cwd = await gitRepo();
   stateFile(cwd, 'issue-5', 'agent', { state: 'working', pid: process.pid, agent: 'a5' });
   stateFile(cwd, 'issue-8', 'pr', { state: 'working', pid: process.pid, agent: 'a8' });
   stateFile(cwd, 'issue-6', 'agent', { state: 'working', pid: GONE_PID, agent: 'a6' });

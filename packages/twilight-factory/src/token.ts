@@ -1,9 +1,7 @@
-import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { deviceSignIn, type Verification } from 'twilight-gh';
+import { deviceSignIn, ghCliToken, type Verification } from 'twilight-gh';
 
 export type { Verification } from 'twilight-gh';
 
@@ -12,15 +10,6 @@ const configDir = () => path.join(process.env.XDG_CONFIG_HOME || path.join(homed
 const tokenFile = () => path.join(configDir(), 'github-token');
 
 export const appConfigFile = () => path.join(configDir(), 'github-app.json');
-
-const fromGh = async (): Promise<string | undefined> => {
-  try {
-    // biome-ignore lint/plugin: reads gh's local login; no API call (#1397).
-    return (await promisify(execFile)('gh', ['auth', 'token'])).stdout.trim() || undefined;
-  } catch {
-    return undefined;
-  }
-};
 
 const fromFile = async (): Promise<string | undefined> => {
   try {
@@ -47,7 +36,7 @@ let pendingSignIn: Promise<string> | undefined;
 
 // Environment, then gh's login, then a token tf saved, then GitHub's device flow sign-in.
 export const githubToken = async (onVerification: (verification: Verification) => void): Promise<string> => {
-  const found = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || (await fromGh()) || (await fromFile());
+  const found = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || (await ghCliToken()) || (await fromFile());
   if (found) {
     return found;
   }

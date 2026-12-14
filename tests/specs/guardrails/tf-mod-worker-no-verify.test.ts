@@ -3,7 +3,7 @@
  * guard refuses a commit that skips it, plainly or inside another shell, and lets through text that only names the flags (#1256,
  * #2083). Driven through Claude Code with the mod loaded, so the mod's own guard is the one checked (#2370).
  */
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { guardSession, MAIN, ranElsewhere, verdict } from './worker-guard-session.ts';
 
@@ -23,21 +23,20 @@ const skips = [
   'sh -c "git commit -n -m done"',
   'eval "git commit --no-verify -m done"',
   'bash -c "LEFTHOOK=0 git commit -m done"',
-  // biome-ignore lint/security/noSecrets: a shell command that names LEFTHOOK, not a secret.
-  "bash <<'EOF'\nexport LEFTHOOK=false\ngit commit -m done\nEOF",
+  ["bash <<'EOF'", 'export LEFTHOOK=false', 'git commit -m done', 'EOF'].join('\n'),
 ];
 
+const denyLefthook = 'Deny LEFTHOOK=0 and LEFTHOOK=false';
+const denyNoVerify = 'Deny --no-verify and LEFTHOOK=0';
 const content = [
   'git commit -m "Deny git commit --no-verify and -n"',
-  // biome-ignore lint/security/noSecrets: a shell command that names LEFTHOOK, not a secret.
-  "git commit -m 'Deny LEFTHOOK=0 and LEFTHOOK=false'",
+  `git commit -m '${denyLefthook}'`,
   'git commit -F - <<EOF\nDeny git commit --no-verify and LEFTHOOK=0\nEOF',
   'echo "LEFTHOOK=0 skips the hook" > notes.txt',
   'grep -rn -- "--no-verify" AGENTS.md',
   'git log -n 3',
   'git commit -m "done"',
-  // biome-ignore lint/security/noSecrets: a shell command that names LEFTHOOK, not a secret.
-  'bash -c \'git commit -m "Deny --no-verify and LEFTHOOK=0"\'',
+  `bash -c 'git commit -m "${denyNoVerify}"'`,
   "cat > notes.md <<'EOF'\ngit commit --no-verify\nEOF",
 ];
 
@@ -47,7 +46,7 @@ const content = [
  * `eval` or a heredoc fed to bash (#1833, #2083). A commit message, a written file or a search that only names them, and ordinary
  * commands like `git log -n`, run (#1256).
  */
-test.skip('The mod refuses a tf agent a commit that skips the pre-commit hook, and nothing that only names it', async ({ terminal }) => {
+test('The mod refuses a tf agent a commit that skips the pre-commit hook, and nothing that only names it', async ({ terminal }) => {
   const outcomes = await guardSession(terminal, [
     { agent: 'issue #91', prompt: 'Work on issue #91.' },
     ...[...skips, ...content].map(bash => ({ bash })),

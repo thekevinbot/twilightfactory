@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
+import { requestLog } from '../../../utils/wiremock.ts';
+import { originRepo } from '../../../utils/repos.ts';
 
 // What the train specs share (#2376, #2379): a repo whose origin is a local bare repo, trains pushed to it as tf pushes
 // them, and a fixture folder of GitHub's answers built for the heads a spec makes. Nothing here imports tf's code.
@@ -55,12 +57,17 @@ export const otherTrains = (origin: string) =>
     .split('\n')
     .filter(Boolean);
 
-// One commit on `base` that writes `file`, pushed to `ref` on origin. Returns its sha.
-export const commitOn = (cwd: string, base: string, ref: string, file: string, text: string) => {
+// One commit on `base` that writes `file`, pushed to `ref` on origin, dated `committed` when given. Returns its sha.
+export const commitOn = (cwd: string, base: string, ref: string, file: string, text: string, committed?: Date) => {
   git(cwd, 'checkout', '-q', '--detach', base);
   writeFileSync(path.join(cwd, file), text);
   git(cwd, 'add', file);
-  git(cwd, 'commit', '-q', '-m', `edit ${file} for ${ref}`);
+  const dated = committed ? { ...process.env, GIT_COMMITTER_DATE: committed.toISOString() } : process.env;
+  execFileSync(
+    'git',
+    ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', `edit ${file} for ${ref}`],
+    { cwd, env: dated, stdio: 'ignore' },
+  );
   git(cwd, 'push', '-q', '--force', 'origin', `HEAD:${ref}`);
   const sha = git(cwd, 'rev-parse', 'HEAD');
   git(cwd, 'checkout', '-q', 'main');
@@ -69,8 +76,8 @@ export const commitOn = (cwd: string, base: string, ref: string, file: string, t
 
 // tf's checkout with merge = "train" on main, and per pull request one commit past main at refs/pull/<n>/head on
 // origin, as GitHub keeps them. A pull request in `clash` writes the same file as the others there, so they conflict.
-export const trainRepo = (pulls: number[], { clash = [] }: { clash?: number[] } = {}) => {
-  const { cwd, origin } = originRepo(repo);
+export const trainRepo = async (pulls: number[], { clash = [], committed }: { clash?: number[]; committed?: Date } = {}) => {
+  const { cwd, origin } = await originRepo(repo);
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n');
   git(cwd, 'add', '.twilightfactory.toml');
   git(cwd, 'commit', '-q', '-m', 'trains');
@@ -79,7 +86,7 @@ export const trainRepo = (pulls: number[], { clash = [] }: { clash?: number[] } 
   const heads = new Map<number, string>();
   for (const pull of pulls) {
     const file = clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`;
-    heads.set(pull, commitOn(cwd, main, `refs/pull/${pull}/head`, file, `${pull}\n`));
+    heads.set(pull, commitOn(cwd, main, `refs/pull/${pull}/head`, file, `${pull}\n`, committed));
   }
   return { cwd, origin, main, heads };
 };

@@ -6,9 +6,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { guardSession } from './worker-guard-session.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const packageDir = (dir: string, name: string) => {
   mkdirSync(dir, { recursive: true });
@@ -23,8 +24,8 @@ const dependencies = (dir: string) => JSON.parse(readFileSync(path.join(dir, 'pa
  * allow only the Agent tool and never ask, so the first runs only if the mod allows it. The second stays refused: the mod
  * lets an agent add dependencies to its own worktree, nowhere else.
  */
-test.skip("The mod lets an issue agent's pnpm add run in its own worktree", async ({ terminal }) => {
-  const cwd = gitRepo();
+test("The mod lets an issue agent's pnpm add run in its own worktree", async ({ terminal }) => {
+  const cwd = await gitRepo();
   packageDir(cwd, 'worktree');
   const scratch = mkdtempSync(path.join(tmpdir(), 'tf-pnpm-add-'));
   const dep = packageDir(path.join(scratch, 'dep'), 'tf-dep');

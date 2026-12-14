@@ -3,14 +3,46 @@
  * (#3225). On a real repository the loop takes many seconds to build the tab's first view, and meanwhile the tab
  * showed an empty board, which read as a page that never loads.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, cli } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -59,8 +91,8 @@ const write = (dir: string, file: string, body: unknown) => {
 };
 
 // Open pull requests waiting for a train, and no train.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const heads = Object.fromEntries([13].map(number => [number, head(cwd, number)]));
   git(cwd, 'checkout', '-q', 'main');
   freeReviewPort(cwd);
@@ -75,7 +107,52 @@ const setUp = () => {
       ]),
     );
     write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
-    write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
+    // biome-ignore lint/security/noSecrets: a GraphQL operation's name, not a secret
+    write(dir, 'graphql#PullRequestRecords.json', {
+      data: {
+        repository: {
+          pullRequests: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: pulls.map(item => {
+              const listed = item as {
+                number: number;
+                title?: string;
+                body?: string | null;
+                draft?: boolean;
+                head: { ref: string; sha: string };
+                base?: { ref: string };
+              };
+              const detail = (
+                details as Record<
+                  string,
+                  { title?: string; body?: string; mergeable?: string; closingIssuesReferences?: { nodes: { number: number }[] } } | null | undefined
+                >
+              )[`pr${listed.number}`];
+              return {
+                number: listed.number,
+                title: detail?.title ?? listed.title ?? '',
+                body: detail?.body ?? listed.body ?? '',
+                url: `https://github.com/${REPO}/pull/${listed.number}`,
+                author: { login: 'thekevinbot' },
+                headRefName: listed.head.ref,
+                baseRefName: listed.base?.ref ?? 'main',
+                headRefOid: listed.head.sha,
+                state: 'OPEN',
+                isDraft: listed.draft ?? false,
+                mergeable: detail?.mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'MERGEABLE',
+                createdAt: '2026-12-01T00:00:00Z',
+                updatedAt: '2026-12-01T00:00:00Z',
+                mergedAt: null,
+                mergeCommit: null,
+                closingIssuesReferences: { nodes: detail?.closingIssuesReferences?.nodes ?? [] },
+                comments: { nodes: [] },
+                reviewThreads: { nodes: [] },
+              };
+            }),
+          },
+        },
+      },
+    });
     return dir;
   };
   return { cwd, fixture };
@@ -97,12 +174,12 @@ const watchBlank = () => {
 };
 
 /** A direct load of the system tab's URL draws it, never a blank tab (#3225). */
-describe.skip('The system tab opened by its URL', () => {
+describe('The system tab opened by its URL', () => {
   let url: string;
   beforeAll(async () => {
-    const { cwd, fixture } = setUp();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture([13]), log), GH_TOKEN: 'gho_review' });
+    const { cwd, fixture } = await setUp();
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture([13]), log, 'gho_review') });
     url = await serveReview(cwd, env);
   });
 

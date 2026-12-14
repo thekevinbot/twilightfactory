@@ -55,7 +55,7 @@ test.skip.each([
 });
 
 /** GitHub sends actions tf doesn't use, such as assigned. One must not crash the receiver or fire a wrong event. */
-test.skip('An issues webhook delivery with an unknown action fires nothing and does not throw', async () => {
+test('An issues webhook delivery with an unknown action fires nothing and does not throw', async () => {
   const { events, seen } = setup();
   await expect(deliver(events, { action: 'assigned', issue, assignee: { login: 'thekevinbot' }, repository })).resolves.toBeUndefined();
   await events.stop();

@@ -6,8 +6,20 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { standInAgents } from '../../../stand-in-agents.ts';
 import { env, fixture, git, listed, pushed, pushTrain, repo, trainRepo } from './train-harness.ts';
+import { runTf } from '../../../utils/tf.ts';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
+
+const EVERY = { TF_WATCH_MS: '500', TF_REFRESH_MS: '500', TF_POLL_MS: '500' };
+
+type Loop = Awaited<ReturnType<typeof runTf>>;
+
+// The agents `tf run` asked its mod to start, by name, and the task `tf prompt` gives one.
+const names = (agents: Loop) => [...new Set(agents.requests().flatMap(({ kind, name }) => (kind === 'stop' ? [] : [name])))];
+const taskOf = (agents: Loop, name: string) => {
+  const [kind = '', number = ''] = name.split(' #');
+  return agents.tf('prompt', kind, number);
+};
 
 const at = `repos/${repo}`;
 const RUN = 7;
@@ -91,23 +103,23 @@ const storeRun = (cwd: string, sha: string) => {
 };
 
 /** Where a culprit's task gets its failed jobs' annotations (#3394). */
-describe.skip("A culprit's task reads its failed jobs' annotations from tf's copy of the run", () => {
+describe("A culprit's task reads its failed jobs' annotations from tf's copy of the run", () => {
   /**
    * Train #40 of #12 alone failed. tf's copy of the run holds the failed job's annotation; GitHub serves none for it. The
    * culprit's agent gets the annotation under its failed job, so it can tell a lost runner from a broken test without
    * reading GitHub (#3394).
    */
   test("It lists the failed job's annotation from the local copy in the culprit's task", async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const train = pushTrain(cwd, main, heads);
     pushBranches(cwd, heads);
     storeRun(cwd, train);
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const dir = fixture(heads, { train, failed: '2099-01-01T01:00:00Z', files: githubFiles(heads) });
-    const agents = standInAgents(cwd, { ...proxyEnv(dir, log), ...env, GH_TOKEN: 'gho_culprit_annotations' });
+    const agents = await runTf({ fixture: dir, log, cwd, env: { ...env, ...EVERY, GH_TOKEN: 'gho_culprit_annotations' } });
 
-    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
+    await vi.waitFor(() => expect(names(agents)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
     expect(await pushed(origin, 'culprit-12')).toBe(train);
-    expect(agents.started[0]?.task).toContain(`  - ${ANNOTATION}`);
+    expect(taskOf(agents, names(agents)[0] ?? '')).toContain(`  - ${ANNOTATION}`);
   }, 60_000);
 });

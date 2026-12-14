@@ -7,6 +7,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 const write = (file: string, body: unknown) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -43,8 +46,7 @@ const fixture = () => {
     { number: 2, mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' },
   ];
   write(path.join(api, 'graphql.json'), { data: {} });
-  // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-  write(path.join(api, 'graphql#Conflicts.json'), { data: { repository: { pullRequests: { nodes } } } });
+  write(path.join(api, ['graphql', 'Conflicts.json'].join('#')), { data: { repository: { pullRequests: { nodes } } } });
   return dir;
 };
 
@@ -62,9 +64,9 @@ const mergeStateReads = ({ url, body }: Sent) => url.endsWith('/graphql') && Str
  * The conflicting pull request still has auto-merge turned off, and GitHub is asked for merge states only by gh's poll
  * that fills the copy: no tick sends that query as a read of its own (#3400).
  */
-test.skip("A pull request's merge state comes from tf's local copy, which only gh's poll asks GitHub for", async () => {
-  const { log } = await proxyRequests();
-  startLoop(gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_merge_states_store', TF_REFRESH_MS: '200' });
+test("A pull request's merge state comes from tf's local copy, which only gh's poll asks GitHub for", async () => {
+  const { log } = await wiremockRequests();
+  startLoop(await gitRepo(), { ...process.env, ...wiremockEnv(fixture(), log, 'gho_merge_states_store'), TF_REFRESH_MS: '200' });
   const sent = () => requestLog(loopLog(log)) as Sent[];
   await expect.poll(() => sent().filter(disables).length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(

@@ -3,7 +3,7 @@
     "fake": {
       "baseUrl": "https://llm.fixture/v1",
       "api": "openai-completions",
-      "apiKey": "fake",
+      "apiKey": "$GH_TOKEN",
       "models": [{ "id": "fake" }]
     }
   }

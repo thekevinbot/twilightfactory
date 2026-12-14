@@ -1,11 +1,10 @@
-import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig, type ViteUserConfig } from 'vitest/config';
 
-// SUITE=budget runs only the timing budgets in tests/budget, which need a runner to themselves (#268).
+// SUITE=budget runs only the timing budgets in tests/specs/budget, which need a runner to themselves (#268).
 // SUITE=prose runs only spec-prose, which reads the docs package's parser, in a CI step of its own (#2476).
 // Otherwise integration specs only: packages' unit tests are for agents' own use and never run in CI (#2361).
 const suites: Record<string, string[]> = {
-  budget: ['tests/budget/**/*.test.ts'],
+  budget: ['tests/specs/budget/**/*.test.ts'],
   prose: ['packages/docs/tests/spec-prose.test.ts'],
 };
 const suite = suites[process.env.SUITE ?? ''];
@@ -21,10 +20,9 @@ export default defineConfig({
   // its type but passes it through.
   oxc: { tsconfig: false } as ViteUserConfig['oxc'],
   test: {
+    setupFiles: ['tests/utils/user-manager.ts'],
     include: suite ?? ['tests/**/*.test.ts'],
-    exclude: suite ? configDefaults.exclude : [...configDefaults.exclude, 'tests/budget/**'],
-    globalSetup: [fileURLToPath(new URL('./global-setup.ts', import.meta.url))],
-    setupFiles: [fileURLToPath(new URL('./setup.ts', import.meta.url))],
+    exclude: suite ? configDefaults.exclude : [...configDefaults.exclude, 'tests/specs/budget/**'],
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
     maxWorkers: '50%',
     // Longer than waitForStatus's 15s.

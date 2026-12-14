@@ -7,7 +7,10 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { createPoster } from '../../../.github/scripts/tests-progress.mjs';
-import ProgressReporter from '../../progress-reporter.ts';
+import ProgressReporter from '../../utils/progress-reporter.ts';
+
+// A GitHub Actions expression, as the workflow's YAML writes it.
+const actions = (expression: string) => `\${{ ${expression} }}`;
 
 interface Call {
   method: string;
@@ -31,7 +34,7 @@ const env = { GITHUB_TOKEN: 'token', GITHUB_SHA: 'abc123', GITHUB_REPOSITORY: 'o
 const progress = (done: number, total: number, failed: string[] = [], finished = false) => ({ done, total, failed, finished, ok: failed.length === 0 });
 
 /** The poster script and the vitest reporter that feeds it, plus their wiring in tests.yml. */
-describe.skip('The tests job reports its progress as a check run (#1025)', () => {
+describe('The tests job reports its progress as a check run (#1025)', () => {
   /** The first update opens one check run, `tests progress`, on the commit being tested. One job runs the suite, so the name carries no shard (#2357). */
   test('It creates one check run named tests progress on the commit under test', async () => {
     const { calls, fetch } = recorder();
@@ -140,7 +143,7 @@ describe.skip('The tests job reports its progress as a check run (#1025)', () =>
     const job = workflow.jobs.tests;
     expect(job.permissions).toMatchObject({ contents: 'read', checks: 'write' });
     const step = job.steps.find((each: { run?: string }) => each.run?.includes('tests/docker/run.sh'));
-    expect(step.run).toContain('--reporter=./tests/progress-reporter.ts');
+    expect(step.run).toContain('--reporter=./tests/utils/progress-reporter.ts');
     expect(step.run).toMatch(/\.github\/scripts\/tests-progress\.mjs tests-progress\/progress\.json/);
     expect(step.env?.GITHUB_TOKEN).toMatch(/^\$\{\{ github\.token \}\}$/);
   });
@@ -150,7 +153,7 @@ describe.skip('The tests job reports its progress as a check run (#1025)', () =>
  * A train's run posts its progress where tf looks for it, on the train's head, and each failure carries its first
  * message line, so the system tab can show what failed while the run goes on (#2725).
  */
-describe.skip("A train's progress lands on its head, with each failure's message (#2725)", () => {
+describe("A train's progress lands on its head, with each failure's message (#2725)", () => {
   /** train-tests.yml runs on pull_request, whose GITHUB_SHA is GitHub's merge commit; tf reads the train's head. */
   test('The poster posts on PROGRESS_SHA when set, and train-tests.yml sets it to the pull request head', async () => {
     const { calls, fetch } = recorder();
@@ -160,8 +163,7 @@ describe.skip("A train's progress lands on its head, with each failure's message
 
     const workflow = parse(readFileSync(new URL('../../../.github/workflows/train-tests.yml', import.meta.url), 'utf8'));
     const step = workflow.jobs.tests.steps.find((each: { name?: string }) => each.name === 'Specs');
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: the workflow's own expression, as written in the YAML.
-    expect(step.env?.PROGRESS_SHA).toBe('${{ github.event.pull_request.head.sha }}');
+    expect(step.env?.PROGRESS_SHA).toBe(actions('github.event.pull_request.head.sha'));
   });
 
   /** The failure's first message line goes under its name, indented, so the summary still reads one name per line. */
@@ -183,7 +185,7 @@ describe.skip("A train's progress lands on its head, with each failure's message
  * A train retries a failed spec (#3532), so a flake passes without a trace. The reporter prints each test that failed
  * and then passed on a retry into the job's log, so tf can read it there and file a bug for it (#3541).
  */
-describe.skip('The reporter names each test that passed on a retry in the log (#3541)', () => {
+describe('The reporter names each test that passed on a retry in the log (#3541)', () => {
   /** One block per flaky test: `FLAKY file > name`, the failed attempt's error with its location, then a rule. */
   test('A test that failed and then passed on a retry is printed with its first error; others print nothing', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'tests-progress-')), 'progress.json');

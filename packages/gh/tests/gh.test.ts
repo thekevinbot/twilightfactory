@@ -50,7 +50,7 @@ const run = (displayTitle: string, id = 1, conclusion = 'success'): gh.Run => ({
 });
 /** GitHub calls a job timeout a cancellation. tf tells it apart from a run cancelled by hand by the job's annotations,
  * which the caller reads from tf's copy of the run (#3394). */
-test.skip('recentRuns reads a run cancelled by a job timeout as timed_out', async () => {
+test('recentRuns reads a run cancelled by a job timeout as timed_out', async () => {
   const { github } = fakeSequence([
     [{ workflow_runs: [apiRun('Tests (plain)', 3, 'cancelled'), apiRun('Tests (plain)', 2, 'cancelled'), apiRun('Tests (plain)', 1)] }, 200],
   ]);
@@ -76,7 +76,7 @@ test.skip.for(['plain', 'measured'] as const)('startRun starts a %s run on main'
 });
 
 /** A failed run's issue links back to the run, so whoever picks it up starts from the failure. */
-test.skip('fileIssue opens a red issue pointing at the run', async () => {
+test('fileIssue opens a red issue pointing at the run', async () => {
   const { github, requests } = fake({ number: 9 }, 201);
   await gh.fileIssue(github, repo, run('Tests (plain)', 7, 'failure'));
   expect(requests).toEqual([
@@ -93,7 +93,7 @@ test.skip('fileIssue opens a red issue pointing at the run', async () => {
 });
 
 /** An API error rejects instead of being swallowed, so tf can tell a call failed. */
-test.skip('an API error rejects', async () => {
+test('an API error rejects', async () => {
   const { github } = fake({ message: 'Bad credentials' }, 401);
   await expect(gh.recentRuns(github, repo)).rejects.toThrow('Bad credentials');
 });

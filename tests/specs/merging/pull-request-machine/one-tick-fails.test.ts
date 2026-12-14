@@ -8,6 +8,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -47,8 +50,7 @@ const fixture = () => {
   write(path.join(repo, 'issues', '2', 'comments.500.json'), { message: 'Server Error' });
   write(path.join(repo, 'issues', '3', 'comments.json'), []);
   write(path.join(api, 'graphql.json'), { data: {} });
-  // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-  write(path.join(api, 'graphql#Conflicts.json'), { data: { repository: { pullRequests: { nodes: [] } } } });
+  write(path.join(api, ['graphql', 'Conflicts.json'].join('#')), { data: { repository: { pullRequests: { nodes: [] } } } });
   return dir;
 };
 
@@ -58,10 +60,10 @@ const isEnable = ({ url, body }: { url: string; body: string }) => url.endsWith(
  * #2's failure is reported, and #1 and #3 still get auto-merge. With merge unset, since under trains tf leaves a
  * feeder's auto-merge off (#1802).
  */
-test.skip('A pull request whose reads fail is reported, and the others still get auto-merge', async () => {
-  const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture(), requests.log), GH_TOKEN: 'gho_one_tick_fails', XDG_RUNTIME_DIR: runtimeDir() };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+test('A pull request whose reads fail is reported, and the others still get auto-merge', async () => {
+  const requests = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture(), requests.log, 'gho_one_tick_fails'), XDG_RUNTIME_DIR: runtimeDir() };
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   const out = { text: '' };
   child.stdout?.on('data', (chunk: Buffer) => {

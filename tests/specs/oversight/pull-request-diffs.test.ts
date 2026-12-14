@@ -10,7 +10,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { stubBin } from '../../claude-code.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, startLoop } from '../../utils/tf.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 
 const DIRSQL = fileURLToPath(new URL('../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
@@ -28,14 +30,14 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
 };
 
 /** An open pull request's changed files, as tf copies them from GitHub (#3402). */
-describe.skip('pull request diffs on disk', () => {
+describe('pull request diffs on disk', () => {
   /**
    * pull-request-files/list holds #13, open, which changes src/a.ts and adds a binary logo GitHub gives no patch for,
    * and #12, merged. dirsql reads #13's files as the pull_request_files table, each with its line counts and patch.
    */
   test("tf copies an open pull request's files, and dirsql reads them as the pull_request_files table", async () => {
     const cwd = gitRepo();
-    startLoop(cwd, { ...process.env, ...proxyEnv('pull-request-files/list'), GH_TOKEN: 'gho_pull_request_diffs' });
+    startLoop(cwd, { ...process.env, ...wiremockEnv('pull-request-files/list', undefined, 'gho_pull_request_diffs') });
     await expect
       .poll(() => query(cwd, 'SELECT pull_request, path, additions, deletions, patch FROM pull_request_files ORDER BY path'), {
         timeout: 20_000,
@@ -55,7 +57,7 @@ describe.skip('pull request diffs on disk', () => {
 });
 
 /** The issue view's PR and Diff tabs take the pull request's diff from tf's copy, not from GitHub (#3402). */
-describe.skip("an issue's pull request diff", () => {
+describe("an issue's pull request diff", () => {
   /**
    * Issue #91 in claude-code/issue-tabs has pull request #95 open, which changes one line of packages/pane/markdown.ts.
    * `tf issue 91` shows that diff and its size once tf's copy holds it. The proxy refuses a plain read of a pull
@@ -63,12 +65,10 @@ describe.skip("an issue's pull request diff", () => {
    */
   test("tf issue shows the pull request's diff from tf's copy", async () => {
     const cwd = gitRepo();
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const env = startLoop(cwd, {
       ...process.env,
-      ...proxyEnv('claude-code/issue-tabs', log),
-      GH_TOKEN: 'gho_issue_diff',
-      PATH: `${stubBin()}:${process.env.PATH}`,
+      ...wiremockEnv('claude-code/issue-tabs', log, 'gho_issue_diff'),
     });
     const show = async () => {
       try {

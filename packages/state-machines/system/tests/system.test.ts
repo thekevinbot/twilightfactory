@@ -51,7 +51,7 @@ const from = async function* from<T>(...values: T[]) {
 };
 
 /** The decision function is wired into a machine over async inputs: a new head goes, then a run on it stops further dispatch. */
-test.skip('It is a machine over async inputs', async () => {
+test('It is a machine over async inputs', async () => {
   const seen: string[] = [];
   const states = systemMachine({
     lastRun: from<Run | null>(green, { ...green, conclusion: 'failure', headSha: 'b' }),

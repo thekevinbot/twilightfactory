@@ -3,8 +3,9 @@
  * exists (#509).
  */
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 const HINT = '↑↓ move · Enter open · Esc back';
 
@@ -21,7 +22,7 @@ const reloaded = async (terminal: TerminalFactory) => {
 };
 
 /** Esc leaves the pane, and what Kevin types next must show up, not go to a dead box. */
-test.skip('Typing reaches the input box after Esc leaves the pane, after a reload', async ({ terminal }) => {
+test('Typing reaches the input box after Esc leaves the pane, after a reload', async ({ terminal }) => {
   const { term, ruleLine } = await reloaded(terminal);
   term.keyUp();
   await expect.poll(ruleLine).toContain(HINT);
@@ -32,7 +33,7 @@ test.skip('Typing reaches the input box after Esc leaves the pane, after a reloa
 });
 
 /** Typing while the pane has focus also hands focus back, and the text lands in the input box. */
-test.skip('A letter typed in the pane reaches the input box, after a reload', async ({ terminal }) => {
+test('A letter typed in the pane reaches the input box, after a reload', async ({ terminal }) => {
   const { term, ruleLine } = await reloaded(terminal);
   term.keyUp();
   await expect.poll(ruleLine).toContain(HINT);

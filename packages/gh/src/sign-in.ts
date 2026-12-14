@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createOAuthDeviceAuth } from '@octokit/auth-oauth-device';
 import { Octokit } from '@octokit/rest';
 import { silent } from './client.js';
@@ -20,4 +22,13 @@ export const deviceSignIn = async (clientId: string, onVerification: (verificati
   });
   const { token } = await auth({ type: 'oauth' });
   return token;
+};
+
+// gh's local login, read from its config; no API call (#1397).
+export const ghCliToken = async (): Promise<string | undefined> => {
+  try {
+    return (await promisify(execFile)('gh', ['auth', 'token'])).stdout.trim() || undefined;
+  } catch {
+    return undefined;
+  }
 };

@@ -46,7 +46,7 @@ const held = async (pulls: number[]) => {
 };
 
 /** While its agent works, the culprit stays off train and the pull requests behind it move on. */
-describe.skip('A held culprit', () => {
+describe('A held culprit', () => {
   /** The next train is built from the waiting pull requests, and the culprit is left off it. */
   test("Under merge = train, a failed one-rider train whose culprit hasn't pushed is rebuilt with the waiting pull requests and without the culprit", async () => {
     const { origin, heads, train, fixture } = await held([12, 15]);
@@ -74,7 +74,7 @@ describe.skip('A held culprit', () => {
 });
 
 /** What puts a held culprit back on a train. */
-describe.skip('Releasing a held culprit', () => {
+describe('Releasing a held culprit', () => {
   /**
    * A culprit that failed only on flaky specs gets no commit from its agent, which writes only a comment. Main moving on
    * puts it back on a train, tested with the new main rather than at the head that failed (#1992). The train in flight

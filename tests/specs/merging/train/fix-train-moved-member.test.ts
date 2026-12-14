@@ -7,8 +7,8 @@ import { expect, test } from 'vitest';
 import { buildBranch, commit, contains, feeder, git, github, pushPull, repos, runLoop, trainRun } from './train-loop.ts';
 
 // `train-2`, pull request #40, built from main with #12 and #15; its run 900 failed. Then #15's agent pushed a new head.
-const movedAfterFailure = () => {
-  const setup = repos([12, 15]);
+const movedAfterFailure = async () => {
+  const setup = await repos([12, 15]);
   const failed = buildBranch(setup.author, 'train-2', [12, 15], setup.heads);
   git(setup.author, 'checkout', '-q', 'issue-15');
   const pushed = commit(setup.author, 'fix-15.txt');
@@ -23,8 +23,8 @@ const movedAfterFailure = () => {
  * Seen 2026-12-11: train 2 failed with #3035 and #3058 aboard. #3058 pushed, and #3035's agent got the run's failures,
  * which came from #3058. The pull request left aboard must be tested alone before its agent gets any failures.
  */
-test.skip("Under merge = train, a failed two-member train whose other member pushed does not start the remaining one's agent", async () => {
-  const { origin, checkout, heads, fixture } = movedAfterFailure();
+test("Under merge = train, a failed two-member train whose other member pushed does not start the remaining one's agent", async () => {
+  const { origin, checkout, heads, fixture } = await movedAfterFailure();
   const loop = await runLoop(checkout, fixture.dir, { mod: true });
   await expect.poll(() => contains(origin, heads[12] ?? '', 'refs/heads/split-40-a'), { timeout: 30_000 }).toBe(true);
   expect(loop.starts(12)).toBe(0);

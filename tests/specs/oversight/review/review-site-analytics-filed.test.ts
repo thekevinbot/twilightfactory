@@ -9,6 +9,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 const MINUTE = 60_000;
@@ -58,7 +61,7 @@ const issue = (cwd: string, number: number, at: number, author: string, labels: 
 };
 
 /** Issues filed over time, one stacked bar per bucket with a part for each source, drawn on a canvas like the other charts (#3259). */
-describe.skip('Issues filed by source on the system tab', () => {
+describe('Issues filed by source on the system tab', () => {
   /**
    * In the last hour tf filed a failing-main fixer and the tests-speed agent filed a speed-up in one minute, and in the
    * next the bot filed an unlabeled issue and someone else filed a bug. Zoomed in to minutes, the filed chart has a part
@@ -66,7 +69,7 @@ describe.skip('Issues filed by source on the system tab', () => {
    * chart read from GitHub would be empty (#3273).
    */
   test('The filed chart splits each minute by failing main, each scheduled agent and the author of the rest', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     mkdirSync(path.join(cwd, 'agents/tests-speed'), { recursive: true });
     writeFileSync(path.join(cwd, 'agents/tests-speed/agent.json'), JSON.stringify({ cron: '0 4 * * *', label: 'speed', active: false }));
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
@@ -78,7 +81,7 @@ describe.skip('Issues filed by source on the system tab', () => {
     issue(cwd, 14, second, 'thekevinbot', []);
     issue(cwd, 13, first + 1000, 'thekevinbot', ['speed']);
     issue(cwd, 12, first, 'thekevinbot', ['red', 'claim']);
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review' });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('state/red', undefined, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());

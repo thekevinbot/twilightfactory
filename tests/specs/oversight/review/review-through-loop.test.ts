@@ -7,6 +7,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 // A `node` first on PATH that logs each `node -e` it runs: every dirsql table's hook is one, so an instance that
 // opens in a process with this PATH shows in the log.
@@ -39,14 +42,14 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
  * Two dirsql instances on one checkout would double the indexing work, so a stub `node` on PATH logs any dirsql hook
  * the server starts, and the log must stay empty.
  */
-test.skip("With tf's loop running, the review server answers /api/reviews without opening a dirsql instance of its own", async () => {
-  const cwd = gitRepo();
+test("With tf's loop running, the review server answers /api/reviews without opening a dirsql instance of its own", async () => {
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'eeee');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   const hooks = hookLog();
   const url = await serve(cwd, { ...env, PATH: `${hooks.bin}:${process.env.PATH}` });
 
@@ -59,8 +62,8 @@ test.skip("With tf's loop running, the review server answers /api/reviews withou
  * Without a loop the server refuses with 503 rather than opening dirsql itself. Kevin, #1474: "if tf is down the
  * frontend should be down too".
  */
-test.skip("With no loop running, the review server answers /api/reviews that tf isn't running, without opening a dirsql instance", async () => {
-  const cwd = gitRepo();
+test("With no loop running, the review server answers /api/reviews that tf isn't running, without opening a dirsql instance", async () => {
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'ffff');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');

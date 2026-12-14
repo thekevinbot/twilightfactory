@@ -63,6 +63,16 @@ const NO_AGENT = 'No agent on this issue.';
 const NO_LOG = 'Nothing logged yet.';
 const NO_PR = 'No pull request on this issue.';
 
+// Lines repeat, so each is keyed by its text and how many times that text came before it.
+const keyed = (lines: string[]) => {
+  const seen = new Map<string, number>();
+  return lines.map(line => {
+    const count = (seen.get(line) ?? 0) + 1;
+    seen.set(line, count);
+    return { line, key: `${count}:${line}` };
+  });
+};
+
 const agentTab = ({ Box, Text }: ElementTable, log: AgentLog | undefined) => {
   if (!log) {
     return <Text dimColor={true}>{NO_AGENT}</Text>;
@@ -71,10 +81,9 @@ const agentTab = ({ Box, Text }: ElementTable, log: AgentLog | undefined) => {
     <Box flexDirection="column">
       <Text dimColor={true}>{log.worktree}</Text>
       {log.rows.length === 0 ? <Text dimColor={true}>{NO_LOG}</Text> : null}
-      {log.rows.map((row, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: log rows repeat, and their order is their identity.
-        <Text key={`log-${index}`} wrap="truncate-end">
-          {row || ' '}
+      {keyed(log.rows).map(({ line, key }) => (
+        <Text key={`log-${key}`} wrap="truncate-end">
+          {line || ' '}
         </Text>
       ))}
     </Box>
@@ -85,9 +94,8 @@ const diffTab = ({ Box, Text }: ElementTable, diff: string[]) => {
   const shown = diff.slice(0, DIFF_TAB);
   return (
     <Box flexDirection="column">
-      {shown.map((line, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines repeat, and their order is their identity.
-        <Text key={`diff-${index}`} color={diffColor(line)} wrap="truncate-end">
+      {keyed(shown).map(({ line, key }) => (
+        <Text key={`diff-${key}`} color={diffColor(line)} wrap="truncate-end">
           {line || ' '}
         </Text>
       ))}

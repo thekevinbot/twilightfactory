@@ -8,6 +8,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 const API = 'https://api.github.com/repos/thekevinscott/twilightfactory';
 // Past the command's 8s per try, so only a second try can answer in time.
@@ -20,10 +23,10 @@ const close = async (files: Record<string, string>, token: string) => {
     mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     writeFileSync(path.join(repo, file), body);
   }
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: token };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, log, token) };
   // Async: the proxy answers in this process, so a sync spawn would block its answers.
-  const child = spawn(cli[0], [...cli.slice(1), 'close', '91'], { cwd: gitRepo(), env, stdio: ['ignore', 'ignore', 'ignore'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'close', '91'], { cwd: await gitRepo(), env, stdio: ['ignore', 'ignore', 'ignore'] });
   const [status] = await once(child, 'close');
   return {
     status,
@@ -37,7 +40,7 @@ const close = async (files: Record<string, string>, token: string) => {
  * The first read of the issue's pull requests stalls and the second answers at once, so the command goes on to close the issue
  * and succeeds.
  */
-test.skip('tf close asks a stalled read once more and goes on with the second answer', async () => {
+test('tf close asks a stalled read once more and goes on with the second answer', async () => {
   const { status, sent } = await close(
     {
       'pulls@1.json': '[]',
@@ -52,7 +55,7 @@ test.skip('tf close asks a stalled read once more and goes on with the second an
 }, 60_000);
 
 /** Closing the issue might have landed before the stall, so tf fails rather than send it again. */
-test.skip('tf close fails on a stalled write without sending it again', async () => {
+test('tf close fails on a stalled write without sending it again', async () => {
   const { status, sent } = await close(
     {
       'pulls.json': '[]',

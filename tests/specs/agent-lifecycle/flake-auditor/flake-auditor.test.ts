@@ -7,8 +7,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, vi } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 // The agent dir points the flake auditor at a fake model served from the fixture, so no real Claude starts.
 const agentDir = () => {
@@ -23,8 +25,8 @@ const asksTheModel = ({ url }: { url: string }) => url.startsWith('https://llm.f
  * The fake model's first turn lists the runs with tf's tool and its second stops. Each turn's request carries the result of the turn
  * before, so the second request holds the run list (#520).
  */
-test.skip('/flakes starts the flake auditor, which reads the history of tests runs on main', async ({ terminal }) => {
-  const requests = await proxyRequests();
+test('/flakes starts the flake auditor, which reads the history of tests runs on main', async ({ terminal }) => {
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: 'flake-auditor/audit',
     log: requests.log,

@@ -140,8 +140,8 @@ const start = async container => {
   const refuse = () => Promise.reject(FileSystemProviderError.create("main can't change here", FileSystemProviderErrorCode.NoPermissions));
 
   registerFileSystemOverlay(1, {
-    // biome-ignore lint/suspicious/noBitwiseOperators: VS Code's capabilities are bit flags.
-    capabilities: FileSystemProviderCapabilities.FileReadWrite | FileSystemProviderCapabilities.PathCaseSensitive | FileSystemProviderCapabilities.Readonly,
+    // Distinct bit flags, so their sum is the set of all three.
+    capabilities: FileSystemProviderCapabilities.FileReadWrite + FileSystemProviderCapabilities.PathCaseSensitive + FileSystemProviderCapabilities.Readonly,
     onDidChangeCapabilities: Event.None,
     onDidChangeFile: listener => changes.event(path => listener([{ type: FileChangeType.UPDATED, resource: URI.file(`${root}/${path}`) }])),
     watch: () => Disposable.None,

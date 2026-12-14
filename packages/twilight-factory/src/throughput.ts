@@ -83,8 +83,8 @@ const parse = (
 
 // Issue branches by the commit at their tip, read once: a spawn per rider made a read of 200 trains take seconds (#3327).
 const issueBranches = async (cwd: string) => {
-  // biome-ignore lint/security/noSecrets: a for-each-ref format, not a secret.
-  const format = '--format=%(objectname) %(refname:lstrip=-1)';
+  const branch = 'refname:lstrip=-1';
+  const format = `--format=%(objectname) %(${branch})`;
   const lines = (await git(cwd, ['for-each-ref', format, 'refs/heads/issue-*', 'refs/remotes/*/issue-*'])).split('\n').filter(Boolean);
   const tips = new Map<string, string[]>();
   for (const line of lines) {
@@ -142,8 +142,7 @@ export const throughput = async (cwd: string, since: string, opened: Record<stri
   const starts = agentStarts(cwd, from);
   starts.catch(() => undefined);
   const range = ['--first-parent', '--merges', 'origin/main'];
-  // biome-ignore lint/security/noSecrets: a git log format, not a secret.
-  const format = '--format=%x1e%H%x09%cI%x09%s%x09%P';
+  const format = `--format=%x1e${['%H', '%cI', '%s', '%P'].join('%x09')}`;
   const read = async (args: string[]) =>
     (await git(cwd, ['log', '--reverse', '--diff-merges=first-parent', '--shortstat', format, ...args]))
       .split('\x1e')

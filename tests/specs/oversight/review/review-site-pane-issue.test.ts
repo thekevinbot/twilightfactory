@@ -4,10 +4,44 @@
  * on a row opens it, as Enter does (#2647). Its start agent button follows the session's live
  * agents, as the mod's does (#2144). The list sits on the pane's `mod` tab, at `/mod/` (#2182).
  */
-import { existsSync } from 'node:fs';
+import { cli } from '../../../utils/tf.ts';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { existsSync, writeFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
@@ -16,7 +50,7 @@ let browser: Browser;
 let url: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   url = await serveReview(cwd);
 });
@@ -69,7 +103,7 @@ const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pa
  * A click on a row opens that issue in the same pane, with start agent, and back brings the list back with that row
  * ringed (#2647, which replaced the click that only rang a row, #2245).
  */
-test.skip('A click on an issue row opens the issue in the tf pane, and back returns to the list', async () => {
+test('A click on an issue row opens the issue in the tf pane, and back returns to the list', async () => {
   const page = await openSite();
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
   const heading = pane(page).locator('.issue-view h2');
@@ -85,7 +119,7 @@ test.skip('A click on an issue row opens the issue in the tf pane, and back retu
 }, 60_000);
 
 /** Enter on a focused row opens it, as Enter does in the mod's list; Esc goes back. */
-test.skip('Enter on an issue row opens the issue in the tf pane, and Esc returns to the list', async () => {
+test('Enter on an issue row opens the issue in the tf pane, and Esc returns to the list', async () => {
   const page = await openSite();
   await pane(page).locator('.issue-row[data-number="5"]').focus();
   await page.keyboard.press('Enter');
@@ -103,7 +137,7 @@ test.skip('Enter on an issue row opens the issue in the tf pane, and Esc returns
  * Start agent shows on an issue tf marks working when no live agent of the session is on it, as the mod's check reads
  * Claude Code's agent list rather than tf's mark (#1276, #2144). A click on the row opens it (#2647).
  */
-test.skip("The issue view offers start agent when the session has no agent on the issue, whatever tf's mark", async () => {
+test("The issue view offers start agent when the session has no agent on the issue, whatever tf's mark", async () => {
   const page = await openSite([]);
   await pane(page).locator('.issue-row[data-number="5"] .title').click();
   const heading = pane(page).locator('.issue-view h2');
@@ -117,7 +151,7 @@ test.skip("The issue view offers start agent when the session has no agent on th
  * poll doesn't clear it, so the message can be read (#2250). With no kind of failure in the answer it reads as the mod's
  * crashed label, never the loop's error text (#835, #2278). A click on the row opens it (#2647).
  */
-test.skip('A failed agent start stays on screen beside the issue', async () => {
+test('A failed agent start stays on screen beside the issue', async () => {
   const page = await openSite();
   await page.route('**/api/issues/6/start', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
@@ -166,7 +200,7 @@ test.skip.each([
  * to the agent's state file, which the pane's snapshot carries on the issue's row. The browser then shows the mod's
  * toast with that kind's label, never the refusal's text (#835, #2395). A click on the row opens it (#2647).
  */
-test.skip('A start the mod refuses after the loop accepted it shows the mod label for its kind', async () => {
+test('A start the mod refuses after the loop accepted it shows the mod label for its kind', async () => {
   const page = await openSite();
   let pressed = false;
   await page.route('**/api/issues/6/start', route => {
@@ -194,7 +228,7 @@ test.skip('A start the mod refuses after the loop accepted it shows the mod labe
 }, 60_000);
 
 /** The issue view lives only in the pane now, so the site ships no separate issue page. */
-test.skip('The review site has no standalone issue page', () => {
+test('The review site has no standalone issue page', () => {
   expect(existsSync(new URL('issue.html', site))).toBe(false);
 });
 
@@ -202,7 +236,7 @@ test.skip('The review site has no standalone issue page', () => {
  * A failed issue read shows the mod's fixed label, as the mod's issue view does, never the loop's error text (#835,
  * #2285). A click on the row opens it (#2647).
  */
-test.skip('A failed issue read shows a fixed label, not the loop error text', async () => {
+test('A failed issue read shows a fixed label, not the loop error text', async () => {
   const page = await openSite();
   await page.route('**/api/issue?*', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
   await pane(page).locator('.issue-row[data-number="6"] .title').click();

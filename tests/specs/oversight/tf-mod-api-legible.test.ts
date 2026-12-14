@@ -3,12 +3,15 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { screenText } from '../../utils/pane.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
-const COLS = 200;
+const rowText = (term: Parameters<typeof screenText>[0], row: number) => screenText(term).split('\n')[row] ?? '';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -33,21 +36,17 @@ const tfAnswering = () => {
 };
 
 // The whole text of the row a match sits on.
-const rowOf = (term: ReturnType<typeof startClaude>, text: string) => {
-  const [cell] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell.
-  return Array.from({ length: COLS }, (_, col) => term._getCharAt(cell?.row ?? 0, col).data).join('');
-};
+const rowOf = (term: ReturnType<typeof startClaude>, text: string) => rowText(term, term.getByText(text).cells[0]?.row ?? 0);
 
 /**
  * The status row's text is the state's label and each warning's text and nothing else, so an item the mod works out on
  * its own fails here (#1275).
  */
-test.skip("The status row's text is the API's state label and warnings, and nothing else", async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod: tfAnswering(), env, cols: COLS, cwd: gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+test("The status row's text is the API's state label and warnings, and nothing else", async ({ terminal }) => {
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod') };
+  const term = startClaude(terminal, await gitRepo(), tfAnswering(), env, { cols: 200 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#7 Legible pane')).toBeVisible({ timeout: 15_000 });
 
   const row = rowOf(term, 'tests due');

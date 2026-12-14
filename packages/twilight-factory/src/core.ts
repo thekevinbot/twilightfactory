@@ -1,4 +1,3 @@
-// biome-ignore-all lint/style/noExcessiveLinesPerFile: at the limit before #2535's issue-machine read; split it in its own change.
 import * as gh from 'twilight-gh';
 import { loadConfig, timing } from './config.js';
 import { currentState, mainFailing } from './current-state.js';
@@ -6,9 +5,10 @@ import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
 import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
-import { issueFiles, onStoredSubIssues } from './issue-files.js';
-import { issueMachines } from './issue-machines.js';
-import { boundedTick, boundedTrainTick, trainTickMs } from './main-tick-bound.js';
+import { onStoredSubIssues } from './issue-files.js';
+import { runsInFlight } from './core-in-flight.js';
+import { issueRuns } from './core-issues.js';
+import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
 import { addComment, stopAgentEndWatches } from './pull-request-tick.js';
 import { pausedLine, unlessRateLimit } from './rate-limit.js';
@@ -23,10 +23,8 @@ import { loopClients } from './loop-clients.js';
 import { mainSources } from './main-sources.js';
 import { pullRequestRuns } from './pull-request-runs.js';
 import { stopCopyingRulesets } from './ruleset-files.js';
-import { releaseFiles } from './release-files.js';
-import { whileWatched } from './while-watched.js';
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+import { releaseCopy } from './release-files.js';
+import { changesOnly, message } from './messages.js';
 
 export const tfCore = ({
   cwd,
@@ -49,20 +47,7 @@ export const tfCore = ({
     screen.signIn(undefined);
     return { token, repo };
   };
-  // The machines' runs in flight, so a stop waits for them before a paused loop's repo and GitHub change under it (#3669).
-  const inFlight = new Set<Promise<unknown>>();
-  const track = (run: Promise<unknown>) => {
-    inFlight.add(run);
-    void run.finally(() => inFlight.delete(run)).catch(() => undefined);
-    return run;
-  };
-  const tracked =
-    <Result>(run: () => Promise<Result>) =>
-    async () => {
-      if (!stopped) {
-        await track(run());
-      }
-    };
+  const { track, tracked, whenSignedIn, settled } = runsInFlight(() => stopped, signedIn);
   // A held read waits for the loop's first state read, so it finds that read's answers (#1391).
   const stateRead = Promise.withResolvers<void>();
 
@@ -74,13 +59,8 @@ export const tfCore = ({
 
   const tests = testWatch(unlessRateLimit(error => screen.notify(`tf: tests: ${message(error)}`)));
   // Each reason once, as a skip repeats on every tick of its grace.
-  let lastSkip: string | undefined;
-  const skipped = (reason: string) => {
-    if (reason !== lastSkip) {
-      screen.notify(`tf: main: GO did not dispatch: ${reason}`);
-    }
-    lastSkip = reason;
-  };
+  const notifySkip = changesOnly(screen.notify);
+  const skipped = (reason: string) => notifySkip(`tf: main: GO did not dispatch: ${reason}`);
 
   // The system machine, plus what hangs off its state: the red issues' fixes it labels, the release check.
   const runMain = async () => {
@@ -107,73 +87,19 @@ export const tfCore = ({
       .then(() => afterState?.(clientFor(token), repo));
   };
 
-  // The other machines leave a failed sign-in to main, so the status shows it once.
-  const whenSignedIn = (run: (token: string, repo: string) => Promise<unknown>) =>
-    tracked(async () => {
-      const found = await signedIn().catch(() => undefined);
-      if (found && !stopped) {
-        await run(found.token, found.repo);
-      }
-    });
-
-  // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
-  let stopIssues: (() => void) | undefined;
-  // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
-  const pullRequestMap = whileWatched<gh.IssuePullRequestMap>();
-  // From the same GH: each open issue's open blockers, which the pane nests it under (#2183), and what each running
-  // train run is doing, which the system tab shows (#2595).
-  const blockerMap = whileWatched<gh.IssueBlockers>();
-  const trainRuns = whileWatched<gh.TrainActivity>();
-  const blockers = (issue: number) => blockerMap.get()?.of(issue);
-  const trainRun = (runId: number) => trainRuns.get()?.of(runId);
-  const runIssues = async (every: number, refresh: number, poll: number): Promise<void> => {
-    const found = await signedIn().catch(() => undefined);
-    if (stopped) {
-      return;
-    }
-    if (!found) {
-      const retry = setTimeout(() => void runIssues(every, refresh, poll), refresh);
-      stopIssues = () => clearTimeout(retry);
-      return;
-    }
-    const { token, repo } = found;
-    const failed = unlessRateLimit(error => screen.notify(`tf: issues: ${message(error)}`));
-    const client = clientFor(token);
-    const trainRunMs = Number(process.env.TF_TRAIN_RUN_MS);
-    const events = new gh.GH({ github: client, repo, interval: every, onError: failed, ...(trainRunMs ? { intervals: { train_run: trainRunMs } } : {}) });
-    // With no agents, as under Pi, no issue machine runs, but the pane still reads epics' sub-issues from the copy (#3399).
-    if (!agentRequests) {
-      const stopFiles = issueFiles(events, cwd, failed, { github: client, repo });
-      stopIssues = () => {
-        stopFiles();
-        void events.stop();
-      };
-      return;
-    }
-    const stopBlockers = blockerMap.keep(gh.issueBlockers(events, () => void Promise.all([machines.pane(), machines.state()])));
-    const stopTrainRuns = trainRuns.keep(gh.trainActivity(events));
-    const issues = issueMachines({
-      events,
-      github: client,
-      runs: tests.events({ github: client, repo }, poll),
-      repo,
-      cwd,
-      launch: issue => requestAgent(agentRequests, { kind: 'issue', number: issue }),
-      stop: issue => agentRequests.stop(`issue #${issue}`),
-      onError: failed,
-      config,
-    });
-    const stopPullRequestMap = pullRequestMap.keep(gh.issuePullRequestMap(events, client, repo));
-    const timer = setInterval(() => void track(issues.tick()), refresh);
-    stopIssues = () => {
-      clearInterval(timer);
-      issues.stop();
-      stopBlockers();
-      stopTrainRuns();
-      stopPullRequestMap();
-      void events.stop();
-    };
-  };
+  const issueRun = issueRuns({
+    cwd,
+    config,
+    agentRequests,
+    tests,
+    clientFor,
+    signedIn,
+    stopped: () => stopped,
+    track,
+    notify: screen.notify,
+    blockersChanged: () => void Promise.all([machines.pane(), machines.state()]),
+  });
+  const { blockers, trainRun } = issueRun;
 
   const {
     pullRequest,
@@ -205,7 +131,7 @@ export const tfCore = ({
         agents: whenSignedIn((token, repo) => agents.tend(token, repo)),
         // The scheduled machine, once per agent in agents/ (#1125).
         scheduled: whenSignedIn(async (token, repo) => {
-          const pullRequests = pullRequestMap.get();
+          const pullRequests = issueRun.pullRequests();
           if (!(agentRequests && pullRequests)) {
             return;
           }
@@ -232,7 +158,12 @@ export const tfCore = ({
         ),
         // What a screen's state shows, read here so a screen's read sends nothing (#1391).
         state: whenSignedIn(async (token, repo) => {
-          await readState?.({ github: socketClient(token), repo, main: (await inputsFor(token, repo)).first, blockers })
+          // Main's tick shows why its inputs failed. Left unhandled, a pause's "tf stopped" here ended the loop (#3669).
+          const main = await inputsFor(token, repo).catch(() => undefined);
+          if (!main) {
+            return;
+          }
+          await readState?.({ github: socketClient(token), repo, main: main.first, blockers })
             .catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)))
             .finally(stateRead.resolve);
         }),
@@ -243,19 +174,17 @@ export const tfCore = ({
 
   let stopped = false;
   let stopListening: (() => void) | undefined;
-  // The copy of GitHub's releases the release check reads (#3397). A new copy reruns main, whose tick checks for a release.
-  let stopReleases: (() => void) | undefined;
-  const copyReleases = async () => {
-    // Main's tick reports a failed sign-in.
-    const found = await signedIn().catch(() => undefined);
-    if (!found || stopped || stopReleases) {
-      return;
-    }
-    stopReleases = releaseFiles(clientFor(found.token), found.repo, cwd, () => {
+  // A new copy of the releases reruns main, whose tick checks for a release.
+  const releases = releaseCopy(
+    cwd,
+    signedIn,
+    clientFor,
+    () => stopped,
+    () => {
       void Promise.all([machines.main(), machines.state()]);
       releasesChanged?.();
-    });
-  };
+    },
+  );
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
 
   const start = ({ conflicts, closed, onError }: Reactions) =>
@@ -285,17 +214,16 @@ export const tfCore = ({
           // Epics' sub-issues come from tf's copy of the issues, which fills after the open list (#3399).
           onStoredSubIssues(cwd, () => void Promise.all([issues(), state()])),
         ];
-        void runIssues(every, refresh, poll);
-        void copyReleases();
+        void issueRun.run(every, refresh, poll);
+        void releases.start();
         stopListening = () => {
-          stopReleases?.();
-          stopReleases = undefined;
+          releases.stop();
           stopAgentEndWatches();
           for (const stop of stops) {
             stop();
           }
           hub.stop();
-          stopIssues?.();
+          issueRun.stop();
           stopCopyingRulesets(cwd);
         };
         return githubToken(signIn).then(token =>
@@ -355,7 +283,6 @@ export const tfCore = ({
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,
-    // Settles once the machines' runs in flight have ended, or after a train tick's bound when one hangs.
     stop: async () => {
       stopped = true;
       stopListening?.();
@@ -365,10 +292,7 @@ export const tfCore = ({
       mainSource.stop();
       tests.stop();
       closeAgentTable(cwd);
-      const bound = Promise.withResolvers<void>();
-      const timer = setTimeout(bound.resolve, trainTickMs());
-      await Promise.race([Promise.allSettled(inFlight), bound.promise]);
-      clearTimeout(timer);
+      await settled();
     },
   };
 };

@@ -3,6 +3,9 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -17,17 +20,17 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
 
 // Hourly timers, so only the loop's first tick and first poll can dispatch.
 const runOnce = async (fixture: string, token: string) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture, requests.log),
-    GH_TOKEN: token,
+    ...wiremockEnv(fixture, requests.log, token),
+
     TF_REFRESH_MS: HOUR_MS,
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {
@@ -37,7 +40,7 @@ const runOnce = async (fixture: string, token: string) => {
 };
 
 /** The last run is green and over an hour old, and main has new commits. The fixture has no answer for the failing issues, which a GO never needs, so a failed read there must not block the dispatch (#1486). */
-test.skip('With main GO and no run in progress, the loop dispatches tests.yml within one tick', async () => {
+test('With main GO and no run in progress, the loop dispatches tests.yml within one tick', async () => {
   const { requests } = await runOnce('state/tests-due', 'gho_go_one_tick');
   const dispatches = () =>
     requestLog(requests.log)
@@ -47,7 +50,7 @@ test.skip('With main GO and no run in progress, the loop dispatches tests.yml wi
 }, 30_000);
 
 /** tf dispatched on this head moments ago, so this GO skips the dispatch and prints the reason, instead of looking stuck (#1486). */
-test.skip('A GO that does not dispatch prints why', async () => {
+test('A GO that does not dispatch prints why', async () => {
   const { output } = await runOnce('run/dispatched-recently', 'gho_go_says_why');
   await expect.poll(output, { timeout: 15_000 }).toMatch(/^tf: main: GO did not dispatch: tests\.yml was dispatched on bbb at .+$/m);
 }, 30_000);

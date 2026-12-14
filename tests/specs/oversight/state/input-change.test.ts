@@ -3,8 +3,10 @@ import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const RUNS = 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflows/tests.yml/runs.json';
 
@@ -15,7 +17,6 @@ const fixture = () => {
   return dir;
 };
 
-// The proxy reads fixtures on each request, so rewriting the runs is the run on main passing.
 const finish = (dir: string) => {
   const run = {
     id: 7,
@@ -29,11 +30,12 @@ const finish = (dir: string) => {
   writeFileSync(path.join(dir, RUNS), JSON.stringify({ total_count: 1, workflow_runs: [run] }));
 };
 
-/** The refresh stays at its default of a minute, past the test timeout, so only main's input listener can rerun it (#448). The proxy reads fixtures on each request, so rewriting the runs file is the run finishing. */
-test.skip('The main machine reruns as soon as a run on main finishes, not at the next refresh', async ({ terminal }) => {
+/** The refresh stays at its default of a minute, past the test timeout, so only main's input listener can rerun it (#448). Rewriting the runs fixture and reloading it is the run finishing. */
+test('The main machine reruns as soon as a run on main finishes, not at the next refresh', async ({ terminal }) => {
   const dir = fixture();
-  const { term } = await startTf(terminal, { fixture: dir, env: { GH_TOKEN: 'gho_input_change', TF_WATCH_MS: '500' }, cols: 100, rows: 30 });
+  const { term, log } = await startTf(terminal, { fixture: dir, env: { GH_TOKEN: 'gho_input_change', TF_WATCH_MS: '500' }, cols: 100, rows: 30 });
   await waitForStatus(term, /tests running/);
   finish(dir);
+  wiremockEnv(dir, log);
   await expectTerminal(term.getByText(/tests running/)).notToBeVisible({ timeout: 15_000 });
 }, 40_000);

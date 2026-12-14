@@ -26,7 +26,7 @@ const greenFixTrain = async (conflicting = false) => {
  * A train landing while a fix train is open leaves that fix train behind main. Rebuilding it there would test it again
  * for nothing: its passed run stands and it lands as it is (#2462).
  */
-test.skip('Under merge = train, ticks leave a green fix train behind main as it is', async () => {
+test('Under merge = train, ticks leave a green fix train behind main as it is', async () => {
   const { origin, author, fixTrain, fixture } = await greenFixTrain();
   landOnMain(author);
   const loop = await runLoop(fixture.dir);
@@ -38,7 +38,7 @@ test.skip('Under merge = train, ticks leave a green fix train behind main as it 
  * A fix train that conflicts with main can't land, so a tick rebuilds it on the new main with the same pull requests,
  * or it sits blocked and its members stay off every regular train (#2462).
  */
-test.skip('Under merge = train, a tick rebuilds a fix train that conflicts with main on the new main with the same pull requests', async () => {
+test('Under merge = train, a tick rebuilds a fix train that conflicts with main on the new main with the same pull requests', async () => {
   const { origin, author, heads, fixture } = await greenFixTrain(true);
   const main = landOnMain(author);
   await runLoop(fixture.dir);
@@ -52,7 +52,7 @@ test.skip('Under merge = train, a tick rebuilds a fix train that conflicts with 
  * The other side of the same check: a green fix train already on main's head is left as it is. Rebuilding it would
  * throw away its passed run and test it again for nothing.
  */
-test.skip('Under merge = train, ticks leave a green fix train on the current main as it is', async () => {
+test('Under merge = train, ticks leave a green fix train on the current main as it is', async () => {
   const { origin, fixTrain, fixture } = await greenFixTrain();
   const loop = await runLoop(fixture.dir);
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(6);
@@ -64,7 +64,7 @@ test.skip('Under merge = train, ticks leave a green fix train on the current mai
  * (#2230). Renamed after the next member, the rebuild pushed a branch with no pull request and no run, and that member
  * sat on no train at all. No other train branch appears. It conflicts with main, since one merely behind main isn't rebuilt (#2462).
  */
-test.skip('Under merge = train, a fix train rebuilt after its lowest member leaves keeps its branch and holds the rest', async () => {
+test('Under merge = train, a fix train rebuilt after its lowest member leaves keeps its branch and holds the rest', async () => {
   const { origin, author, heads, fixTrain, fixture } = await greenFixTrain(true);
   const main = landOnMain(author);
   fixture.listPulls([feeder(15, heads[15] ?? ''), { number: 41, ref: 'split-40-a', sha: fixTrain, autoMerge: true, conflicting: true }]);

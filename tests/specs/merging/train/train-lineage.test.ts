@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, onTestFinished, test } from 'vitest';
+import { cli } from '../../../utils/tf.ts';
 import { sharedLoop } from './shared-loop.ts';
 import { branchHead, buildBranch, feeder, git, github, trainRun } from './train-loop.ts';
 
@@ -66,7 +67,7 @@ const lanes = async (url: string): Promise<Lane[]> => {
 };
 
 /** What tf records about each train at the moment it pushes it (#2720). */
-describe.skip('Under merge = train, each train build is recorded with where it came from', () => {
+describe('Under merge = train, each train build is recorded with where it came from', () => {
   /**
    * The halves of a failed train name the head that failed, its run and its pull request, which nothing in git or on
    * GitHub ties them to once the failed branch is gone.
@@ -102,15 +103,7 @@ describe.skip('Under merge = train, each train build is recorded with where it c
    * it started beside. The motivating train-fix-2682 was one, and nothing showed it.
    */
   test('train-2, started while train #40 tests, is recorded as started beside #40 with the pull requests that waited', async () => {
-    process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60_000).toISOString();
-    const made = await (async () => {
-      try {
-        return await repos([12, 13, 14]);
-      } finally {
-        delete process.env.GIT_COMMITTER_DATE;
-      }
-    })();
-    const { author, checkout, heads } = made;
+    const { author, checkout, heads } = await repos([12, 13, 14], 'train', new Date(Date.now() - 60 * 60_000));
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
     fixture.runs(train, trainRun(9, train, null, 'in_progress'));
@@ -146,7 +139,7 @@ describe.skip('Under merge = train, each train build is recorded with where it c
 });
 
 /** The system tab shows each train's lineage, so Kevin can click a train and see where it came from (#2720). */
-describe.skip('The system tab shows where each train came from', () => {
+describe('The system tab shows where each train came from', () => {
   /** A split half's lane says which train it was split from and which run failed, and its chain starts at that train. */
   test("The lane of split-40-a says it was split from #40 after run 900 failed, and its chain shows #40's failed build", async () => {
     const { origin, author, checkout, heads } = await repos([12, 15]);

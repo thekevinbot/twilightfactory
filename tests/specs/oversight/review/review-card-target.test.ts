@@ -3,12 +3,45 @@
  * Cards are read from the review site in a browser, and listed review files from the review server with tf's loop
  * running (#2370).
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, cli } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -19,7 +52,7 @@ let browser: Browser;
 let cardsUrl: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  cardsUrl = await serve(gitRepo());
+  cardsUrl = await serve(await gitRepo());
 });
 afterAll(async () => {
   await browser?.close();
@@ -72,7 +105,7 @@ const cardOf = async (flagged: Record<string, unknown>) => {
  * Kevin reads a card without opening the TOML, so the target shows as a GitHub link with its number, subject or path,
  * and the old "target" row is gone. Subjects are escaped so commit text can't inject markup.
  */
-test.skip('A review card names its pull request, commit or file and links each to GitHub, with source and commit linked too', async () => {
+test('A review card names its pull request, commit or file and links each to GitHub, with source and commit linked too', async () => {
   const pr = await cardOf(flag({ target: 'pr', pr: { number: 1490, title: 'Card says what it targets' }, subject: 'Add the spec' }));
   expect(pr).toContain(`href="https://github.com/${REPO}/pull/1490"`);
   expect(pr).toContain('#1490');
@@ -106,8 +139,8 @@ const review = (cwd: string, hash: string, target: string, commit: string) => {
  * The card gets its pull request number and title from the merge commit that brought the flagged commit into main. A
  * commit no merge reached gets no subject and no pull request.
  */
-test.skip('Listed review files carry the repository, the commit subject and the pull request that merged the commit', async () => {
-  const cwd = gitRepo(REPO);
+test('Listed review files carry the repository, the commit subject and the pull request that merged the commit', async () => {
+  const cwd = await gitRepo(REPO);
   git(cwd, 'checkout', '-q', '-b', 'issue-12');
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'Add the failing spec');
   const first = git(cwd, 'rev-parse', 'HEAD');
@@ -117,8 +150,8 @@ test.skip('Listed review files carry the repository, the commit subject and the 
   review(cwd, 'aaaa', 'pr', first);
   review(cwd, 'bbbb', 'commit', first);
   review(cwd, 'cccc', 'pr', '0000000000000000000000000000000000000000');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review_target' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review_target') });
   const url = await serve(cwd, env);
 
   const rows = (await (await fetch(`${url}api/reviews`)).json()) as Record<string, unknown>[];

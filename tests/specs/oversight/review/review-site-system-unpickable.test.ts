@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
@@ -60,13 +62,13 @@ const UNPICKABLE = [
 ] as const;
 
 /** Kevin, #3226: "I could only select some of the prs." */
-describe.skip('A queued pull request the tab cannot pick for a train', () => {
+describe('A queued pull request the tab cannot pick for a train', () => {
   /**
    * Each circle that can't be picked shows a short visible word for why, inside the circle. The one waiting for the next
    * train, which can be picked, shows none.
    */
   test('Each circle that cannot be picked says why on the circle, and a waiting one says nothing', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
     const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' });

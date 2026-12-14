@@ -7,9 +7,11 @@ import { cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { copiedRepos } from '../../../fixture-copy.ts';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -30,8 +32,8 @@ const tfCopy = () => {
 };
 
 // A repo whose main's upstream, a local bare repo, is one commit ahead, so `git pull` works without a network.
-const repoBehind = (afterPull: string) => {
-  const root = copiedRepos('hot-reload:repo-behind', 'tf-hot-reload-', buildRepoBehind);
+const repoBehind = async (afterPull: string) => {
+  const root = await buildRepoBehind();
   const repo = path.join(root, 'repo');
   writeFileSync(path.join(repo, '.twilightfactory.toml'), `after_pull = ${JSON.stringify(afterPull)}\n`);
   git(repo, 'add', '.twilightfactory.toml');
@@ -43,7 +45,7 @@ const repoBehind = (afterPull: string) => {
 };
 
 const buildRepoBehind = () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-hot-reload-template-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-hot-reload-'));
   const repo = path.join(root, 'repo');
   const bare = path.join(root, 'upstream.git');
   mkdirSync(repo);
@@ -62,12 +64,12 @@ const buildRepoBehind = () => {
  * tf pulls `main`, after_pull rewrites its build, and the same session shows the new code. The chat from before the reload is still
  * there.
  */
-test.skip('It runs its new code in the same session once after_pull rebuilds it', async ({ terminal }) => {
+test('It runs its new code in the same session once after_pull rebuilds it', async ({ terminal }) => {
   const copy = tfCopy();
   // The rebuild: the status row's release button gets a new word.
-  const { repo, sha } = repoBehind(`sed -i '${rebuild}' ${path.join(copy, 'dist/status-row.js')}`);
+  const { repo, sha } = await repoBehind(`sed -i '${rebuild}' ${path.join(copy, 'dist/status-row.js')}`);
   const command = ['env', '-C', repo, 'node', path.join(copy, 'dist/cli.js'), 'pi'].join(' ');
-  const term = terminal(command, { cols: 160, env: { ...proxyEnv('hot-reload/quiet'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
+  const term = terminal(command, { cols: 160, env: { ...wiremockEnv('hot-reload/quiet', undefined, 'gho_worktrees'), TF_POLL_MS: '50' } });
   await waitForStatus(term, 'tf: reloading: its code changed');
   await waitForStatus(term, /\srebuilt\s*$/);
   // The chat from before the reload is still there.
@@ -75,10 +77,10 @@ test.skip('It runs its new code in the same session once after_pull rebuilds it'
 });
 
 /** A local rebuild, as when the code is edited in the checkout tf runs from to preview a change, also reloads tf (#501). */
-test.skip('It runs its new code in the same session once its build changes without a pull', async ({ terminal }) => {
+test('It runs its new code in the same session once its build changes without a pull', async ({ terminal }) => {
   const copy = tfCopy();
-  const command = ['env', '-C', gitRepo(), 'node', path.join(copy, 'dist/cli.js'), 'pi'].join(' ');
-  const term = terminal(command, { cols: 160, env: { ...proxyEnv('hot-reload/quiet'), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
+  const command = ['env', '-C', await gitRepo(), 'node', path.join(copy, 'dist/cli.js'), 'pi'].join(' ');
+  const term = terminal(command, { cols: 160, env: { ...wiremockEnv('hot-reload/quiet', undefined, 'gho_worktrees'), TF_POLL_MS: '50' } });
   await waitForStatus(term, /\srelease(?: due)?\s*$/);
   // A local rebuild, as when the code is edited in the checkout tf runs from to preview a change (#501).
   execFileSync('sed', ['-i', rebuild, path.join(copy, 'dist/status-row.js')]);

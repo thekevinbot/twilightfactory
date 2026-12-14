@@ -32,8 +32,7 @@ test.skip.each([
 /** A push or gh call the shell would still run is refused: plain, chained, or in `$(...)` inside double quotes or an unquoted heredoc. */
 test.skip.each([
   'git push origin x',
-  // biome-ignore lint/security/noSecrets: a shell command, not a secret.
-  "cat > a.txt <<'EOF'\nhello\nEOF\ngit push origin x",
+  ["cat > a.txt <<'EOF'", 'hello', 'EOF', 'git push origin x'].join('\n'),
   'echo "$(git push origin x)"',
   'echo "$(gh pr view 3)"',
   'cat > a.txt <<EOF\n$(gh pr view 3)\nEOF',

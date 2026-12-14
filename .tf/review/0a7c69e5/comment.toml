@@ -1,0 +1,14 @@
+target = "file"
+commit = "2475b41d"
+file = "tests/utils/wiremock.ts"
+line = 259
+column = 1
+level = 3
+comment = """
+Changed: Between tests in one spec file, WireMock forgets that test's requests and starts its fixture's scenarios over.
+Why: Main shares one loop per spec file (#3669, #3677), and each test needs a clean fake GitHub.
+Risk: A request still in flight from the last test can land after the reset and show up in the next test's log.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs"
+created = 2026-12-12T22:24:37Z

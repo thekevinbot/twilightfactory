@@ -6,13 +6,16 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, startLoop } from '../../utils/tf.ts';
 
 const execFileAsync = promisify(execFile);
 
 // tf's loop builds each agent's task, and `tf prompt` prints it, as the mod reads it on every agent start.
 const prompts = async () => {
-  const cwd = gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('prompts/issue-and-pr'), GH_TOKEN: 'gho_prompts' });
+  const cwd = await gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('prompts/issue-and-pr', undefined, 'gho_prompts') });
   const ask = async (kind: 'issue' | 'pr', number: number) =>
     (await execFileAsync(cli[0], [...cli.slice(1), 'prompt', kind, String(number)], { cwd, env, encoding: 'utf8' })).stdout;
   return { issue: await ask('issue', 12), pullRequest: await ask('pr', 40) };

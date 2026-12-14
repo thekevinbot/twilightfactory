@@ -3,9 +3,44 @@
  * wraps so the subject is never cut off (#2588). Kevin could not make sense of a header of unlabeled tokens. The
  * level's meaning moved to the card's folded details, off the first screen (#2924).
  */
+import { cli } from '../../../utils/tf.ts';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -24,7 +59,7 @@ let browser: Browser;
 let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   site = await serveReview(cwd);
 }, 60_000);
@@ -72,7 +107,7 @@ const open = async (url: string, flagged: Record<string, unknown>, width: number
  * Every level's card says what the level means in its folded details, its header says where the flag came from, and
  * the header shows no seven-character hash, which told Kevin nothing.
  */
-test.skip('Each level of review card spells out its meaning in its details, labels its source, and shows no bare commit hash', async () => {
+test('Each level of review card spells out its meaning in its details, labels its source, and shows no bare commit hash', async () => {
   for (const [level, meaning] of MEANINGS.entries()) {
     const page = await open(site, flag(level), 1600);
     const header = ((await page.locator('#reviews article.card header').textContent()) ?? '').replace(/\s+/g, ' ');
@@ -85,7 +120,7 @@ test.skip('Each level of review card spells out its meaning in its details, labe
 }, 90_000);
 
 /** On a narrow screen the header wraps rather than cutting off the subject, which sat last in the row. */
-test.skip('At a narrow viewport the review card header wraps and shows its whole subject', async () => {
+test('At a narrow viewport the review card header wraps and shows its whole subject', async () => {
   const page = await open(site, flag(0), 420);
   const fit = await page.evaluate(() => {
     const meta = document.querySelector('#reviews article.card header .meta') as HTMLElement;

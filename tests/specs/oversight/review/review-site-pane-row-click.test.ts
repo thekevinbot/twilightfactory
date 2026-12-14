@@ -3,9 +3,44 @@
  * opens. Kevin found a click did nothing he could see, since it only rang the row as the terminal mod does (#2245,
  * #2647). Links inside the row, such as the pull request number, keep going to their own targets.
  */
+import { cli } from '../../../utils/tf.ts';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 
@@ -13,7 +48,7 @@ let browser: Browser;
 let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   site = await serveReview(cwd);
 }, 60_000);
@@ -62,7 +97,7 @@ const openSite = async () => {
 const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pane');
 
 /** A click on #9's row opens #9's issue view in the pane, as Enter does. */
-test.skip("A click on an issue row opens that issue's view", async () => {
+test("A click on an issue row opens that issue's view", async () => {
   const page = await openSite();
   await pane(page).locator('.issue-row[data-number="9"] .title').click();
   const heading = pane(page).locator('.issue-view h2');
@@ -72,7 +107,7 @@ test.skip("A click on an issue row opens that issue's view", async () => {
 }, 60_000);
 
 /** A click on the pull request link in #9's row opens the pull request on GitHub and leaves the list in the pane. */
-test.skip("A click on an issue row's pull request link does not open the issue view", async () => {
+test("A click on an issue row's pull request link does not open the issue view", async () => {
   const page = await openSite();
   const popup = page.waitForEvent('popup', { timeout: WAIT_MS });
   await pane(page).locator('.issue-row[data-number="9"] .pr a').click();

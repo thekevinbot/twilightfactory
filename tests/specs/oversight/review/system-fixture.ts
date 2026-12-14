@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { onTestFinished } from 'vitest';
-import { RECORDS_OPERATION, recordsFromRest } from '../../../pull-request-records.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 export const WAIT_MS = 20_000;
 export const REPO = 'thekevinscott/twilightfactory';
@@ -93,8 +94,8 @@ export const write = (dir: string, file: string, body: unknown) => {
 
 // Open pull requests: #11 and #12 ride train, #13 came after it was built, #14 conflicts with main, #15 was left out
 // of the last build, and #16 rides split-19-a alone, a half of failed train #19, whose tests failed.
-export const setUp = () => {
-  const cwd = gitRepo();
+export const setUp = async () => {
+  const cwd = await gitRepo();
   const heads = Object.fromEntries([11, 12, 13, 14, 15, 16].map(number => [number, head(cwd, number)]));
   const train = trainBranch(cwd, 'train', [heads[11] ?? '', heads[12] ?? '']);
   const fix = trainBranch(cwd, 'split-19-a', [heads[16] ?? '']);
@@ -121,11 +122,36 @@ export const setUp = () => {
     ];
     write(dir, `${repo}/pulls.json`, pulls);
     // The system tab reads them from tf's store, which this query fills (#3390).
-    write(
-      dir,
-      `${RECORDS_OPERATION}.json`,
-      recordsFromRest(REPO, pulls, number => ({ conflicting: number === 14, body: number === 20 ? trainBody : '' })),
-    );
+    // biome-ignore lint/security/noSecrets: a GraphQL operation's name, not a secret
+    write(dir, 'graphql#PullRequestRecords.json', {
+      data: {
+        repository: {
+          pullRequests: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: pulls.map(item => ({
+              number: item.number,
+              title: item.title,
+              body: item.number === 20 ? trainBody : '',
+              url: `https://github.com/${REPO}/pull/${item.number}`,
+              author: { login: 'thekevinbot' },
+              headRefName: item.head.ref,
+              baseRefName: 'main',
+              headRefOid: item.head.sha,
+              state: 'OPEN',
+              isDraft: false,
+              mergeable: item.number === 14 ? 'CONFLICTING' : 'MERGEABLE',
+              createdAt: '2026-12-01T00:00:00Z',
+              updatedAt: '2026-12-01T00:00:00Z',
+              mergedAt: null,
+              mergeCommit: null,
+              closingIssuesReferences: { nodes: [] },
+              comments: { nodes: [] },
+              reviewThreads: { nodes: [] },
+            })),
+          },
+        },
+      },
+    });
     const details = Object.fromEntries(
       [...Object.entries(titles), ['20', 'Train'], ['21', 'Split of #19, half a']].map(([number, title]) => [
         `pr${number}`,

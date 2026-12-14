@@ -1,14 +1,16 @@
 /** tf merging a pull request that GitHub reports as clean, where auto-merge can't be turned on. */
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 /**
  * GitHub refuses auto-merge on a pull request that can merge now, so tf merges it itself, as `gh pr merge --auto` does. No
  * auto-merge warning shows in the pane.
  */
-test.skip('It merges a pull request that GitHub says is already clean, with no warning', async ({ terminal }) => {
-  const requests = await proxyRequests();
+test('It merges a pull request that GitHub says is already clean, with no warning', async ({ terminal }) => {
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, { fixture: 'auto-merge/clean', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge', TF_POLL_MS: '50' } });
   const merge = await requests.next(({ method, url, body }) => method === 'POST' && url.endsWith('/graphql') && String(body).includes('mergePullRequest('));
   expect(JSON.parse(merge.body as string).variables).toEqual({ pullRequestId: 'PR_node33', mergeMethod: 'MERGE' });

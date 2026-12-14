@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
-import { buildDocs } from '../../docs-build.ts';
+import { buildDocs } from '../../utils/docs.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -17,10 +17,10 @@ const pages = {
 };
 
 /** A real build, so a broken config or page fails here and not on deploy. Asset links are absolute because the site is served from the domain root. Empty test and package trees leave out the internals pages, which this spec doesn't check and which made it slow (#2749). */
-test.skip('The docs site builds its index and how-it-works pages, served from the domain root', { timeout: 120_000 }, () => {
+test('The docs site builds its index and how-it-works pages, served from the domain root', { timeout: 120_000 }, async () => {
   const out = mkdtempSync(path.join(tmpdir(), 'tf-docs-'));
   const empty = mkdtempSync(path.join(tmpdir(), 'tf-docs-empty-'));
-  buildDocs(out, { TF_DOCS_TESTS: empty, TF_DOCS_PACKAGES: empty });
+  await buildDocs(out, { TF_DOCS_TESTS: empty, TF_DOCS_PACKAGES: empty });
   for (const [page, text] of Object.entries(pages)) {
     const file = path.join(out, page);
     expect(existsSync(file), page).toBe(true);
@@ -32,7 +32,7 @@ test.skip('The docs site builds its index and how-it-works pages, served from th
 });
 
 /** The site describes main as it is, so it must not publish a commit whose tests failed. */
-test.skip('The docs site publishes only from a main commit whose tests passed', () => {
+test('The docs site publishes only from a main commit whose tests passed', () => {
   const file = path.join(root, '.github/workflows/docs.yml');
   expect(existsSync(file)).toBe(true);
   const workflow = parse(readFileSync(file, 'utf8'));

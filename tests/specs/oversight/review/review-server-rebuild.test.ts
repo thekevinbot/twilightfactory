@@ -10,6 +10,7 @@ import { type AddressInfo, createServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
 
 // A value only the rebuilt server defines.
 const REBUILT = 'rebuilt-fade-hold';
@@ -58,9 +59,9 @@ const served = (url: string) =>
  * Rebuilding tf while its review server runs puts the server on the new build at the same URL, with nobody opening the
  * review view again: the page's scripts come back compiled with what the new build sets (#3221).
  */
-test.skip('A rebuild of tf moves its running review server onto the new build, at the same URL', async () => {
+test('A rebuild of tf moves its running review server onto the new build, at the same URL', async () => {
   const dist = copyBuild();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = ${await freePort()}\n`);
   const url = await firstLine(path.join(dist, 'cli.js'), cwd);
   // Where the dev server hands the page what the build defines, such as the fade times pane-motion.js reads.

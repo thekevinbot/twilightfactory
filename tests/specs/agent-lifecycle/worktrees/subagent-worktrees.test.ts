@@ -7,22 +7,23 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, onTestFinished } from 'vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { cli, runtimeDir, startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // issue-12 pushed with a commit main lacks, and issue-12-a branched from it with a commit of its own. The parent's
 // worktree is left out, so the subagent's is the one line the sweep can show.
-const repoWithSubagent = () => {
-  const repo = copiedRepos('subagent-worktrees.test:issue-12-a', 'tf-subagent-', buildRepoWithSubagent);
+const repoWithSubagent = async () => {
+  const repo = await buildRepoWithSubagent();
   return { repo, subagent: path.join(repo, '.worktrees', 'issue-12-a') };
 };
 
 const buildRepoWithSubagent = () => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-subagent-template-'));
+  const repo = mkdtempSync(path.join(tmpdir(), 'tf-subagent-'));
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
@@ -41,8 +42,8 @@ const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, fi
 
 // `tf run` on the repo, with what it has printed so far. The pane's notices scroll off under the fixture's warnings.
 const runIn = async (repo: string, fixture: string) => {
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_worktrees', TF_HUNG_MS: '1', XDG_RUNTIME_DIR: runtimeDir() };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, log, 'gho_worktrees'), TF_HUNG_MS: '1', XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
@@ -55,8 +56,8 @@ const runIn = async (repo: string, fixture: string) => {
 };
 
 /** The parent may still merge the subagent's work, so removing it early would lose commits. */
-test.skip("The sweep leaves a subagent's worktree alone while its parent's pull request is open", async ({ terminal }) => {
-  const { repo, subagent } = repoWithSubagent();
+test("The sweep leaves a subagent's worktree alone while its parent's pull request is open", async ({ terminal }) => {
+  const { repo, subagent } = await repoWithSubagent();
   // `old` is pushed and in main, so its line shows the sweep has run.
   git(repo, 'worktree', 'add', '-q', '.worktrees/old', '-b', 'old', 'origin/main');
   git(path.join(repo, '.worktrees/old'), 'commit', '-q', '--allow-empty', '-m', 'old');
@@ -68,8 +69,8 @@ test.skip("The sweep leaves a subagent's worktree alone while its parent's pull 
 });
 
 /** The parent merged the subagent's branch back and its PR merged, so nothing is lost by removing it. */
-test.skip("Once the parent's pull request merges, the sweep removes a subagent worktree the parent merged back", async () => {
-  const { repo, subagent } = repoWithSubagent();
+test("Once the parent's pull request merges, the sweep removes a subagent worktree the parent merged back", async () => {
+  const { repo, subagent } = await repoWithSubagent();
   const merged = git(repo, 'commit-tree', 'issue-12^{tree}', '-p', 'issue-12', '-p', 'issue-12-a', '-m', 'merge issue-12-a');
   git(repo, 'update-ref', 'refs/remotes/origin/issue-12', merged);
   const output = await runIn(repo, 'worktrees/subagent-merged');
@@ -79,8 +80,8 @@ test.skip("Once the parent's pull request merges, the sweep removes a subagent w
 });
 
 /** The subagent's commits never reached the parent, so the sweep keeps them and says why. */
-test.skip('Once the parent closes, the sweep keeps a subagent worktree whose commits the parent never merged back', async () => {
-  const { repo, subagent } = repoWithSubagent();
+test('Once the parent closes, the sweep keeps a subagent worktree whose commits the parent never merged back', async () => {
+  const { repo, subagent } = await repoWithSubagent();
   const output = await runIn(repo, 'worktrees/subagent-merged');
   await expect.poll(output, { timeout: 30_000 }).toContain('#50 merged: kept .worktrees/issue-12-a: unpushed commits');
   expect(existsSync(subagent)).toBe(true);

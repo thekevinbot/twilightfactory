@@ -4,9 +4,44 @@
  * the train that takes them, a green train slides into main while a new one grows at the top, and a failed train slides
  * down as its circles move into its two halves.
  */
+import { cli } from '../../../utils/tf.ts';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 // The stub stream ends each answer and the page asks again within its retry, so a change shows within a second, and its
@@ -19,7 +54,7 @@ let browser: Browser;
 let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   site = await serveReview(cwd);
 }, 60_000);
@@ -122,7 +157,7 @@ const box = async (page: Page, selector: string, hasText?: string) => {
 };
 
 /** What the canvas draws for each pull request, and how it moves between two answers from the loop. */
-describe.skip('Motion on the system canvas', () => {
+describe('Motion on the system canvas', () => {
   /** A circle holds its issue's number on top and a PR button below (#2571), each a link that opens a new tab. */
   test('Each pull request is a circle with its issue number over a PR button', async () => {
     const { page } = await openSystem({ lanes: [lane('train', 20, 'testing', [pull(11, 2213)])], apart: [queued(13)] });

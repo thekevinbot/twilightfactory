@@ -7,8 +7,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, test } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const FIXTURE = 'agent-prompt';
 const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '600000' };
@@ -22,26 +24,24 @@ afterEach(() => {
 
 // Each test starts its own loop on the fixture, as run/prompt-no-reads.test.ts does, and asks it for one prompt.
 const prompt = async (kind: 'issue' | 'pr', number: number) => {
-  const { log: loopLog } = await proxyRequests();
-  const { log: commandLog } = await proxyRequests();
-  const cwd = gitRepo();
+  const { log: loopLog } = await wiremockRequests();
+  const { log: commandLog } = await wiremockRequests();
+  const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...slow,
     GH_TOKEN: 'gho_agent_prompt',
-    PATH: `${stubBin()}:${process.env.PATH}`,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv(FIXTURE, loopLog) }, stdio: 'ignore' }));
-  const env = { ...shared, ...proxyEnv(FIXTURE, commandLog) };
-  // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-  await expect.poll(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status, { timeout: 15_000, interval: 50 }).toBe(0);
+  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...wiremockEnv(FIXTURE, loopLog) }, stdio: 'ignore' }));
+  const env = { ...shared, ...wiremockEnv(FIXTURE, commandLog) };
+  await vi.waitUntil(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0, { timeout: 15_000, interval: 50 });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', kind, String(number)], { cwd, env, encoding: 'utf8' });
   return stdout;
 };
 
 /** What an issue's or a pull request's agent is told about its target (#817). */
-describe.skip('The target', () => {
+describe('The target', () => {
   /** The agent starts with the issue's title, body and comment thread, so it works from what Kevin wrote and not a summary. */
   test("An issue's prompt carries the issue and its comments", async () => {
     const text = await prompt('issue', 12);
@@ -69,7 +69,7 @@ describe.skip('The target', () => {
 });
 
 /** Every agent checks its change against Kevin's decisions and writes that check into its hand-back (#1243). */
-describe.skip('Decisions', () => {
+describe('Decisions', () => {
   /** An issue's agent writes its Decisions in the first commit body too, since tf opens the PR body with it. An override of Kevin's design must be flagged at level 0, and an empty section says `None`. */
   test("An issue's prompt asks for a Decisions section in the hand-back and the first commit body", async () => {
     const text = await prompt('issue', 12);

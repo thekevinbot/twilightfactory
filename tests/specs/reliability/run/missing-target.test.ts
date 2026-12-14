@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -40,18 +42,17 @@ const fixture = () => {
 
 const withLoop = async () => {
   const dir = fixture();
-  const { log: loopLog } = await proxyRequests();
-  const { log: commandLog } = await proxyRequests();
-  const cwd = gitRepo();
+  const { log: loopLog } = await wiremockRequests();
+  const { log: commandLog } = await wiremockRequests();
+  const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...slow,
     GH_TOKEN: 'gho_missing_target',
-    PATH: `${stubBin()}:${process.env.PATH}`,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv(dir, loopLog) }, stdio: 'ignore' }));
-  const env = { ...shared, ...proxyEnv(dir, commandLog) };
+  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...wiremockEnv(dir, loopLog) }, stdio: 'ignore' }));
+  const env = { ...shared, ...wiremockEnv(dir, commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
   // Async, since the test proxy answers the loop from this process: a sync run would block it until the command times out.
   return (...args: string[]) =>
@@ -63,7 +64,7 @@ const withLoop = async () => {
 };
 
 /** Each of these used to print a Node stack trace that blamed tf's loop for not reading GitHub, when the input named nothing that exists (#2241). Now each prints one line that names what is missing and exits 1. */
-describe.skip('a target that does not exist', () => {
+describe('a target that does not exist', () => {
   /** An issue number GitHub answers 404 for, a number that isn't one, and a scheduled agent with no folder in `agents/`. */
   test.each([
     { args: ['issue', '999999', '--json'], target: '999999' },

@@ -10,6 +10,9 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
 const HOUR_MS = 60 * 60_000;
@@ -69,8 +72,8 @@ const fixture = ({ flaky, ci }: { flaky: number; ci: number }) => {
 };
 
 // origin/main holds a tests-flaky agent that has tf dispatch flaky.yml with n = 10, and no cron.
-const repo = () => {
-  const cwd = realpathSync(gitRepo());
+const repo = async () => {
+  const cwd = realpathSync(await gitRepo());
   mkdirSync(path.join(cwd, 'agents', 'tests-flaky'), { recursive: true });
   writeFileSync(
     path.join(cwd, 'agents', 'tests-flaky', 'agent.json'),
@@ -84,16 +87,16 @@ const repo = () => {
 };
 
 const loop = async (fixtureDir: string) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_scheduled_dispatch',
+    ...wiremockEnv(fixtureDir, log, 'gho_scheduled_dispatch'),
+
     TF_WATCH_MS: '500',
     TF_REFRESH_MS: '500',
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: repo(), env, stdio: 'ignore' });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await repo(), env, stdio: 'ignore' });
   started.push(child);
   const requests = () => requestLog(log);
   return {
@@ -113,7 +116,7 @@ const RUN_LISTING = /\/actions\/(?:runs|workflows\/[^/]+\/runs)(?:\?|$)/;
 const poll = { timeout: 30_000, interval: 100 };
 
 /** The tests-flaky agent runs only when a day has passed since its last run and CI has been quiet for 30 minutes (#2643). */
-describe.skip('A scheduled agent that dispatches a workflow', () => {
+describe('A scheduled agent that dispatches a workflow', () => {
   /** Both conditions hold, so tf dispatches flaky.yml on main with the agent's n, once: later ticks see the run it asked for. */
   test('tf dispatches flaky.yml once when its last run was 25 hours ago and the last CI run 40 minutes ago', async () => {
     const { dispatches, runReads } = await loop(fixture({ flaky: 25 * HOUR_MS, ci: 40 * MINUTE_MS }));

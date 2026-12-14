@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { onTestFinished } from 'vitest';
-import { listedRecords, RECORDS_OPERATION } from '../../../pull-request-records.ts';
+import { listedRecords, RECORDS_OPERATION } from '../../../utils/pull-request-records.ts';
 import { commit, git, gitIn, repo } from './train-loop-repos.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
-export { commit, git, pushPull, repo, repos } from './train-loop-repos.ts';
+export { commit, git, gitIn, pushPull, repo, repos } from './train-loop-repos.ts';
 
 // Specs of the train drive `tf run` against a bare origin on disk and a fixture folder they build and rewrite (#2370).
 
@@ -243,8 +245,7 @@ export const loopView = (checkout: string, env: NodeJS.ProcessEnv, log: string, 
 
 export const loopEnv = (fixture: string, log: string, refresh: number, runtime: string) => ({
   ...process.env,
-  ...proxyEnv(fixture, log),
-  GH_TOKEN: 'gho_train',
+  ...wiremockEnv(fixture, log, 'gho_train'),
   XDG_RUNTIME_DIR: runtime,
   TF_WATCH_MS: '500',
   TF_REFRESH_MS: String(refresh),
@@ -259,7 +260,7 @@ export const runLoop = async (
   fixture: string,
   { refresh = 2000, mod = false, runtime = runtimeDir(), env: extra = {} as NodeJS.ProcessEnv } = {},
 ) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = { ...loopEnv(fixture, requests.log, refresh, runtime), ...extra };
   const { child, from } = spawnLoop(checkout, env, () => mod);
   onTestFinished(() => {

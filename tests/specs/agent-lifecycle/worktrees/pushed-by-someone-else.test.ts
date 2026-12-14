@@ -7,20 +7,20 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // `old` is pushed and in main, so the sweep's line for it shows the sweep has run. issue-18 is fresh, at main, and
 // origin's issue-18 holds a commit main lacks.
-const repoWith = () => copiedRepos('pushed-by-someone-else.test:issue-18', 'tf-pushed-', buildRepoWith);
+const repoWith = () => buildRepoWith();
 
 const buildRepoWith = () => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-pushed-template-'));
+  const repo = mkdtempSync(path.join(tmpdir(), 'tf-pushed-'));
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
@@ -36,8 +36,8 @@ const buildRepoWith = () => {
 };
 
 /** Between agent runs nothing else keeps the worktree, so a wrong "merged" would remove it and log a merge that never happened. */
-test.skip('The sweep keeps a fresh worktree whose branch on origin holds a commit main lacks, and says nothing merged', async ({ terminal }) => {
-  const repo = repoWith();
+test('The sweep keeps a fresh worktree whose branch on origin holds a commit main lacks, and says nothing merged', async ({ terminal }) => {
+  const repo = await repoWith();
   // No agent counts as at work in a worktree, as between agent runs.
   const { term } = await startTf(terminal, {
     fixture: 'worktrees/none',

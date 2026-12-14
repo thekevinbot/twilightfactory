@@ -1,9 +1,10 @@
 /**
  * gh checks open pull requests for merge conflicts when a webhook says something moved, and fires `pull_request.conflicted` for each one that conflicts (#127).
  */
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
+import { requestLog, wiremockEnv, wiremockToken } from '../../../tests/utils/wiremock.js';
 
 const repo = 'thekevinscott/twilightfactory';
 const secret = 'shh';
@@ -12,10 +13,11 @@ const detail = (number: number) => `https://api.github.com/repos/${repo}/pulls/$
 // 51 conflicts, 52 merges cleanly, 53 is a conflicted draft.
 // `unknown` makes the first N reads of a pull request say GitHub has not computed mergeability yet.
 const setup = ({ unknown = {} as Record<number, number>, interval = 60_000 } = {}) => {
-  const session = globalThis.proxySession('gh/conflicts');
+  const log = randomUUID();
+  wiremockEnv('gh/conflicts', log, 'gho_gh');
   const counts = new Map<number, number>();
   const fetch = async (url: string, init: RequestInit) => {
-    const response = await session.fetch(url, init);
+    const response = await globalThis.fetch(url, init);
     const number = Number(/\/pulls\/(?<number>\d+)$/.exec(new URL(url).pathname)?.groups?.number);
     const count = (counts.get(number) ?? 0) + 1;
     counts.set(number, count);
@@ -25,11 +27,11 @@ const setup = ({ unknown = {} as Record<number, number>, interval = 60_000 } = {
     const body = { ...(await response.json()), mergeable: null, mergeable_state: 'unknown' };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  const events = new gh.GH({ github: gh.client('gho_gh', { request: { fetch } }), repo, secret, interval, delay: 10 });
+  const events = new gh.GH({ github: gh.client(wiremockToken(log, 'gho_gh'), { request: { fetch } }), repo, secret, interval, delay: 10 });
   const seen: gh.GitHubEvent[] = [];
   events.on('pull_request.conflicted', event => void seen.push(event));
-  const read = (number: number) => session.requests.filter(({ url }) => url === detail(number)).length;
-  return { events, seen, reads: read, requests: session.requests };
+  const read = (number: number) => requestLog(log).filter(({ url }) => url === detail(number)).length;
+  return { events, seen, reads: read, requests: () => requestLog(log) };
 };
 
 const deliver = (events: gh.GH, name: string, body: object) => {
@@ -59,7 +61,7 @@ const conflicted = {
 };
 
 /** A push to main can make any open pull request conflict. Drafts are skipped since no agent works on them. */
-test.skip('A push to the default branch checks every open pull request that is not a draft', async () => {
+test('A push to the default branch checks every open pull request that is not a draft', async () => {
   const { events, seen, reads } = setup();
   await deliver(events, 'push', { ref: 'refs/heads/main', repository });
   await events.stop();
@@ -68,16 +70,16 @@ test.skip('A push to the default branch checks every open pull request that is n
 });
 
 /** Only main moving can make other pull requests conflict, so a push elsewhere costs no reads. */
-test.skip('A push to another branch checks nothing', async () => {
+test('A push to another branch checks nothing', async () => {
   const { events, seen, requests } = setup();
   await deliver(events, 'push', { ref: 'refs/heads/branch-52', repository });
   await events.stop();
   expect(seen).toEqual([]);
-  expect(requests).toEqual([]);
+  expect(requests()).toEqual([]);
 });
 
 /** A merge moves main, the same as a push to it. */
-test.skip('A merged pull request checks every open pull request', async () => {
+test('A merged pull request checks every open pull request', async () => {
   const { events, seen, reads } = setup();
   await deliver(events, 'pull_request', { action: 'closed', number: 50, pull_request: { ...pullRequest(50), merged: true }, repository });
   await events.stop();
@@ -86,12 +88,12 @@ test.skip('A merged pull request checks every open pull request', async () => {
 });
 
 /** Closing without a merge leaves main where it was. */
-test.skip('A pull request closed without merging checks nothing', async () => {
+test('A pull request closed without merging checks nothing', async () => {
   const { events, seen, requests } = setup();
   await deliver(events, 'pull_request', { action: 'closed', number: 50, pull_request: { ...pullRequest(50), merged: false }, repository });
   await events.stop();
   expect(seen).toEqual([]);
-  expect(requests).toEqual([]);
+  expect(requests()).toEqual([]);
 });
 
 /** A new head can bring its own conflict, so only that pull request is read. */
@@ -104,16 +106,16 @@ test.skip.each(['opened', 'synchronize', 'reopened'])('A pull request %s checks 
 });
 
 /** Drafts are never checked, even when they move. */
-test.skip('A push to a draft pull request checks nothing', async () => {
+test('A push to a draft pull request checks nothing', async () => {
   const { events, seen, requests } = setup();
   await deliver(events, 'pull_request', { action: 'synchronize', number: 53, pull_request: pullRequest(53, true), repository });
   await events.stop();
   expect(seen).toEqual([]);
-  expect(requests).toEqual([]);
+  expect(requests()).toEqual([]);
 });
 
 /** GitHub computes mergeability lazily and says unknown at first, so gh reads again until it has an answer. */
-test.skip('A check reads the pull request again while GitHub reports mergeability as unknown', async () => {
+test('A check reads the pull request again while GitHub reports mergeability as unknown', async () => {
   const { events, seen, reads } = setup({ unknown: { 51: 2 } });
   await deliver(events, 'pull_request', { action: 'synchronize', number: 51, pull_request: pullRequest(51), repository });
   await events.stop();
@@ -122,7 +124,7 @@ test.skip('A check reads the pull request again while GitHub reports mergeabilit
 });
 
 /** gh gives up after a few unknown reads rather than fire a conflict it can't confirm. */
-test.skip('A check that never gets past unknown fires nothing', async () => {
+test('A check that never gets past unknown fires nothing', async () => {
   const { events, seen } = setup({ unknown: { 51: 100 } });
   await deliver(events, 'pull_request', { action: 'synchronize', number: 51, pull_request: pullRequest(51), repository });
   await events.stop();
@@ -130,10 +132,10 @@ test.skip('A check that never gets past unknown fires nothing', async () => {
 });
 
 /** The poll and the webhook can both see one conflict; the event key dedupes them, so tf starts one agent. The first poll runs at once (#949), so it wins. */
-test.skip('A conflict seen by poll and then by webhook fires once', async () => {
+test('A conflict seen by poll and then by webhook fires once', async () => {
   // The first poll runs at once (#949), so it sees the conflict before the webhook does.
   const { events, seen, requests } = setup({ interval: 300 });
-  const lists = () => requests.filter(({ url }) => url.endsWith('/pulls?state=open&per_page=100')).length;
+  const lists = () => requests().filter(({ url }) => url.endsWith('/pulls?state=open&per_page=100')).length;
   await vi.waitFor(() => expect(lists()).toBe(1));
   await events.idle();
   await deliver(events, 'push', { ref: 'refs/heads/main', repository });

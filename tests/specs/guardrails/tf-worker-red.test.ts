@@ -5,22 +5,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { copiedRepos } from '../../fixture-copy.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const guard = `${root}packages/twilight-factory/mod/worker/tf-worker-guard.mjs`;
 
-const repo = (...files: string[]) =>
-  copiedRepos(`tf-worker-red:${files.join(' ')}`, 'tf-worker-red-', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tf-worker-red-template-'));
-    spawnSync('git', ['init', '-q'], { cwd: dir });
-    for (const file of files) {
-      mkdirSync(join(dir, file, '..'), { recursive: true });
-      writeFileSync(join(dir, file), 'x\n');
-      spawnSync('git', ['add', file], { cwd: dir });
-    }
-    return dir;
-  });
+const repo = (...files: string[]) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tf-worker-red-'));
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  for (const file of files) {
+    mkdirSync(join(dir, file, '..'), { recursive: true });
+    writeFileSync(join(dir, file), 'x\n');
+    spawnSync('git', ['add', file], { cwd: dir });
+  }
+  return dir;
+};
 
 const run = (cwd: string, command: string) =>
   spawnSync('node', [guard], {
@@ -35,21 +33,21 @@ const spec = 'tests/specs/foo/bar.test.ts';
  * A commit that stages a spec without a `Red:` section is stopped with a question, whether the message comes from `-m`, a heredoc or
  * `$(cat ...)`.
  */
-test.skip.each([
+test.each([
   'git commit -m "Add the spec"',
   'git commit -m "Add the spec" -m "It checks bar."',
   `git commit -F - <<'EOF'\nAdd the spec\n\nIt checks bar.\nEOF`,
   `git commit -m "$(cat <<'EOF'\nAdd the spec\n\nIt checks bar.\nEOF\n)"`,
-])('The guard asks about a staged spec with no Red: in %s', command => {
-  const { status, stderr } = run(repo(spec), command);
+])('The guard asks about a staged spec with no Red: in %s', async command => {
+  const { status, stderr } = run(await repo(spec), command);
   expect(status).toBe(2);
   expect(stderr).toContain('Did you watch it fail on its assertion?');
   expect(stderr).toContain('Red:');
 });
 
 /** The guard reads a message file the same way, so `-F msg.txt` can't skip the check. */
-test.skip('The guard reads the message from -F <file>', () => {
-  const dir = repo(spec);
+test('The guard reads the message from -F <file>', async () => {
+  const dir = await repo(spec);
   writeFileSync(join(dir, 'msg.txt'), 'Add the spec\n\nIt checks bar.\n');
   expect(run(dir, 'git commit -F msg.txt').status).toBe(2);
   writeFileSync(join(dir, 'msg.txt'), 'Add the spec\n\nRed: bar.test.ts\n  expected 1 to be 2\n');
@@ -57,23 +55,23 @@ test.skip('The guard reads the message from -F <file>', () => {
 });
 
 /** A `Red:` section, or a commit with no inline message such as a plain `git commit` or `--amend --no-edit`, goes through. */
-test.skip.each([
+test.each([
   'git commit -m "Add the spec" -m "Red: bar.test.ts fails: expected 1 to be 2"',
   `git commit -F - <<'EOF'\nAdd the spec\n\nRed: bar.test.ts\n  expected 1 to be 2\nEOF`,
   `git commit -m "$(cat <<'EOF'\nAdd the spec\n\nRed: docs only, no behaviour to test.\nEOF\n)"`,
   'git commit',
   'git commit --amend --no-edit',
-])('The guard trusts a staged spec in %s', command => {
-  expect(run(repo(spec), command).status).toBe(0);
+])('The guard trusts a staged spec in %s', async command => {
+  expect(run(await repo(spec), command).status).toBe(0);
 });
 
 /** Only specs under `tests/specs/` count. Source and helper files commit freely. */
-test.skip('The guard lets a commit with no staged spec through', () => {
-  expect(run(repo('src/bar.ts', 'tests/helpers/x.ts'), 'git commit -m "Fix bar"').status).toBe(0);
+test('The guard lets a commit with no staged spec through', async () => {
+  expect(run(await repo('src/bar.ts', 'tests/helpers/x.ts'), 'git commit -m "Fix bar"').status).toBe(0);
 });
 
-const unstaged = (file: string, existing: boolean) => {
-  const dir = repo(...(existing ? [file] : ['README.md']));
+const unstaged = async (file: string, existing: boolean) => {
+  const dir = await repo(...(existing ? [file] : ['README.md']));
   spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base'], { cwd: dir });
   mkdirSync(join(dir, file, '..'), { recursive: true });
   writeFileSync(join(dir, file), 'y\n');
@@ -81,13 +79,13 @@ const unstaged = (file: string, existing: boolean) => {
 };
 
 /** A spec staged by `git add` in the same command is caught too, new or already tracked, and passes once the message has `Red:`. */
-test.skip.each([
+test.each([
   [`git add ${spec} && git commit -m "Add the spec"`, false],
   [`git add ${spec} && git commit -m "Change the spec"`, true],
   ['git add -A && git commit -m "Add the spec"', false],
   ['git add -A && git commit -m "Change the spec"', true],
-])('The guard asks about a spec added in the same command: %s (tracked: %s)', (command, existing) => {
-  const dir = unstaged(spec, existing);
+])('The guard asks about a spec added in the same command: %s (tracked: %s)', async (command, existing) => {
+  const dir = await unstaged(spec, existing);
   expect(run(dir, command).status).toBe(2);
   expect(run(dir, command.replace(/"$/, '" -m "Red: bar.test.ts: expected 1 to be 2"')).status).toBe(0);
 });
@@ -96,8 +94,8 @@ test.skip.each([
  * A commit that concludes a merge of `main` stages the specs `main` brought in, which the agent never wrote, so the guard lets it
  * through without `Red:` (#2929).
  */
-test.skip('The guard lets a merge commit that brings in specs from main through', () => {
-  const dir = repo('README.md');
+test('The guard lets a merge commit that brings in specs from main through', async () => {
+  const dir = await repo('README.md');
   const g = (...args: string[]) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir });
   g('commit', '-qm', 'base');
   g('branch', '-qM', 'main');

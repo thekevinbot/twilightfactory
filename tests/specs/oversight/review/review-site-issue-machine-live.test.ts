@@ -3,9 +3,44 @@
  * issue's machine decides a new state, the diagram lights it with no reload. #2701 asked for one stream for the system
  * tab and the diagrams; this holds the diagrams to it.
  */
+import { cli } from '../../../utils/tf.ts';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -20,7 +55,7 @@ afterAll(async () => {
 
 let url: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   url = await serveReview(cwd);
 });
@@ -59,7 +94,7 @@ const decided = { machine: 'issue', id: '42', state: 'WAIT', input: { ...inputs,
  * The diagram opens on the state the loop's read gave. When `/api/machines` then sends the issue's new decision, the
  * diagram's current state and its inputs move to it, without the page reading the machine again on a timer.
  */
-test.skip("An open issue's state diagram moves to the state /api/machines sends", async () => {
+test("An open issue's state diagram moves to the state /api/machines sends", async () => {
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const row = { number: 42, title: 'Follow the machine', state: 'open', status: 'WORKING', pullRequests: [] };
@@ -103,7 +138,7 @@ const agentDecided = { machine: 'agent', id: 'issue #42', state: 'DELIVER', inpu
  * The loop reports each agent machine on `/api/machines` under its id, `issue #N` (#3074). An opened agent diagram
  * follows that entry on its own, with no new decision from the issue's machine.
  */
-test.skip("An issue's opened agent diagram moves to the state /api/machines sends for its agent", async () => {
+test("An issue's opened agent diagram moves to the state /api/machines sends for its agent", async () => {
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const row = { number: 42, title: 'Follow the machine', state: 'open', status: 'WORKING', pullRequests: [] };

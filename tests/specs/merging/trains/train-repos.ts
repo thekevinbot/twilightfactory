@@ -5,6 +5,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { vi } from 'vitest';
+import { requestLog } from '../../../utils/wiremock.ts';
+import { originRepo } from '../../../utils/repos.ts';
 
 export const repo = 'thekevinscott/twilightfactory';
 export const env = { GH_TOKEN: 'gho_trains', TF_POLL_MS: '50', TF_REFRESH_MS: '200' };
@@ -48,8 +50,8 @@ export const pushed = (origin: string, name: string) =>
 
 // tf's checkout with merge = "train" on main, and per pull request one commit past main at refs/pull/<n>/head on
 // origin, as GitHub keeps them.
-export const trainRepo = (pulls: number[]) => {
-  const { cwd, origin } = originRepo(repo);
+export const trainRepo = async (pulls: number[]) => {
+  const { cwd, origin } = await originRepo(repo);
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n');
   git(cwd, 'add', '.twilightfactory.toml');
   git(cwd, 'commit', '-q', '-m', 'trains');

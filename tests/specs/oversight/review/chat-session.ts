@@ -3,17 +3,18 @@ import { appendFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { onTestFinished } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { sessionUnit } from '../../../utils/systemd.ts';
+import { cli } from '../../../utils/tf.ts';
 
 // The review chat is the Claude Code session that runs tf's mod (#2172). This stands in for that session without
 // Claude Code: the spec's own process is the active session, the spec writes its transcript, and the mod's relay,
 // `tf session-chat`, prints what the page sends into it.
 
-// The loop's env: stub systemd lists this process's session unit, so the loop takes it for the active session.
+// A real session unit for this process, so the loop takes it for the active session. Returns no env: the loop reads
+// the user manager itself.
 export const sessionEnv = () => {
-  const log = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  writeFileSync(log, `--user\n--unit=tf-session-thekevinscott-twilightfactory-${process.pid}\n\n`);
-  return { TF_SYSTEMD_LOG: log, PATH: `${stubBin()}:${process.env.PATH}` };
+  sessionUnit('thekevinscott/twilightfactory', process.pid);
+  return {};
 };
 
 type Role = 'user' | 'assistant';

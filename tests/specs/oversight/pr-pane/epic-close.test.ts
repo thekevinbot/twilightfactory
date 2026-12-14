@@ -3,6 +3,9 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test, vi } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 interface Logged {
   method: string;
@@ -24,16 +27,16 @@ afterEach(() => {
  * epic #140 with #141 still open, and plain issue #90 with no sub-issues.
  * The issue machine closes epics, and it runs in tf's loop, `tf run` (#805).
  */
-test.skip('It closes an open epic once every sub-issue is closed, and leaves the others open', async () => {
-  const requests = await proxyRequests();
+test('It closes an open epic once every sub-issue is closed, and leaves the others open', async () => {
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv('pr-pane/epic-close', requests.log),
-    GH_TOKEN: 'gho_epic_close',
+    ...wiremockEnv('pr-pane/epic-close', requests.log, 'gho_epic_close'),
+
     TF_WATCH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   const close = await requests.next(isClose);
   expect(close.url).toMatch(/\/issues\/130$/);

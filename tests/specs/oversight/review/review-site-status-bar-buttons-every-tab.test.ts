@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -47,7 +49,7 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 
 // Opens the files page first, with the loop's /pane, /settings and /agents stubbed at the browser.
 const openFiles = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -81,7 +83,7 @@ const BUTTONS = [
 ];
 
 /** Each button of the status row opens its view on a files page loaded first, without a visit to another tab (#2420). */
-describe.skip('The status row on the files page loaded first', () => {
+describe('The status row on the files page loaded first', () => {
   /** Pressing the button shows its view: the run menu's items, the scheduled agents or the settings. */
   test.each(BUTTONS)(
     'the $name opens its view',

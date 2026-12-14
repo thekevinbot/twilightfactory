@@ -10,6 +10,9 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -66,11 +69,11 @@ const subagent = (transcript: string, id: string, description: string) => {
  * A running subagent named `issue #9` shows in the chat with its latest activity, which follows the agent as it moves
  * on. Opening it shows the agent's own messages. Once Claude Code marks it finished, it leaves the list.
  */
-test.skip('The chat lists a running subagent with its latest activity, opens its messages, and drops it once it finishes', async () => {
-  const cwd = gitRepo();
+test('The chat lists a running subagent with its latest activity, opens its messages, and drops it once it finishes', async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review'), ...sessionEnv() });
   const session = chatSession(cwd, env, [{ role: 'user', text: 'Start issue 9.' }]);
   const agent = subagent(session.transcript, 'a9', 'issue #9');
   agent.task('Work on issue #9.');

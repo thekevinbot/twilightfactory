@@ -9,6 +9,7 @@ import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, github, pathOf, repos, runLoop, type Sent, trainRun } from '../../merging/train/train-loop.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 30_000;
 
@@ -37,8 +38,8 @@ const opened = (sent: Sent[]) =>
  * No regular train is open, and #12, #13 and #14 wait because another train's run waits for a runner. Kevin drops #13
  * and #14 on the New train zone. Once a runner is free, tf opens the train holding those two and not #12.
  */
-test.skip('With no train in flight, picked pull requests dropped on the New train zone start a train holding only them', async () => {
-  const { origin, author, checkout, heads } = repos([12, 13, 14, 15]);
+test('With no train in flight, picked pull requests dropped on the New train zone start a train holding only them', async () => {
+  const { origin, author, checkout, heads } = await repos([12, 13, 14, 15]);
   appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
   const queued = buildBranch(author, 'split-40-b', [15], heads);
   const fixture = github([

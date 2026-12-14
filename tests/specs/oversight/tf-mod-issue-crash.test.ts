@@ -3,10 +3,11 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const realCli = path.join(path.dirname(mod), 'dist/cli.js');
@@ -20,23 +21,16 @@ const tfCrashingOnIssue = () => {
   return path.join(pkg, 'mod');
 };
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
-
 /** The view keeps a fixed label; the raw error and Node's version line are noise in its place (#704). */
-test.skip("It shows a tf crash in the issue view as 'tf crashed', not its error or Node's version", async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('claude-code/issue-view', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod: tfCrashingOnIssue(), env, cols: 160, cwd: gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+test("It shows a tf crash in the issue view as 'tf crashed', not its error or Node's version", async ({ terminal }) => {
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('claude-code/issue-view', log, 'gho_mod') };
+  const term = startClaude(terminal, await gitRepo(), tfCrashingOnIssue(), env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('tf crashed')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('boom on issue')).notToBeVisible();

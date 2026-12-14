@@ -3,8 +3,44 @@
  * `/api/machines`: the whole set on connect, and again after each tick that changes it. A live view of tf's system as
  * state diagrams draws from it (#2533). The spec reads the stream the way a browser does, through `tf review-server`.
  */
-import { beforeAll, expect, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { beforeAll, expect, test, afterAll } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, cli } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 interface Machine {
   machine: string;
@@ -47,17 +83,17 @@ const followUntil = async (url: string, wanted: (machines: Machine[]) => boolean
 
 let site: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('machine-states/repo', log), GH_TOKEN: 'gho_machine_states' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('machine-states/repo', log, 'gho_machine_states') });
   site = (await serveReview(cwd, env)).replace(/k\/[0-9a-f]+\/$/, '');
 });
 
 const named = (machines: Machine[], machine: string, id: string) => machines.find(each => each.machine === machine && each.id === id);
 
 /** On connect the stream sends the whole system at once, then again as ticks decide: main's system machine, each issue's and each pull request's machine, each with its state and inputs (#2533). */
-test.skip("tf's loop streams every machine's state and inputs over /api/machines", async () => {
+test("tf's loop streams every machine's state and inputs over /api/machines", async () => {
   const { type, first, last } = await followUntil(
     `${site}api/machines`,
     each => named(each, 'system', 'main') !== undefined && named(each, 'issue', '55') !== undefined && named(each, 'pull-request', '101') !== undefined,
@@ -72,7 +108,7 @@ test.skip("tf's loop streams every machine's state and inputs over /api/machines
 }, 30_000);
 
 /** The review site's state diagram reads one machine on `/api/machine`. It answers from the same record the stream sends, so a diagram and the live view never disagree on a machine's state or inputs, and tf keeps one copy of them (#2706). */
-test.skip('/api/machine answers the state and inputs /api/machines streams', async () => {
+test('/api/machine answers the state and inputs /api/machines streams', async () => {
   const { last } = await followUntil(
     `${site}api/machines`,
     each => named(each, 'issue', '55') !== undefined && named(each, 'pull-request', '101') !== undefined,

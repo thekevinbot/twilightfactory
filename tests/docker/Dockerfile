@@ -1,9 +1,12 @@
 FROM node:24-trixie-slim
 # libfaketime lets a spec speed up the clock of the tf it starts, through LD_PRELOAD, instead of waiting real seconds (#3656).
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates fd-find g++ gh git just libfaketime make python3 ripgrep \
+  && apt-get install -y --no-install-recommends ca-certificates curl dbus-user-session fd-find g++ gh git just libfaketime make python3 ripgrep systemd \
   && ln -s /usr/bin/fdfind /usr/local/bin/fd \
   && rm -rf /var/lib/apt/lists/*
+COPY test-ca.crt /usr/local/share/ca-certificates/tf-test.crt
+RUN update-ca-certificates
+ENV NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/tf-test.crt
 ENV PNPM_HOME=/opt/pnpm
 ENV COREPACK_HOME=/opt/corepack
 ENV PATH=$PNPM_HOME/bin:$PNPM_HOME:$PATH
@@ -23,3 +26,6 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 RUN HOME=/root pnpm dlx playwright-core@1.65.2 install --with-deps --only-shell chromium \
   && rm -rf /var/lib/apt/lists/* /root/.cache /root/.local \
   && chmod -R a+rX /opt/ms-playwright
+# The mod starts tf's loop under systemd; each run gets a user manager of its own (entrypoint.sh).
+COPY entrypoint.sh /usr/local/bin/tests-entrypoint
+ENTRYPOINT ["/usr/local/bin/tests-entrypoint"]

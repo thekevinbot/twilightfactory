@@ -7,6 +7,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { storePullRequest } from './pull-request-store.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 type Card = (review: Record<string, unknown>, pullRequest?: Record<string, unknown>) => string;
@@ -53,16 +56,16 @@ const mergedPullRequest = (cwd: string) => {
  * The server finds the pull request from the merge commit that brought the flag's commit into main, and reads its body
  * from tf's store through the loop (#3276).
  */
-test.skip("The review server answers a pr card's pull request body as HTML, its GitHub images inline", async () => {
-  const cwd = gitRepo();
+test("The review server answers a pr card's pull request body as HTML, its GitHub images inline", async () => {
+  const cwd = await gitRepo();
   mergedPullRequest(cwd);
   storePullRequest(cwd, 77, {
     title: 'Cards show the PR',
     body: `Shows the **PR body** on a card.\n\n![before](${ATTACHMENT})\n`,
   });
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/pull-request-body', log), GH_TOKEN: 'gho_review' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/pull-request-body', log, 'gho_review') });
   const url = await serve(cwd, env);
 
   const answer = await fetch(`${url}api/reviews/ffff/pull-request`);
@@ -78,7 +81,7 @@ test.skip("The review server answers a pr card's pull request body as HTML, its 
  * Images named by a bare file name load from the review's folder on the server, while GitHub attachment URLs stay as
  * they are.
  */
-test.skip("A pr card shows its pull request's body, and images named from the review's folder load from there", async () => {
+test("A pr card shows its pull request's body, and images named from the review's folder load from there", async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
   if (card === undefined) {

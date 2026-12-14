@@ -5,6 +5,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test, vi } from 'vitest';
+import { wiremockEnv } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, startLoop } from '../../utils/tf.ts';
 
 interface Row {
   number: number;
@@ -33,8 +36,8 @@ const settled = <T>(load: () => Promise<T>, done: (value: T) => boolean): Promis
 const filled = (issues: Row[]) => issues.every(({ progress, subIssues = [] }) => !progress || subIssues.length === progress.total);
 
 const listed = async (fixture: string) => {
-  const cwd = gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_pane_issues' });
+  const cwd = await gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture, undefined, 'gho_pane_issues') });
   const read = async () => {
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
     return JSON.parse(stdout).issues as Row[];
@@ -47,12 +50,12 @@ const listed = async (fixture: string) => {
  * from the issues endpoint too, and are left out. Iceboxed issues are parked on purpose, so the pane hides them, whether the
  * label comes as an object or a bare name. A sub-issue shows only under its epic.
  */
-test.skip('The pane lists every open issue, leaving out pull requests, iceboxed issues and sub-issues', async () => {
+test('The pane lists every open issue, leaving out pull requests, iceboxed issues and sub-issues', async () => {
   expect((await listed('pane-issues/list')).map(({ number }) => number)).toEqual([5, 4, 3, 1]);
 }, 60_000);
 
 /** An epic shows its sub-issues beneath it with a done count, and they don't appear a second time at the top level. */
-test.skip('The pane nests sub-issues under their epic, with its progress', async () => {
+test('The pane nests sub-issues under their epic, with its progress', async () => {
   const epic = (await listed('pane-issues/list')).find(({ number }) => number === 5);
   expect(epic?.progress).toEqual({ done: 1, total: 2 });
   expect(epic?.subIssues?.map(({ number, state }) => ({ number, state }))).toEqual([
@@ -62,6 +65,6 @@ test.skip('The pane nests sub-issues under their epic, with its progress', async
 }, 60_000);
 
 /** An empty repo gives an empty list rather than an error. */
-test.skip('The pane lists nothing when the repo has no issues', async () => {
+test('The pane lists nothing when the repo has no issues', async () => {
   expect(await listed('pane-issues/empty')).toEqual([]);
 }, 60_000);

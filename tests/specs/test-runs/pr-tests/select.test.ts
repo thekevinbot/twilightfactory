@@ -26,7 +26,7 @@ const pick = (...paths: string[]) =>
   );
 
 /** Pure units over `select()`, fed a fixed list of the repo's specs. */
-describe.skip('Spec files', () => {
+describe('Spec files', () => {
   /** A spec change runs that spec alone. */
   test('an added or modified spec runs on its own', () => {
     expect(pick('tests/specs/twilight-factory/pr-pane/pr-pane-keys.test.ts')).toMatchObject({
@@ -50,7 +50,7 @@ describe.skip('Spec files', () => {
 });
 
 /** A source file maps to specs by name, so a change runs only the specs that cover it. */
-describe.skip('Source files', () => {
+describe('Source files', () => {
   /** A source file named like a spec folder runs that folder. */
   test('a source file runs the spec folder of the same name', () => {
     expect(pick('packages/twilight-factory/src/pr-pane.ts')).toMatchObject({
@@ -108,7 +108,7 @@ describe.skip('Source files', () => {
 });
 
 /** Fixtures map to the specs that read them, by folder name. */
-describe.skip('Fixtures', () => {
+describe('Fixtures', () => {
   /** A fixture folder named for a spec folder runs it. */
   test('a fixture runs the spec folder of the same name', () => {
     expect(pick('tests/fixtures/pr-pane/notice/api.github.com/repos/x/y/pulls.json')).toMatchObject({
@@ -124,13 +124,13 @@ describe.skip('Fixtures', () => {
 });
 
 /** Files every spec depends on run everything. */
-describe.skip('Shared files', () => {
+describe('Shared files', () => {
   /** The setup, config, image, proxy, manifests, patches, lockfile and justfile all reach every spec. */
   test.each([
-    'tests/setup.ts',
+    'tests/utils/setup.ts',
     'tests/vitest.config.ts',
     'tests/docker/Dockerfile',
-    'packages/test-proxy/src/index.ts',
+    'tests/docker/compose.yaml',
     'package.json',
     'packages/twilight-factory/package.json',
     'packages/twilight-factory/patches/pi-subagents@0.90.0.patch',
@@ -142,14 +142,14 @@ describe.skip('Shared files', () => {
 
   /** Running the subset as well would add nothing. */
   test('a full-suite file wins over a subset', () => {
-    expect(pick('packages/twilight-factory/src/pr-pane.ts', 'tests/setup.ts')).toMatchObject({ mode: 'full', specs: [] });
+    expect(pick('packages/twilight-factory/src/pr-pane.ts', 'tests/utils/setup.ts')).toMatchObject({ mode: 'full', specs: [] });
   });
 });
 
 /** Packages' unit tests are for agents' own use and never run in CI (#2361). */
-describe.skip('Package tests', () => {
+describe('Package tests', () => {
   /** A change to a package test runs no specs. */
-  test.each(['packages/gh/tests/gh.test.ts', 'packages/test-proxy/tests/proxy.test.ts', 'packages/state-machines/state-machine/tests/machine.test.ts'])(
+  test.each(['packages/gh/tests/gh.test.ts', 'packages/docs/tests/spec-prose.test.ts', 'packages/state-machines/state-machine/tests/machine.test.ts'])(
     'a change to %s runs no specs',
     path => {
       expect(pick(path)).toMatchObject({ mode: 'none', specs: [] });
@@ -158,7 +158,7 @@ describe.skip('Package tests', () => {
 });
 
 /** Docs, lint config and workflows can't change what a spec does. CI no longer lints either (#1831), so these run nothing. */
-describe.skip('Lint only', () => {
+describe('Lint only', () => {
   /** Each of these runs no specs. */
   test.each(['README.md', 'docs/notes.md', 'AGENTS.md', 'biome.jsonc', '.github/workflows/tests.yml'])('%s runs no specs', path => {
     expect(pick(path)).toMatchObject({ mode: 'none', specs: [] });
@@ -171,7 +171,7 @@ describe.skip('Lint only', () => {
 });
 
 /** The job prints why each file chose what it did (`.github/scripts/pr-tests.mjs`), so a reader can check the choice. */
-describe.skip('Reasons', () => {
+describe('Reasons', () => {
   /** A file with no reason would be a choice nobody can explain. */
   test('every changed file gets a reason', () => {
     const { reasons } = pick('README.md', 'packages/twilight-factory/src/pr-pane.ts');

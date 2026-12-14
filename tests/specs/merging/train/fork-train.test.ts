@@ -8,23 +8,25 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, github, listed, mutation, pathOf, repos, type Sent, trainRun } from './train-loop.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 // An origin with #12 and #15 on the regular train, its pull request #40 in the middle of its run, and `tf fork 15`
 // run in tf's checkout. GitHub answers the new pull request as #41.
 const forked = async () => {
-  const { origin, author, checkout, heads } = repos([12, 15]);
+  const { origin, author, checkout, heads } = await repos([12, 15]);
   const train = buildBranch(author, 'train', [12, 15], heads);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);
   fixture.runs(train, trainRun(9, train, null, 'in_progress'));
   fixture.write('pulls.json', listed({ number: 41, ref: 'fork-15', sha: '' }));
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture.dir, log), GH_TOKEN: 'gho_fork', XDG_RUNTIME_DIR: runtimeDir() };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture.dir, log, 'gho_fork'), XDG_RUNTIME_DIR: runtimeDir() };
   await promisify(execFile)(cli[0], [...cli.slice(1), 'fork', '15'], { cwd: checkout, env, encoding: 'utf8' });
   return { origin, heads, sent: requestLog(log) as Sent[] };
 };
 
 /** Forking one pull request off a regular train in flight (#2447). */
-describe.skip('Under merge = train, forking pull request A off a train in flight that carries it', () => {
+describe('Under merge = train, forking pull request A off a train in flight that carries it', () => {
   /**
    * The fork is a train named fork-A (#2580), built on main with A's head and nothing else, so its run tests A alone and
    * its pull request into main lands it like any fix train.

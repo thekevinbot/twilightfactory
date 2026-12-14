@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const WIDTH = 1280;
@@ -53,12 +55,12 @@ const drag = async (page: Page, x: number) => {
 };
 
 /** Kevin's words: "Dragging the border to the right doesn't close to the right." */
-describe.skip('The right side snaps shut on every tab', () => {
+describe('The right side snaps shut on every tab', () => {
   /** With the border dragged into the right 20% of the window, the tab's side is gone and the chat spans the window. */
   test.each(['/trains/', '/files/', '/mod/', '/'])(
     'Dragging the border near the right edge on %s shuts the right side',
     async tab => {
-      const cwd = gitRepo();
+      const cwd = await gitRepo();
       writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
       const url = await serve(cwd);
       const page = await browser.newPage({ viewport: { width: WIDTH, height: 800 } });

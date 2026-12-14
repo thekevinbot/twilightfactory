@@ -4,6 +4,9 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -19,12 +22,12 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
  * rerun after a GO, before GitHub lists the run or the `tf/tests` mark, must not dispatch again. The spec waits for the
  * GO's tick to end, which it does once GitHub lists the run or tf stops waiting for it.
  */
-test.skip('One GO dispatches one run per commit, though the loop reruns main before GitHub lists the run or its mark', async () => {
-  const requests = await proxyRequests();
+test('One GO dispatches one run per commit, though the loop reruns main before GitHub lists the run or its mark', async () => {
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv('state/tests-due', requests.log),
-    GH_TOKEN: 'gho_one_dispatch_per_go',
+    ...wiremockEnv('state/tests-due', requests.log, 'gho_one_dispatch_per_go'),
+
     TF_REFRESH_MS: String(60 * 60 * 1000),
     TF_WATCH_MS: '200',
     TF_POLL_MS: '200',
@@ -32,7 +35,7 @@ test.skip('One GO dispatches one run per commit, though the loop reruns main bef
     TF_LISTED_WAIT_MS: '1000',
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {

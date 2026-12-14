@@ -9,6 +9,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
@@ -68,8 +71,8 @@ const fixture = (answers: Record<string, unknown> = {}) => {
 };
 
 // origin/main holds each agent's folder.
-const repoWith = (agents: Record<string, object>) => {
-  const cwd = realpathSync(gitRepo());
+const repoWith = async (agents: Record<string, object>) => {
+  const cwd = realpathSync(await gitRepo());
   for (const [name, config] of Object.entries(agents)) {
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
     writeFileSync(path.join(cwd, 'agents', name, 'agent.json'), JSON.stringify({ name, label: name, ...config }));
@@ -100,8 +103,8 @@ const ranBefore = (cwd: string, name: string, state: object) => {
 
 const loopEnv = (fixtureDir: string, log: string, every = 200, runtime = runtimeDir()) => ({
   ...process.env,
-  ...proxyEnv(fixtureDir, log),
-  GH_TOKEN: 'gho_scheduled',
+  ...wiremockEnv(fixtureDir, log, 'gho_scheduled'),
+
   TF_WATCH_MS: String(every),
   TF_REFRESH_MS: String(every),
   XDG_RUNTIME_DIR: runtime,
@@ -128,7 +131,7 @@ const starts = (journal: string) =>
 const poll = { timeout: 30_000, interval: 50 };
 
 /** Reads this repo's own agents/ folder, so a real agent dropping off the schedule fails here. */
-test.skip('This repo schedules its qa agent', () => {
+test('This repo schedules its qa agent', () => {
   const config = JSON.parse(readFileSync(path.join(ROOT, 'agents/qa/agent.json'), 'utf8'));
   expect(config).toMatchObject({ name: 'qa', cron: expect.any(String) });
   expect(config.disabled).toBeUndefined();
@@ -138,9 +141,9 @@ test.skip('This repo schedules its qa agent', () => {
  * Each run gets its own worktree and branch, and the state file records which cron fire it answers, so that fire isn't
  * run twice. `disabled` lets an agent stay in the repo without running: it must not reach the schedule at all.
  */
-test.skip('A new agent starts a run on agent-<name> from main with the fire it answers, and a disabled agent gets none', async () => {
-  const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY }, off: { cron: YEARLY, disabled: true } });
+test('A new agent starts a run on agent-<name> from main with the fire it answers, and a disabled agent gets none', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await repoWith({ qa: { cron: YEARLY }, off: { cron: YEARLY, disabled: true } });
   // Slow ticks, so the state file is read before the next tick starts the agent.
   loop(cwd, fixture(), log, 3000);
   await expect.poll(() => stateOf(cwd, 'qa'), poll).toEqual({ state: 'not-started', tries: 0, due: DUE });
@@ -154,9 +157,9 @@ test.skip('A new agent starts a run on agent-<name> from main with the fire it a
  * is named after the agent, not an issue or PR number, so the mod can find and track it. An agent.json that names a
  * model passes it on, so the mod launches the subagent on it (#1925).
  */
-test.skip('The tick after a new run asks the mod for a subagent named by its agent, on the model its agent.json names', async () => {
-  const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY }, review: { cron: YEARLY, model: 'claude-opus-5-5' } });
+test('The tick after a new run asks the mod for a subagent named by its agent, on the model its agent.json names', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await repoWith({ qa: { cron: YEARLY }, review: { cron: YEARLY, model: 'claude-opus-5-5' } });
   const journal = loop(cwd, fixture(), log);
   const startOf = (name: string) => starts(journal()).find(request => request.name === name);
   await expect.poll(() => startOf('qa'), poll).toBeDefined();
@@ -166,9 +169,9 @@ test.skip('The tick after a new run asks the mod for a subagent named by its age
 }, 60_000);
 
 /** Once it has filed everything, the run rests until the cron fires again. With nothing reported, tf files nothing (#1120). */
-test.skip('A finished run with nothing left to file waits for the next fire', async () => {
-  const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY }, witness: { cron: YEARLY } });
+test('A finished run with nothing left to file waits for the next fire', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await repoWith({ qa: { cron: YEARLY }, witness: { cron: YEARLY } });
   const finished = { state: 'complete', tries: 1, due: DUE };
   ranBefore(cwd, 'qa', finished);
   const journal = loop(cwd, fixture(), log);
@@ -180,9 +183,9 @@ test.skip('A finished run with nothing left to file waits for the next fire', as
 }, 60_000);
 
 /** A new fire moves the worktree to the latest main, so each run sees current code and not the last run's base. */
-test.skip('A fire since the last run starts a new run from the latest main', async () => {
-  const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY } });
+test('A fire since the last run starts a new run from the latest main', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await repoWith({ qa: { cron: YEARLY } });
   ranBefore(cwd, 'qa', { state: 'complete', tries: 1, due: LAST_YEAR });
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'later');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -196,9 +199,9 @@ test.skip('A fire since the last run starts a new run from the latest main', asy
  * can opt in with `runWhileFailing`. tf files no red issue since #1809, so main counts as failing when its last
  * completed tests run failed, with no red issue open (#1935).
  */
-test.skip("A fire while main's last tests run failed waits, unless the agent runs while main is failing", async () => {
-  const { log } = await proxyRequests();
-  const cwd = repoWith({ waiting: { cron: YEARLY }, running: { cron: YEARLY, runWhileFailing: true } });
+test("A fire while main's last tests run failed waits, unless the agent runs while main is failing", async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await repoWith({ waiting: { cron: YEARLY }, running: { cron: YEARLY, runWhileFailing: true } });
   const journal = loop(cwd, fixture({ [`${API}/actions/workflows/tests.yml/runs.json`]: runs([FAILED]) }), log);
   await expect.poll(() => stateOf(cwd, 'running'), poll).toMatchObject({ state: 'not-started', due: DUE });
   await expect.poll(() => starts(journal()).some(({ name }) => name === 'running'), poll).toBe(true);
@@ -206,9 +209,9 @@ test.skip("A fire while main's last tests run failed waits, unless the agent run
 }, 60_000);
 
 /** Under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing (#1956). */
-test.skip("Under trains, a fire runs even when main's last tests run failed", async () => {
-  const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY } });
+test("Under trains, a fire runs even when main's last tests run failed", async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await repoWith({ qa: { cron: YEARLY } });
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n');
   loop(cwd, fixture({ [`${API}/actions/workflows/tests.yml/runs.json`]: runs([FAILED]) }), log);
   await expect.poll(() => stateOf(cwd, 'qa'), poll).toMatchObject({ state: 'not-started', due: DUE });
@@ -219,9 +222,9 @@ test.skip("Under trains, a fire runs even when main's last tests run failed", as
  * agent's error is reported and it gets no worktree; the good agent still gets its run, so one broken agent.json can't
  * stop every schedule.
  */
-test.skip('A scheduled agent whose step fails leaves the other scheduled agents to run', async () => {
-  const { log } = await proxyRequests();
-  const cwd = repoWith({ bad: { cron: 'not a cron' }, good: { cron: '0 * * * *' } });
+test('A scheduled agent whose step fails leaves the other scheduled agents to run', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await repoWith({ bad: { cron: 'not a cron' }, good: { cron: '0 * * * *' } });
   const journal = loop(cwd, fixture(), log);
   await expect.poll(() => stateOf(cwd, 'good'), poll).toMatchObject({ state: 'not-started', due: expect.any(String) });
   await expect.poll(() => journal(), poll).toMatch(/^tf: scheduled agents: /m);
@@ -238,9 +241,9 @@ test.skip('A scheduled agent whose step fails leaves the other scheduled agents 
  * Kevin turns scheduled agents on one at a time to watch each (#2347). An agent with `"active": false` in its agent.json
  * sits out its due fires, whether it ran before or never did; once it is active again, its next due fire starts a run.
  */
-test.skip('An inactive agent whose cron is due does not start, and flipping it to active starts it on the next due fire', async () => {
-  const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY, active: false }, never: { cron: YEARLY, active: false }, witness: { cron: YEARLY } });
+test('An inactive agent whose cron is due does not start, and flipping it to active starts it on the next due fire', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await repoWith({ qa: { cron: YEARLY, active: false }, never: { cron: YEARLY, active: false }, witness: { cron: YEARLY } });
   const finished = { state: 'complete', tries: 1, due: LAST_YEAR };
   ranBefore(cwd, 'qa', finished);
   const journal = loop(cwd, fixture(), log);
@@ -258,9 +261,9 @@ test.skip('An inactive agent whose cron is due does not start, and flipping it t
  * `tf run-agent` still runs an inactive agent once, so Kevin can watch one run without turning its cron on (#2347). An
  * agent that never ran gets its worktree and its run.
  */
-test.skip('Run now starts one run of an inactive agent, even one that never ran', async () => {
-  const { log } = await proxyRequests();
-  const cwd = repoWith({ qa: { cron: YEARLY, active: false } });
+test('Run now starts one run of an inactive agent, even one that never ran', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await repoWith({ qa: { cron: YEARLY, active: false } });
   const fixtureDir = fixture();
   const runtime = runtimeDir();
   const journal = loop(cwd, fixtureDir, log, 200, runtime);

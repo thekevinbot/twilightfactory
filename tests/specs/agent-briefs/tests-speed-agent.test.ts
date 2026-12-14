@@ -9,7 +9,7 @@ const path = (file: string) => new URL(`${AGENT}/${file}`, import.meta.url);
 const read = (file: string) => readFileSync(path(file), 'utf8');
 
 /** A scheduled agent that looks for ways to speed up the test suite (#1310). */
-describe.skip('The tests-speed agent', () => {
+describe('The tests-speed agent', () => {
   /** The scheduled machine starts it from agent.json on its cron, and its findings carry the speed label. */
   test('is scheduled under agents/tests-speed with a cron and a label for its findings', () => {
     expect(existsSync(path('agent.json'))).toBe(true);
@@ -25,7 +25,7 @@ describe.skip('The tests-speed agent', () => {
     expect(existsSync(path('system.md'))).toBe(true);
     const brief = read('system.md');
     expect(brief).toContain('.github/scripts/median.mjs');
-    expect(brief).toContain('tests/budget/startup.test.ts');
+    expect(brief).toContain('tests/specs/budget/startup.test.ts');
     expect(brief).toContain("Let's aim to get tests' median to under 1s.");
     expect(brief).toContain('.state/issues/');
   });

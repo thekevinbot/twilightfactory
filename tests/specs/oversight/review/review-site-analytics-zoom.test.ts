@@ -10,6 +10,9 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 const MINUTE = 60_000;
@@ -53,7 +56,7 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
 };
 
 /** Each metric's chart zooms from minutes out to weeks, summing its events into the bucket the zoom shows. */
-describe.skip('Zoomable throughput charts on the system tab', () => {
+describe('Zoomable throughput charts on the system tab', () => {
   /**
    * Two pull requests merged a minute apart in the last local hour. Zoomed in to minutes, the merges chart has a bar of
    * one at each of their minutes and the lines chart their own lines. Zoomed out to hours, both fall in one bar that
@@ -61,7 +64,7 @@ describe.skip('Zoomable throughput charts on the system tab', () => {
    * no hand-drawn SVG chart is left; the machines' flowcharts beside them are drawn by mermaid as SVG (#3764).
    */
   test('Zoomed in a bar per minute holds each merge; zoomed out to hours one bar sums them', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const hour = new Date();
     hour.setMinutes(0, 0, 0);
     const first = hour.getTime() - 30 * MINUTE;
@@ -69,7 +72,7 @@ describe.skip('Zoomable throughput charts on the system tab', () => {
     merged(cwd, 'issue-5', 7, 10, new Date(first).toISOString());
     merged(cwd, 'agent-tests-speed', 8, 4, new Date(second).toISOString());
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review' });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('state/red', undefined, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());

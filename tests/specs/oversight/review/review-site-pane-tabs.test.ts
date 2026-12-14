@@ -3,9 +3,44 @@
  * selected tab's content below them (#2182). The tabs left the page header for the pane, so switching tabs redraws
  * only the pane and the chat column beside it stays as it was.
  */
+import { cli } from '../../../utils/tf.ts';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 
@@ -13,7 +48,7 @@ let browser: Browser;
 let url: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   url = await serveReview(cwd);
 });
@@ -43,7 +78,7 @@ const tabs = (page: Page) => page.locator('section.pane[aria-label="tf"] > nav.p
 const current = (page: Page) => tabs(page).locator('a[aria-current="page"]').textContent();
 
 /** The tabs are the pane's top row, in Kevin's order, and the old page header with its own links is gone. */
-test.skip("The tf pane's top row holds the mod, review, files, trains and system tabs", async () => {
+test("The tf pane's top row holds the mod, review, files, trains and system tabs", async () => {
   const page = await openSite();
   await tabs(page).waitFor({ timeout: WAIT_MS });
   expect(await tabs(page).locator('a').allInnerTexts()).toEqual(['mod', 'review', 'files', 'trains', 'system']);
@@ -56,7 +91,7 @@ test.skip("The tf pane's top row holds the mod, review, files, trains and system
  * Each tab draws its content inside the pane, below the tabs, and names itself in the URL. A tab change loads no new
  * page, so a draft in the chat's box survives it.
  */
-test.skip('Switching tabs draws each one in the pane and leaves the chat as it was', async () => {
+test('Switching tabs draws each one in the pane and leaves the chat as it was', async () => {
   const page = await openSite();
   const pane = page.locator('section.pane[aria-label="tf"]');
   await tabs(page).waitFor({ timeout: WAIT_MS });
@@ -84,7 +119,7 @@ test.skip('Switching tabs draws each one in the pane and leaves the chat as it w
 }, 60_000);
 
 /** A link to a tab opens the site with that tab selected, so the browser's back button and shared links work. */
-test.skip('Opening a tab by its URL selects that tab', async () => {
+test('Opening a tab by its URL selects that tab', async () => {
   const page = await openSite('mod/');
   await page.locator('section.pane .mod-pane .issue-row[data-number="5"]').waitFor({ timeout: WAIT_MS });
   expect(await current(page)).toBe('mod');

@@ -11,6 +11,9 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
 const HOUR_MS = 60 * 60_000;
@@ -96,8 +99,8 @@ const QUEUED_BEHIND: Runs = { flaky: { status: 'in_progress', ago: 50 * MINUTE_M
 
 // origin/main holds a tests-flaky agent that has tf dispatch flaky.yml. tf dispatched run 8 an hour ago, so run 9 is the
 // one it asked for.
-const repo = () => {
-  const cwd = realpathSync(gitRepo());
+const repo = async () => {
+  const cwd = realpathSync(await gitRepo());
   mkdirSync(path.join(cwd, 'agents', 'tests-flaky'), { recursive: true });
   writeFileSync(
     path.join(cwd, 'agents', 'tests-flaky', 'agent.json'),
@@ -117,17 +120,17 @@ const repo = () => {
 };
 
 const loop = async (fixtureDir: string) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_scheduled_yield',
+    ...wiremockEnv(fixtureDir, log, 'gho_scheduled_yield'),
+
     TF_WATCH_MS: '500',
     TF_REFRESH_MS: '500',
     TF_POLL_MS: '500',
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: repo(), env, stdio: 'ignore' });
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await repo(), env, stdio: 'ignore' });
   started.push(child);
   const requests = () => requestLog(log);
   return {
@@ -142,7 +145,7 @@ const RUN_LISTING = /\/actions\/(?:runs|workflows\/[^/]+\/runs)(?:\?|$)/;
 const poll = { timeout: 30_000, interval: 100 };
 
 /** A dispatched flaky run gives way to normal runs, which GitHub can't do itself: it has no run priority (#2644, #2816). */
-describe.skip('A scheduled agent whose dispatched run is low priority', () => {
+describe('A scheduled agent whose dispatched run is low priority', () => {
   /** A train's tests wait for a runner behind the flaky run, so tf cancels the flaky run to let them go first (#2816). */
   test('tf cancels its going flaky.yml run when a normal run is queued behind it', async () => {
     const { cancels } = await loop(fixture(QUEUED_BEHIND));

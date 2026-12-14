@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 const throughput = async (cwd: string, ...args: string[]) =>
   (await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', ...args], { cwd, encoding: 'utf8' })).stdout;
@@ -37,8 +39,8 @@ const landed = (cwd: string, branch: string, pullRequest: number, riders: [numbe
  * half's `ba` lands. Throughput counts three trains landed and two failed, the first split into `a` and `b` and the
  * second into `ba`, each with the pull requests it carried. Three of the five trains passed: a pass rate of 0.6.
  */
-test.skip('tf throughput counts the trains that landed, the trains that failed and the fix trains each split into', async () => {
-  const cwd = gitRepo();
+test('tf throughput counts the trains that landed, the trains that failed and the fix trains each split into', async () => {
+  const cwd = await gitRepo();
   landed(
     cwd,
     'train',
@@ -74,8 +76,8 @@ test.skip('tf throughput counts the trains that landed, the trains that failed a
 });
 
 /** Without `--json`, each day's row shows the trains that landed, failed and split after the merges' columns. */
-test.skip('tf throughput prints the trains in each day row', async () => {
-  const cwd = gitRepo();
+test('tf throughput prints the trains in each day row', async () => {
+  const cwd = await gitRepo();
   landed(cwd, 'split-30-a', 31, [[9, 7]], '2026-12-07T11:00:00Z');
 
   expect(await throughput(cwd, '--since', '2026-12-07')).toMatch(/^day\s+merges\s+issues\s+lines\s+gap\s+trains\s+failed\s+splits\b/m);

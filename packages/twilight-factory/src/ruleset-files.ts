@@ -32,9 +32,11 @@ export const copyRulesets = (cwd: string, github: GitHub, repo: string, interval
     writeRulesets(cwd, data);
     resolve();
   });
+  // A stop before the first poll lands ends the wait too, or the tick waiting on it holds `tf pause` (#3669).
   copies.set(cwd, () => {
     stop();
     void events.stop();
+    resolve();
   });
   return polled;
 };

@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -69,8 +71,8 @@ const file = (at: string) => ({
  * The heading names the pull request, and the comment, Mark reviewed and the evidence toggle follow it in that order.
  * The hidden-files control lives inside the evidence, so it shows only once the evidence is opened.
  */
-test.skip('A review card shows its heading, comment, actions and collapsed evidence in that order', async () => {
-  const url = await serve(gitRepo());
+test('A review card shows its heading, comment, actions and collapsed evidence in that order', async () => {
+  const url = await serve(await gitRepo());
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

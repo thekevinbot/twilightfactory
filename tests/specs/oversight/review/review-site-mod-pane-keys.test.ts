@@ -5,12 +5,46 @@
  * loop at /api. A click opens a row's issue and back returns to the list with that row ringed (#2647), and the command
  * bar under the list does each key's work, so the mouse reaches all of it. The loop's side runs a real loop (#2370).
  */
+import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, cli, loopLog } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 
@@ -24,7 +58,7 @@ afterAll(async () => {
 
 let site: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   site = await serveReview(cwd);
 });
@@ -97,7 +131,7 @@ const takePane = async (page: Page) => {
 };
 
 /** The keys, from the prompt: each does what the terminal pane's does. */
-describe.skip('The browser pane takes the mod pane keys', () => {
+describe('The browser pane takes the mod pane keys', () => {
   /** Up from the empty prompt rings the newest open issue; the arrows move the ring and Enter opens the issue in the pane. */
   test('Up takes the pane, arrows move the ring and Enter opens the issue', async () => {
     const { page } = await openSite();
@@ -162,7 +196,7 @@ const ringByClick = async (page: Page, number: number) => {
 };
 
 /** The mouse: a row rung by a click and back keeps the list (#2647), and the command bar does the row keys. */
-test.skip('A click and back ring a row and the command bar does its keys', async () => {
+test('A click and back ring a row and the command bar does its keys', async () => {
   const { page, posted } = await openSite();
   await ringByClick(page, 6);
   expect(await ringed(page)).toEqual(['#6']);
@@ -181,7 +215,7 @@ test.skip('A click and back ring a row and the command bar does its keys', async
  * x reaches tf's loop: POST /issues/<N>/close closes the issue and the pull requests the page names. Sent through the
  * review server to a running loop, read from the requests the loop sends GitHub (#2370).
  */
-test.skip("POST /issues/<N>/close on tf's loop closes that issue", async () => {
+test("POST /issues/<N>/close on tf's loop closes that issue", async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-close-through-loop-'));
   const repo = path.join(fixture, 'api.github.com', 'repos', 'thekevinscott', 'twilightfactory');
   const answers: Record<string, unknown> = {
@@ -197,10 +231,10 @@ test.skip("POST /issues/<N>/close on tf's loop closes that issue", async () => {
     mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
     writeFileSync(path.join(repo, file), JSON.stringify(answer));
   }
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, log), GH_TOKEN: 'gho_close_loop' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture, log, 'gho_close_loop') });
   const url = await serveReview(cwd, env);
 
   const answer = await fetch(`${url}api/issues/42/close?pullRequests=13,14`, { method: 'POST' });

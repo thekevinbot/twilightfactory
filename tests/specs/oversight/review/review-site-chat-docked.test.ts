@@ -7,6 +7,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -44,7 +47,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 const openSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   for (const [hash, toml] of Object.entries(FLAGS)) {
     const dir = path.join(cwd, '.tf', 'review', hash);
     mkdirSync(dir, { recursive: true });
@@ -54,8 +57,8 @@ const openSite = async () => {
   git(cwd, 'commit', '-q', '-m', 'flags');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   const url = await serve(cwd, env);
   const page: Page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   onTestFinished(() => page.close());
@@ -79,7 +82,7 @@ const leftEdge = async (page: Page, selector: string) => {
 };
 
 /** A flag with a 600-character code line is the widest content; the check holds with the chat open and dragged shut (#2174). */
-test.skip('The chat docks as a column beside the page, so no content sits behind it, open or shut', async () => {
+test('The chat docks as a column beside the page, so no content sits behind it, open or shut', async () => {
   const page = await openSite();
   await page.locator('article.card', { hasText: 'A wide one.' }).waitFor({ timeout: WAIT_MS });
   const chat = page.getByRole('complementary', { name: 'chat' });

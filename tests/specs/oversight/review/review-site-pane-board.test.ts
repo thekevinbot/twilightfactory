@@ -7,11 +7,45 @@
  * epic itself shows nowhere on the board (#2877). A card dragged between Icebox, Queued and Agent working changes its
  * issue through tf's loop: ices it, thaws it, or starts an agent on it (#2879).
  */
+import { spawn, type ChildProcess } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, cli, loopLog } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
@@ -20,7 +54,7 @@ let browser: Browser;
 let site: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   site = await serveReview(cwd);
 }, 60_000);
@@ -83,7 +117,7 @@ const openBoard = async (posted: string[] = []) => {
 };
 
 /** The board is the second view of the mod tab's issues, beside the table. */
-describe.skip('The issue board in the mod tab', () => {
+describe('The issue board in the mod tab', () => {
   /** The graph view is gone (#2880): the board covers it, so the toggles are the table and the board alone. */
   test('The layout toggles offer the table and the board, and no graph', async () => {
     const pane = await openBoard();
@@ -131,7 +165,7 @@ describe.skip('The issue board in the mod tab', () => {
  * is thawed first, since tf never starts an agent on an iced issue. The column's name, Queued, fits both the issues
  * waiting on a blocker and those waiting for an agent.
  */
-describe.skip('Dragging cards on the issue board', () => {
+describe('Dragging cards on the issue board', () => {
   /** Each drop sends the loop the one change its column means, and a drop back into a card's own column sends none. */
   test('A card dropped in another column changes its issue through the loop', async () => {
     const posted: string[] = [];
@@ -162,11 +196,11 @@ describe.skip('Dragging cards on the issue board', () => {
  * The drops reach tf's loop: POST /issues/<N>/icebox labels the issue `icebox` on GitHub, and POST /issues/<N>/thaw
  * takes the label off. Sent through the review server to a running loop, read from the requests it sends GitHub (#2879).
  */
-test.skip("POST /issues/<N>/icebox and /thaw on tf's loop label and unlabel that issue", async () => {
-  const cwd = gitRepo();
+test("POST /issues/<N>/icebox and /thaw on tf's loop label and unlabel that issue", async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_board_icebox' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('claim/issue', log, 'gho_board_icebox') });
   const url = await serveReview(cwd, env);
 
   expect((await fetch(`${url}api/issues/12/icebox`, { method: 'POST' })).status).toBe(200);

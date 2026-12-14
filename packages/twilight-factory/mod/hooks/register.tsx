@@ -1,57 +1,34 @@
-// biome-ignore-all lint/style/noExcessiveLinesPerFile: over the limit on main since #1653; split it in its own change.
-import { atom, read, update } from 'claude-code';
+import { atom, read } from 'claude-code';
 import type { Register, UiFocusInput } from 'claude-code';
-
-import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { agentRows } from './agent-row';
-import { serveStarts } from './agents';
-import { serveToggles } from './epics';
 import { columnHeight } from './column-height';
 import { commandBar, ringedCommands, sameBar } from './command-bar';
-import { FADE_MS, HOLD_MS, envMs } from './fade';
-import { readPane } from './pane-read';
 import { failureRowCount, failureRows } from './failure-rows';
-import { cliPath, wanted } from './format';
-import { STALE_MS, restarting, snapshotAge } from './pane-look';
-import { closedStatuses, issueRows, rereadCrashedIssue, resumeFading, rowKeys, trackClosed } from './issue-list';
+import { issueRows, rowKeys } from './issue-list';
 import { backKeys, takeover } from './issue-view';
 import { arrowKey, enterKey, rowActionKeys, upKey, vimKey } from './keys';
-import { findHome } from './home';
-import { originRepo, startLoop } from './loop';
-import { followNotices } from './notices';
-import { PANE, TITLE, cellOf, focusForKey, refreshAgents, resize, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
+import { PANE, cellOf, focusForKey, ringAfter, ringMoved, scrollList, session, toReveal } from './pane';
 import { popoverKeys, popovers } from './popovers';
-import { about } from './prompts';
 import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search';
 import { MENU } from './menu';
-import { isSpare, offInBackground } from './session';
-import { keepShownReviewServed } from './review';
-import { relayAgain, relayChat } from './session-chat';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
-import { STATUS_KEYS, askMenu, serveMenu, statusRow } from './status-row';
-import { withPremise, workerGuard } from './worker-guard';
-import type { Fading, Opened, Running, Snapshot } from '../types';
+import { STATUS_KEYS, askMenu, statusRow } from './status-row';
+import { workerGuard } from './worker-guard';
+import { sessionHooks } from './session-hooks';
+import type { Fading, Running, Snapshot } from '../types';
 
 const agents = atom({ plugin: 'tf', key: 'agents' } as const, [] as Running[], { shape: 'agents-2' });
 const expanded = atom({ plugin: 'tf', key: 'expanded' } as const, [] as number[], { shape: 'expanded-1' });
 const closedShown = atom({ plugin: 'tf', key: 'closedShown' } as const, [] as number[], { shape: 'closed-shown-1' });
 const fading = atom({ plugin: 'tf', key: 'fading' } as const, { now: 0, issues: [] } as Fading, { shape: 'fading-1' });
-const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' });
 const snapshot = atom({ plugin: 'tf', key: 'snapshot' } as const, { issues: [] } as Snapshot, { shape: 'snapshot-2' });
-
-// A read that failed to list the issues closed none of them.
-const readIssues = (value: Snapshot | undefined) => (value && !(value.error || value.issuesError) ? value.issues : undefined);
 
 // The mod draws the state part of what `tf pane --json` reads. tf's loop is `tf run`, which the mod starts when none runs.
 // The agents run here, as subagents of this session: tf's process starts none.
 // The status row's menu starts a tests run on main, as tf's own does.
 // tf's issue and pull request machines start and stop their agents here, as tf-worker subagents (#805).
 
-const REFRESH_MS = 60_000;
-const AGENTS_MS = 500;
-// A loop back from a restart may miss its first read while it builds its first snapshot (#1309).
-const RETRY_MS = 5000;
 const REFOCUS_MS = 50;
 
 // The rows the issue list may take in a pane body of `bodyRows`, less the status row, the rule and the headers.
@@ -87,15 +64,6 @@ function arrow($: Parameters<typeof arrowKey>[0], modal: string[], drawn: string
 }
 
 export const register: Register = on => {
-  // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
-  // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
-  let refreshing = false;
-  let again: 'tick' | 'github' | undefined;
-  // One journal follower per session, started once the repository is known.
-  let journaling = false;
-  // Set once session.start has run; /clear binds a new session with the atoms reset and raises no session.start (#927).
-  let reread: (() => Promise<void>) | undefined;
-
   upKey(on);
   backKeys(on);
   popoverKeys(on);
@@ -103,166 +71,7 @@ export const register: Register = on => {
   workerGuard(on);
   agentRows(on);
 
-  on('session.start', async ($, e, next) => {
-    if (await isSpare($).catch(() => false)) {
-      return offInBackground($, () => next(e));
-    }
-    const home = await findHome($, e.cwd);
-    session.cwd = home;
-    void serveStarts($, home);
-    void serveToggles($);
-    void serveMenu($);
-    const cli = cliPath($.plugin.root);
-    const journal = (repo: string) => {
-      if (journaling) {
-        return;
-      }
-      journaling = true;
-      // The next notice or read draws what a failed update missed.
-      const mark = (change: Partial<Snapshot>) =>
-        void update($, snapshot, last => ({ ...last, ...change }))
-          .then(() => resize($))
-          .catch(() => undefined);
-      void followNotices($, repo, {
-        onChange: () => void refresh('github'),
-        onRestart: () => mark({ restarting: Date.now() }),
-        onLine: line => void agentRequest($, home, line),
-        onOutput: noticeDetail => mark({ noticeDetail }),
-      }).catch(() => undefined);
-    };
-    session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS);
-    session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS;
-    const pinned = envMs(await $.env.get('TF_SPIN_FRAME'), -1);
-    session.spinFrame = pinned < 0 ? undefined : pinned;
-    // This session's Claude Code process, once the loop is started.
-    let claude: string | undefined;
-    let retrying = false;
-    const loop = async () => {
-      const repo = await originRepo($, home).catch(() => undefined);
-      if (!repo) {
-        return;
-      }
-      // From origin, not a state read, so a `tf state` that hangs can't keep agents from starting (#1218).
-      journal(repo);
-      claude = (await startLoop($, cli, home, repo)) ?? claude;
-    };
-    const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0);
-    const readGithub = async () => {
-      // Named, so the answer says whether this session may write (#1281).
-      const asking = claude ? ['--session', claude] : [];
-      const { value, failure, detail } = await readPane<Snapshot>($, 'state', asking, timeoutMs ? { timeoutMs } : undefined);
-      const { issues: previous } = await read($, snapshot);
-      const listed = readIssues(value);
-      const statuses = listed && (await closedStatuses($, previous, listed));
-      // A failed read keeps the issues last shown, and while the loop restarts on new code it shows no failure (#1278).
-      const failed = (last: Snapshot) => (restarting(last) ? last : { ...last, failure, failureDetail: detail });
-      await update($, snapshot, last => (value ? { ...value, noticeDetail: last.noticeDetail } : failed(last)));
-      if (statuses) {
-        await trackClosed($, previous, listed, statuses);
-      }
-      await resize($);
-      if (!(value || retrying)) {
-        retrying = true;
-        $.clock.after(RETRY_MS, () => {
-          retrying = false;
-          void refresh('tick');
-        });
-      }
-    };
-    // A tick reads GitHub only to retry a failed read or one half way to stale (#1238); changes come from the loop (#749).
-    // Says whether it drew a state read.
-    const refreshOnce = async (github: boolean) => {
-      await loop().catch(() => undefined);
-      const shown = await read($, snapshot);
-      const reading = github || shown.failure || shown.error || shown.restarting !== undefined || snapshotAge(shown) >= STALE_MS / 2;
-      if (reading) {
-        await readGithub();
-      }
-      const after = await read($, snapshot);
-      if (!(after.failure || after.error)) {
-        await rereadCrashedIssue($).catch(() => undefined);
-      }
-      return Boolean(reading);
-    };
-    const refresh = async (reason: 'tick' | 'github') => {
-      again = again === 'github' ? again : reason;
-      if (refreshing) {
-        return;
-      }
-      refreshing = true;
-      let drewRead = false;
-      try {
-        while (again) {
-          const github = again === 'github';
-          again = undefined;
-          drewRead = (await refreshOnce(github)) || drewRead;
-        }
-      } finally {
-        refreshing = false;
-      }
-      // A spec waits on this, not a set time, before it checks what the pane drew (#3681).
-      if (drewRead) {
-        $.ui.log('tf: drew the newest state read', { to: 'debug' });
-      }
-    };
-    await $.command.register({ name: 'twilightfactory', description: 'Show twilight factory: the state of main and the issues' });
-    void $.ui.open({ id: PANE, title: TITLE });
-    reread = () => refresh('github');
-    void refresh('github');
-    // GitHub's changes come from tf's loop (followNotices). The clock stands for the inputs no event reaches: the agents'
-    // worktrees, git, and a loop that isn't running.
-    $.clock.every(envMs(await $.env.get('TF_REFRESH_MS'), REFRESH_MS) || REFRESH_MS, () => void refresh('tick'));
-    $.clock.every(AGENTS_MS, () => void refreshAgents($).catch(() => undefined));
-    void followTranscripts($).catch(() => undefined);
-    void relayChat($).catch(() => undefined);
-    void keepShownReviewServed($).catch(() => undefined);
-    await resumeFading($);
-    return next(e);
-  });
-
-  on('session.load', async ($, e, next) => {
-    const loaded = await next(e);
-    if (loaded.id) {
-      void reread?.();
-      void relayAgain($).catch(() => undefined);
-    }
-    return loaded;
-  });
-
-  on('prompt.compose', async ($, e, next) => {
-    const { sections } = await next(e);
-    const { repo } = await read($, snapshot);
-    return { sections: [...sections, { id: 'tf:about', text: about(repo), scope: 'session' as const }] };
-  });
-
-  on('command.run', { command: 'twilightfactory' }, async $ => {
-    session.paneRows = wanted(await read($, snapshot), await read($, opened));
-    await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows });
-    return { text: 'tf pane opened' };
-  });
-
-  // The issue rows and the issue view's agent row follow agents as they start and stop.
-  on('agent.spawn', async ($, e, next) => {
-    const started = await next(e);
-    void refreshAgents($).catch(() => undefined);
-    $.ui.invalidate('ui.render');
-    return started;
-  });
-
-  // tf's machines read a tf-worker's end from its state file (#805).
-  on('turn.complete', async ($, e, next) => {
-    const ended = await next(e);
-    if (e.agentId) {
-      await agentEnded($, e.agentId, e.reason === 'answer').catch(() => undefined);
-    }
-    return ended;
-  });
-
-  on('agent.report', async ($, e, next) => {
-    const reported = await withPremise($, e, await next(e));
-    $.ui.invalidate('ui.render');
-    return reported;
-  });
+  sessionHooks(on);
 
   // When what the pane draws changes, Claude Code keeps the ring at its index and raises no ui.focus (#693). A row
   // still drawn gets the ring back once that frame is drawn (#718, #2079); one gone is

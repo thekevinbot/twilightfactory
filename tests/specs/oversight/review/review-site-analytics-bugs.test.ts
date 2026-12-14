@@ -8,6 +8,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 
@@ -56,16 +59,16 @@ const filed = (cwd: string, number: number, labels: string[], createdAt: string)
 };
 
 /** The bug counts sit on the analytics tab in their own table, one row per day. */
-describe.skip("tf throughput's bugs on the analytics tab", () => {
+describe("tf throughput's bugs on the analytics tab", () => {
   /** Yesterday bug #901 and red #902 were filed, and #901's fix merged: one bug filed and fixed, one red filed. */
   test('Analytics shows bugs and red issues filed and fixed per day', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     filed(cwd, 901, ['bug'], `${day}T08:00:00Z`);
     filed(cwd, 902, ['red'], `${day}T09:00:00Z`);
     merged(cwd, 'issue-901', 903, `${day}T10:00:00Z`);
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_review_bugs' });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('issues-history', undefined, 'gho_review_bugs') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());

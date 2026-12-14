@@ -40,7 +40,7 @@ const emptied = (dir: string) => {
 };
 
 /** An agent that finds nothing to change may still commit an empty note. That branch must not get a pull request saying `Fixes #12`. */
-test.skip('An issue agent whose branch has no diff from main opens a pull request that leaves the issue open', async () => {
+test('An issue agent whose branch has no diff from main opens a pull request that leaves the issue open', async () => {
   const { checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'Note that nothing needed fixing');
@@ -53,7 +53,7 @@ test.skip('An issue agent whose branch has no diff from main opens a pull reques
 }, 90_000);
 
 /** An agent can revert its own pushed work. Once the branch is empty again, the open pull request's body loses its `Fixes` line. */
-test.skip("An issue agent that empties its branch has `Fixes` dropped from its open pull request's body", async () => {
+test("An issue agent that empties its branch has `Fixes` dropped from its open pull request's body", async () => {
   const { origin, checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   branchPulls([{ sha: emptied(dir) }]);
@@ -66,7 +66,7 @@ test.skip("An issue agent that empties its branch has `Fixes` dropped from its o
 }, 90_000);
 
 /** The same holds when the pull request's own agent empties the branch, since it also rewrites the body of an issue's pull request. */
-test.skip("A pull request agent that empties an issue's branch has `Fixes` dropped from the body", async () => {
+test("A pull request agent that empties an issue's branch has `Fixes` dropped from the body", async () => {
   const { origin, checkout, fixture, openPulls } = await delivery();
   const dir = worktree(checkout);
   const pushed = emptied(dir);

@@ -7,6 +7,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -28,11 +31,11 @@ const tfCopy = () => {
 };
 
 /** The Claude Code mod starts `tf run` again on its next refresh, so a loop that exits cleanly on new code then runs the new code (#597). */
-test.skip('tf run exits once its code on disk changes, so it is started again on the new code', async () => {
+test('tf run exits once its code on disk changes, so it is started again on the new code', async () => {
   const copy = tfCopy();
-  const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('pr-pane/recent', requests.log), GH_TOKEN: 'gho_run', XDG_RUNTIME_DIR: runtimeDir() };
-  const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const requests = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv('pr-pane/recent', requests.log, 'gho_run'), XDG_RUNTIME_DIR: runtimeDir() };
+  const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {

@@ -3,9 +3,44 @@
  * so a text selection in an open issue and a focused row survive it. Seen in the browser: a selection in an open issue
  * went to nothing after one poll, and a focused row lost focus, because each poll rewrote the pane (#2249).
  */
+import { cli } from '../../../utils/tf.ts';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 
@@ -19,7 +54,7 @@ afterAll(async () => {
 
 let url: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   url = await serveReview(cwd);
 });
@@ -69,7 +104,7 @@ const openSite = async (snapshot = SNAPSHOT) => {
 const pane = (page: Page) => page.locator('section.pane[aria-label="tf"] .mod-pane');
 
 /** Text selected in an open issue's body stays selected through the poll that reads the same issue again. */
-test.skip('A poll that brings nothing new keeps the text selected in an open issue', async () => {
+test('A poll that brings nothing new keeps the text selected in an open issue', async () => {
   const { page, polls } = await openSite();
   // A click on the row opens it (#2647).
   await pane(page).locator('.issue-row[data-number="6"] .title').click();
@@ -91,7 +126,7 @@ test.skip('A poll that brings nothing new keeps the text selected in an open iss
 }, 60_000);
 
 /** A row focused with Tab keeps its focus through a poll, so the next Enter still opens that row. */
-test.skip('A poll that brings nothing new keeps focus on the focused row', async () => {
+test('A poll that brings nothing new keeps focus on the focused row', async () => {
   const { page, polls } = await openSite();
   await pane(page).locator('.issue-row[data-number="6"]').focus();
   expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.number)).toBe('6');
@@ -102,7 +137,7 @@ test.skip('A poll that brings nothing new keeps focus on the focused row', async
 }, 60_000);
 
 /** The simplest form of the two above: with no agent at work and nothing new, a poll changes nothing in the pane. */
-test.skip('A poll that brings nothing new makes no change to the pane', async () => {
+test('A poll that brings nothing new makes no change to the pane', async () => {
   const { page, polls } = await openSite(STILL);
   await page.evaluate(() => {
     const record = globalThis as unknown as { paneChanges: number };

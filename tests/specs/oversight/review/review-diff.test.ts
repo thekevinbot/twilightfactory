@@ -3,13 +3,46 @@
  * numbers, the flagged line lit with its comment inline, and controls that reveal more lines (#1504). Diffs are read
  * from the review server with tf's loop running, and cards from the review site in a browser (#2370).
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, cli } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 
@@ -58,7 +91,7 @@ let browser: Browser;
 let cardsUrl: string;
 beforeAll(async () => {
   browser = await chromium.launch();
-  cardsUrl = await serve(gitRepo());
+  cardsUrl = await serve(await gitRepo());
 });
 afterAll(async () => {
   await browser?.close();
@@ -71,8 +104,8 @@ const serve = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
 
 // The review server for `cwd` with tf's loop running there.
 const serveWithLoop = async (cwd: string) => {
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review_diff' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review_diff') });
   return serve(cwd, env);
 };
 
@@ -125,8 +158,8 @@ const lineOf = ({ old, new: now, text }: Line) => ({ old, new: now, text });
  * The server cuts the diff down to the hunk around the flagged line and sends the whole file too, so the card can
  * expand without another request.
  */
-test.skip("A file flag's diff is its commit's hunk at that line, numbered, and the file to expand into", async () => {
-  const cwd = gitRepo();
+test("A file flag's diff is its commit's hunk at that line, numbered, and the file to expand into", async () => {
+  const cwd = await gitRepo();
   const git = (...args: string[]) => commitAs(cwd, ...args);
   mkdirSync(path.join(cwd, 'src'));
   writeFileSync(path.join(cwd, 'src', 'a.ts'), `${before.join('\n')}\n`);
@@ -145,8 +178,8 @@ test.skip("A file flag's diff is its commit's hunk at that line, numbered, and t
  * The review server asks tf's loop for diffs; when no loop runs it answers 503 instead of reading git itself. Kevin,
  * #1474: "if tf is down the frontend should be down too".
  */
-test.skip("With no loop running, the review server answers a flag's diff that tf isn't running", async () => {
-  const cwd = gitRepo();
+test("With no loop running, the review server answers a flag's diff that tf isn't running", async () => {
+  const cwd = await gitRepo();
   flag(cwd, 'ffff', 'target = "pr"\nlevel = 3\ncomment = "A shortcut."\n');
   const runtime = mkdtempSync(path.join(tmpdir(), 'tf-runtime-'));
   const url = await serve(cwd, { ...process.env, XDG_RUNTIME_DIR: runtime });
@@ -160,8 +193,8 @@ test.skip("With no loop running, the review server answers a flag's diff that tf
  * A pr flag covers the whole pull request, so its diff spans every file the merge changed. With no merge to find, it
  * falls back to the flagged commit alone.
  */
-test.skip("A pr flag's diff is its pull request's merge, or only its own commit when nothing merged it", async () => {
-  const cwd = gitRepo();
+test("A pr flag's diff is its pull request's merge, or only its own commit when nothing merged it", async () => {
+  const cwd = await gitRepo();
   const git = (...args: string[]) => commitAs(cwd, ...args);
   writeFileSync(path.join(cwd, 'a.ts'), 'a\n');
   writeFileSync(path.join(cwd, 'b.ts'), 'b\n');
@@ -214,7 +247,7 @@ const PR_REVIEW = {
 /**
  * When the card falls back to one commit, it says so, so Kevin doesn't take a partial diff for the whole pull request.
  */
-test.skip("A pr flag's card says when it shows only its own commit because no merge commit was found", async () => {
+test("A pr flag's card says when it shows only its own commit because no merge commit was found", async () => {
   const NOTE = /no merge commit/i;
   expect(await drawn((await openCard(PR_REVIEW, [FILE], null)).page)).toMatch(NOTE);
   expect(await drawn((await openCard(PR_REVIEW, [FILE], 'fedcba98')).page)).not.toMatch(NOTE);
@@ -224,7 +257,7 @@ test.skip("A pr flag's card says when it shows only its own commit because no me
  * Expanding a hunk adds context lines in steps until it reaches the top or bottom of the file, where its control goes
  * away. The styles colour added, removed and flagged lines.
  */
-test.skip('A review card draws the diff with the flagged line lit, the comment inline, and expand controls that reveal more lines', async () => {
+test('A review card draws the diff with the flagged line lit, the comment inline, and expand controls that reveal more lines', async () => {
   const review = { ...PR_REVIEW, hash: 'ffff', target: 'file', file: 'src/a.ts', line: 15, level: 3, html: '<p>A shortcut.</p>' };
   const { page, url } = await openCard(review, [FILE], null);
   const card = await drawn(page);

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { buildBranch, feeder, github, listed, repos, runLoop, trainRun } from '../../merging/train/train-loop.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 30_000;
 
@@ -39,13 +40,13 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 };
 
 /** Kevin, #3021: "every control keeps its element, focus and input across a redraw." */
-describe.skip('A redraw of the system tab', () => {
+describe('A redraw of the system tab', () => {
   /**
    * The reader focuses "Start a train now", then #15 opens and the tab redraws to show it. The button on screen is
    * still the element the reader focused, and it keeps the focus.
    */
   test('Keeps the focused Start a train now button as the same element, with its focus', async () => {
-    const { checkout, author, heads } = repos([12, 13, 14, 15]);
+    const { checkout, author, heads } = await repos([12, 13, 14, 15]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const train = buildBranch(author, 'train', [12], heads);
     const open = [...[12, 13, 14].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }];

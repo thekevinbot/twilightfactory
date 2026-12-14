@@ -15,8 +15,8 @@ import { buildBranch, commit, contains, feeder, git, github, pushPull, repo, rep
  * split-40-ab, and GitHub refuses both their pull requests. #20, in no fix train, must still ride a regular train, and
  * tf reports that a fix train has no pull request.
  */
-test.skip('Under merge = train, a split whose fix trains get no pull request still lets the regular train build', async () => {
-  const { origin, author, checkout, heads } = repos([12, 15, 18, 20]);
+test('Under merge = train, a split whose fix trains get no pull request still lets the regular train build', async () => {
+  const { origin, author, checkout, heads } = await repos([12, 15, 18, 20]);
   const failed = buildBranch(author, 'split-40-a', [12, 15, 18], heads);
   git(author, 'checkout', '-q', 'issue-12');
   const pushed = commit(author, 'pull-12-again.txt');

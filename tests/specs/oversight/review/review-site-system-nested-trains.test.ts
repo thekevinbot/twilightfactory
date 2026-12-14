@@ -11,6 +11,7 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { branchHead, buildBranch, feeder, github, repos, runLoop, trainRun } from '../../merging/train/train-loop.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 40_000;
 
@@ -61,14 +62,14 @@ const lineage = (page: Page) =>
   );
 
 /** How the system tab draws a failed train and the split trains that came from it (#2941). */
-describe.skip('The system tab nests split trains in the train they came from', () => {
+describe('The system tab nests split trains in the train they came from', () => {
   /**
    * Train #40 with #12 and #15 fails run 900 and splits into split-40-a (#41) and split-40-b (#42). #40 is closed, and
    * split-40-a, with #12 alone, fails too, naming #12 the culprit. Both halves draw inside #40, none beside it, and
    * clicking #40 shows it failed, its two halves under it, split-40-a failed with culprit #12 and split-40-b testing.
    */
   test("split-40-a and split-40-b draw inside train #40, and clicking #40 shows both halves with #12 as split-40-a's culprit", async () => {
-    const { origin, author, checkout, heads } = repos([12, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 15]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const train = buildBranch(author, 'train', [12, 15], heads);
     const feeders = [feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')];

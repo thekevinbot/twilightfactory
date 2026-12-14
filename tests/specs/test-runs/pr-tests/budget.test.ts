@@ -1,5 +1,5 @@
 /**
- * How pr-tests.yml runs the timing budgets in tests/budget, which run only with SUITE=budget (#268).
+ * How pr-tests.yml runs the timing budgets in tests/specs/budget, which run only with SUITE=budget (#268).
  */
 import { describe, expect, test } from 'vitest';
 import { select, shards } from '../../../../.github/scripts/pr-tests.mjs';
@@ -13,15 +13,15 @@ const pick = (...paths: string[]) =>
   );
 
 /** The budgets run only with SUITE=budget, alone on a runner, so other specs' load doesn't move their numbers (#268). */
-describe.skip('Timing budgets', () => {
+describe('Timing budgets', () => {
   /** A budget change needs only the budgets to check it. */
   test('a changed budget runs the budgets and nothing else', () => {
-    expect(pick('tests/budget/startup.test.ts')).toMatchObject({ mode: 'subset', specs: [], budget: true, repeat: [] });
+    expect(pick('tests/specs/budget/startup.test.ts')).toMatchObject({ mode: 'subset', specs: [], budget: true, repeat: [] });
   });
 
   /** A change that runs everything could move any timing, so the budgets run too. */
   test('the full suite also runs the budgets', () => {
-    expect(pick('tests/setup.ts')).toMatchObject({ mode: 'full', budget: true });
+    expect(pick('tests/utils/setup.ts')).toMatchObject({ mode: 'full', budget: true });
   });
 
   /** A subset of specs can't move a timing budget, so the budgets stay off. */

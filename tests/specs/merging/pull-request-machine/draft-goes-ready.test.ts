@@ -4,6 +4,9 @@
  * sent GitHub (#2370).
  */
 import { expect, test, vi } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 interface Sent {
   method: string;
@@ -14,8 +17,8 @@ interface Sent {
 const isEnable = ({ url, body }: Sent) => url.endsWith('/graphql') && String(body).includes('enablePullRequestAutoMerge');
 
 const loopRequests = async (token: string) => {
-  const { log } = await proxyRequests();
-  startLoop(gitRepo(), { ...process.env, ...proxyEnv('pull-request-machine/draft', log), GH_TOKEN: token });
+  const { log } = await wiremockRequests();
+  startLoop(await gitRepo(), { ...process.env, ...wiremockEnv('pull-request-machine/draft', log, token) });
   await vi.waitFor(
     () => {
       if (!requestLog(loopLog(log)).some(isEnable)) {
@@ -28,7 +31,7 @@ const loopRequests = async (token: string) => {
 };
 
 /** A draft can't auto-merge, so tf marks it ready first and turns auto-merge on after. Drafts are ticked, not skipped. */
-test.skip('A draft with no review is marked ready, then set to auto-merge', async () => {
+test('A draft with no review is marked ready, then set to auto-merge', async () => {
   const mutations = (await loopRequests('gho_draft_ready'))
     .filter(({ url }) => url.endsWith('/graphql'))
     .map(({ body }) => String(body))
@@ -40,6 +43,6 @@ test.skip('A draft with no review is marked ready, then set to auto-merge', asyn
 }, 60_000);
 
 /** Reviews no longer decide anything, so tf spends no request on them. */
-test.skip('A draft is never read for reviews', async () => {
+test('A draft is never read for reviews', async () => {
   expect((await loopRequests('gho_draft_reviews')).filter(({ url }) => url.includes('/reviews'))).toEqual([]);
 }, 60_000);

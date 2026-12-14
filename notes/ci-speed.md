@@ -158,7 +158,7 @@ Failures by count:
 
 Not without harness changes, and it would not help on this runner. It adds load the same way more workers do. What blocks it:
 
-- One test proxy per file. Its refusals are drained into one list per file in `afterEach` (`tests/setup.ts` 84-89, `packages/test-proxy/src/index.ts` 98-103), so one test's refusal could fail another test that runs at the same time. Fixtures are already keyed per proxy session, so they would not mix.
+- One test proxy per file. Its refusals are drained into one list per file in `afterEach` (`tests/utils/setup.ts` 84-89, `packages/test-proxy/src/index.ts` 98-103), so one test's refusal could fail another test that runs at the same time. Fixtures are already keyed per proxy session, so they would not mix.
 - `startLoop`'s port and hand-over waits use `spawnSync` loops for up to 15 s (`tests/loop-swap.ts`). They block the worker, so tests in the same file would run one at a time anyway.
 - Some train specs set `process.env.GIT_COMMITTER_DATE` (`merging/trains/run-states`, `main-moves`). About 100 spec files keep state in file-level `let`s.
 - 380 of 518 spec files have one or two tests, so there is little to overlap. About 57 files have three or more slow tests and no file-level state, e.g. `merging/trains/breakage`, `oversight/pr-pane/pr-pane-keys` and `agent-lifecycle/issue-agent/dispatch`.

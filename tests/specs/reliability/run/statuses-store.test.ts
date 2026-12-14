@@ -6,6 +6,9 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -20,11 +23,11 @@ const isDispatch = ({ method, url }: { method: string; url: string }) => method 
 
 // Hourly timers, so only the loop's first tick and first poll can act.
 const runLoop = async (fixture: string, token: string, cwd: string) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture, requests.log),
-    GH_TOKEN: token,
+    ...wiremockEnv(fixture, requests.log, token),
+
     TF_REFRESH_MS: HOUR_MS,
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,
@@ -50,10 +53,10 @@ const stored = (cwd: string, sha: string): unknown[] => {
 };
 
 /** Main's commit statuses live in tf's store, which tf fills from GitHub and reads instead of GitHub (#3396). */
-describe.skip("main's commit statuses in the local store", () => {
+describe("main's commit statuses in the local store", () => {
   /** GitHub lists tf's `tf/tests` mark on main's head, bbb. tf copies it into its store. */
   test("tf copies main's head's statuses from GitHub into its store", async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     await runLoop('run/dispatched-recently', 'gho_statuses_copied', cwd);
     await expect
       .poll(() => stored(cwd, 'bbb'), { timeout: 15_000 })
@@ -65,7 +68,7 @@ describe.skip("main's commit statuses in the local store", () => {
    * store, so it skips the dispatch and says when the head was dispatched.
    */
   test("A GO reads tf's mark from the store, not GitHub, and skips the dispatch", async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const at = new Date().toISOString();
     mkdirSync(path.dirname(storeFile(cwd, 'bbb')), { recursive: true });
     const mark = { context: 'tf/tests', state: 'pending', description: 'tf dispatched tests.yml (plain)', url: null, createdAt: at };

@@ -2,6 +2,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 interface Row {
   number: number;
@@ -14,9 +17,9 @@ interface Row {
  * Epic #120 has #121 and #122 open and #123 closed as not planned. The fixture answers no sub-issue list, so tf finds
  * them only in the copy it keeps from its issue reads and sub-issue events, and still shows each under its epic.
  */
-test.skip('It lists an epic’s sub-issues from the local store, without reading them from GitHub', async () => {
-  const cwd = gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/sub-issues-store'), GH_TOKEN: 'gho_sub_issues_store' });
+test('It lists an epic’s sub-issues from the local store, without reading them from GitHub', async () => {
+  const cwd = await gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('state/sub-issues-store', undefined, 'gho_sub_issues_store') });
   const subIssues = async () => {
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
     const epic = (JSON.parse(stdout).issues as Row[]).find(({ number }) => number === 120);

@@ -138,7 +138,7 @@ const from = async function* from<T>(...values: T[]) {
 };
 
 /** The decision function is wired into a machine over async inputs: no train builds one, then a pending and a passed train both wait. */
-test.skip('It is a machine over async inputs', async () => {
+test('It is a machine over async inputs', async () => {
   const seen: string[] = [];
   const states = trainMachine({
     feeders: once([feeder('a')]),

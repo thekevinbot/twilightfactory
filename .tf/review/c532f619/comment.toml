@@ -1,0 +1,14 @@
+target = "file"
+commit = "e7ec5e6b0"
+file = "tests/specs/oversight/tf-mod.test.ts"
+line = 43
+column = 1
+level = 2
+comment = """
+Changed: The spec that checks the mod changes nothing on GitHub now lets GraphQL reads through, as two other read-only specs already do.
+Why: The mod now starts a real loop under systemd, and that loop reads GitHub with the mod's token, so its GraphQL reads (POSTs) land in the mod's request log. The old harness gave the loop a token of its own.
+Risk: A test changed to fit. A non-GraphQL write or any mutation still fails it.
+Check: That excluding GraphQL queries keeps the spec's intent.
+"""
+source = "systemd-stubs"
+created = 2026-12-12T22:00:07Z

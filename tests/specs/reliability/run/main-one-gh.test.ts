@@ -1,6 +1,9 @@
 /** The main machine keeps one long-lived GitHub client across ticks (#1390). */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -14,18 +17,18 @@ const TICK_MS = 50;
 const TICKS = 15;
 
 /** The main machine kept no client between ticks, so every tick listed main's runs again (#1390). One client watches them at the watch interval, and each tick reads what it last heard. A loop that never draws main prints its stderr and requests on failure (#1897). */
-test.skip("tf run's main machine lists main's runs once across many ticks", async () => {
-  const { log } = await proxyRequests();
+test("tf run's main machine lists main's runs once across many ticks", async () => {
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv('pr-pane/recent', log),
-    GH_TOKEN: 'gho_main_one_gh',
+    ...wiremockEnv('pr-pane/recent', log, 'gho_main_one_gh'),
+
     TF_REFRESH_MS: String(TICK_MS),
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,
     XDG_RUNTIME_DIR: runtimeDir(),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {

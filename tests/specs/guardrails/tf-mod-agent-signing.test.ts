@@ -4,19 +4,14 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
-
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
-};
 
 const script = (file: string, body: string) => {
   writeFileSync(file, `#!/bin/sh\n${body}\n`);
@@ -29,7 +24,7 @@ const script = (file: string, body: string) => {
  * with gpg; the bot identity's GIT_CONFIG_* sign with its SSH key. Each signer logs its arguments, and the fake model
  * has the agent commit, then wait a minute (#197).
  */
-test.skip('An agent the mod starts signs its commits with the bot key from GIT_CONFIG_*, never Kevin’s', async ({ terminal }) => {
+test('An agent the mod starts signs its commits with the bot key from GIT_CONFIG_*, never Kevin’s', async ({ terminal }) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-signing-'));
   const kevinLog = path.join(dir, 'kevin.log');
   const botLog = path.join(dir, 'bot.log');
@@ -43,16 +38,16 @@ test.skip('An agent the mod starts signs its commits with the bot key from GIT_C
     `[user]\n\tname = Kevin\n\temail = kevin@example.com\n\tsigningkey = KEVIN\n[gpg]\n\tprogram = ${kevinGpg}\n[commit]\n\tgpgsign = true\n`,
   );
 
-  const { log } = await proxyRequests();
-  const cwd = gitRepo();
+  const { log } = await wiremockRequests();
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, '.claude'));
   writeFileSync(
     path.join(cwd, '.claude/settings.json'),
     JSON.stringify({ permissions: { defaultMode: 'default', allow: ['Bash(git commit:*)', 'Bash(sleep:*)'] } }),
   );
   const env = {
-    ...proxyEnv('claude-code/agent-signing', log),
-    GH_TOKEN: 'gho_mod',
+    ...wiremockEnv('claude-code/agent-signing', log, 'gho_mod'),
+
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     GIT_CONFIG_GLOBAL: kevinConfig,
     GIT_CONFIG_COUNT: '3',
@@ -63,11 +58,11 @@ test.skip('An agent the mod starts signs its commits with the bot key from GIT_C
     GIT_CONFIG_KEY_2: 'gpg.ssh.program',
     GIT_CONFIG_VALUE_2: botSigner,
   };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('a start an agent')).toBeVisible({ timeout: 15_000 });
   term.write('a');
 
   const worktree = path.join(cwd, '.worktrees/issue-91');

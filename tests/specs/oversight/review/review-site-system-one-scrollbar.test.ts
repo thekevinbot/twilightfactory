@@ -7,6 +7,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
@@ -48,10 +50,10 @@ const lane = (index: number) => ({
 const SYSTEM = { lanes: Array.from({ length: 12 }, (_, index) => lane(index)), apart: [], main: { label: 'passing', tone: 'ok' } };
 
 /** Only the lanes column scrolls on the system tab; the page itself fits the window. */
-describe.skip('The system tab scrolls only its lanes', () => {
+describe('The system tab scrolls only its lanes', () => {
   /** With more lanes than fit, the lanes column scrolls and the page does not. */
   test('The page fits a 700 px tall window while twelve lanes scroll in their column', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
     const page = await browser.newPage({ viewport: { width: 1280, height: 700 }, reducedMotion: 'reduce' });

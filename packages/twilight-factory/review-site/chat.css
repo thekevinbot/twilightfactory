@@ -2,8 +2,9 @@
   /* A top row for the status bar, when the page has one, then the chat, its border and the pane side by side (#2181). */
   body {
     --chat: 24rem;
-    /* biome-ignore lint/nursery/noZeroLengthUnit: it goes into calc(), which needs a unit */
-    --status: 0px;
+    /* The status bar's row: none until the page has one. */
+    --status-rows: 0;
+    --status: calc(var(--status-rows) * 2.25rem);
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
@@ -17,7 +18,7 @@
   }
 
   body:has(> .status-bar) {
-    --status: 2.25rem;
+    --status-rows: 1;
   }
 
   .pane {

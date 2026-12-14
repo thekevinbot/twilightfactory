@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
+import { originRepo } from '../../utils/repos.ts';
+import { cli, startLoop, loopLog } from '../../utils/tf.ts';
 
 const write = (file: string, body: unknown) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -27,8 +30,8 @@ const log = [
  * The loop pushes HEAD to a throwaway `tf-test/` ref, dispatches pr-tests.yml with the named specs, hears the run end through its gh
  * watch, and deletes the ref. The agent sees each failure and its message, and a non-zero exit (#1650).
  */
-test.skip('tf test prints each failing test and its message from the run it dispatched, then deletes its ref', async () => {
-  const { cwd, origin: bare } = originRepo();
+test('tf test prints each failing test and its message from the run it dispatched, then deletes its ref', async () => {
+  const { cwd, origin: bare } = await originRepo();
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim();
 
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-test-command-'));
@@ -59,8 +62,8 @@ test.skip('tf test prints each failing test and its message from the run it disp
   });
   write(path.join(repo, 'actions', 'jobs', '424', 'logs.json'), log);
 
-  const { log: commands } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, commands), GH_TOKEN: 'gho_tf_test' });
+  const { log: commands } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture, commands, 'gho_tf_test') });
   const result = await promisify(execFile)(cli[0], [...cli.slice(1), 'test', 'tests/specs/fails.test.ts'], { cwd, env, encoding: 'utf8' }).then(
     ({ stdout }) => ({ code: 0, stdout }),
     (error: { code: number; stdout: string }) => ({ code: error.code, stdout: error.stdout }),

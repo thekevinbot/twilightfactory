@@ -8,6 +8,9 @@ import path from 'node:path';
 import { type Browser, type BrowserContext, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -40,7 +43,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 const startSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'aaaa');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 0\ncomment = "Changes a machine."\nsource = "issue #2223"\n');
@@ -48,8 +51,8 @@ const startSite = async () => {
   git(cwd, 'commit', '-q', '-m', 'flags');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review'), ...sessionEnv() });
   const session = chatSession(cwd, env, [{ role: 'assistant', text: 'Ready.' }]);
   const url = await serve(cwd, env);
   return { session, url };
@@ -77,7 +80,7 @@ const sendFrom = async (context: BrowserContext, address: string, message: strin
  * restarted browser. A restart drops cookies that last only the browser's session, so the browser here keeps only the
  * ones that outlive it. His message still reaches the session.
  */
-test.skip('A message sent from the review page reopened at its plain address after a browser restart reaches the session', async () => {
+test('A message sent from the review page reopened at its plain address after a browser restart reaches the session', async () => {
   const { session, url } = await startSite();
   const first = await newContext();
   const page = await first.newPage();
@@ -96,7 +99,7 @@ test.skip('A message sent from the review page reopened at its plain address aft
  * Kevin opens the site at another name for the same machine than the one tf printed, with a browser that never opened
  * tf's link. A key tf once required made every send from such a page fail (#3228). His message reaches the session.
  */
-test.skip('A message sent from the review page at another name for the machine reaches the session', async () => {
+test('A message sent from the review page at another name for the machine reaches the session', async () => {
   const { session, url } = await startSite();
   const other = new URL(url);
   other.hostname = '127.0.0.1';

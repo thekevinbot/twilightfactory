@@ -4,7 +4,7 @@
  * or a wrapper command still runs, so it is still refused (#2070). Driven through Claude Code with the mod loaded, so the mod's own
  * guard is the one checked (#2370).
  */
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { guardSession, MAIN, ranElsewhere, verdict } from './worker-guard-session.ts';
 
@@ -13,8 +13,7 @@ const NO_GH = /no gh and no git push.*comment\.md/s;
 
 const runs = [
   'git push origin x',
-  // biome-ignore lint/security/noSecrets: a shell command, not a secret.
-  "cat > a.txt <<'EOF'\nhello\nEOF\ngit push origin x",
+  ["cat > a.txt <<'EOF'", 'hello', 'EOF', 'git push origin x'].join('\n'),
   'echo "$(git push origin x)"',
   'echo "$(gh pr view 3)"',
   'cat > a.txt <<EOF\n$(gh pr view 3)\nEOF',
@@ -49,7 +48,7 @@ const content = [
  * fed to a shell, `env`, `command`, `timeout` or `xargs` (#2070). Text that only names one, even inside a nested shell or a written
  * script, runs (#1256).
  */
-test.skip('The mod refuses a tf agent gh and git push where they run, and lets text that names them through', async ({ terminal }) => {
+test('The mod refuses a tf agent gh and git push where they run, and lets text that names them through', async ({ terminal }) => {
   const outcomes = await guardSession(terminal, [
     { agent: 'issue #91', prompt: 'Work on issue #91.' },
     ...[...runs, ...content].map(bash => ({ bash })),

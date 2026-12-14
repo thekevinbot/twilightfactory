@@ -10,6 +10,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { wiremockEnv } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const DIRSQL = fileURLToPath(new URL('../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
@@ -27,11 +30,11 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
 };
 
 /** The fixture holds #12, merged, and #13, an open draft with auto-merge on and two labels. */
-describe.skip('pull requests on disk, as the machines read them', () => {
+describe('pull requests on disk, as the machines read them', () => {
   /** Each pull request's row carries its node id, draft flag, auto-merge and labels, as the machines need them. */
   test('the pull_requests table holds node_id, draft, auto_merge and labels', async () => {
-    const cwd = gitRepo();
-    startLoop(cwd, { ...process.env, ...proxyEnv('pull-request-files/list'), GH_TOKEN: 'gho_pull_requests_machine_fields' });
+    const cwd = await gitRepo();
+    startLoop(cwd, { ...process.env, ...wiremockEnv('pull-request-files/list', undefined, 'gho_pull_requests_machine_fields') });
     await expect
       .poll(() => query(cwd, 'SELECT number, node_id, draft, auto_merge, labels FROM pull_requests ORDER BY number'), { timeout: 20_000, interval: 500 })
       .toEqual([

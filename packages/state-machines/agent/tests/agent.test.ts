@@ -59,7 +59,7 @@ const from = async function* from<T>(...values: T[]) {
 };
 
 /** The machine reacts to its inputs over time: when the agent's process dies mid-run, it starts the agent again with no stored record. */
-test.skip('The agent machine follows its inputs: the agent dying starts it again', async () => {
+test('The agent machine follows its inputs: the agent dying starts it again', async () => {
   const states = agentMachine({
     stateFile: from<AgentInput['stateFile']>({ state: 'working', tries: 1, pid: 42, seen }),
     alive: (async function* alive() {

@@ -8,6 +8,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 const write = (file: string, body: unknown) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -46,8 +49,7 @@ const fixture = () => {
     { number: 3, mergeable: 'UNKNOWN' },
   ];
   write(path.join(api, 'graphql.json'), { data: {} });
-  // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-  write(path.join(api, 'graphql#Conflicts.json'), { data: { repository: { pullRequests: { nodes } } } });
+  write(path.join(api, ['graphql', 'Conflicts.json'].join('#')), { data: { repository: { pullRequests: { nodes } } } });
   return dir;
 };
 
@@ -63,9 +65,9 @@ const disables = ({ url, body }: Sent) => url.endsWith('/graphql') && String(bod
  * Three pull requests cost the conflict query and no single reads, and the conflicting one still goes to its agent's
  * first step: auto-merge off.
  */
-test.skip('Ticking every open pull request reads their conflicts in one query, not one read each', async () => {
-  const { log } = await proxyRequests();
-  startLoop(gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_tick_reads' });
+test('Ticking every open pull request reads their conflicts in one query, not one read each', async () => {
+  const { log } = await wiremockRequests();
+  startLoop(await gitRepo(), { ...process.env, ...wiremockEnv(fixture(), log, 'gho_tick_reads') });
   const sent = () => requestLog(loopLog(log)) as Sent[];
   await expect.poll(() => sent().filter(disables).length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(

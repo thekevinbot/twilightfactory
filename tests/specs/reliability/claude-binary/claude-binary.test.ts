@@ -6,7 +6,8 @@ import { accessSync, constants, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 // pi-claude-bridge logs its loaded config at startup when CLAUDE_BRIDGE_DEBUG=1.
 const bridgeConfig = (log: string) => {
@@ -17,7 +18,7 @@ const bridgeConfig = (log: string) => {
 };
 
 /** The bridge's configured executable sits outside node_modules and is executable, read from its debug log at startup. */
-test.skip("It runs Claude from a copy of the binary that a node_modules reinstall can't remove", async ({ terminal }) => {
+test("It runs Claude from a copy of the binary that a node_modules reinstall can't remove", async ({ terminal }) => {
   const log = path.join(mkdtempSync(path.join(tmpdir(), 'tf-bridge-')), 'bridge.log');
   const { term } = await startTf(terminal, {
     fixture: 'state/tests-due',

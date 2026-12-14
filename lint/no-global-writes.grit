@@ -1,0 +1,13 @@
+language js
+
+or {
+  `Object.assign(process.env, $_)` as $write,
+  `process.env.$_ = $_` as $write,
+  `process.env[$_] = $_` as $write,
+  `delete process.env.$_` as $write,
+  `vi.stubEnv($_, $_)` as $write,
+  `vi.stubGlobal($_, $_)` as $write,
+  `$_.prototype.$_ = $_` as $write
+} where {
+  register_diagnostic(span = $write, message = "Don't write to process.env, globals or a prototype in tests: it leaks into every later test in the worker. Pass the value in, such as a child process's env.")
+}

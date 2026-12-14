@@ -5,13 +5,45 @@
  * Chromium has no WebMCP yet, so the spec stands in a `navigator.modelContext` that keeps what the page registers, and
  * calls the tools as an agent would. Run against a review server that reads through tf's loop, with GitHub faked.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
 import { pushingCheckout } from './review-repos.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { startLoop, cli } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 const HASHES = ['aaa1', 'bbb2'];
@@ -28,26 +60,28 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // A checkout whose origin/main holds two unreviewed flags, pushing to a bare origin, as Mark reviewed needs.
-const checkout = () =>
-  pushingCheckout('review-site-webmcp', template => {
-    writeFileSync(path.join(template, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
-    for (const hash of HASHES) {
-      const dir = path.join(template, '.tf', 'review', hash);
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(
-        path.join(dir, 'comment.toml'),
-        `target = "pr"\ncommit = "abc1234"\nlevel = 1\ncomment = "Flag ${hash}."\nsource = "issue #3248"\ncreated = 2026-12-11T11:30:00Z\n`,
-      );
-    }
-    git(template, 'add', '.tf');
-    git(template, 'commit', '-q', '-m', 'flags');
-    git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
-  }).cwd;
+const checkout = async () =>
+  (
+    await pushingCheckout(template => {
+      writeFileSync(path.join(template, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
+      for (const hash of HASHES) {
+        const dir = path.join(template, '.tf', 'review', hash);
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(
+          path.join(dir, 'comment.toml'),
+          `target = "pr"\ncommit = "abc1234"\nlevel = 1\ncomment = "Flag ${hash}."\nsource = "issue #3248"\ncreated = 2026-12-11T11:30:00Z\n`,
+        );
+      }
+      git(template, 'add', '.tf');
+      git(template, 'commit', '-q', '-m', 'flags');
+      git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    })
+  ).cwd;
 
 const serve = async (cwd: string) => {
   freeReviewPort(cwd);
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   return serveReview(cwd, env);
 };
 
@@ -80,7 +114,7 @@ interface Described {
 // One site for the tests that only read it. Mark reviewed writes to its checkout, so that test serves its own.
 let shared: string;
 beforeAll(async () => {
-  shared = await serve(checkout());
+  shared = await serve(await checkout());
 });
 
 const openSite = async (url = shared) => {
@@ -138,7 +172,7 @@ const TOOLS = [
 ];
 
 /** Kevin, #3248: "let's make the review site web-mcp so that when I'm chatting, an agent can manipulate it for me." */
-describe.skip('The review site as a WebMCP server', () => {
+describe('The review site as a WebMCP server', () => {
   /** Every action and read the site offers is a tool an agent can find, with a plain description and an input schema. */
   test('The page registers each of its actions and reads as a WebMCP tool with a description and an input schema', async () => {
     const { page } = await openSite();
@@ -152,7 +186,7 @@ describe.skip('The review site as a WebMCP server', () => {
 
   /** A read tool answers what the review tab shows, and a write tool acts through the button's own endpoint. */
   test('list_review_flags names the flags, and mark_reviewed marks one through the endpoint Mark reviewed uses', async () => {
-    const { url, page, posts } = await openSite(await serve(checkout()));
+    const { url, page, posts } = await openSite(await serve(await checkout()));
     await expect.poll(async () => (await registered(page)).length, { timeout: WAIT_MS }).toBeGreaterThan(0);
 
     const listed = await call(page, 'list_review_flags');

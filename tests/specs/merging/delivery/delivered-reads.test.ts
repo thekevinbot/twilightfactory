@@ -18,8 +18,8 @@ const branchReads = (sent: Sent[]) => sent.filter(({ method, url }) => method ==
  * The open pull request list, which tf reads on every tick anyway and which shares one ETag across its readers, already
  * shows the issue's pull request. So tf learns the issue delivered from it, with no read of the branch's own list.
  */
-test.skip("An issue whose pull request is open costs no read of its branch's pull requests on a tick", async () => {
-  const { origin, checkout, fixture, openPulls, branchPulls } = delivery({ issue: issueEntry() });
+test("An issue whose pull request is open costs no read of its branch's pull requests on a tick", async () => {
+  const { origin, checkout, fixture, openPulls, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   const head = change(dir, 'a.txt', 'a\n', 'Fix the thing');
   git(dir, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);

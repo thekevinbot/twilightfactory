@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -57,12 +60,12 @@ const byCaller = (when: string) => new RegExp(`^github calls by caller: ${when}:
  * The kinds alone said pull request reads cost most, but not whose (#2954). Each count names its caller and route. The other
  * reads answer late, so the pause can't print before /pulls is counted (#3601).
  */
-test.skip('tf run prints its GitHub calls by caller and route', async () => {
+test('tf run prints its GitHub calls by caller and route', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const child = spawn('node', [cli, 'run'], {
-    cwd: gitRepo(),
-    env: { ...process.env, ...proxyEnv(rateLimited(reset), requests.log), GH_TOKEN: 'gho_callers_limit', XDG_RUNTIME_DIR: runtimeDir() },
+    cwd: await gitRepo(),
+    env: { ...process.env, ...wiremockEnv(rateLimited(reset), requests.log, 'gho_callers_limit'), XDG_RUNTIME_DIR: runtimeDir() },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   started.push(child);

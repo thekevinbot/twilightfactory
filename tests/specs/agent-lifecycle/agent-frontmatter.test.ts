@@ -15,7 +15,7 @@ const agentFiles = readdirSync(`${root}${mod}`, { recursive: true, encoding: 'ut
 );
 
 /** Guards the list below: if the worker's file moved or lost its frontmatter, the per-file checks would pass on nothing. */
-test.skip('The mod has an agent file', () => {
+test('The mod has an agent file', () => {
   expect(agentFiles).toContain('worker/tf-worker.md');
 });
 
@@ -25,7 +25,7 @@ test.skip.each(agentFiles)('%s opens with --- then name:', path => {
 });
 
 /** Biome formats every staged file on commit. It must not reflow the frontmatter of an agent file and break it. */
-test.skip("The pre-commit hook's Biome leaves a new agent file's frontmatter alone", () => {
+test("The pre-commit hook's Biome leaves a new agent file's frontmatter alone", () => {
   const agent = '---\nname: example\ndescription: An example agent.\n---\n\nThe brief.\n';
   const { stdout } = spawnSync(
     `${root}node_modules/.bin/biome`,

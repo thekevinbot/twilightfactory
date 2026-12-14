@@ -7,6 +7,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
+import { originRepo } from '../../utils/repos.ts';
+import { cli, startLoop, loopLog } from '../../utils/tf.ts';
 
 const write = (file: string, body: unknown) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -26,8 +29,8 @@ const runsList = /\/actions\/(?:workflows\/pr-tests\.yml\/)?runs(?:\?|$)/;
  * tf already reads on its slow poll, so waiting adds no reads of its own, however many wait and however often the
  * loop's watch ticks (#2932).
  */
-test.skip('waiting tf tests read no runs list beyond the loop’s own poll', async () => {
-  const { cwd } = originRepo();
+test('waiting tf tests read no runs list beyond the loop’s own poll', async () => {
+  const { cwd } = await originRepo();
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' }).trim();
 
   const fixture = mkdtempSync(path.join(tmpdir(), 'tf-test-calls-'));
@@ -55,8 +58,8 @@ test.skip('waiting tf tests read no runs list beyond the loop’s own poll', asy
   write(path.join(repo, 'actions', 'workflows', 'pr-tests.yml', 'runs.json'), runs);
   write(path.join(repo, 'actions', 'runs.json'), runs);
 
-  const { log: commands } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture, commands), GH_TOKEN: 'gho_tf_test' }, { watch: String(WATCH_MS) });
+  const { log: commands } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture, commands, 'gho_tf_test'), TF_WATCH_MS: String(WATCH_MS) });
   const requests = () => requestLog(loopLog(commands));
   for (let waiter = 0; waiter < WAITERS; waiter += 1) {
     const child = spawn(cli[0], [...cli.slice(1), 'test', `tests/specs/waiter-${waiter}.test.ts`], { cwd, env, stdio: 'ignore' });

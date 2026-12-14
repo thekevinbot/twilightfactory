@@ -3,9 +3,10 @@ import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { vi } from 'vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 // Pi's models list a fake model whose first turn runs `printf 'hidden-%s' output` with bash and whose second says "Ran it.".
 const agentDir = () => {
@@ -15,7 +16,7 @@ const agentDir = () => {
 };
 
 /** A fake model runs a bash command. Neither the command nor its output shows until Ctrl+O expands tool calls (#516). */
-test.skip('It hides tool calls in the chat until Ctrl+O shows them', async ({ terminal }) => {
+test('It hides tool calls in the chat until Ctrl+O shows them', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'chat-context/hidden-tools',
     env: { GH_TOKEN: 'gho_hidden_tools', PI_CODING_AGENT_DIR: agentDir() },

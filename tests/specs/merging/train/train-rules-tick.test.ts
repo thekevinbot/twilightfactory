@@ -32,8 +32,8 @@ const rulesetReads = (sent: Sent[]) => sent.filter(request => request.method ===
  * Requiring the train's check keeps any pull request from landing beside the train. Once the rule is in place, later
  * ticks must not rewrite the ruleset, and they read it from the local copy, not from GitHub (#3398).
  */
-test.skip('Under merge = train, one tick makes main\'s ruleset require "Train tests" without up-to-date branches, and later ticks neither read nor write a ruleset', async () => {
-  const { checkout } = repos([]);
+test('Under merge = train, one tick makes main\'s ruleset require "Train tests" without up-to-date branches, and later ticks neither read nor write a ruleset', async () => {
+  const { checkout } = await repos([]);
   const fixture = github([]);
   fixture.write('rulesets.json', [{ id: RULESET.id, name: RULESET.name }]);
   fixture.write(`rulesets/${RULESET.id}.json`, RULESET);

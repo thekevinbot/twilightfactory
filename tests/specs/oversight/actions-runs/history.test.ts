@@ -9,6 +9,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const DIRSQL = path.join(ROOT, 'packages/twilight-factory/node_modules/dirsql/dist/index.js');
@@ -40,8 +43,8 @@ const fixture = (given: Record<string, unknown>) => {
 const loop = (cwd: string, fixtureDir: string, log: string) => {
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_runs_history',
+    ...wiremockEnv(fixtureDir, log, 'gho_runs_history'),
+
     TF_WATCH_MS: '200',
     TF_POLL_MS: '200',
     TF_REFRESH_MS: '200',
@@ -121,11 +124,11 @@ const GITHUB = {
 };
 
 /** The runs copy reaches back past the runs watch's hundred newest, and a restart lists only what is newer (#2707). */
-describe.skip('The local runs copy', () => {
+describe('The local runs copy', () => {
   /** A run older than the newest hundred, which ended months before tf started, is copied with its jobs and failing tests. */
   test('holds runs older than the newest hundred, with the failing tests of one that ended long before tf started', async () => {
-    const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const { log } = await wiremockRequests();
+    const cwd = await gitRepo();
     loop(cwd, fixture(GITHUB), log);
 
     await expect
@@ -140,8 +143,8 @@ describe.skip('The local runs copy', () => {
    * (#3450).
    */
   test('lists only runs newer than the newest run on disk', async () => {
-    const { log } = await proxyRequests();
-    const cwd = gitRepo();
+    const { log } = await wiremockRequests();
+    const cwd = await gitRepo();
     const dir = path.join(cwd, '.twilightfactory/runs');
     mkdirSync(dir, { recursive: true });
     const known = run(250, { status: 'completed', conclusion: 'success' });

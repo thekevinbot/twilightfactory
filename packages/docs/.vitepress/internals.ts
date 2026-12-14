@@ -120,7 +120,7 @@ const intro = (readme: string): string | undefined =>
 
 const stem = (file: string): string => file.replace(/\.test\.ts$/, '');
 
-// One area per folder under tests/specs, one for tests/budget, and one per package with a tests folder.
+// One area per folder under tests/specs, and one per package with a tests folder.
 const testAreas = (): Area[] => {
   const areas = new Map<string, Area>();
   const files = testFiles(path.join(tests, 'specs'));
@@ -134,15 +134,6 @@ const testAreas = (): Area[] => {
       areas.set(top, area);
     }
     area.specs.push(parse(path.join(tests, 'specs', file), path.posix.join('tests/specs', file), nested ? stem(file) : path.posix.join('specs', stem(file))));
-  }
-  const budget = testFiles(path.join(tests, 'budget'));
-  if (budget.length > 0) {
-    areas.set('budget', {
-      route: 'budget',
-      readme: 'tests/budget/README.md',
-      intro: intro(path.join(tests, 'budget', 'README.md')),
-      specs: budget.map(file => parse(path.join(tests, 'budget', file), path.posix.join('tests/budget', file), path.posix.join('budget', stem(file)))),
-    });
   }
   return Array.from(areas.values());
 };

@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "cron-parser": "^5.10.7",
-    "twilight-state-machine": "link:../state-machine"
+    "twilight-state-machine": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -7,6 +7,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
+import { requestLog, wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { sharedLoop } from './shared-loop.ts';
 import { bodyOf, buildBranch, contains, feeder, git, github, listed, pathOf, type Sent, trainRun } from './train-loop.ts';
 
@@ -24,17 +26,10 @@ const opened = (sent: Sent[]) =>
   sent.flatMap(request => (request.method === 'POST' && pathOf(request) === '/pulls' ? [[bodyOf(request).head, bodyOf(request).title]] : []));
 
 // Pull requests whose heads were committed an hour ago, so they have waited long enough to start a train (#2618).
-const longWaiting = async (pulls: number[]) => {
-  process.env.GIT_COMMITTER_DATE = new Date(Date.now() - 60 * 60_000).toISOString();
-  try {
-    return await repos(pulls);
-  } finally {
-    delete process.env.GIT_COMMITTER_DATE;
-  }
-};
+const longWaiting = (pulls: number[]) => repos(pulls, 'train', new Date(Date.now() - 60 * 60_000));
 
 /** The names tf gives each kind of train it starts (#2580). */
-describe.skip('Under merge = train, a train is named by what it is', () => {
+describe('Under merge = train, a train is named by what it is', () => {
   /**
    * A second regular train, started for the pull requests waiting over 30 minutes behind one in flight (#2217, #2618),
    * is `train-2`: the lowest free number. Nothing failed, so nothing in its name says "fix".
@@ -108,8 +103,8 @@ describe.skip('Under merge = train, a train is named by what it is', () => {
     const { origin, checkout, heads } = await repos([12, 15]);
     const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
     fixture.write('pulls.json', listed({ number: 41, ref: 'fork-15', sha: '' }));
-    const { log } = await proxyRequests();
-    const env = { ...process.env, ...proxyEnv(fixture.dir, log), GH_TOKEN: 'gho_fork', XDG_RUNTIME_DIR: runtimeDir() };
+    const { log } = await wiremockRequests();
+    const env = { ...process.env, ...wiremockEnv(fixture.dir, log, 'gho_fork'), XDG_RUNTIME_DIR: runtimeDir() };
     await promisify(execFile)(cli[0], [...cli.slice(1), 'fork', '15'], { cwd: checkout, env, encoding: 'utf8' });
     expect(trainBranches(origin)).toEqual(['fork-15']);
     expect(opened(requestLog(log) as Sent[])).toEqual([['fork-15', 'Fork of #15']]);

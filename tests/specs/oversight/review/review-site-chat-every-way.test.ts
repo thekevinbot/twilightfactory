@@ -4,13 +4,46 @@
  * key then has to come from a cookie an earlier keyed visit left. A page without one says how to get it: see
  * review-site-chat-reopened.test.ts.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, type BrowserContext, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, cli, loopLog } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 
@@ -45,7 +78,7 @@ const stopLoops = (cwd: string) => {
 };
 
 const startSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'aaaa');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 0\ncomment = "Changes a machine."\nsource = "issue #2736"\n');
@@ -53,11 +86,11 @@ const startSite = async () => {
   git(cwd, 'commit', '-q', '-m', 'flags');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   freeReviewPort(cwd);
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review'), ...sessionEnv() });
   const session = chatSession(cwd, env, [{ role: 'assistant', text: 'Ready.' }]);
   const url = await serve(cwd, env);
-  return { cwd, log, session, url };
+  return { cwd, env, log, session, url };
 };
 
 const newContext = async () => {
@@ -80,8 +113,8 @@ const send = async (page: Awaited<ReturnType<BrowserContext['newPage']>>, messag
  * Kevin opens the keyed link the mod copies, sends, reloads and sends, opens the plain address his bookmark holds and
  * sends, and sends again from that page after tf's loop restarts. Every message reaches the session.
  */
-test.skip('The review chat takes a message from the keyed link, a reload, a bookmark and after a loop restart', async () => {
-  const { cwd, log, session, url } = await startSite();
+test('The review chat takes a message from the keyed link, a reload, a bookmark and after a loop restart', async () => {
+  const { cwd, env, log, session, url } = await startSite();
   const context = await newContext();
   const page = await context.newPage();
   await page.goto(url);
@@ -103,7 +136,10 @@ test.skip('The review chat takes a message from the keyed link, a reload, a book
   });
   stopLoops(realpathSync(cwd));
   await down;
-  githubChanged(log);
+  const loop = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...env, ...wiremockEnv('review/review-files', loopLog(log)) }, stdio: 'ignore' });
+  onTestFinished(() => {
+    loop.kill('SIGKILL');
+  });
   const chat = chatOf(bookmark);
   const answered = () => bookmark.waitForResponse(answer => new URL(answer.url()).pathname === '/api/chat', { timeout: WAIT_MS });
   await expect

@@ -3,6 +3,9 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -21,10 +24,10 @@ const isOpenList = ({ url }: { url: string }) => {
 };
 
 /** A new open issue list from GitHub prints a new `changed: issues` line, so the pane refreshes without polling of its own (#670). */
-test.skip('tf run prints changed: issues each time GitHub answers a different open issue list', async () => {
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('pr-pane/fading', log), GH_TOKEN: 'gho_run', TF_WATCH_MS: '50', XDG_RUNTIME_DIR: runtimeDir() };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+test('tf run prints changed: issues each time GitHub answers a different open issue list', async () => {
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv('pr-pane/fading', log, 'gho_run'), TF_WATCH_MS: '50', XDG_RUNTIME_DIR: runtimeDir() };
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {
@@ -38,6 +41,6 @@ test.skip('tf run prints changed: issues each time GitHub answers a different op
   const settled = listReads() + FOLD_WATCHES + 8;
   await expect.poll(listReads, { timeout: 15_000 }).toBeGreaterThanOrEqual(settled);
   const before = changes();
-  proxyEnv('pr-pane/fading-merged', log);
+  wiremockEnv('pr-pane/fading-merged', log);
   await expect.poll(changes, { timeout: 10_000 }).toBeGreaterThan(before);
 }, 30_000);

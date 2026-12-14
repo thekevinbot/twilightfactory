@@ -8,11 +8,17 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
-// biome-ignore lint/security/noSecrets: a 1x1 PNG, not a secret
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+// A 1x1 PNG.
+const PNG = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63fccfc0500f000485018084a98c210000000049454e44ae426082',
+  'hex',
+);
 
 let browser: Browser;
 beforeAll(async () => {
@@ -43,12 +49,12 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 const openSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'start');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review'), ...sessionEnv() });
   const session = chatSession(cwd, env);
   const url = await serve(cwd, env);
   const page = await browser.newPage();
@@ -61,7 +67,7 @@ const openSite = async () => {
  * Kevin drops a PNG on the chat box, types a question and sends. The session gets his question, and the image as a
  * file it can open: the message names a path on disk that holds the bytes he dropped.
  */
-test.skip('An image dropped on the chat box goes into the session with the message', async () => {
+test('An image dropped on the chat box goes into the session with the message', async () => {
   const { page, session } = await openSite();
   const box = page.getByRole('complementary', { name: 'chat' }).getByRole('textbox');
   await box.waitFor({ timeout: WAIT_MS });

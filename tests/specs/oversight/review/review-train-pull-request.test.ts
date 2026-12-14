@@ -9,6 +9,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { storePullRequest } from './pull-request-store.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const site = new URL('../../../../packages/twilight-factory/review-site/', import.meta.url);
 type Card = (review: Record<string, unknown>, files: unknown[], merge: string | null, pullRequest: Record<string, unknown>) => string;
@@ -66,12 +69,12 @@ const trainRepo = (cwd: string) => {
  * The server resolves the flag to pull request #77 through the train's merges: the listed card names it, the pull
  * request section is its body from tf's store (#3276), and the full diff holds only its files.
  */
-test.skip("A pr flag that landed through a train names its own pull request and diffs only that pull request's files", async () => {
-  const cwd = gitRepo();
+test("A pr flag that landed through a train names its own pull request and diffs only that pull request's files", async () => {
+  const cwd = await gitRepo();
   trainRepo(cwd);
   storePullRequest(cwd, 77, { title: 'Cards show the PR', body: 'Shows the **PR body** on a card.\n' });
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/pull-request-body', log), GH_TOKEN: 'gho_review_train' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/pull-request-body', log, 'gho_review_train') });
   const url = await serve(cwd, env);
 
   const rows = (await (await fetch(`${url}api/reviews`)).json()) as { hash: string; pr: { number: number } | null }[];
@@ -87,7 +90,7 @@ test.skip("A pr flag that landed through a train names its own pull request and 
 /**
  * A train's merge carries no pull request title, so the card's header takes it from the pull request GitHub returned.
  */
-test.skip("A pr card's header names its pull request's title from GitHub when the merge carried none", async () => {
+test("A pr card's header names its pull request's title from GitHub when the merge carried none", async () => {
   const card = await loadCard();
   expect(card).toBeTypeOf('function');
   if (card === undefined) {

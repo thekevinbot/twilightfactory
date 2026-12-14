@@ -11,6 +11,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 const MINUTE = 60_000;
@@ -64,7 +67,7 @@ const pull = (number: number, head: string, opened: number, closed?: { at: numbe
 };
 
 /** One chart holds the queue: open pull requests at each bucket's end, with those opened and landed in it. */
-describe.skip('The queue chart on the system tab', () => {
+describe('The queue chart on the system tab', () => {
   /**
    * Over the last three local hours one pull request was opened and stays open, two more were opened an hour later, and
    * of those one landed and one closed unmerged. A split train's pull request came and went beside them. Zoomed to hours,
@@ -85,9 +88,9 @@ describe.skip('The queue chart on the system tab', () => {
     ].toSorted((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''));
     writeFileSync(path.join(fixture, 'api.github.com/repos/thekevinscott/twilightfactory/pulls?state=all.json'), JSON.stringify(pulls));
 
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_review' });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture, undefined, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());

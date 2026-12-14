@@ -5,6 +5,8 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { env, fixture, repo, trainRepo } from './train-harness.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 const isPulls = ({ url }: { url: string }) => url.includes('/pulls?state=open');
@@ -54,20 +56,20 @@ const mainFiles = (status: 'in_progress' | 'completed') => {
 };
 
 /** How tf tests main under `merge = "train"`: one run at a time, with main's newest head next (#2463). */
-describe.skip('Tests on main under trains', () => {
+describe('Tests on main under trains', () => {
   /**
    * Main moved to `bbb` while a run on `aaa` was in progress. tf starts no second run beside it. Once that run ends,
    * tf dispatches one run on main, which tests its newest head, so every commit on main is checked or being checked.
    */
   test("It runs main's tests one at a time under trains, and tests main's newest head once the run in flight ends", async () => {
-    const { cwd, heads } = trainRepo([]);
-    const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { files: mainFiles('in_progress') }), log: requests.log, cwd, env });
+    const { cwd, heads } = await trainRepo([]);
+    const requests = await wiremockRequests();
+    await runTf({ fixture: fixture(heads, { files: mainFiles('in_progress') }), log: requests.log, cwd, env });
 
     await ticked(requests.log);
     expect(dispatched(requests.log)).toEqual([]);
 
-    proxyEnv(fixture(heads, { files: mainFiles('completed') }), requests.log);
+    wiremockEnv(fixture(heads, { files: mainFiles('completed') }), requests.log);
     await vi.waitFor(
       () => expect(dispatched(requests.log).map(({ body }) => JSON.parse(body as string))).toContainEqual(expect.objectContaining({ ref: 'main' })),
       {
