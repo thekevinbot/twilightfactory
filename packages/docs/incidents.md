@@ -1,6 +1,6 @@
 # Incidents
 
-Each entry is a failure seen in a live run of tf. A spec written for one names it in its test options with `incident('<id>')` from [tests/incidents.ts](https://github.com/thekevinscott/twilightfactory/blob/main/tests/incidents.ts), which puts the id, when it was observed and a link to its entry here in the test's `meta`. Times are EST.
+Each entry is a failure seen in a live run of tf. A spec written for one names it in its test options with `incident('<id>')` from [tests/utils/incidents.ts](https://github.com/thekevinscott/twilightfactory/blob/main/tests/utils/incidents.ts), which puts the id, when it was observed and a link to its entry here in the test's `meta`. Times are EST.
 
 ## 2026-12-07-main-hung-on-first-go
 

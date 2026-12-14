@@ -8,7 +8,7 @@ import { expect, test } from 'vitest';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const page = path.join(root, 'packages/docs/incidents.md');
-const helper = path.join(root, 'tests/incidents.ts');
+const helper = path.join(root, 'tests/utils/incidents.ts');
 const link = 'https://github.com/thekevinscott/twilightfactory/blob/main/packages/docs/incidents.md';
 
 const expected: Record<string, { observed: string; specs: string[]; mentions: string[] }> = {
