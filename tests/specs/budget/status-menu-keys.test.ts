@@ -7,7 +7,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
-import { startLoaded } from '../../utils/claude-code.ts';
+import { startLoaded } from '../../utils/loaded.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { backToList, opens } from '../../utils/pane.ts';
 import { gitRepo } from '../../utils/repos.ts';

@@ -18,6 +18,11 @@ RUN corepack enable \
   && chmod -R a+rX /opt/corepack
 RUN pnpm add -g @anthropic-ai/claude-code@2.1.334 --allow-build=@anthropic-ai/claude-code \
   && chmod -R a+rX /opt/pnpm
+# Claude Code starts at its prompt: no first-run screens, and the specs' repos under /tmp already trusted.
+# The auto mode notice grew mid-test and pushed the pane off screen (#3604).
+RUN mkdir -p /tmp/home \
+  && echo '{"hasCompletedOnboarding":true,"hasSeenAutoDefaultNotice":true,"theme":"dark","projects":{"/tmp":{"hasTrustDialogAccepted":true}}}' > /tmp/home/.claude.json \
+  && chmod 666 /tmp/home/.claude.json
 # tf's own commits and rebases, as in DELIVER and the review site's mark, need an identity, as they have on a real machine.
 RUN git config --system user.name tf && git config --system user.email tf@example.com
 # corepack made Node's default compile cache as root above; specs run as the host user.
