@@ -1,4 +1,4 @@
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -85,11 +85,17 @@ const findMod =
 
 // curtaincall's terminal takes no cwd, so `env -C` sets it.
 // Panes draw only in fullscreen.
-export const startClaude = async (terminal: TerminalFactory, cols: number) => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'tf-claude-'));
+export const startClaude = async (terminal: TerminalFactory, cols: number, { cwd, env = {} }: { cwd?: string; env?: Record<string, string> } = {}) => {
+  const dir = cwd ?? (await mkdtemp(path.join(tmpdir(), 'tf-claude-')));
+  // Claude Code asks to trust a git checkout even under the image's trusted /tmp, so each start trusts its own folder.
+  const config = await mkdtemp(path.join(tmpdir(), 'tf-claude-config-'));
+  await writeFile(
+    path.join(config, '.claude.json'),
+    JSON.stringify({ hasCompletedOnboarding: true, hasSeenAutoDefaultNotice: true, theme: 'dark', projects: { [dir]: { hasTrustDialogAccepted: true } } }),
+  );
   const term = terminal(`env -C ${dir} claude --plugin-dir ${mod}`, {
     cols,
-    env: { CLAUDE_CODE_NO_FLICKER: '1', ANTHROPIC_BASE_URL: 'https://anthropic.test', ANTHROPIC_AUTH_TOKEN: 'test' },
+    env: { CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_NO_FLICKER: '1', ANTHROPIC_BASE_URL: 'https://anthropic.test', ANTHROPIC_AUTH_TOKEN: 'test', ...env },
   });
   return Object.assign(term, { findMod: findMod(term) });
 };
