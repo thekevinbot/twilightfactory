@@ -46,7 +46,7 @@ export const issueRuns = ({ cwd, config, agentRequests, tests, clientFor, signed
     const client = clientFor(token);
     const trainRunMs = Number(process.env.TF_TRAIN_RUN_MS);
     const events = new gh.GH({ github: client, repo, interval: every, onError: failed, ...(trainRunMs ? { intervals: { train_run: trainRunMs } } : {}) });
-    // With no agents, as under Pi, no issue machine runs, but the pane still reads epics' sub-issues from the copy (#3399).
+    // With no agents, no issue machine runs, but the pane still reads epics' sub-issues from the copy (#3399).
     if (!agentRequests) {
       const stopFiles = issueFiles(events, cwd, failed, { github: client, repo });
       stopIssues = () => {

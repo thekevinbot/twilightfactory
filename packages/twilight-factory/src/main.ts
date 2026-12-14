@@ -1,25 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { createRequire, flushCompileCache } from 'node:module';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Argument, Command } from 'commander';
-import type { CreateAgentSessionRuntimeFactory } from '@earendil-works/pi-coding-agent';
 import { registerStopProcesses } from './stop-processes-command.js';
 import { registerThroughput } from './throughput-command.js';
 import { registerStateCommands } from './state-commands.js';
 
 const require = createRequire(import.meta.url);
 const { version, description } = require('../package.json') as { version: string; description: string };
-
-// With no last-seen version, Pi takes it for a fresh install and shows no changelog.
-const OVERRIDES = {
-  defaultProvider: 'claude-bridge',
-  defaultModel: 'claude-opus-5-5',
-  quietStartup: true,
-  lastChangelogVersion: undefined,
-  extensionChangelogVersions: undefined,
-} as const;
 
 const program = new Command('tf').description(description).version(version);
 
@@ -206,81 +196,11 @@ program.action(() => {
   }
   const claude = spawnSync('claude', install ? [] : ['--plugin-dir', mod], { stdio: 'inherit' });
   if (claude.error) {
-    process.stderr.write(`tf: couldn't start claude: ${claude.error.message}. Install Claude Code, or run \`tf pi\` for the Pi screen.\n`);
+    process.stderr.write(`tf: couldn't start claude: ${claude.error.message}. Install Claude Code.\n`);
     process.exitCode = 1;
     return;
   }
   process.exitCode = claude.status ?? 1;
 });
-
-program
-  .command('pi')
-  .description('open the Pi screen with the factory extension, as tf did before Claude Code')
-  .action(async () => {
-    // Pi and the extension are about 2000 modules; `tf context`, `--help` and `--version` don't need them.
-    const [
-      { createAgentSessionFromServices, createAgentSessionRuntime, createAgentSessionServices, getAgentDir, InteractiveMode, SessionManager, SettingsManager },
-      { default: tfExtension },
-      { reloadable },
-      { openDatabase },
-      { stageClaudeExecutable },
-    ] = await Promise.all([
-      import('@earendil-works/pi-coding-agent'),
-      import('./extension.js'),
-      import('./hot-reload.js'),
-      import('./pi-database.js'),
-      import('./claude-executable.js'),
-    ]);
-    const extension = reloadable(tfExtension);
-    const claudeExecutable = stageClaudeExecutable();
-    if (claudeExecutable) {
-      process.env.CLAUDE_BRIDGE_CLAUDE_EXECUTABLE ??= claudeExecutable;
-    }
-    const startCwd = process.cwd();
-    const startAgentDir = getAgentDir();
-
-    const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, agentDir, sessionManager, sessionStartEvent }) => {
-      const settingsManager = SettingsManager.create(cwd, agentDir);
-      // Pi rebuilds `settings` from disk on reload, save and trust changes, dropping applyOverrides.
-      let settings = { ...(settingsManager as unknown as { settings: object }).settings, ...OVERRIDES };
-      Object.defineProperty(settingsManager, 'settings', {
-        get: () => settings,
-        set: (next: object) => {
-          settings = { ...next, ...OVERRIDES };
-        },
-      });
-      // With the versions blanked, Pi would record them on every start, rewriting settings.json in place
-      // while another Pi may be reading it (#354).
-      settingsManager.setLastChangelogVersion = () => undefined;
-      settingsManager.setExtensionChangelogVersion = () => undefined;
-      const services = await createAgentSessionServices({
-        cwd,
-        agentDir,
-        settingsManager,
-        resourceLoaderOptions: {
-          additionalExtensionPaths: [require.resolve('pi-claude-bridge/src/index.ts'), require.resolve('pi-subagents')],
-          extensionFactories: [{ name: 'twilightfactory', factory: extension, hidden: true }],
-        },
-      });
-      return {
-        ...(await createAgentSessionFromServices({ services, sessionManager, sessionStartEvent })),
-        services,
-        diagnostics: services.diagnostics,
-      };
-    };
-
-    const runtime = await createAgentSessionRuntime(createRuntime, {
-      cwd: startCwd,
-      agentDir: startAgentDir,
-      sessionManager: SessionManager.create(startCwd),
-    });
-    await openDatabase(startCwd);
-    const interactive = new InteractiveMode(runtime).run();
-    // Node writes the compile cache only when the process exits cleanly; a tf ended by SIGKILL or a closed
-    // terminal would leave it empty, and every start would compile Pi's 2000 modules again (#274).
-    // Pi and the extensions are loaded by now. Writing them costs about 60ms when cold and nothing when warm.
-    setTimeout(flushCompileCache, 0);
-    await interactive;
-  });
 
 await program.parseAsync();

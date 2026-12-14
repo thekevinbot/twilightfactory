@@ -20,7 +20,7 @@ export const API_VERSION = '2026-03-10';
 
 const noop = () => undefined;
 
-// Octokit's request log goes to console.error (every 304 counts as an error), which prints over Pi's UI.
+// Octokit's request log goes to console.error (every 304 counts as an error), which prints over tf's screen.
 // Callers get the errors as rejections, so nothing is lost.
 export const silent: NonNullable<NonNullable<Options>['log']> = { debug: noop, info: noop, warn: noop, error: noop };
 

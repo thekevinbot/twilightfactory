@@ -6,7 +6,6 @@ import { pathToFileURL } from 'node:url';
 
 // Sources whose specs go by another name.
 const MAPPED = {
-  'packages/twilight-factory/src/claude-executable.ts': 'claude-binary',
   'packages/twilight-factory/docs/context.md': 'context',
 };
 

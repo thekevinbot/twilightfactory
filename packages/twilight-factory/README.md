@@ -7,16 +7,12 @@ conflicts and spec changes. `tf context` explains the process it serves.
 
 ## Build
 
-Node 24 and pnpm. Pi comes in as a dependency.
+Node 24 and pnpm.
 
 ```sh
 pnpm --dir packages/twilight-factory install
 pnpm --dir packages/twilight-factory run build
 ```
-
-`pnpm-workspace.yaml` here only tells pnpm not to run the build scripts of
-two packages that come in with Pi's types. Do not pass `--ignore-workspace`:
-pnpm then skips that file and the install exits with an error.
 
 ## Run
 
@@ -30,16 +26,11 @@ pnpm add -g /path/to/twilightfactory/packages/twilight-factory
 ```text
 tf            open Claude Code with tf's mod, in the repo in the current directory
 tf run        run tf's loop alone, with no screen
-tf pi         open Pi with the factory extension, the screen tf used before Claude Code
 tf context    print what twilight factory is, how it works and the rules agents follow
 ```
 
 `tf` needs `claude` on `PATH`. The mod (`mod/`) starts the loop, `tf run`, as
 a child process that exits with Claude Code, and shows its state in a pane.
-
-Under `tf pi`, agents run through Claude (`pi-claude-bridge`);
-tf keeps a copy of Claude's binary in `.cache/` so reinstalling
-`node_modules` under a running tf does not break it.
 
 ## GitHub sign-in
 
@@ -59,21 +50,6 @@ or wait. Separately, tf watches pull requests:
 - a merged one fast-forwards the main checkout, runs `after_pull` (then
   reloads tf in place when that rebuilt tf's own code), removes
   worktrees under `.worktrees/` whose branch has merged.
-
-## In Pi (`tf pi`)
-
-Above the editor:
-
-- the status row: the state of `main` (tests due, running, failing, fixing, stuck),
-  and the release button;
-- the pane of open issues and pull requests, with the issues agents are
-  working on marked. Arrow keys move, Enter opens, Escape leaves. From the
-  pane you can open an issue, start an agent on it, start a run by hand, open
-  the fixer's session, or cut a release from main's head.
-
-`/flakes` starts the flake auditor: an agent that reads the `tests.yml`
-history on `main` and the specs, finds flaky tests, and fixes the root cause
-of each in its own issue and pull request. It leaves a red `main` alone.
 
 ## Where state comes from
 

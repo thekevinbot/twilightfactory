@@ -36,8 +36,6 @@ services:
     volumes:
       - ${REPOSITORY}:${REPOSITORY}
       - ${TEST_CACHE}/xdg:/tmp/cache
-      # jiti caches Pi's extensions under os.tmpdir(), with no setting to move it.
-      - ${TEST_CACHE}/jiti:/tmp/jiti
     networks: ["${EGRESS:-nowhere}"]
 
 networks:

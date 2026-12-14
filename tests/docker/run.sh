@@ -24,10 +24,10 @@ name=$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-' '-' | sed
 export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-${name:-tests}}
 export REPOSITORY=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 compose="docker compose -f tests/docker/compose.yaml"
-# tf's compile cache and jiti's transform cache outlive the container, so a run's first tf launches start warm (#274).
+# tf's compile cache outlives the container, so a run's first tf launches start warm (#274).
 # Made here, as the host user: a directory Docker makes for a bind mount belongs to root.
 export TEST_CACHE=${TEST_CACHE:-$PWD/.cache/tests}
-mkdir -p "$TEST_CACHE/xdg" "$TEST_CACHE/jiti"
+mkdir -p "$TEST_CACHE/xdg"
 # The container has just from apt, so the runner needs none.
 # CI builds the image once, from a layer cache, and names it in TF_TEST_IMAGE.
 # Locally the tag hashes the image inputs, shared by every worktree, and builds only when missing:

@@ -27,7 +27,7 @@ tf is a deterministic loop. About once a minute it reads GitHub and acts:
 - starts an agent on a pull request that conflicts or has new comments;
 - cleans up worktrees of merged branches.
 
-Run `tf` in the repo's main checkout. It opens Claude Code with tf's mod, and the mod starts the loop as a child process that exits with Claude Code. The mod shows the state of `main` and the open issues and pull requests in a pane. `tf run` runs the loop alone, with no screen. `tf pi` opens the older Pi screen, kept in case we go back to it.
+Run `tf` in the repo's main checkout. It opens Claude Code with tf's mod, and the mod starts the loop as a child process that exits with Claude Code. The mod shows the state of `main` and the open issues and pull requests in a pane. `tf run` runs the loop alone, with no screen.
 
 State machines decide every one of those steps. On each tick a machine reads GitHub, git and the OS, returns one state, and tf acts on it. The machines only decide. Their READMEs are the source of truth: read them before you answer how tf behaves.
 

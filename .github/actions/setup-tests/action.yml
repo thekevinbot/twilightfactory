@@ -4,7 +4,7 @@ description: Builds the test image, and installs the repo inside it.
 runs:
   using: composite
   steps:
-    # tf's compile cache and jiti's transform cache from the last run on main (#274).
+    # tf's compile cache from the last run on main (#274).
     # Entries are checked against the source, so a stale cache only costs misses.
     - uses: actions/cache/restore@v5
       with:

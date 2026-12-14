@@ -222,7 +222,7 @@ export const loopCore = (
     }),
   };
   setInterval(() => void logCalls('last hour', onError), HOUR).unref();
-  // No Pi here to reload into, so the loop exits on new code and whoever started it starts it again: the mod does each refresh.
+  // The loop exits on new code, and the mod starts it again.
   let exiting = false;
   // Exiting mid-build would kill after_pull with the loop and leave a half-built dist to start on (#1174).
   watchCode(async () => {
