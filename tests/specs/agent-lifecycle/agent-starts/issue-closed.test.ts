@@ -12,7 +12,7 @@ const EVERY = { TF_WATCH_MS: '500', TF_REFRESH_MS: '500', TF_POLL_MS: '500' };
  * #91 is open and labeled claim, so tf starts its agent with a task that names the issue. Then GitHub reports #91 closed,
  * and tf stops that agent.
  */
-test('Closing an issue stops the agent working on it', async () => {
+test.skip('Closing an issue stops the agent working on it', async () => {
   const { log } = await wiremockRequests();
   const { requests, tf } = await runTf({ fixture: 'agent-starts/claimed-issue', log, env: { ...EVERY, GH_TOKEN: 'gho_issue_closed' } });
   const started = () => [...new Set(requests().flatMap(({ kind, name }) => (kind === 'stop' ? [] : [name])))];

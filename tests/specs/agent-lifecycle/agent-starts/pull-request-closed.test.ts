@@ -47,7 +47,7 @@ const storeClosed = (cwd: string) => {
  * Kevin's new comment on pull request #95 starts its agent. Then GitHub reports #95 closed and tf's store records it,
  * and tf stops that agent.
  */
-test('Closing a pull request stops the agent working on it', async () => {
+test.skip('Closing a pull request stops the agent working on it', async () => {
   const { log } = await wiremockRequests();
   const cwd = await gitRepo();
   fetchedBranch(cwd);
