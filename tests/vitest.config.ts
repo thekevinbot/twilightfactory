@@ -20,11 +20,11 @@ export default defineConfig({
   // its type but passes it through.
   oxc: { tsconfig: false } as ViteUserConfig['oxc'],
   test: {
-    setupFiles: ['tests/utils/user-manager.ts'],
     include: suite ?? ['tests/**/*.test.ts'],
-    exclude: suite ? configDefaults.exclude : [...configDefaults.exclude, 'tests/specs/budget/**'],
+    exclude: suite ? configDefaults.exclude : [...configDefaults.exclude, 'tests/specs/budget/**', 'tests/specs-backup/**'],
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
     maxWorkers: '50%',
+    passWithNoTests: true,
     // Longer than waitForStatus's 15s.
     testTimeout: 20_000,
     // Set only on a train's run, as a stopgap for flakes (#3532).

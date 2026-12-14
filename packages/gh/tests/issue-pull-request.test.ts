@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import * as gh from '../src/index.js';
 import { expect, test } from 'vitest';
-import { wiremockEnv, wiremockToken } from '../../../tests/utils/wiremock.js';
+import { wiremockEnv, wiremockToken } from '../../../tests/utils-scheduled-to-be-deleted/wiremock.js';
 
 /** The issue view's PR tab shows the open pull request that closes the issue, whatever its branch (#1327). */
 test('It finds the open pull request that closes the issue on a branch not named issue-N', async () => {

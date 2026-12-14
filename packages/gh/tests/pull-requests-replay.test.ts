@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
-import { requestLog, wiremockEnv, wiremockToken } from '../../../tests/utils/wiremock.js';
+import { requestLog, wiremockEnv, wiremockToken } from '../../../tests/utils-scheduled-to-be-deleted/wiremock.js';
 
 const repo = 'thekevinscott/twilightfactory';
 
