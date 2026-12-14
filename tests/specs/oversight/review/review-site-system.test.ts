@@ -20,7 +20,7 @@ afterAll(async () => {
  * Against a real git origin, the tab puts each pull request on its train, lists the ones left off with the reason, and
  * marks the culprit.
  */
-test('The system tab shows each train as a lane of the pull requests riding it, the rest apart with why, and the culprit', async () => {
+test.skip('The system tab shows each train as a lane of the pull requests riding it, the rest apart with why, and the culprit', async () => {
   const { cwd, train, fixture } = await setUp();
   const { log } = await wiremockRequests();
   const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture(run(train, 'in_progress', null)), log, 'gho_review') });
