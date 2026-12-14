@@ -32,6 +32,8 @@ const FIRST = /#91 Open and in review/;
 const PR_URL = 'https://github.com/thekevinscott/twilightfactory/pull/95';
 const BODY = 'Last line of the body';
 const RUN_MENU = 'trigger plain run';
+// The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
+const STATUS = /tests running \(plain\)(?= +review)/;
 
 // The mod refreshes every 300 ms. The ring staying put draws nothing new to wait on, so wait out five refreshes.
 const REFRESH = { TF_REFRESH_MS: '300' };
@@ -78,13 +80,16 @@ test('A row with an open pull request ends in its number at the right, and one w
 test("Left and right move the ring between a row's issue and pull request cells, and Enter on the PR cell opens the PR tab", async ({ terminal }) => {
   const { term } = await startTable(terminal);
   term.write('\x1b[C');
+  await ringOn(term, '#95');
   term.write('\x1b[D');
+  await ringOn(term, FIRST);
   await opens(term, 91);
   await expectTerminal(term.getByText(BODY)).toBeVisible({ timeout: 15_000 });
   await backToList(term);
   term.write('g');
   await ringOn(term, FIRST);
   term.write('\x1b[C');
+  await ringOn(term, '#95');
   term.write('\r');
   await expectTerminal(term.getByText(PR_URL)).toBeVisible({ timeout: 15_000 });
   expect(term.getByText(BODY).cells).toEqual([]);
@@ -112,6 +117,7 @@ test('Up and down keep the column, and from a PR cell skip rows without one', as
 test('Up past the top row rests on the status row, never on a PR cell', async ({ terminal }) => {
   const { term } = await startTable(terminal);
   term.write('\x1b[A');
+  await ringOn(term, STATUS);
   for (let i = 0; i < 3; i += 1) {
     term.write('\x1b[A');
   }
@@ -152,6 +158,7 @@ test('A header row above the issue rows names the issue and PR columns, aligned 
   term.write('\x1b[C');
   await ringOn(term, '#95');
   term.write('\x1b[A');
+  await ringOn(term, STATUS);
   term.write('\r');
   await expectTerminal(term.getByText(RUN_MENU)).toBeVisible({ timeout: 15_000 });
 }, 60_000);

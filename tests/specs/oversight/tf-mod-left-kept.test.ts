@@ -58,9 +58,12 @@ test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async 
   await expectTerminal(term.getByText('e collapse')).toBeVisible();
   await toFirstChild();
   term.write('\x1b[B');
+  await expectTerminal(term.getByText('#122 Second child task')).toBeHighlighted({ timeout: 15_000 });
   term.write('\x1b[B');
+  await expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted({ timeout: 15_000 });
   term.write(LEFT);
   term.write('\x1b[A');
+  await expectTerminal(term.getByText('#122 Second child task')).toBeHighlighted({ timeout: 15_000 });
   term.write('x');
   await expect.poll(() => closed(log, 122), { timeout: 15_000 }).toBe(true);
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
@@ -104,6 +107,7 @@ test('Left in the review keeps the review shown', async ({ terminal }) => {
   term.write('\x1b[A');
   await expectTerminal(term.getByText('x close')).notToBeVisible({ timeout: 15_000 });
   term.write('\x1b[C');
+  await expectTerminal(term.getByText(/review(?= +release)/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText(/http:\/\/localhost:\d+\//)).toBeVisible({ timeout: 15_000 });
   // Enter on back, where the review puts the ring, closes it back to the status row only if Left kept both.

@@ -73,8 +73,11 @@ test("The robot list shows a terminal clock to each scheduled agent's next run",
   await expectTerminal(term.getByText('x close')).notToBeVisible({ timeout: 15_000 });
   // Right past review and release to the robot; only its popover lists the agents checked below.
   term.write('\x1b[C');
+  await expectTerminal(term.getByText(/review(?= +release)/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\x1b[C');
+  await expectTerminal(term.getByText(/(?<=review +)release/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\x1b[C');
+  await expectTerminal(term.getByText(/🤖(?= +⚙)/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 

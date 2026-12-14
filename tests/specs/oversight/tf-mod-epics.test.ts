@@ -92,9 +92,11 @@ test('Left on a sub-issue in the pane keeps the ring on it and the epic open', a
   term.write('\x1b[B');
   await expectTerminal(term.getByText('x close')).toBeVisible();
   term.write('\x1b[B');
+  await expectTerminal(term.getByText('#122 Second child task')).toBeHighlighted({ timeout: 15_000 });
   term.write('\x1b[D');
   // Up reaches #121 only from #122 with the epic open, so it shows Left moved nothing.
   term.write('\x1b[A');
+  await expectTerminal(term.getByText('#121 First child task')).toBeHighlighted({ timeout: 15_000 });
   await opens(term, 121);
   await backToList(term);
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();

@@ -91,8 +91,11 @@ const openAgents = async (term: Term) => {
   term.write('\x1b[A');
   await expectTerminal(term.getByText('x close')).notToBeVisible({ timeout: 15_000 });
   term.write('\x1b[C');
+  await expectTerminal(term.getByText(/review(?= +release)/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\x1b[C');
+  await expectTerminal(term.getByText(/(?<=review +)release/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\x1b[C');
+  await expectTerminal(term.getByText(/🤖(?= +⚙)/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 };
@@ -148,6 +151,7 @@ test('Enter on the robot button lists each scheduled agent with its next run, an
   await expectTerminal(term.getByText('🤖')).toBeHighlighted({ timeout: 15_000 });
   // Hand the keys back to the prompt, as the shared session started.
   term.write('\x1b');
+  await expectTerminal(term.getByText(/🤖(?= +⚙)/)).notToBeHighlighted({ timeout: 15_000 });
   term.write('ringoff');
   await expectTerminal(term.getByText('❯ ringoff')).toBeVisible({ timeout: 15_000 });
   term.write('\x7f'.repeat('ringoff'.length));
@@ -180,7 +184,9 @@ test("Down rings a scheduled agent, and Enter on it asks to run it now; Run mark
   await expectTerminal(term.getByText('Esc close')).toBeHighlighted({ timeout: 15_000 });
   // Esc close, then nightly, then qa: the list is in name order.
   term.write('\x1b[B');
+  await expectTerminal(term.getByText(/nightly(?= +\d{4}-)/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\x1b[B');
+  await expectTerminal(term.getByText(/qa(?= +\d{4}-)/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();

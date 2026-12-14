@@ -61,6 +61,19 @@ process.stdout.write(JSON.stringify({ state, settings: {}, agents: ${JSON.string
 
 type Term = ReturnType<typeof startClaude>;
 
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
+const ringed = (term: Term, text: string | RegExp) =>
+  ringOn(term, text, 100).then(
+    () => true,
+    () => false,
+  );
+
+const ISSUE = '#7 Legible pane';
+const ROBOT = /🤖(?= +⚙)/;
+const SETTINGS = '⚙';
+// The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
+const STATUS_ROW = [/tests due(?=.* {2}review +release)/, /review(?= +release)/, /release(?: due)?(?= +🤖)/, ROBOT];
+
 const session = async (terminal: TerminalFactory) => {
   const { log } = await wiremockRequests();
   const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod') };
@@ -108,16 +121,27 @@ test("An issue row's glyph follows the API's named status, not its icon", async 
  */
 test("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async ({ terminal }) => {
   const term = await session(terminal);
-  // ctrl+x tab rings a cell, the issue's or one on the status row. Up from either, or from the prompt, ends on the
-  // status row, and Right stops on ⚙ at its end. The robot sits just left of ⚙, and only its popover lists the agents.
+  // ctrl+x tab rings a cell, the issue's or one on the status row, and Up from the issue rings one on the status row.
+  // Right walks the row to the robot, and Left comes back to it from ⚙ at the row's end. Only its popover lists the agents.
+  const onStatusRow = () => Promise.any([...STATUS_ROW, SETTINGS].map(cell => ringOn(term, cell)));
   term.write('\x18');
   term.write('\t');
-  term.write('\x1b[A');
-  term.write('\x1b[A');
-  for (let i = 0; i < 8; i += 1) {
-    term.write('\x1b[C');
+  await Promise.any([ringOn(term, ISSUE), onStatusRow()]);
+  if (await ringed(term, ISSUE)) {
+    term.write('\x1b[A');
+    await onStatusRow();
   }
-  term.write('\x1b[D');
+  for (const [at, cell] of STATUS_ROW.entries()) {
+    const next = STATUS_ROW[at + 1];
+    if (next && (await ringed(term, cell))) {
+      term.write('\x1b[C');
+      await ringOn(term, next);
+    }
+  }
+  if (await ringed(term, SETTINGS)) {
+    term.write('\x1b[D');
+  }
+  await ringOn(term, ROBOT);
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
   for (const listed of agentRows) {
@@ -131,6 +155,7 @@ test("The robot popover lists each agent's name and next fire as `tf pane --json
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
   term.write('\x1b');
+  await expectTerminal(term.getByText(ROBOT)).notToBeHighlighted({ timeout: 15_000 });
   term.write('hello');
   await expectTerminal(term.getByText('❯ hello')).toBeVisible({ timeout: 15_000 });
 }, 60_000);

@@ -110,6 +110,7 @@ test("Enter on the release button asks first, and confirming cuts a GitHub Relea
   term.write('\x1b[A');
   await ringOn(term, STATUS);
   term.write('\x1b[C');
+  await ringOn(term, /review(?= +release)/);
   term.write('\x1b[C');
   await ringOn(term, /release due(?= +🤖)/);
   term.write('\r');

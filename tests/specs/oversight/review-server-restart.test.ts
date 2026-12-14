@@ -59,6 +59,7 @@ test('The review site answers again after its server dies while the mod shows it
   term.write('\x1b[A');
   await expectTerminal(term.getByText('x close')).notToBeVisible();
   term.write('\x1b[C');
+  await expectTerminal(term.getByText(/review(?= +release)/)).toBeHighlighted({ timeout: 15_000 });
   term.write('\r');
   await expect.poll(() => shownUrl(term), { timeout: 15_000 }).toBeDefined();
   const url = shownUrl(term) as string;
