@@ -6,7 +6,7 @@ import { Agent, get, type IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, type InlineConfig, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
-import { askLoop, loopUrl } from './active-session.js';
+import { askLoop, loopUrl, socketPath } from './active-session.js';
 import { watchCode } from './code-version.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
@@ -76,13 +76,14 @@ const NO_LOOP = JSON.stringify({ error: "tf isn't running" });
 
 const noLoop = (res: ServerResponse) => res.writeHead(503, { 'content-type': 'application/json' }).end(NO_LOOP);
 
-// A checkout with no GitHub repo has no loop to proxy to.
+// A checkout with no GitHub repo has no loop to proxy to, and one with no loop's socket has none running. The loop's
+// port is a hash, so without the socket another process can hold it and answer in the loop's place (#3802).
 const noRepo = (repo: string | undefined): Plugin => ({
   name: 'tf-no-repo',
   configureServer(server) {
-    if (repo === undefined) {
-      server.middlewares.use('/api', (_req: IncomingMessage, res: ServerResponse) => noLoop(res));
-    }
+    server.middlewares.use('/api', (_req: IncomingMessage, res: ServerResponse, next: () => void) =>
+      repo === undefined || !existsSync(socketPath(repo)) ? noLoop(res) : next(),
+    );
   },
 });
 
