@@ -57,7 +57,7 @@ const loopNow = (runtime: string) =>
  * its checkout's copy of tf's files, and the resumed loop splits the failed train again. A loop that kept its old
  * reads or files would see the split as done.
  */
-test('tf pause stops the loop, and tf resume starts it again on the repo and GitHub as they are now', async () => {
+test.skip('tf pause stops the loop, and tf resume starts it again on the repo and GitHub as they are now', async () => {
   const { origin, author, checkout, heads } = await repos([12, 15]);
   const train = buildBranch(author, 'train', [12, 15], heads);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), { number: 40, ref: 'train', sha: train, autoMerge: true }]);

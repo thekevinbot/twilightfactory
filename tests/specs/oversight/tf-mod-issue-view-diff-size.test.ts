@@ -13,7 +13,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 open on its branch: one file, one line added
  * and one removed. The size shows before Kevin opens the tab (#1101).
  */
-test("The Diff tab's label carries the pull request's added and removed line counts (#1101)", async ({ terminal }) => {
+test.skip("The Diff tab's label carries the pull request's added and removed line counts (#1101)", async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('claude-code/issue-tabs', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });

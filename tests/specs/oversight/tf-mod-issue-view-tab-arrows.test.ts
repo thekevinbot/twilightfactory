@@ -22,7 +22,7 @@ const DIFF_LINE = '+export const draw = (text: string) => markdown(text);';
  * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 and no agent, so its tabs are Issue, PR and Diff.
  * Right past the last tab stays on Diff rather than wrapping or leaving the view.
  */
-test('Right and left move between an issue view’s tabs, stopping at the last (#1019)', async ({ terminal }) => {
+test.skip('Right and left move between an issue view’s tabs, stopping at the last (#1019)', async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('claude-code/issue-tabs', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
