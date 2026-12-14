@@ -1,16 +1,16 @@
 /** Repeated start requests for one issue start only one subagent (#1854). */
-// @ts-nocheck: it calls a test helper this branch deleted; skipped until it is rewritten against the real loop.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
-import { clockTicks, loopJournal, startClaude } from '../../utils/claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { loopJournal, loopUnit, modTicks, specRepo } from '../../utils/systemd.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -22,19 +22,16 @@ const TICK_MS = 1000;
  * issue's agent again. The fixture's GitHub answers the first task read with a secondary rate limit, so the first
  * start takes over 3s, and the later asks must not start a second agent (#1854).
  */
-test.skip('Several ticks asking for an issue agent that is starting or working start only one subagent', async ({ terminal }) => {
+test('Several ticks asking for an issue agent that is starting or working start only one subagent', async ({ terminal }) => {
   const { log } = await wiremockRequests();
-  const cwd = await gitRepo();
-  const journal = loopJournal();
-  const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
-  const env = {
-    ...wiremockEnv('tf-mod/agent-shown-at-once', log, 'gho_mod'),
-
-    TF_JOURNAL: journal.file,
+  const repo = specRepo();
+  const cwd = await gitRepo(repo);
+  const journal = loopJournal(repo);
+  const env = startLoop(cwd, {
+    ...wiremockEnv('tf-mod/agent-shown-at-once', log, 'gho_mod', repo),
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    TF_SYSTEMD_LOG: systemd,
     TF_REFRESH_MS: String(TICK_MS),
-  };
+  });
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
@@ -46,13 +43,10 @@ test.skip('Several ticks asking for an issue agent that is starting or working s
   writeFileSync(stateFile, JSON.stringify({ state: 'not-started', tries: 1 }));
   const request = `agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile })}`;
   // The mod's own clock ticks once a TICK_MS, so the asks come a tick apart, as the loop's do.
-  const clock = async (count: number) => {
-    const seen = clockTicks(systemd);
-    await expect.poll(() => clockTicks(systemd), { timeout: 15_000 }).toBeGreaterThanOrEqual(seen + count);
-  };
+  const clock = (count: number) => modTicks(loopUnit(repo), count);
   const ticks = async () => {
     for (let tick = 0; tick < TICKS; tick += 1) {
-      journal.write(request);
+      await journal.write(request);
       await clock(1);
     }
   };
