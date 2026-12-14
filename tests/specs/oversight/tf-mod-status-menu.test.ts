@@ -6,7 +6,6 @@ import { expect as expectTerminal } from 'curtaincall-cli';
 import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { startLoaded } from '../../utils/loaded.ts';
 import { loopUnit, modTicks } from '../../utils/systemd.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
@@ -179,7 +178,7 @@ const upThenEnter = async (term: Term) => {
  */
 test('Enter right after the Up that rings the status opens its menu on a loaded runner', async ({ terminal }) => {
   const { log } = await wiremockRequests();
-  const term = startLoaded(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
+  const term = startClaude(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
   term.write('\x18');
   term.write('\t');
@@ -196,7 +195,7 @@ test('Enter right after the Up that rings the status opens its menu on a loaded 
  */
 test('Up from the first issue rings the status, not the settings button, on a loaded runner', async ({ terminal }) => {
   const { log } = await wiremockRequests();
-  const term = startLoaded(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), ...REFRESH }, { cols: 160, rows: 40 });
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), ...REFRESH }, { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
   for (let round = 0; round < 5; round += 1) {
     term.write('\x18');

@@ -7,14 +7,14 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
-import { startLoaded } from '../../utils/loaded.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { backToList, opens } from '../../utils/pane.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-type Term = ReturnType<typeof startLoaded>;
+type Term = ReturnType<typeof startClaude>;
 
 const MENU = 'trigger plain run';
 const ROW_91 = '#91 Open and in review';
@@ -42,7 +42,7 @@ const menuCloses = async (term: Term) => {
  */
 test.skip('Escape and Left reach the status row menu on a loaded runner', async ({ terminal }) => {
   const { log } = await wiremockRequests();
-  const term = startLoaded(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
+  const term = startClaude(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
   term.write('\x18');
   term.write('\t');
