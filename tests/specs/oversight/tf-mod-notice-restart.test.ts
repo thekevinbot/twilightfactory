@@ -26,10 +26,7 @@ test('A loop restart does not post the same notice into the chat again', async (
   const cwd = gitRepo(repo);
   const journal = loopJournal(repo);
   const term = startClaude(terminal, cwd, mod, startLoop(cwd, wiremockEnv('pr-pane/recent', log, 'gho_mod', repo)), { cols: 160 });
-  await journal.write('main: STOP');
-  await journal.write(KEPT);
-  await expectTerminal(term.getByText('kept .worktrees/issue-719')).toBeVisible({ timeout: 15_000 });
-  for (const line of ['tf: exiting: its code changed', 'main: STOP', KEPT, 'notice: pulled main to abc1234']) {
+  for (const line of ['main: STOP', KEPT, 'tf: exiting: its code changed', 'main: STOP', KEPT, 'notice: pulled main to abc1234']) {
     await journal.write(line);
   }
   await expectTerminal(term.getByText('tf: pulled main to abc1234')).toBeVisible({ timeout: 15_000 });

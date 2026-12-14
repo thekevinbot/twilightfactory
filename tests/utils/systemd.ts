@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, onTestFinished, vi } from 'vitest';
@@ -115,7 +115,8 @@ export const modTicks = async (unit: string, count: number, timeout = 15_000) =>
   }
 };
 
-// Whether a `journalctl --follow` of the loop's unit, as tf's mod runs, has the journal open, so it shows what comes next.
+// Whether a `journalctl --follow` of the loop's unit, as tf's mod runs, waits for new lines. It finds the journal's end
+// only after opening every file, and a line written before then counts as old and never shows.
 const following = (repo: string) =>
   readdirSync('/proc').some(pid => {
     try {
@@ -123,7 +124,7 @@ const following = (repo: string) =>
       if (!(argv.some(arg => arg.endsWith('journalctl')) && argv.includes(`--unit=${loopUnit(repo).replace(/\.service$/, '')}`) && argv.includes('--follow'))) {
         return false;
       }
-      return readdirSync(`/proc/${pid}/fd`).some(fd => readlinkSync(`/proc/${pid}/fd/${fd}`).endsWith('.journal'));
+      return /poll/.test(readFileSync(`/proc/${pid}/wchan`, 'utf8'));
     } catch {
       return false;
     }
@@ -133,7 +134,9 @@ const following = (repo: string) =>
 // It holds the loop's name, so the mod starts no real loop. The mod follows from the end, so a write waits for it.
 export const loopJournal = (repo: string) => {
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
-  writeFileSync(file, '');
+  // journald makes the journal file this unit's lines go to on its first line. A journalctl that opened the files
+  // before then doesn't see it, so the unit prints one line now, before tf's mod starts following.
+  writeFileSync(file, 'spec: stand-in loop\n');
   const unit = loopUnit(repo);
   execFileSync('systemd-run', ['--user', `--unit=${unit}`, 'tail', '-n', '+1', '-f', file], { stdio: 'ignore', env: env() });
   whenDone(() => stopUnit(unit));

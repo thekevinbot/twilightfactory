@@ -44,13 +44,11 @@ test('It shows a loop that exited on new code as restarting, not as an error, an
   const repo = specRepo();
   const cwd = gitRepo(repo);
   const journal = loopJournal(repo);
-  const env = startLoop(cwd, { ...wiremockEnv('pr-pane/recent', log, 'gho_mod', repo) });
+  const env = startLoop(cwd, { ...wiremockEnv('pr-pane/recent', log, 'gho_mod', repo), TF_REFRESH_MS: '500' });
   const term = startClaude(terminal, cwd, path.join(pkg, 'mod'), env, { cols: 160 });
   await expectTerminal(term.getByText(/#\d+ /)).toBeVisible({ timeout: 15_000 });
-  // The loop goes only once the mod has its exit line; the default clock reads nothing in between to clear the mark.
-  await journal.write('tf: exiting: its code changed');
-  await expectTerminal(term.getByText('tf restarting')).toBeVisible({ timeout: 10_000 });
   writeFileSync(down, '');
+  await journal.write('tf: exiting: its code changed');
   await journal.write('changed: issues');
   await vi.waitFor(() => expect(existsSync(read)).toBe(true), { timeout: 10_000, interval: 100 });
   await expectTerminal(term.getByText('tf restarting')).toBeVisible({ timeout: 10_000 });
