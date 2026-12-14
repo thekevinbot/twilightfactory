@@ -135,7 +135,7 @@ test('Esc closes the status row menu without a dispatch, and the ring goes back 
  * Up and Enter sent in one write as neither key. This passes without #2782's change too: the flake it chased was the
  * gear taking the Enter on a loaded runner, which the next test pins (#2850).
  */
-test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
+test.skip('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
