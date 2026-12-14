@@ -4,7 +4,7 @@
  * (#3701).
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,8 @@ import { expect, onTestFinished, vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { loopJournal, specRepo } from '../../utils/systemd.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -39,7 +41,8 @@ const idler = (cwd: string, ...args: string[]) => {
  */
 test("An agent's end stops the processes it left running from its worktree, and only those", async ({ terminal }) => {
   const { log } = await wiremockRequests();
-  const cwd = await gitRepo();
+  const repo = specRepo();
+  const cwd = await gitRepo(repo);
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');
@@ -51,15 +54,10 @@ test("An agent's end stops the processes it left running from its worktree, and 
   const inWorktree = idler(dir);
   const fromWorktree = idler(elsewhere, path.join(dir, 'packages/twilight-factory/dist/cli.js'), 'run');
   const unrelated = idler(elsewhere);
-  const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
-  execFileSync('mkfifo', [fifo]);
-  const journal = createWriteStream(fifo);
-  onTestFinished(() => {
-    journal.end();
-  });
-  const env = { ...wiremockEnv('tf-mod/agent-request', log, 'gho_mod'), TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  const journal = loopJournal(repo);
+  const env = startLoop(cwd, { ...wiremockEnv('tf-mod/agent-request', log, 'gho_mod', repo), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
   startClaude(terminal, cwd, mod, env, { cols: 160 });
-  journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile, seen: '2026-12-01T00:00:00Z' })}\n`);
+  await journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile, seen: '2026-12-01T00:00:00Z' })}`);
   await vi.waitFor(() => expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'complete' }), { timeout: 20_000 });
   await vi.waitFor(() => expect({ inWorktree: inWorktree.exited(), fromWorktree: fromWorktree.exited() }).toEqual({ inWorktree: true, fromWorktree: true }), {
     timeout: 10_000,

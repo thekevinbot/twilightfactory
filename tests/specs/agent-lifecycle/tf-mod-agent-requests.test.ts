@@ -4,15 +4,16 @@
  * with `tf prompt` (#805, #817).
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, createWriteStream, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'curtaincall-cli/vitest';
-import { expect, onTestFinished, vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { loopJournal, specRepo } from '../../utils/systemd.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -25,10 +26,11 @@ interface Request {
 const isAgent = ({ url, body }: Request) => url.includes('/v1/messages') && body.includes('Work on issue #91');
 
 // A repo with the tf-worker agent type and an issue worktree whose state file tf's CREATE_WORKTREE wrote. The journal
-// is a pipe the spec keeps open, so it can write a line at any time.
+// is a stand-in loop unit the spec writes to, so it can write a line at any time.
 const start = async (terminal: Parameters<typeof startClaude>[0], fixture: string) => {
   const requests = await wiremockRequests();
-  const cwd = await gitRepo();
+  const repo = specRepo();
+  const cwd = await gitRepo(repo);
   cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
   const dir = path.join(cwd, '.worktrees/issue-91');
@@ -36,16 +38,11 @@ const start = async (terminal: Parameters<typeof startClaude>[0], fixture: strin
   const stateFile = path.join(dir, '.state/agent/agent.json');
   mkdirSync(path.dirname(stateFile), { recursive: true });
   writeFileSync(stateFile, JSON.stringify({ state: 'not-started', tries: 1 }));
-  const fifo = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
-  execFileSync('mkfifo', [fifo]);
-  const journal = createWriteStream(fifo);
-  onTestFinished(() => {
-    journal.end();
-  });
-  const env = { ...wiremockEnv(fixture, requests.log, 'gho_mod'), TF_JOURNAL: fifo, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  const journal = loopJournal(repo);
+  const env = startLoop(cwd, { ...wiremockEnv(fixture, requests.log, 'gho_mod', repo), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
   startClaude(terminal, cwd, mod, env, { cols: 160 });
   const request = { kind: 'issue', number: 91, dir, stateFile, seen: '2026-12-01T00:00:00Z' };
-  journal.write(`agent: start ${JSON.stringify(request)}\n`);
+  await journal.write(`agent: start ${JSON.stringify(request)}`);
   const readState = () => JSON.parse(readFileSync(stateFile, 'utf8'));
   return { ...requests, journal, readState };
 };
@@ -69,7 +66,7 @@ test('A stop request stops the subagent, which leaves the state working with no 
   const { next, journal, readState } = await start(terminal, 'tf-mod/agent-request-stop');
   await next(isAgent);
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
-  journal.write(`agent: stop ${JSON.stringify({ name: 'issue #91' })}\n`);
+  await journal.write(`agent: stop ${JSON.stringify({ name: 'issue #91' })}`);
   await vi.waitFor(
     () => {
       const state = readState();
@@ -88,7 +85,7 @@ test('A stop request before the subagent hears back from the model still drops i
   const { journal, readState } = await start(terminal, 'tf-mod/agent-request-stop-unanswered');
   // No `next(isAgent)`: the proxy's `next` resolves only once a request is answered, and this one never is.
   await vi.waitFor(() => expect(readState()).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
-  journal.write(`agent: stop ${JSON.stringify({ name: 'issue #91' })}\n`);
+  await journal.write(`agent: stop ${JSON.stringify({ name: 'issue #91' })}`);
   await vi.waitFor(
     () => {
       const state = readState();
