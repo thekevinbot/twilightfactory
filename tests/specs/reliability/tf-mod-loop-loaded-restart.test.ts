@@ -22,7 +22,10 @@ test('It gives a loaded loop unit the restart settings before starting it', asyn
   loadedLoop(repo);
   startClaude(terminal, gitRepo(repo), mod, wiremockEnv('pr-pane/recent', log, 'gho_mod'), { cols: 160 });
   const loop = loopUnit(repo);
+  // The session's unit wants the loop, so the loaded unit is active before the mod writes its drop-ins.
+  await expect.poll(() => dropIn(loop, 'restart.conf') ?? '', { timeout: 15_000 }).toMatch(/^\[Service\]\nRestart=on-success\nRestartSec=1\n/);
   await expect.poll(() => unitShow(loop, 'ActiveState').ActiveState, { timeout: 15_000 }).toBe('active');
-  expect(dropIn(loop, 'restart.conf') ?? '').toMatch(/^\[Service\]\nRestart=on-success\nRestartSec=1\n/);
-  expect(unitShow(loop, 'Restart', 'RestartUSec', 'NeedDaemonReload')).toEqual({ Restart: 'on-success', RestartUSec: '1s', NeedDaemonReload: 'no' });
+  await expect
+    .poll(() => unitShow(loop, 'Restart', 'RestartUSec', 'NeedDaemonReload'), { timeout: 15_000 })
+    .toEqual({ Restart: 'on-success', RestartUSec: '1s', NeedDaemonReload: 'no' });
 });
