@@ -23,7 +23,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
 test('With an empty list, Up from the prompt rings the status', async ({ terminal }) => {
   const { term } = await start(terminal);
   term.write('\x1b[A');
-  await expectTerminal(term.getByText(STATUS)).toBeHighlighted();
+  await expectTerminal(term.getByText(STATUS)).toHaveStyle({ reverse: true });
 }, 60_000);
 
 /** With no list below, Down on the status walked the row left to right, which made Down act like Right (#1081). */
@@ -33,9 +33,9 @@ test('With an empty list, Down on the status leaves the ring there', async ({ te
   term.write('\x18');
   term.write('\t');
   term.write('\x1b[B');
-  await expectTerminal(term.getByText(STATUS)).toBeHighlighted();
+  await expectTerminal(term.getByText(STATUS)).toHaveStyle({ reverse: true });
   term.write('\x1b[B');
   // The ring staying put draws nothing new to wait on, so wait for three more ticks of the mod's clock past the key.
   await modTicks(loopUnit('thekevinscott/twilightfactory'), 3);
-  await expectTerminal(term.getByText(STATUS)).toBeHighlighted();
+  await expectTerminal(term.getByText(STATUS)).toHaveStyle({ reverse: true });
 }, 60_000);

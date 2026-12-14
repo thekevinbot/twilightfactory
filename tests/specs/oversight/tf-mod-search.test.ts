@@ -28,7 +28,7 @@ test('/ opens a search field that narrows the list to matching issues, and Esc s
   // The mod highlights the label as soon as it asks for the ring, before the field has the keys; only the field's cursor,
   // one highlighted blank cell after it while it is empty, shows it does. Typing before that sent the text to the prompt
   // (#2398).
-  await expectTerminal(term.getByText('Search ')).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText('Search ')).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('last week');
   await expectTerminal(term.getByText(/#91 Open and in review/)).notToBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#90 Open since last week/)).toBeVisible();

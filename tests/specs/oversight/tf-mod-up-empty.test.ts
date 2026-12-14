@@ -20,7 +20,7 @@ test('Up from an empty prompt with no open issues rings the status row', async (
   const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/🟢.*release/)).toBeVisible({ timeout: 15_000 });
   term.write('\x1b[A');
-  await expectTerminal(term.getByText(/passing(?= +review)/)).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/passing(?= +review)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
 }, 60_000);

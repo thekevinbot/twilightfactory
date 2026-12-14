@@ -92,11 +92,11 @@ test('Left on a sub-issue in the pane keeps the ring on it and the epic open', a
   term.write('\x1b[B');
   await expectTerminal(term.getByText('x close')).toBeVisible();
   term.write('\x1b[B');
-  await expectTerminal(term.getByText('#122 Second child task')).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText('#122 Second child task')).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\x1b[D');
   // Up reaches #121 only from #122 with the epic open, so it shows Left moved nothing.
   term.write('\x1b[A');
-  await expectTerminal(term.getByText('#121 First child task')).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText('#121 First child task')).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   await opens(term, 121);
   await backToList(term);
   await expectTerminal(term.getByText('#122 Second child task')).toBeVisible();
@@ -130,7 +130,7 @@ test('The ring stays on its row when a newer issue joins the list above it', asy
   await expectTerminal(term.getByText('#130 A newer issue')).toBeVisible({ timeout: 15_000 });
   // The ring comes back on #90 once the redraw lands, however late (#2026). Up then reaches the epic, the one row that
   // offers e, only from #90: a ring kept at its index would sit on #120 and go up to #130.
-  await expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText('#90 A plain issue')).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\x1b[A');
   await expectTerminal(term.getByText('e expand')).toBeVisible();
   term.write('e');

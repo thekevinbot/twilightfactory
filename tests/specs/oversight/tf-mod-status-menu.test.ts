@@ -19,8 +19,8 @@ const ROW_91 = '#91 Open and in review';
 const STATUS = /tests running \(plain\)(?= +review)/;
 const SETTINGS_BUTTON = '⚙';
 
-const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
-const ringOff = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).notToBeHighlighted({ timeout });
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout });
+const ringOff = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: false }, { timeout });
 
 // Whether the ring is on `text` now: one look, no wait.
 const ringed = (term: Term, text: string | RegExp) =>

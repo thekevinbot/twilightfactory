@@ -61,7 +61,7 @@ process.stdout.write(JSON.stringify({ state, settings: {}, agents: ${JSON.string
 
 type Term = ReturnType<typeof startClaude>;
 
-const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout });
 const ringed = (term: Term, text: string | RegExp) =>
   ringOn(term, text, 100).then(
     () => true,
@@ -155,7 +155,7 @@ test("The robot popover lists each agent's name and next fire as `tf pane --json
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
   term.write('\x1b');
-  await expectTerminal(term.getByText(ROBOT)).notToBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(ROBOT)).toHaveStyle({ reverse: false }, { timeout: 15_000 });
   term.write('hello');
   await expectTerminal(term.getByText('❯ hello')).toBeVisible({ timeout: 15_000 });
 }, 60_000);

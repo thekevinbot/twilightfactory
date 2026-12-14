@@ -45,7 +45,7 @@ const start = async (terminal: Parameters<typeof startClaude>[0]) => {
 };
 
 const ringOn = (term: ReturnType<typeof startClaude>, text: string | RegExp, timeout = 15_000) =>
-  expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
+  expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout });
 
 // The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
 const STATUS = /tests running \(plain\)(?= +review)/;
@@ -68,7 +68,7 @@ const backToPrompt = async (term: ReturnType<typeof startClaude>) => {
   }
   await ringOn(term, /#91 /);
   term.write('\x1b');
-  await expectTerminal(term.getByText(/#91 /)).notToBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91 /)).toHaveStyle({ reverse: false }, { timeout: 15_000 });
 };
 
 /** With a release due, both buttons show on the same row as main's state. */

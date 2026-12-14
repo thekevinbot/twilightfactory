@@ -20,7 +20,7 @@ type Term = ReturnType<typeof startClaude>;
 const rowOf = (term: Term, text: string) => term.getByText(text).cells[0]?.row;
 const colOf = (term: Term, text: string) => term.getByText(text).cells[0]?.col;
 
-const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout });
 
 const giveKeys = async (term: Term, first: RegExp) => {
   term.write('\x18');

@@ -52,7 +52,7 @@ const githubWrites = (log: string) =>
 
 type Term = Awaited<ReturnType<typeof startBehindOlder>>['term'];
 
-const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout });
 
 // The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
 const STATUS = /tests running \(plain\)(?= +review)/;

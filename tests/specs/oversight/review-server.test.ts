@@ -37,7 +37,7 @@ test('Opening the review shows only the URL of a local Vite server, which serves
   term.write('\x1b[A');
   await expectTerminal(term.getByText('x close')).notToBeVisible();
   term.write('\x1b[C');
-  await expectTerminal(term.getByText(/review(?= +release)/)).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review(?= +release)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\r');
   await expect.poll(() => shownUrl(term), { timeout: 15_000 }).toBeDefined();
   expect(term.getByText('diff --git').cells).toHaveLength(0);

@@ -93,18 +93,18 @@ test.skip('Run now on a scheduled agent whose subagent is live says it is alread
   await expectTerminal(term.getByText('x close')).notToBeVisible({ timeout: 15_000 });
   // Right past review and release to the robot; only its popover lists the agents checked below.
   term.write('\x1b[C');
-  await expectTerminal(term.getByText(/review(?= +release)/)).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review(?= +release)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\x1b[C');
-  await expectTerminal(term.getByText(/(?<=review +)release/)).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/(?<=review +)release/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\x1b[C');
-  await expectTerminal(term.getByText(/🤖(?= +⚙)/)).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/🤖(?= +⚙)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
   // The popover rings its Esc hint a moment after it draws.
-  await expectTerminal(term.getByText('Esc close')).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText('Esc close')).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\x1b[B');
-  await expectTerminal(term.getByText(/qa(?= +\d{4}-)/)).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/qa(?= +\d{4}-)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();

@@ -47,16 +47,16 @@ test('A click on an issue row moves the ring to it and stays on the list', async
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expectTerminal(term.getByText('#120 Nest the pane')).toBeHighlighted();
+  await expectTerminal(term.getByText('#120 Nest the pane')).toHaveStyle({ reverse: true });
   await clickUntil(
     () => click(term, '#90 A plain issue'),
-    timeout => expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted({ timeout }),
+    timeout => expectTerminal(term.getByText('#90 A plain issue')).toHaveStyle({ reverse: true }, { timeout }),
   );
   // An opened issue would take the list off the pane, so Up and back on the list's rows show the click opened nothing.
   term.write('\x1b[A');
-  await expectTerminal(term.getByText('#120 Nest the pane')).toBeHighlighted();
+  await expectTerminal(term.getByText('#120 Nest the pane')).toHaveStyle({ reverse: true });
   term.write('\x1b[B');
-  await expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted();
+  await expectTerminal(term.getByText('#90 A plain issue')).toHaveStyle({ reverse: true });
   expect(term.getByText('Esc back').cells).toEqual([]);
   term.write('\r');
   await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });

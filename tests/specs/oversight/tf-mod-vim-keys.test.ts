@@ -20,7 +20,7 @@ const expanded = async (terminal: Parameters<typeof startClaude>[0]) => {
   await expectTerminal(term.getByText(/▸ .*#120 Nest the pane \(1\/3\)/)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expectTerminal(term.getByText('#120 Nest the pane')).toBeHighlighted();
+  await expectTerminal(term.getByText('#120 Nest the pane')).toHaveStyle({ reverse: true });
   term.write('e');
   await expectTerminal(term.getByText('#121 First child task')).toBeVisible();
   return term;
@@ -34,20 +34,20 @@ test('j and k move the ring down and up the pane, as the arrows do', async ({ te
   const term = await expanded(terminal);
   // The row that toggles closed sub-issues sits first under the epic (#1834).
   term.write('j');
-  await expectTerminal(term.getByText('show 1 closed')).toBeHighlighted();
+  await expectTerminal(term.getByText('show 1 closed')).toHaveStyle({ reverse: true });
   term.write('j');
-  await expectTerminal(term.getByText('#121 First child task')).toBeHighlighted();
+  await expectTerminal(term.getByText('#121 First child task')).toHaveStyle({ reverse: true });
   term.write('j');
-  await expectTerminal(term.getByText('#122 Second child task')).toBeHighlighted();
+  await expectTerminal(term.getByText('#122 Second child task')).toHaveStyle({ reverse: true });
   term.write('k');
-  await expectTerminal(term.getByText('#121 First child task')).toBeHighlighted();
+  await expectTerminal(term.getByText('#121 First child task')).toHaveStyle({ reverse: true });
 });
 
 /** G lands on plain issue #90, the last row, and g returns to epic #120 at the top. */
 test('G jumps the ring to the last row of the pane and g back to the first', async ({ terminal }) => {
   const term = await expanded(terminal);
   term.write('G');
-  await expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted();
+  await expectTerminal(term.getByText('#90 A plain issue')).toHaveStyle({ reverse: true });
   term.write('g');
-  await expectTerminal(term.getByText('#120 Nest the pane')).toBeHighlighted();
+  await expectTerminal(term.getByText('#120 Nest the pane')).toHaveStyle({ reverse: true });
 });

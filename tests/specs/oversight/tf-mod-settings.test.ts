@@ -23,7 +23,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
 
 type Term = ReturnType<typeof startClaude>;
 
-const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout });
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout });
 
 // Whether the ring is on `text` now: one look, no wait.
 const ringed = (term: Term, text: string | RegExp) =>
@@ -97,7 +97,7 @@ const backToPrompt = async (term: Term) => {
   await ringOn(term, '⚙');
   await press(term, DOWN, /#91 /);
   term.write('\x1b');
-  await expectTerminal(term.getByText(/#91 /)).notToBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/#91 /)).toHaveStyle({ reverse: false }, { timeout: 15_000 });
 };
 
 const closeSettings = async (term: Term) => {

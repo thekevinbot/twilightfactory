@@ -47,7 +47,7 @@ test('One click on an issue row while the prompt has the keys puts the ring on i
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible({ timeout: 15_000 });
   await clickUntil(
     () => click(term, '#90 A plain issue'),
-    timeout => expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted({ timeout }),
+    timeout => expectTerminal(term.getByText('#90 A plain issue')).toHaveStyle({ reverse: true }, { timeout }),
   );
   expect(term.getByText('Esc back').cells).toEqual([]);
 });

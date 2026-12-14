@@ -53,7 +53,7 @@ const tallFixture = () => {
 const label = (number: number) => `#${number} Issue number ${number}`;
 
 // The ring draws its row highlighted, so a ringed row is also a drawn one.
-const ringOn = (term: Term, text: string) => expectTerminal(term.getByText(text)).toBeHighlighted();
+const ringOn = (term: Term, text: string) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true });
 
 // Newest first: #60 at the top, #1 at the bottom. ctrl+x tab gives the pane the keys on the top row. Each test starts
 // there and leaves the ring back on it. The ring is drawn before the pane grows a row for the command bar and draws

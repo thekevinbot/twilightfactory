@@ -20,13 +20,13 @@ const ROW_90 = '#90 Open since last week';
 const ringRow90 = async (term: ReturnType<typeof startClaude>) => {
   for (let step = 0; step < 8; step += 1) {
     try {
-      await expectTerminal(term.getByText(ROW_90)).toBeHighlighted({ timeout: 3000 });
+      await expectTerminal(term.getByText(ROW_90)).toHaveStyle({ reverse: true }, { timeout: 3000 });
       return;
     } catch {
       term.write('\x1b[B');
     }
   }
-  await expectTerminal(term.getByText(ROW_90)).toBeHighlighted();
+  await expectTerminal(term.getByText(ROW_90)).toHaveStyle({ reverse: true });
 };
 
 /**

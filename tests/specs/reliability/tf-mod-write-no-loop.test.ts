@@ -39,7 +39,7 @@ const pressA = async (code: number, stderr: string, terminal: Parameters<typeof 
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expectTerminal(term.getByText('#91 Open and in review')).toBeHighlighted();
+  await expectTerminal(term.getByText('#91 Open and in review')).toHaveStyle({ reverse: true });
   term.write('a');
   return { term, log };
 };

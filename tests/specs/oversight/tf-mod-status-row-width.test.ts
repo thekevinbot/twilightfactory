@@ -14,7 +14,8 @@ const rowText = (term: Parameters<typeof screenText>[0], row: number) => screenT
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-const ringOn = (term: ReturnType<typeof startClaude>, text: string | RegExp) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout: 15_000 });
+const ringOn = (term: ReturnType<typeof startClaude>, text: string | RegExp) =>
+  expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
 
 const column = (term: ReturnType<typeof startClaude>, text: string) => term.getByText(text).cells[0]?.col;
 

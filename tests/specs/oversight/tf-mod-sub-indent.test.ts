@@ -27,7 +27,7 @@ test("A narrow pane keeps every sub-issue's number two cells right of its epic's
   await vi.waitFor(
     async () => {
       const ringed = await expectTerminal(term.getByText('#120'))
-        .toBeHighlighted({ timeout: 100 })
+        .toHaveStyle({ reverse: true }, { timeout: 100 })
         .then(
           () => true,
           () => false,

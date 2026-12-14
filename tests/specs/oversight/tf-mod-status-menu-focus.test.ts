@@ -37,7 +37,7 @@ const press = async (term: Term, key: string, to: RegExp) => {
   for (let tries = 0; tries < 3; tries += 1) {
     term.write(key);
     const moved = await expectTerminal(term.getByText(to))
-      .toBeHighlighted({ timeout: 5000 })
+      .toHaveStyle({ reverse: true }, { timeout: 5000 })
       .then(
         () => true,
         () => false,
@@ -46,7 +46,7 @@ const press = async (term: Term, key: string, to: RegExp) => {
       return;
     }
   }
-  await expectTerminal(term.getByText(to)).toBeHighlighted();
+  await expectTerminal(term.getByText(to)).toHaveStyle({ reverse: true });
 };
 
 // The pr-pane/status-menu fixture: its last run is in progress, so the status row reads tests running (plain).
@@ -62,11 +62,11 @@ test('Enter on the status row opens its menu with the ring on its first item', a
   const term = await start(terminal);
   term.write('\x18');
   term.write('\t');
-  await expectTerminal(term.getByText('#91 Open and in review')).toBeHighlighted();
+  await expectTerminal(term.getByText('#91 Open and in review')).toHaveStyle({ reverse: true });
   await press(term, '\x1b[A', /tests running \(plain\)(?= +review)/);
   term.write('\r');
   await expectTerminal(term.getByText('plain run')).toBeVisible();
-  await expectTerminal(term.getByText('plain run')).toBeHighlighted();
+  await expectTerminal(term.getByText('plain run')).toHaveStyle({ reverse: true });
 });
 
 /**
@@ -86,5 +86,5 @@ test('A click on the status row while the prompt has the keys opens its menu wit
     },
     timeout => expectTerminal(term.getByText('plain run')).toBeVisible({ timeout }),
   );
-  await expectTerminal(term.getByText('plain run')).toBeHighlighted();
+  await expectTerminal(term.getByText('plain run')).toHaveStyle({ reverse: true });
 });

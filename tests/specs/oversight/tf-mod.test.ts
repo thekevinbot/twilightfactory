@@ -117,7 +117,7 @@ test("It starts tf's loop as a systemd user unit named for the repository, stopp
   );
   expect(unitEnvironment(loop)).toBe(`GH_TOKEN=${env.GH_TOKEN}`);
 });
-const ringOn = (term: ReturnType<typeof startClaude>, text: string) => expectTerminal(term.getByText(text)).toBeHighlighted();
+const ringOn = (term: ReturnType<typeof startClaude>, text: string) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true });
 
 /** ctrl+x tab gives the pane the keys and rings the first row at once; Down moves the ring to the next issue. */
 test('It walks the issues in the pane with the arrow keys', async ({ terminal }) => {
@@ -133,7 +133,7 @@ test('It walks the issues in the pane with the arrow keys', async ({ terminal })
   term.write('\x1b[A');
   await ringOn(term, '#91 Open and in review');
   term.write('\x1b');
-  await expectTerminal(term.getByText('#91 Open and in review')).notToBeHighlighted();
+  await expectTerminal(term.getByText('#91 Open and in review')).toHaveStyle({ reverse: false });
 });
 
 /**

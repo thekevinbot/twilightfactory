@@ -10,7 +10,8 @@ import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-const ringOn = (term: ReturnType<typeof startClaude>, text: string | RegExp) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout: 15_000 });
+const ringOn = (term: ReturnType<typeof startClaude>, text: string | RegExp) =>
+  expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
 
 // The status line under the prompt repeats the status, and a title can say review, so each is matched on the status row.
 const STATUS = /tests running \(plain\)(?= +review)/;

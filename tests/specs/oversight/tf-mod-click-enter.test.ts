@@ -47,10 +47,10 @@ test('Enter after a click on an issue row opens the clicked issue', async ({ ter
   await expectTerminal(term.getByText('#90 A plain issue')).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expectTerminal(term.getByText('#120 Nest the pane')).toBeHighlighted();
+  await expectTerminal(term.getByText('#120 Nest the pane')).toHaveStyle({ reverse: true });
   await clickUntil(
     () => click(term, '#90 A plain issue'),
-    timeout => expectTerminal(term.getByText('#90 A plain issue')).toBeHighlighted({ timeout }),
+    timeout => expectTerminal(term.getByText('#90 A plain issue')).toHaveStyle({ reverse: true }, { timeout }),
   );
   term.write('\r');
   await expectTerminal(term.getByText('Esc back')).toBeVisible({ timeout: 15_000 });

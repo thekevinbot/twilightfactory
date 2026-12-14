@@ -22,7 +22,7 @@ const ROW_91 = '#91 Open and in review';
 const STATUS = /tests running \(plain\)(?= +review)/;
 const REVIEW = /review(?= +release)/;
 
-const ringOn = (term: Term, text: string | RegExp) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout: 15_000 });
+const ringOn = (term: Term, text: string | RegExp) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
 
 // Enter on the status opens its run menu, and Escape closes it.
 const menuOpens = async (term: Term) => {

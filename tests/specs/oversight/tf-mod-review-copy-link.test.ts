@@ -41,11 +41,11 @@ test('The review view copies the review site’s link', async ({ terminal }) => 
   term.write('\x1b[A');
   await expectTerminal(term.getByText('x close')).notToBeVisible({ timeout: 15_000 });
   term.write('\x1b[C');
-  await expectTerminal(term.getByText(/review(?= +release)/)).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText(/review(?= +release)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText(/http:\/\//)).toBeVisible({ timeout: WAIT_MS });
   term.write('\x1b[C');
-  await expectTerminal(term.getByText('copy link')).toBeHighlighted({ timeout: 15_000 });
+  await expectTerminal(term.getByText('copy link')).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText("tf: copied the review site's link")).toBeVisible({ timeout: WAIT_MS });
 }, 60_000);

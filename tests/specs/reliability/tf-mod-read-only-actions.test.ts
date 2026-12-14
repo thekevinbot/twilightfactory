@@ -31,7 +31,7 @@ const startBehindOlder = async (terminal: TerminalFactory, fixture: string, cwd 
 const openIssue = async (term: Awaited<ReturnType<typeof startBehindOlder>>['term'], row: string) => {
   term.write('\x18');
   term.write('\t');
-  await expectTerminal(term.getByText(row)).toBeHighlighted();
+  await expectTerminal(term.getByText(row)).toHaveStyle({ reverse: true });
   term.write('\r');
 };
 

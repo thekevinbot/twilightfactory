@@ -38,7 +38,7 @@ const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floo
 // The focus ring draws its row in reverse video. A one-shot check, so the key's timing loop polls every millisecond.
 const lit = async (term: Term, text: string | RegExp) => {
   try {
-    await expectTerminal(term.getByText(text)).toBeHighlighted({ timeout: 1 });
+    await expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout: 1 });
     return true;
   } catch {
     return false;

@@ -10,10 +10,12 @@ import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
-const ringOn = (term: ReturnType<typeof startClaude>, text: string | RegExp) => expectTerminal(term.getByText(text)).toBeHighlighted({ timeout: 15_000 });
+const ringOn = (term: ReturnType<typeof startClaude>, text: string | RegExp) =>
+  expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
 
 // One look, no wait: the ring has already landed.
-const ringOff = (term: ReturnType<typeof startClaude>, text: string | RegExp) => expectTerminal(term.getByText(text)).notToBeHighlighted({ timeout: 100 });
+const ringOff = (term: ReturnType<typeof startClaude>, text: string | RegExp) =>
+  expectTerminal(term.getByText(text)).toHaveStyle({ reverse: false }, { timeout: 100 });
 
 /**
  * A passing main's status reads only its icon, so Up from the list rang it with nothing drawn (#1068). The ring must land

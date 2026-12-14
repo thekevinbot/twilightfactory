@@ -17,7 +17,7 @@ const press = async (term: ReturnType<typeof startClaude>, key: string, to: RegE
   for (let tries = 0; tries < 3; tries += 1) {
     term.write(key);
     const moved = await expectTerminal(term.getByText(to))
-      .toBeHighlighted({ timeout: 5000 })
+      .toHaveStyle({ reverse: true }, { timeout: 5000 })
       .then(
         () => true,
         () => false,
@@ -26,7 +26,7 @@ const press = async (term: ReturnType<typeof startClaude>, key: string, to: RegE
       return;
     }
   }
-  await expectTerminal(term.getByText(to)).toBeHighlighted();
+  await expectTerminal(term.getByText(to)).toHaveStyle({ reverse: true });
 };
 
 const rowOf = (term: ReturnType<typeof startClaude>, text: string | RegExp) => term.getByText(text).cells[0]?.row;
@@ -39,7 +39,7 @@ test('The status row menu opens as a popover over the list, and the rows under i
   await expectTerminal(term.getByText(/#90 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expectTerminal(term.getByText('#91 Open and in review')).toBeHighlighted();
+  await expectTerminal(term.getByText('#91 Open and in review')).toHaveStyle({ reverse: true });
   // The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
   await press(term, '\x1b[A', /tests running \(plain\)(?= +review)/);
   const before = rowOf(term, 'last week');
