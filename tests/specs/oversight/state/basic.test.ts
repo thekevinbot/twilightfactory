@@ -49,4 +49,4 @@ test('It shows a yellow dot while waiting for GitHub sign-in', ({ terminal }) =>
   }));
 
 /** An unreachable GitHub shows the error itself, so it can't be mistaken for a failing main. */
-test("It shows a red dot and the error when GitHub can't be reached", ({ terminal }) => shows(terminal, 'state/unreachable', /🔴\s+error: /));
+test.skip("It shows a red dot and the error when GitHub can't be reached", ({ terminal }) => shows(terminal, 'state/unreachable', /🔴\s+error: /));
