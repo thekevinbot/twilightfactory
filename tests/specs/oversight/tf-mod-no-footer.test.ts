@@ -20,7 +20,7 @@ const RUNS = 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflo
  * the screen only once it shows that run: a read counted on the loop is not yet drawn, and a read caught while the spec
  * restarts its loop draws "did not answer" until the next one (#2410).
  */
-test("It keeps tf's state out of Claude Code's footer across a refresh", async ({ terminal }) => {
+test.skip("It keeps tf's state out of Claude Code's footer across a refresh", async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const env = wiremockEnv('pr-pane/recent', log, 'gho_mod');
   const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });

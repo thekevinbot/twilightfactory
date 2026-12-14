@@ -1,0 +1,11 @@
+target = "pr"
+commit = "d0746cf9"
+level = 2
+comment = """
+Changed: Six specs that were skipped on main before the systemd-stubs train go back to skipped: two epic-key specs, the issue table's epic spec, the no-footer spec, the status menu's Enter-after-Up spec and the review site's train-lanes spec.
+Why: Each failed on main's tests run 49285471177 at d0746cf (#3798), as earlier specs from that train did and were skipped again the same way.
+Risk: Skipping hides real failures. On the runner the pane's keys landed in the prompt (the bar was gone), the no-footer spec saw the loop's "did not pull main: There is no tracking information" notice in the chat because the spec repo's main tracks no branch, and the culprit cell's number came back empty.
+Check: That each gets unskipped with a fix: the test repo setting main's upstream would clear the no-footer one.
+"""
+source = "issue #3798"
+created = 2026-12-14T12:54:24Z
