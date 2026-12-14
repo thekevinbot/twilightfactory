@@ -74,7 +74,7 @@ const buildBehind = (config: string) => {
 
 const startIn = async (terminal: Parameters<typeof startTf>[0], repo: string, green: string) => {
   const requests = await wiremockRequests();
-  const fixture = greenFixture('worktrees/none', green);
+  const fixture = greenFixture('claude-code/up-empty', green);
   const { term } = await startTf(terminal, { fixture, log: requests.log, cwd: repo, cols: 160, env: { GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50' } });
   return { term, requests: () => requestLog(requests.log) };
 };
