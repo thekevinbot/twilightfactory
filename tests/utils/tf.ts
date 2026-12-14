@@ -44,6 +44,7 @@ export const startTf = async (terminal: TerminalFactory, { fixture, log = random
   const cwd = options.cwd ?? (await gitRepo());
   const term = terminal(['env', '-C', cwd, ...cli, 'pi'].join(' '), { env: { ...env, ...wiremockEnv(fixture, log, env.GH_TOKEN) }, cols, rows });
   await waitForStatus(term, /\srelease(?: due)?\s*$/);
+  await expectTerminal(term.getByText(/⚪\s+checking/)).notToBeVisible({ timeout: 15_000 });
   return { term, log, cwd };
 };
 
