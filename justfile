@@ -24,7 +24,7 @@ build:
 # Tests always run in the container; this is the run inside it.
 [positional-arguments]
 _test-host *args: build
-    node_modules/.bin/vitest run --config tests/vitest.config.ts --root . "$@"
+    pnpm exec vitest run --config tests/vitest.config.ts --root . "$@"
 
 [positional-arguments]
 test *args:
