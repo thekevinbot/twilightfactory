@@ -1,14 +1,12 @@
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { onTestFinished } from 'vitest';
 import { systemdEnv } from './user-manager.ts';
 
-const packageJson = createRequire(import.meta.url).resolve('@anthropic-ai/claude-code/package.json');
-const claude = createRequire(packageJson).resolve(`@anthropic-ai/claude-code-${process.platform}-${process.arch}/claude`);
+const claude = 'claude';
 
 // First run and the folder's trust already answered, so Claude Code starts at its prompt. The auto mode notice grows
 // mid-test on a loaded runner and pushes the pane off screen (#3604).

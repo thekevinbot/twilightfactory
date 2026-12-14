@@ -16,6 +16,8 @@ RUN corepack enable \
   && mkdir -p /tmp/warm && cd /tmp/warm && echo '{"scripts":{"warm":"true"}}' > package.json && pnpm run warm \
   && rm -rf /tmp/warm \
   && chmod -R a+rX /opt/corepack
+RUN pnpm add -g @anthropic-ai/claude-code@2.1.334 --allow-build=@anthropic-ai/claude-code \
+  && chmod -R a+rX /opt/pnpm
 # tf's own commits and rebases, as in DELIVER and the review site's mark, need an identity, as they have on a real machine.
 RUN git config --system user.name tf && git config --system user.email tf@example.com
 # corepack made Node's default compile cache as root above; specs run as the host user.

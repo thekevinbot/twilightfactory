@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@anthropic-ai/claude-code": "2.1.334",
     "@biomejs/biome": "2.6.8",
     "@types/node": "^24.0.0",
     "curtaincall-cli": "0.1.7",
