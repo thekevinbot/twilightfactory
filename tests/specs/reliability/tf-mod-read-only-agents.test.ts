@@ -10,21 +10,23 @@ import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { gitRepo } from '../../utils/repos.ts';
-import { loopUnit, modTicks, olderSession } from '../../utils/systemd.ts';
+import { loopJournal, loopUnit, modTicks, olderSession, specRepo } from '../../utils/systemd.ts';
+import { startLoop } from '../../utils/tf.ts';
 import { requestLog, wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 const REFUSED = 'read-only: another session is active';
-const REPO = 'thekevinscott/twilightfactory';
-
-// A session started while an older one of the repository runs, which the loop then refuses every write (#625).
-const startBehindOlder = async (terminal: TerminalFactory, fixture: string, cwd = gitRepo()) => {
+// A session started while an older one of the repository runs, which the loop then refuses every write (#625). The
+// loop runs apart from the mod, so its own writes, such as a red run's issue (#2464), aren't the session's. No loop says
+// GitHub changed, so the clock runs fast to refresh.
+const startBehindOlder = async (terminal: TerminalFactory, fixture: string, repo = specRepo(), cwd = gitRepo(repo)) => {
   const { log } = await wiremockRequests();
-  olderSession(REPO);
-  const term = startClaude(terminal, cwd, mod, wiremockEnv(fixture, log, 'gho_mod'), { cols: 160 });
+  olderSession(repo);
+  loopJournal(repo);
+  const term = startClaude(terminal, cwd, mod, startLoop(cwd, { ...wiremockEnv(fixture, log, 'gho_mod', repo), TF_REFRESH_MS: '500' }), { cols: 160 });
   await expectTerminal(term.getByText(REFUSED)).toBeVisible({ timeout: 20_000 });
-  return { term, log, cwd };
+  return { term, log, cwd, repo };
 };
 
 // A GraphQL query is a POST too; only a mutation writes.
@@ -34,7 +36,7 @@ const githubWrites = (log: string) =>
   );
 
 // Three more refreshes, every one of which would have started the agent in the active session.
-const afterRefreshes = () => modTicks(loopUnit(REPO), 3);
+const afterRefreshes = (repo: string) => modTicks(loopUnit(repo), 3);
 
 const toModel = (text: string) => (log: string) => requestLog(log).filter(({ url, body }) => url.includes('/v1/messages') && body.includes(text));
 
@@ -45,10 +47,11 @@ const worktrees = (cwd: string) => (existsSync(path.join(cwd, '.worktrees')) ? r
  * no model call for it and no GitHub write.
  */
 test('A read-only session starts no new agent in an issue worktree whose agent stopped, and counts none', async ({ terminal }) => {
-  const cwd = gitRepo();
+  const repo = specRepo();
+  const cwd = gitRepo(repo);
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
-  const { log } = await startBehindOlder(terminal, 'tf-mod/follow-up', cwd);
-  await afterRefreshes();
+  const { log } = await startBehindOlder(terminal, 'tf-mod/follow-up', repo, cwd);
+  await afterRefreshes(repo);
   expect(toModel('Work on issue #91')(log)).toEqual([]);
   expect(githubWrites(log)).toEqual([]);
 }, 60_000);
@@ -58,16 +61,16 @@ test('A read-only session starts no new agent in an issue worktree whose agent s
  * writes nothing to GitHub.
  */
 test('A read-only session neither marks nor resolves a conflicting pull request', async ({ terminal }) => {
-  const { log } = await startBehindOlder(terminal, 'tf-mod/conflicted');
-  await afterRefreshes();
+  const { log, repo } = await startBehindOlder(terminal, 'tf-mod/conflicted');
+  await afterRefreshes(repo);
   expect(toModel('conflicts with its base')(log)).toEqual([]);
   expect(githubWrites(log)).toEqual([]);
 }, 60_000);
 
 /** A failing run on main once started a fixer. A read-only session must not start one, nor add a worktree for it. */
 test('A read-only session starts no red fixer and adds no worktree when a run on main fails', async ({ terminal }) => {
-  const { log, cwd } = await startBehindOlder(terminal, 'red-fixer/red');
-  await afterRefreshes();
+  const { log, cwd, repo } = await startBehindOlder(terminal, 'red-fixer/red');
+  await afterRefreshes(repo);
   expect(toModel('Main is red.')(log)).toEqual([]);
   expect(worktrees(cwd)).toEqual([]);
   expect(githubWrites(log)).toEqual([]);

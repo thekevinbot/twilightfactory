@@ -3,17 +3,17 @@
  * other tf-mod-* specs each cover one feature on top of these.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { cleanUpUnits, loopUnit, sessionPrefix, specRepo, unitEnvironment, unitShow, units } from '../../utils/systemd.ts';
+import { cleanUpUnits, loopJournal, loopUnit, sessionPrefix, specRepo, unitEnvironment, unitShow, units } from '../../utils/systemd.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -231,13 +231,15 @@ test('It shows the question icon on the issues tf asked Kevin about, and never o
 /**
  * A notice that names an issue, such as a conflict on #91, stays out of the chat, and raw journal lines like `main: STOP` never show.
  */
-// It feeds the loop's journal lines no real loop prints; skipped until it is rewritten against the real loop.
-test.skip("It shows tf's notices that name no issue in the chat, and leaves the rest out", async ({ terminal }) => {
+test("It shows tf's notices that name no issue in the chat, and leaves the rest out", async ({ terminal }) => {
   const { log } = await wiremockRequests();
-  const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
-  writeFileSync(journal, ['main: STOP', 'notice: pulled main to abc1234', 'notice: #91 has conflicts: started the conflict resolver', ''].join('\n'));
-  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod'), TF_JOURNAL: journal };
-  const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 100 });
+  const repo = specRepo();
+  const cwd = gitRepo(repo);
+  const journal = loopJournal(repo);
+  const term = startClaude(terminal, cwd, mod, startLoop(cwd, wiremockEnv('pr-pane/recent', log, 'gho_mod', repo)), { cols: 100 });
+  for (const line of ['main: STOP', 'notice: pulled main to abc1234', 'notice: #91 has conflicts: started the conflict resolver']) {
+    await journal.write(line);
+  }
   await expectTerminal(term.getByText('tf: pulled main to abc1234')).toBeVisible({ timeout: 15_000 });
   expect(term.getByText('has conflicts').cells).toEqual([]);
   expect(term.getByText('main: STOP').cells).toEqual([]);
