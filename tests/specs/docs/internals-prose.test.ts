@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { buildDocs } from '../../docs-build.ts';
+import { buildDocs } from '../../utils/docs.ts';
 
 const github = 'https://github.com/thekevinscott/twilightfactory';
 
@@ -20,7 +20,7 @@ const write = (base: string, files: Record<string, string>): void => {
 };
 
 /** A built page shows its file's prose, each describe's and test's prose, an area intro, and package tests (#1969). */
-test.skip('The internals pages show the prose from each spec file and an intro page per area', { timeout: 120_000 }, () => {
+test('The internals pages show the prose from each spec file and an intro page per area', { timeout: 120_000 }, async () => {
   const tests = mkdtempSync(path.join(tmpdir(), 'tf-docs-prose-tests-'));
   write(tests, {
     'specs/gate/README.md': 'The gate keeps a failing main from merging more work.\n',
@@ -47,7 +47,7 @@ test('spins once', () => {});
 `,
   });
   const out = mkdtempSync(path.join(tmpdir(), 'tf-docs-prose-'));
-  buildDocs(out, { TF_DOCS_TESTS: tests, TF_DOCS_PACKAGES: packages });
+  await buildDocs(out, { TF_DOCS_TESTS: tests, TF_DOCS_PACKAGES: packages });
 
   const spec = readFileSync(path.join(out, 'internals', 'gate', 'main.html'), 'utf8');
   const order = [

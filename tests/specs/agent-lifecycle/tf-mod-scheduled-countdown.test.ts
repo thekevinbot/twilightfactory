@@ -6,41 +6,14 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { vi } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
-import { pressUntil } from '../../press-until.ts';
-
-const COLS = 160;
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-
-// The ring covers the emoji's two cells, the second read as a space.
-const ROBOT_RING = /^🤖 ?$/;
-
-type Term = ReturnType<typeof startClaude>;
-
-// The focus ring draws its element in reverse video.
-const ringHolds = (term: Term, pattern: RegExp) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  ).some(text => pattern.test(text));
-
-const until = (check: () => boolean) =>
-  vi.waitFor(
-    () => {
-      if (!check()) {
-        throw new Error('not yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
 
 const DAY_MS = 86_400_000;
 
@@ -59,8 +32,8 @@ const FACES = ['○', '◔', '◑', '◕', '●'];
 const faceFor = (left: number) => FACES[Math.min(FACES.length - 1, Math.round(left * (FACES.length - 1)))] ?? '';
 
 // origin/main holds one agent, nightly daily at 22:00 UTC, that ran at its latest fire.
-const withAgent = () => {
-  const cwd = gitRepo();
+const withAgent = async () => {
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, 'agents', 'nightly'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'agent.json'), JSON.stringify({ name: 'nightly', cron: '0 22 * * *', label: 'nightly' }));
   writeFileSync(path.join(cwd, 'agents', 'nightly', 'system.md'), '# nightly\n\nSpec brief.\n');
@@ -79,21 +52,32 @@ const withAgent = () => {
  * The terminal can't draw the review site's ring, so the clock is a circle glyph that empties in quarters, with the time
  * left in hours or minutes. The day between two fires of a daily cron is the whole.
  */
-test.skip("The robot list shows a terminal clock to each scheduled agent's next run", async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, {
+test("The robot list shows a terminal clock to each scheduled agent's next run", async ({ terminal }) => {
+  const { log } = await wiremockRequests();
+  const term = startClaude(
+    terminal,
+    await withAgent(),
     mod,
-    env: { ...proxyEnv('claude-code/issue-row-robot-long', log), GH_TOKEN: 'gho_mod', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
-    cols: COLS,
-    cwd: withAgent(),
-  });
+    {
+      ...wiremockEnv('claude-code/issue-row-robot-long', log, 'gho_mod'),
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+    },
+    { cols: 160 },
+  );
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 15_000 });
+  // The command bar shows while an issue row holds the ring and goes when Up leaves the list for the status.
   term.write('\x18');
   term.write('\t');
-  await until(ringHolds(term, /#91 /));
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('\x1b[A');
-  await until(ringHolds(term, /tests running \(plain\)$/));
-  await pressUntil(term, '\x1b[C', ringHolds(term, ROBOT_RING), { timeout: 15_000 });
+  await expectTerminal(term.getByText('x close')).notToBeVisible({ timeout: 15_000 });
+  // Right past review and release to the robot; only its popover lists the agents checked below.
+  term.write('\x1b[C');
+  await expectTerminal(term.getByText(/review(?= +release)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
+  term.write('\x1b[C');
+  await expectTerminal(term.getByText(/(?<=review +)release/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
+  term.write('\x1b[C');
+  await expectTerminal(term.getByText(/🤖(?= +⚙)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
 

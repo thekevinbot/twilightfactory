@@ -8,6 +8,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -60,8 +63,8 @@ const flag = (cwd: string, hash: string, toml: string) => {
 };
 
 /** The review diff renders a changed markdown file to HTML as it stands at the flag's commit; other files get none. */
-test.skip("A flag's diff carries a markdown file's rendered HTML at the commit, and nothing for other files", async () => {
-  const cwd = gitRepo();
+test("A flag's diff carries a markdown file's rendered HTML at the commit, and nothing for other files", async () => {
+  const cwd = await gitRepo();
   const git = (...args: string[]) => commitAs(cwd, ...args);
   writeFileSync(path.join(cwd, 'notes.md'), '# Guide\n');
   writeFileSync(path.join(cwd, 'a.ts'), 'a\n');
@@ -72,8 +75,8 @@ test.skip("A flag's diff carries a markdown file's rendered HTML at the commit, 
   git('commit', '-q', '-am', 'after');
   const commit = git('rev-parse', 'HEAD');
   flag(cwd, 'cccc', `target = "commit"\ncommit = "${commit}"\nlevel = 3\ncomment = "A shortcut."\n`);
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review_markdown' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review_markdown') });
   const url = await serve(cwd, env);
 
   const { files } = (await (await fetch(`${url}api/reviews/cccc/diff`)).json()) as { files: DiffFile[] };
@@ -84,7 +87,7 @@ test.skip("A flag's diff carries a markdown file's rendered HTML at the commit, 
 }, 60_000);
 
 /** The card shows the rendered markdown in place of its diff lines, with a button to switch to the line diff. */
-test.skip('A review card renders a markdown file by default, and a toggle shows its line diff', async () => {
+test('A review card renders a markdown file by default, and a toggle shows its line diff', async () => {
   const review = {
     hash: 'cccc',
     target: 'commit',
@@ -108,7 +111,7 @@ test.skip('A review card renders a markdown file by default, and a toggle shows 
     markdown: '<p>Some <em>words</em>.</p>',
   };
   // tf's loop is stubbed at the browser: /api/reviews lists this flag, and its diff is the one file.
-  const url = await serve(gitRepo());
+  const url = await serve(await gitRepo());
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });

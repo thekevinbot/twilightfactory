@@ -2,10 +2,12 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import type { TerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { vi } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const github = fileURLToPath(new URL('../../fixtures/tf-mod/worker-guard', import.meta.url));
@@ -117,20 +119,21 @@ export interface Outcome {
 export const guardSession = async (
   terminal: TerminalFactory,
   steps: Step[],
-  cwd = gitRepo(),
+  given?: string,
   permissions: object = { defaultMode: 'default', allow: ['Agent', 'Bash'] },
 ): Promise<Outcome[]> => {
-  const { log } = await proxyRequests();
+  const cwd = given ?? (await gitRepo());
+  const { log } = await wiremockRequests();
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions }));
   // Claude Code starts agents in the background by default, so the main session would take the next step in parallel.
   const env = {
-    ...proxyEnv(fakeModel(steps), log),
-    GH_TOKEN: 'gho_mod',
+    ...wiremockEnv(fakeModel(steps), log, 'gho_mod'),
+
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
   };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.submit(MAIN);
   const bash = steps.flatMap((step, i) => ('bash' in step ? [{ command: step.bash, id: toolId(i + 1) }] : []));

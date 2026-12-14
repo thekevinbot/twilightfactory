@@ -7,7 +7,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -30,8 +31,8 @@ const commit = (cwd: string, file: string, text = `${file}\n`) => {
 };
 
 // A local origin whose path names the GitHub repository, so tf reads the fixture's repo from it and pushes to it.
-const repos = () => {
-  const dir = copiedRepos('train-tick-late:repos', 'tf-train-late-', buildRepos);
+const repos = async () => {
+  const dir = await buildRepos();
   return {
     dir,
     origin: path.join(dir, 'github.com', `${NAME}.git`),
@@ -41,12 +42,11 @@ const repos = () => {
 };
 
 const buildRepos = () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'tf-train-late-template-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-train-late-'));
   const origin = path.join(dir, 'github.com', `${NAME}.git`);
   const author = path.join(dir, 'author');
   const checkout = path.join(dir, 'checkout');
-  mkdirSync(origin, { recursive: true });
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
+  git(dir, 'init', '-q', '--bare', '-b', 'main', origin);
   git(dir, 'clone', '-q', origin, author);
   commit(author, '.twilightfactory.toml', 'merge = "train"\n');
   git(author, 'push', '-q', 'origin', 'HEAD:main');
@@ -99,13 +99,13 @@ const branchHead = (cwd: string, branch: string) => {
  * trains off, so no newer tick builds again. When the late read answers, the late tick must push nothing: origin's
  * `train` stays the one the newer tick built.
  */
-test.skip("A train tick whose ruleset read answers after its bound pushes nothing, and origin keeps the newer tick's train", async () => {
-  const { dir, origin, checkout, head } = repos();
-  const requests = await proxyRequests();
+test("A train tick whose ruleset read answers after its bound pushes nothing, and origin keeps the newer tick's train", async () => {
+  const { dir, origin, checkout, head } = await repos();
+  const requests = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture(dir, head), requests.log),
-    GH_TOKEN: 'gho_train_tick_late',
+    ...wiremockEnv(fixture(dir, head), requests.log, 'gho_train_tick_late'),
+
     // With writes unspaced in specs a tick here takes well under a second (#2748), and one past its bound pushes nothing (#2384).
     TF_TRAIN_TICK_MS: '1500',
     TF_GITHUB_STALL_MS: '1000',

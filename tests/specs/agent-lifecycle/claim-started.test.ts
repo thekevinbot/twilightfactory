@@ -8,15 +8,18 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 /** With the agent already started, claiming only adds the `claim` label. There is no complete label left to drop (#1463). */
-test.skip('Claiming an issue whose agent the pane already started posts no comment and touches no label but claim', async () => {
-  const cwd = gitRepo();
+test('Claiming an issue whose agent the pane already started posts no comment and touches no label but claim', async () => {
+  const cwd = await gitRepo();
   const file = path.join(cwd, '.worktrees', 'issue-12', '.state', 'agent', 'agent.json');
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify({ state: 'complete', tries: 1, finished: true }));
-  const { log } = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('claim/issue', log), GH_TOKEN: 'gho_claim' };
+  const { log } = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv('claim/issue', log, 'gho_claim') };
   await promisify(execFile)(cli[0], [...cli.slice(1), 'claim', '12', '--started'], { cwd, env, encoding: 'utf8' });
   expect(requestLog(log).map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
     'POST /repos/thekevinscott/twilightfactory/issues/12/labels',

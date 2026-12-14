@@ -7,7 +7,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -28,19 +30,18 @@ const answered = (ready: () => boolean) =>
 
 // Starts the loop on its own proxy log and returns a `tf` that runs on another.
 const loopWithScreen = async (timers: Record<string, string>) => {
-  const { log: loopLog } = await proxyRequests();
-  const { log: commandLog } = await proxyRequests();
-  const cwd = gitRepo();
+  const { log: loopLog } = await wiremockRequests();
+  const { log: commandLog } = await wiremockRequests();
+  const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...timers,
     GH_TOKEN: 'gho_state_no_reads',
-    PATH: `${stubBin()}:${process.env.PATH}`,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
   const loop = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], {
     cwd,
-    env: { ...shared, ...proxyEnv('pr-pane/recent', loopLog) },
+    env: { ...shared, ...wiremockEnv('pr-pane/recent', loopLog) },
     stdio: ['ignore', 'pipe', 'ignore'],
   });
   started.push(loop);
@@ -52,7 +53,7 @@ const loopWithScreen = async (timers: Record<string, string>) => {
   // Under --ticks the loop prints how many state reads it has answered each time it goes quiet: every watched
   // endpoint's first poll answered, no request in flight and no machine running (#3681).
   const answeredReads = () => Math.max(0, ...[...output.matchAll(/^settled: (?<count>\d+) state reads$/gm)].map(match => Number(match.groups?.count)));
-  const env = { ...shared, ...proxyEnv('pr-pane/recent', commandLog) };
+  const env = { ...shared, ...wiremockEnv('pr-pane/recent', commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
   const tf = (...args: string[]) =>
     promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' }).then(
@@ -78,7 +79,7 @@ const loopWithScreen = async (timers: Record<string, string>) => {
 const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '600000' };
 
 /** The loop's own timers are pushed out of the way. Two more state reads after it settles add no requests to the loop's log (#1391). */
-test.skip('tf state sends nothing to GitHub from the loop when a screen asks', async () => {
+test('tf state sends nothing to GitHub from the loop when a screen asks', async () => {
   const { loopLog, listed, settled } = await loopWithScreen(slow);
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
   await settled();
@@ -94,7 +95,7 @@ test.skip('tf state sends nothing to GitHub from the loop when a screen asks', a
 }, 60_000);
 
 /** The loop reads what a screen shows when a GitHub event fires, not on its refresh timer (#1391). The repository's newest comments are read only for the state, so they count its reads, from after the first polls' events settle (#1667). */
-test.skip('the loop does not reread the state on its refresh timer', async () => {
+test('the loop does not reread the state on its refresh timer', async () => {
   const { loopLog, listed, mainTicks, settled } = await loopWithScreen({ ...slow, TF_REFRESH_MS: '100' });
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
   const notes = () => requestLog(loopLog).filter(({ url }) => url.includes('/issues/comments?')).length;
@@ -107,7 +108,7 @@ test.skip('the loop does not reread the state on its refresh timer', async () =>
 }, 60_000);
 
 /** `tf issue`, which the mod runs for each issue that leaves its list, answers from what the loop holds too (#1391). */
-test.skip('tf issue sends nothing to GitHub of its own', async () => {
+test('tf issue sends nothing to GitHub of its own', async () => {
   const { commandLog, tf, listed } = await loopWithScreen(slow);
   await expect.poll(listed, { timeout: 15_000 }).toEqual([91, 90]);
   const answer = await tf('issue', '90', '--json');

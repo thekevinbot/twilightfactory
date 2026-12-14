@@ -6,16 +6,16 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { test } from 'curtaincall-cli/vitest';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
-const repoWithMerged = (branch: string) => copiedRepos(`git-output.test:${branch}`, 'tf-worktrees-', () => buildRepoWithMerged(branch));
+const repoWithMerged = (branch: string) => buildRepoWithMerged(branch);
 
 const buildRepoWithMerged = (branch: string) => {
-  const repo = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-template-'));
+  const repo = mkdtempSync(path.join(tmpdir(), 'tf-worktrees-'));
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/thekevinscott/twilightfactory.git');
@@ -27,8 +27,8 @@ const buildRepoWithMerged = (branch: string) => {
 };
 
 /** A locked worktree can't be removed. tf keeps it and shows git's own error after `git failed: `. */
-test.skip("It marks git's error as git output when it cannot remove a merged worktree", async ({ terminal }) => {
-  const repo = repoWithMerged('locked');
+test("It marks git's error as git output when it cannot remove a merged worktree", async ({ terminal }) => {
+  const repo = await repoWithMerged('locked');
   git(repo, 'worktree', 'lock', '--reason', 'held', '.worktrees/locked');
   const { term } = await startTf(terminal, {
     fixture: 'worktrees/none',

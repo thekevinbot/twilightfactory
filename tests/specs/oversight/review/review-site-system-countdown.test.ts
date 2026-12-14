@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -79,8 +81,8 @@ const write = (dir: string, file: string, body: unknown) => {
 };
 
 // #11 rides a train still testing; #13, pushed 10 minutes ago, waits for the next one; #14 conflicts with main.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const heads: Record<number, string> = {
     11: head(cwd, 11),
     13: head(cwd, 13, new Date(Date.now() - 10 * 60_000)),
@@ -114,7 +116,52 @@ const setUp = () => {
   );
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
   // The system tab reads them from tf's store, which this query fills (#3390).
-  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
+  // biome-ignore lint/security/noSecrets: a GraphQL operation's name, not a secret
+  write(dir, 'graphql#PullRequestRecords.json', {
+    data: {
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: pulls.map(item => {
+            const listed = item as {
+              number: number;
+              title?: string;
+              body?: string | null;
+              draft?: boolean;
+              head: { ref: string; sha: string };
+              base?: { ref: string };
+            };
+            const detail = (
+              details as Record<
+                string,
+                { title?: string; body?: string; mergeable?: string; closingIssuesReferences?: { nodes: { number: number }[] } } | null | undefined
+              >
+            )[`pr${listed.number}`];
+            return {
+              number: listed.number,
+              title: detail?.title ?? listed.title ?? '',
+              body: detail?.body ?? listed.body ?? '',
+              url: `https://github.com/${REPO}/pull/${listed.number}`,
+              author: { login: 'thekevinbot' },
+              headRefName: listed.head.ref,
+              baseRefName: listed.base?.ref ?? 'main',
+              headRefOid: listed.head.sha,
+              state: 'OPEN',
+              isDraft: listed.draft ?? false,
+              mergeable: detail?.mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'MERGEABLE',
+              createdAt: '2026-12-01T00:00:00Z',
+              updatedAt: '2026-12-01T00:00:00Z',
+              mergedAt: null,
+              mergeCommit: null,
+              closingIssuesReferences: { nodes: detail?.closingIssuesReferences?.nodes ?? [] },
+              comments: { nodes: [] },
+              reviewThreads: { nodes: [] },
+            };
+          }),
+        },
+      },
+    },
+  });
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, {
     total_count: 1,
     workflow_runs: [
@@ -135,15 +182,15 @@ const setUp = () => {
 };
 
 /** The first use of tf's countdown clock: the time until the next train leaves (#2944). */
-describe.skip('The countdown clock on a pull request waiting for the next train', () => {
+describe('The countdown clock on a pull request waiting for the next train', () => {
   /**
    * Kevin: "the PRs that are waiting on the next train should have a small clock icon at the top left or whatever
    * showing how much time is left till departure." One pushed 10 minutes ago has about 20 of its 30 minutes left.
    */
   test('A waiting pull request shows a clock with the time left until the next train, and no other circle does', async () => {
-    const { cwd, dir } = setUp();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
+    const { cwd, dir } = await setUp();
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(dir, log, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     onTestFinished(() => page.close());

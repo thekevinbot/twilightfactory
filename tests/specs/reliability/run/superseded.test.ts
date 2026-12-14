@@ -3,6 +3,9 @@
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -17,14 +20,14 @@ const closes =
     method === 'PATCH' && url.endsWith(`/pulls/${number}`) && JSON.parse(body).state === 'closed';
 
 /** Open PRs #95 and #97 both close #91, and so does draft #93. tf closes the older #95 with a comment naming #97, and leaves #97 and the draft alone. */
-test.skip('When two open pull requests fix an issue with a worktree, tf run closes the older one and says which it keeps', async () => {
-  const requests = await proxyRequests();
-  const cwd = gitRepo();
+test('When two open pull requests fix an issue with a worktree, tf run closes the older one and says which it keeps', async () => {
+  const requests = await wiremockRequests();
+  const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
   const env = {
     ...process.env,
-    ...proxyEnv('issue-agent/duplicate', requests.log),
-    GH_TOKEN: 'gho_run_superseded',
+    ...wiremockEnv('issue-agent/duplicate', requests.log, 'gho_run_superseded'),
+
     TF_REFRESH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),
   };

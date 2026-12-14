@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 30_000;
 
@@ -48,15 +50,15 @@ const stored = (cwd: string, number: number, state: 'open' | 'closed', title: st
 };
 
 /** The list comes from tf's copy of the issues, so an issue GitHub's list doesn't hold still shows (#3273). */
-describe.skip('tf issue list from the local store', () => {
+describe('tf issue list from the local store', () => {
   /**
    * tf's copy holds open issue #501 and closed #502, which GitHub's issue list on pr-pane/recent doesn't. The open list
    * names #501 with its title, labels and link, and not #502, and the command sends GitHub nothing.
    */
   test("lists the open issues in tf's copy", async () => {
-    const { log: loopLog } = await proxyRequests();
-    const { log: commandLog } = await proxyRequests();
-    const cwd = gitRepo();
+    const { log: loopLog } = await wiremockRequests();
+    const { log: commandLog } = await wiremockRequests();
+    const cwd = await gitRepo();
     stored(cwd, 501, 'open', "Only in tf's copy");
     stored(cwd, 502, 'closed', "Closed in tf's copy");
     const shared = {
@@ -65,11 +67,10 @@ describe.skip('tf issue list from the local store', () => {
       TF_REFRESH_MS: '600000',
       TF_POLL_MS: '600000',
       GH_TOKEN: 'gho_issue_store',
-      PATH: `${stubBin()}:${process.env.PATH}`,
       XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
     };
-    started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv('pr-pane/recent', loopLog) }, stdio: 'ignore' }));
-    const env = { ...shared, ...proxyEnv('pr-pane/recent', commandLog) };
+    started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...wiremockEnv('pr-pane/recent', loopLog) }, stdio: 'ignore' }));
+    const env = { ...shared, ...wiremockEnv('pr-pane/recent', commandLog) };
     await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
     const list = async () =>
       JSON.parse((await promisify(execFile)(cli[0], [...cli.slice(1), 'issue', 'list', '--json'], { cwd, env, encoding: 'utf8', timeout: 40_000 })).stdout) as {

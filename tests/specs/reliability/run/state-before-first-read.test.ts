@@ -2,12 +2,15 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 /** The socket listens before the loop's first read, and a state built then failed with "not held", so `tf state` right after start said it could not read GitHub (#1667). State and issue reads now wait for the first read. */
-test.skip("a state read that arrives before the loop's first read waits for it", async () => {
-  const cwd = gitRepo();
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_state_before_first_read' });
+test("a state read that arrives before the loop's first read waits for it", async () => {
+  const cwd = await gitRepo();
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('pr-pane/recent', log, 'gho_state_before_first_read') });
   const tf = (...args: string[]) => promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' });
   const [state, issue] = await Promise.all([tf('state', '--json'), tf('issue', '90', '--json')]);
   expect(JSON.parse(state.stdout)).toMatchObject({ issues: [{ number: 91 }, { number: 90 }] });

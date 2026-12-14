@@ -3,10 +3,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect, vi } from 'vitest';
-import { loopJournal, startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { loopJournal, specRepo } from '../../utils/systemd.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -18,14 +22,15 @@ const AT_WORK = /🤖 +[◐◓◑◒] #91 Open and in review/;
  * takes to fetch. The fixture's GitHub answers the task's issue read with a secondary rate limit, so the task takes
  * over 3s (#1334).
  */
-test.skip('An issue row shows its agent within a second of the start request and drops it within a second of the stop', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const cwd = gitRepo();
-  const journal = loopJournal();
-  const env = { ...proxyEnv('tf-mod/agent-shown-at-once', log), GH_TOKEN: 'gho_mod', TF_JOURNAL: journal.file, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+test('An issue row shows its agent within a second of the start request and drops it within a second of the stop', async ({ terminal }) => {
+  const { log } = await wiremockRequests();
+  const repo = specRepo();
+  const cwd = await gitRepo(repo);
+  const journal = loopJournal(repo);
+  const env = startLoop(cwd, { ...wiremockEnv('tf-mod/agent-shown-at-once', log, 'gho_mod', repo), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
   mkdirSync(path.join(cwd, '.claude'), { recursive: true });
   writeFileSync(path.join(cwd, '.claude/settings.json'), JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }));
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 20_000 });
   // As tf's CREATE_WORKTREE leaves it, once the loop's one tick has read the list.
   const dir = path.join(cwd, '.worktrees/issue-91');
@@ -37,7 +42,7 @@ test.skip('An issue row shows its agent within a second of the start request and
   expect(shown()).toBe(false);
 
   const asked = Date.now();
-  journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile })}`);
+  await journal.write(`agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile })}`);
   await expect.poll(shown, { timeout: 20_000, interval: 50 }).toBe(true);
   expect(Date.now() - asked).toBeLessThan(BOUND_MS);
   // The state file notes the ask under the session's pid, so the browser's pane shows the agent as soon (#2283).
@@ -45,7 +50,7 @@ test.skip('An issue row shows its agent within a second of the start request and
 
   await vi.waitFor(() => expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({ state: 'working', pid: expect.any(Number) }), { timeout: 20_000 });
   const stopped = Date.now();
-  journal.write(`agent: stop ${JSON.stringify({ name: 'issue #91' })}`);
+  await journal.write(`agent: stop ${JSON.stringify({ name: 'issue #91' })}`);
   await expect.poll(shown, { timeout: 20_000, interval: 50 }).toBe(false);
   expect(Date.now() - stopped).toBeLessThan(BOUND_MS);
 }, 90_000);

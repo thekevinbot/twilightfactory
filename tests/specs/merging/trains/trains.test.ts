@@ -4,17 +4,19 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { contains, env, fixture, git, opened, pushed, pushTrain, trainRepo } from './train-harness.ts';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 /** What tf does under `merge = "train"`, seen from the repo's origin and GitHub's side (#2376). */
-describe.skip('Trains, from outside', () => {
+describe('Trains, from outside', () => {
   /**
    * With open pull requests and no train, tf builds `train` from main with each head merged in, pushes it, and opens
    * its pull request into main with auto-merge on, so the batch lands once its tests pass.
    */
   test('It builds the train from main with each open head and opens its pull request into main with auto-merge on', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
-    const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads), log: requests.log, cwd, env });
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
+    const requests = await wiremockRequests();
+    await runTf({ fixture: fixture(heads), log: requests.log, cwd, env });
 
     const train = await pushed(origin, 'train');
     const merges = git(origin, 'rev-list', '--first-parent', '--merges', `${main}..${train}`).split('\n');
@@ -32,10 +34,10 @@ describe.skip('Trains, from outside', () => {
    * the halves are tested apart.
    */
   test('It splits a failed train of two pull requests into two fix trains, each with its pull request into main', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
-    const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
+    const requests = await wiremockRequests();
+    await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
     const first = await pushed(origin, 'split-40-a');
     const second = await pushed(origin, 'split-40-b');
@@ -59,10 +61,10 @@ describe.skip('Trains, from outside', () => {
    * head that failed, with no pull request, so nothing tests that head again and the rest ride without it (#1961).
    */
   test('It holds the lone pull request of a failed train at the failed head as the culprit, opening no pull request', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const train = pushTrain(cwd, main, heads);
-    const requests = await proxyRequests();
-    runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
+    const requests = await wiremockRequests();
+    await runTf({ fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z' }), log: requests.log, cwd, env });
 
     expect(await pushed(origin, 'culprit-12')).toBe(train);
     expect(opened(requests.log)).toEqual([]);

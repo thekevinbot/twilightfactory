@@ -8,6 +8,8 @@ import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, expect, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const servers: Server[] = [];
 afterEach(() => {
@@ -17,10 +19,10 @@ afterEach(() => {
 });
 
 /** A loop that had read GitHub for hours but answered past 10s showed "has not read GitHub yet" (#1462). A slow answer must still be shown, with no error. */
-test.skip('tf state waits for a running loop that answers slowly and shows its answer, with no error', async () => {
+test('tf state waits for a running loop that answers slowly and shows its answer, with no error', async () => {
   const runtime = runtimeDir();
   const repo = 'thekevinscott/loop-slow-answer';
-  const cwd = gitRepo(repo);
+  const cwd = await gitRepo(repo);
   // The loop's socket: one per repository, named after it, in the runtime folder's twilightfactory/.
   const file = path.join(runtime, 'twilightfactory', `${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}.sock`);
   mkdirSync(path.dirname(file), { recursive: true });

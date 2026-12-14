@@ -13,7 +13,7 @@ const { repos, runLoop } = sharedLoop();
  * The train is main plus one merge commit per open pull request, so it tests the batch exactly as it would land. Its
  * own pull request gets auto-merge, since a green train is the only thing that moves main.
  */
-test.skip('Under merge = train, a tick with two open pull requests builds train from main with both heads and opens its pull request with auto-merge on', async () => {
+test('Under merge = train, a tick with two open pull requests builds train from main with both heads and opens its pull request with auto-merge on', async () => {
   const { origin, main, heads } = await repos([12, 15]);
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
   const loop = await runLoop(fixture.dir);
@@ -34,7 +34,7 @@ test.skip('Under merge = train, a tick with two open pull requests builds train 
 }, 90_000);
 
 /** Without trains, the train tick must do nothing at all: no branch, and no call to GitHub about a train. */
-test.skip('Under merge = main, a tick builds no train and sends nothing about one', async () => {
+test('Under merge = main, a tick builds no train and sends nothing about one', async () => {
   const { origin, heads } = await repos([12, 15], 'main');
   const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
   const loop = await runLoop(fixture.dir);

@@ -10,6 +10,9 @@ import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const EXCHANGES = 1500;
@@ -94,7 +97,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 const openSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'aaaa');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 0\ncomment = "Changes a machine."\nsource = "issue #2214"\n');
@@ -102,8 +105,8 @@ const openSite = async () => {
   git(cwd, 'commit', '-q', '-m', 'flags');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review'), ...sessionEnv() });
   const session = chatSession(cwd, env, [], longTranscript());
   const url = await serve(cwd, env);
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -118,7 +121,7 @@ const openSite = async () => {
  * after the page opened shows too. It shows the recent turns rather than the whole session, so opening the page never
  * sends megabytes of transcript: the session's first turn is not on the page.
  */
-test.skip('The chat opened on a long session shows its latest turn and follows new ones, without the whole transcript', async () => {
+test('The chat opened on a long session shows its latest turn and follows new ones, without the whole transcript', async () => {
   const { page, session } = await openSite();
   const chat = page.getByRole('complementary', { name: 'chat' });
   await chat.getByRole('textbox').waitFor({ timeout: WAIT_MS });

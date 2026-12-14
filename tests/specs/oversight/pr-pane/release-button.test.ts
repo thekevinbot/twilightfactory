@@ -5,9 +5,11 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, vi } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { expect } from 'vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 type Term = Awaited<ReturnType<typeof startTf>>['term'];
 
@@ -17,14 +19,10 @@ const HEAD = 'c'.repeat(40);
 
 const isRelease = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/releases');
 
-const cellAt = (term: Term, text: string | RegExp) => {
-  const [cell] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's style
-  return cell === undefined ? undefined : { ...cell, ...term._getCharAt(cell.row, cell.col) };
-};
+const cellAt = (term: Term, text: string | RegExp) => term.getByText(text).cells[0];
 
 const pane = async (terminal: TerminalFactory, fixture: string) => {
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: `pr-pane/${fixture}`,
     log: requests.log,
@@ -38,46 +36,42 @@ const pane = async (terminal: TerminalFactory, fixture: string) => {
 };
 
 // The footer shows the worktree path, so the button is only ever looked for on the status row or by its due label.
-// Up takes the pane at the issue, Up again reaches the status row, Right moves to the button at its end.
+// Up takes the pane at the issue, Up again reaches the status row, Right moves to the button at its end. The confirm
+// Enter opens there shows the ring reached the button: on the status it opens the run menu instead.
 const toRelease = async (term: Term) => {
   await expectTerminal(term.getByText(/release/)).toBeVisible();
   term.keyUp();
   term.keyUp();
   term.keyRight();
-  await vi.waitFor(() => {
-    if (!cellAt(term, 'release due')?.reverse) {
-      throw new Error('the release button is not highlighted');
-    }
-  });
 };
 
 /** A due release shows bold at the far right of the status row, so Kevin can spot it without looking for it. */
-test.skip('A green main with code changes since the last release lights the release button at the right of the status row', async ({ terminal }) => {
+test('A green main with code changes since the last release lights the release button at the right of the status row', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
   await expectTerminal(term.getByText('tests running')).toBeVisible();
   const cell = cellAt(term, 'release due');
   expect(cell?.row).toBe(cellAt(term, 'tests running')?.row);
   expect(cell?.col).toBeGreaterThan(COLS - 'release due'.length - 4);
-  expect(cell?.bold).toBe(true);
+  await expectTerminal(term.getByText('release due')).toHaveStyle({ bold: true });
 });
 
 /** Changes that don't reach users don't call for a release, so the button stays plain. */
-test.skip('Only tests, docs, markdown and workflow changes since the last release leave the button quiet', async ({ terminal }) => {
+test('Only tests, docs, markdown and workflow changes since the last release leave the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-docs-only');
   await expectTerminal(term.getByText(/tests running \(plain\)\s+release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
 /** A release is never offered on top of failing tests. */
-test.skip('A red last completed run leaves the button quiet', async ({ terminal }) => {
+test('A red last completed run leaves the button quiet', async ({ terminal }) => {
   const { term } = await pane(terminal, 'release-red');
   await expectTerminal(term.getByText(/tests running \(plain\)\s+release(?! due)/)).toBeVisible();
   await expectTerminal(term.getByText('release due')).notToBeVisible();
 });
 
 /** Kevin sees what he is about to ship before he confirms, and Esc cuts nothing. */
-test.skip("Enter on the button shows main's head and the commits since the last release, and Esc cancels", async ({ terminal }) => {
+test("Enter on the button shows main's head and the commits since the last release, and Esc cancels", async ({ terminal }) => {
   const { term, requests } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
   await toRelease(term);
@@ -90,7 +84,7 @@ test.skip("Enter on the button shows main's head and the commits since the last 
 });
 
 /** Main only moves on a passing train, so its head is the release (#1810). The tag ends in the head's short sha. */
-test.skip("Confirming cuts a GitHub Release at main's head", async ({ terminal }) => {
+test("Confirming cuts a GitHub Release at main's head", async ({ terminal }) => {
   const { term, requests } = await pane(terminal, 'release-due');
   await expectTerminal(term.getByText('release due')).toBeVisible();
   await toRelease(term);

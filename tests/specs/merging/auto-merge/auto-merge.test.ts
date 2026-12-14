@@ -1,10 +1,12 @@
 /** tf turning on auto-merge for pull requests as they open. */
 import { expect, test } from 'vitest';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 /** #32, stamped 2099, opens after tf starts. tf reconciles auto-merge on every refresh, so it picks up new pull requests too. */
-test.skip('It turns on auto-merge for a pull request opened after start', async () => {
-  const requests = await proxyRequests();
-  runTf({ fixture: 'auto-merge/opened', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge', TF_POLL_MS: '50' } });
+test('It turns on auto-merge for a pull request opened after start', async () => {
+  const requests = await wiremockRequests();
+  await runTf({ fixture: 'auto-merge/opened', log: requests.log, env: { GH_TOKEN: 'gho_auto_merge', TF_POLL_MS: '50' } });
   const mutation = await requests.next(
     ({ method, url, body }) =>
       method === 'POST' && url.endsWith('/graphql') && String(body).includes('enablePullRequestAutoMerge') && String(body).includes('PR_node32'),

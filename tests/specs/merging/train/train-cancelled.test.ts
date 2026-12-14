@@ -20,7 +20,7 @@ const cancelled = async (pulls: number[], branch: string) => {
 };
 
 /** The train's side: a cancelled run is not a failure, so tf neither splits the train nor blames a rider. */
-describe.skip('A train whose head run was cancelled', () => {
+describe('A train whose head run was cancelled', () => {
   /** Two riders would split into two fix trains on a failure. A cancel must not split them. */
   test('Under merge = train, ticks on a cancelled two-rider train make no fix trains', async () => {
     const { origin, fixture } = await cancelled([12, 15], 'train');
@@ -41,7 +41,7 @@ describe.skip('A train whose head run was cancelled', () => {
 });
 
 /** The fix train's side: a cancelled run is not a pass, so a fix train on the current main is tested again. */
-describe.skip('A fix train whose head run was cancelled', () => {
+describe('A fix train whose head run was cancelled', () => {
   /**
    * The required check never passed, so auto-merge never lands it. A tick rebuilds it, which pushes a new head and
    * starts a new run, rather than leaving it to wait.

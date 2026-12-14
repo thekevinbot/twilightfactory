@@ -12,7 +12,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, startLoop } from '../../utils/tf.ts';
 
 const DIRSQL = fileURLToPath(new URL('../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
@@ -77,14 +80,13 @@ const copiedNumbers = (cwd: string, plugin: string): Promise<number[]> =>
     .catch(() => []);
 
 // Issue #5 of the loop's fixture is "An epic", with no body.
-// biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-const copied = (cwd: string, plugin: string) => expect.poll(() => copiedNumbers(cwd, plugin), { timeout: 30_000, interval: 200 }).toContain(5);
+const copied = (cwd: string, plugin: string) => vi.waitUntil(async () => (await copiedNumbers(cwd, plugin)).includes(5), { timeout: 30_000, interval: 200 });
 
 // A repo whose loop has copied pane-issues/list's issues, and `tf issue create` there against a GitHub that files #120.
 const setup = async (answer: 'yes' | 'no') => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   const { bin, plugin, claudeLog } = stubs(answer);
-  const shared = startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issue_duplicates' });
+  const shared = startLoop(cwd, { ...process.env, ...wiremockEnv('pane-issues/list', undefined, 'gho_issue_duplicates') });
   await copied(cwd, plugin);
   const github = mkdtempSync(path.join(tmpdir(), 'tf-dup-gh-'));
   const repo = path.join(github, 'api.github.com/repos/thekevinscott/twilightfactory');
@@ -93,8 +95,8 @@ const setup = async (answer: 'yes' | 'no') => {
     path.join(repo, 'issues.json'),
     JSON.stringify({ number: 120, id: 5120, html_url: 'https://github.com/thekevinscott/twilightfactory/issues/120' }),
   );
-  const { log } = await proxyRequests();
-  const env = { ...shared, ...proxyEnv(github, log), GH_TOKEN: 'gho_issue_duplicates', PATH: `${bin}:${process.env.PATH}` };
+  const { log } = await wiremockRequests();
+  const env = { ...shared, ...wiremockEnv(github, log, 'gho_issue_duplicates'), PATH: `${bin}:${process.env.PATH}` };
   const create = (...args: string[]) =>
     promisify(execFile)(cli[0], [...cli.slice(1), 'issue', 'create', '--title', 'An epic', '--body', 'Track the epic.', '--json', ...args], {
       cwd,
@@ -111,7 +113,7 @@ const setup = async (answer: 'yes' | 'no') => {
 };
 
 /** Similar issues go to a haiku agent, and its answer decides whether tf files at once or asks first. */
-describe.skip('tf issue create checks for a duplicate', () => {
+describe('tf issue create checks for a duplicate', () => {
   /**
    * Haiku says the issue exists: nothing is filed, and tf prints the similar issue and exits 1. Run again with
    * `--confirm`, it files.

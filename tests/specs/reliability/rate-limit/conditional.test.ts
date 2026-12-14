@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 // Every GitHub answer carries an ETag, so the proxy answers a matching If-None-Match with 304, as GitHub does.
 const withETags = () => {
@@ -23,8 +25,8 @@ const withETags = () => {
  * Every fixture answer carries an ETag, and the proxy answers a matching If-None-Match with 304, as GitHub does. Over many rounds
  * of fast polling, every repeat read sends its ETag.
  */
-test.skip('It reads GitHub again with conditional requests, which cost no rate limit when nothing changed', async ({ terminal }) => {
-  const requests = await proxyRequests();
+test('It reads GitHub again with conditional requests, which cost no rate limit when nothing changed', async ({ terminal }) => {
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: withETags(),
     log: requests.log,

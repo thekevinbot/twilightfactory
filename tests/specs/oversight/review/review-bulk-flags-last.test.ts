@@ -7,13 +7,16 @@ import { cpSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop } from '../../../utils/tf.ts';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const cli = `${root}packages/twilight-factory/dist/cli.js`;
 
 const serve = (cwd: string, log: string) => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
@@ -38,10 +41,10 @@ interface Listed {
 }
 
 /** Served over this repository's own flags, no unreviewed issue #1451 flag comes before an unreviewed one at level 3 or lower. */
-test.skip('The review site deals no issue #1451 flag before a flag at level 3 or lower', async () => {
-  const cwd = gitRepo();
+test('The review site deals no issue #1451 flag before a flag at level 3 or lower', async () => {
+  const cwd = await gitRepo();
   cpSync(path.join(root, '.tf', 'review'), path.join(cwd, '.tf', 'review'), { recursive: true });
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const url = await serve(cwd, log);
 
   const rows = ((await (await fetch(`${url}api/reviews`)).json()) as Listed[]).filter(({ reviewed }) => !reviewed);

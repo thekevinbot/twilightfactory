@@ -42,12 +42,12 @@ test.skip.each<[string, Partial<ScheduledInput>, string]>([
 });
 
 /** The fire a new run answers is the latest one at or before now, so a run started late still counts for that slot. */
-test.skip('It gives the fire a new run answers', () => {
+test('It gives the fire a new run answers', () => {
   expect(latestFire(hourly, now)).toBe('2026-12-06T12:00:00.000Z');
 });
 
 /** A host in another time zone would fire crons at the wrong hour, so the cron is read in UTC. */
-test.skip("It reads the cron in UTC whatever the host's time zone", () => {
+test("It reads the cron in UTC whatever the host's time zone", () => {
   const tz = process.env.TZ;
   process.env.TZ = 'Asia/Kolkata';
   try {
@@ -64,7 +64,7 @@ test.skip("It reads the cron in UTC whatever the host's time zone", () => {
 });
 
 /** The fixture agent's agent.json and system.md are real files the machine can read, so the fixture stays in step with the format. */
-test.skip("It reads an agent's cron from its agent.json", () => {
+test("It reads an agent's cron from its agent.json", () => {
   const config = JSON.parse(readFileSync(new URL('../../../../tests/fixtures/scheduled-agent/agent.json', import.meta.url), 'utf8')) as { cron: string };
   expect(scheduledState({ ...base, cron: config.cron, due: undefined })).toBe('NEW_RUN');
   expect(readFileSync(new URL('../../../../tests/fixtures/scheduled-agent/system.md', import.meta.url), 'utf8')).not.toBe('');
@@ -75,7 +75,7 @@ const once = async function* once<T>(value: T) {
 };
 
 /** The decision function is wired into a machine over async inputs, as tf's loop runs it. */
-test.skip('It is a machine over async inputs', async () => {
+test('It is a machine over async inputs', async () => {
   const seen: string[] = [];
   const states = scheduledMachine({
     cron: once(hourly),

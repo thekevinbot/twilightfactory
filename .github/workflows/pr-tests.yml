@@ -60,7 +60,7 @@ jobs:
         timeout-minutes: 5
         env:
           ARGS: ${{ matrix.args }}
-          # budget runs tests/budget alone (see tests/vitest.config.ts); empty for every other job.
+          # budget runs tests/specs/budget alone (see tests/vitest.config.ts); empty for every other job.
           SUITE: ${{ matrix.suite }}
         run: tests/docker/run.sh replay $ARGS
 
@@ -72,7 +72,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      # A spec under tests/budget runs with SUITE=budget on a runner of its own, like the train's budget step (#2386).
+      # A spec under tests/specs/budget runs with SUITE=budget on a runner of its own, like the train's budget step (#2386).
       matrix: ${{ fromJSON(needs.select.outputs.named) }}
     steps:
       - uses: actions/checkout@v5

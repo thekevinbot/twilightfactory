@@ -7,6 +7,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -39,7 +41,7 @@ const serve = (cwd: string) => {
 const SYSTEM = { lanes: [], apart: [], main: { label: 'passing', tone: 'ok' } };
 
 /** Every card and button on the tab lies inside the page's visible width, on a laptop and on a wide screen. */
-describe.skip('The system tab fits the window', () => {
+describe('The system tab fits the window', () => {
   /** Nothing drawn on the tab runs past the right edge of the page. */
   test.each([
     { width: 1280, height: 800 },
@@ -47,7 +49,7 @@ describe.skip('The system tab fits the window', () => {
   ])(
     'Every card and button sits inside a $width px wide page with no train open',
     async viewport => {
-      const cwd = gitRepo();
+      const cwd = await gitRepo();
       writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
       const url = await serve(cwd);
       const page = await browser.newPage({ viewport });

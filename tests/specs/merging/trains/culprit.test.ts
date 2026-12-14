@@ -1,7 +1,7 @@
 /**
  * What tf does with the culprit of a failed train, seen from outside (#2379): which agent it starts and with what task,
- * and what it pushes to the repo's origin and sends GitHub. tf's loop runs under a stand-in for Claude Code, so a spec
- * sees each agent start and the task it carries. A failed train of one pull request names that one the culprit and sends
+ * and what it pushes to the repo's origin and sends GitHub. the spec reads from `tf run`'s output each agent start
+ * it asks of its mod, and from `tf prompt` the task it carries. A failed train of one pull request names that one the culprit and sends
  * it back to its agent with the failed run (#1805, #1856). When a split train passes in one half and fails in the other,
  * the passing half is left to land and only the failing one is named. A held culprit is never tested again on the head
  * that failed, and rides again once main moves on (#1961, #1992).
@@ -10,8 +10,20 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { standInAgents } from '../../../stand-in-agents.ts';
 import { branch, closedPulls, contains, env, fixture, git, listed, opened, pushed, pushTrain, type RunOn, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { runTf } from '../../../utils/tf.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+
+const EVERY = { TF_WATCH_MS: '500', TF_REFRESH_MS: '500', TF_POLL_MS: '500' };
+
+type Loop = Awaited<ReturnType<typeof runTf>>;
+
+// The agents `tf run` asked its mod to start, by name, and the task `tf prompt` gives one.
+const names = (agents: Loop) => [...new Set(agents.requests().flatMap(({ kind, name }) => (kind === 'stop' ? [] : [name])))];
+const taskOf = (agents: Loop, name: string) => {
+  const [kind = '', number = ''] = name.split(' #');
+  return agents.tf('prompt', kind, number);
+};
 
 const at = `repos/${repo}`;
 
@@ -104,7 +116,7 @@ const landOnMain = (origin: string) => {
 };
 
 /** The culprit of a failed train, from naming it to its agent's task and its ride on a later train (#2379). */
-describe.skip('A failed train names its culprit and sends it back to its agent', () => {
+describe('A failed train names its culprit and sends it back to its agent', () => {
   /**
    * A train with only #12 on it failed its tests. tf names #12 the culprit and starts its pull request's agent, whose task
    * carries the failed run: its URL, the head it failed at, and the failing test with its error, read from the run's
@@ -112,20 +124,20 @@ describe.skip('A failed train names its culprit and sends it back to its agent',
    * it (#1805, #2211).
    */
   test("It starts the culprit's agent with the failed train run, its failing test and that test's error", async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const train = pushTrain(cwd, main, heads);
     pushBranches(cwd, heads);
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const dir = fixture(heads, { train, failed: '2099-01-01T01:00:00Z', files: { ...pullFiles(heads), ...failedJobFiles(7) } });
-    const agents = standInAgents(cwd, { ...proxyEnv(dir, log), ...env, GH_TOKEN: 'gho_culprit_task' });
+    const agents = await runTf({ fixture: dir, log, cwd, env: { ...env, ...EVERY, GH_TOKEN: 'gho_culprit_task' } });
 
-    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
-    const [started] = agents.started;
-    expect(started?.dir).toBe(`${cwd}/.worktrees/issue-12`);
-    expect(started?.task).toContain(runUrl(7));
-    expect(started?.task).toContain(train);
-    expect(started?.task).toContain(FAILING_TEST);
-    expect(started?.task).toContain(FAILURE);
+    await vi.waitFor(() => expect(names(agents)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
+    expect(agents.requests().find(({ name }) => name === 'pr #12')?.dir).toBe(`${cwd}/.worktrees/issue-12`);
+    const task = taskOf(agents, 'pr #12');
+    expect(task).toContain(runUrl(7));
+    expect(task).toContain(train);
+    expect(task).toContain(FAILING_TEST);
+    expect(task).toContain(FAILURE);
     expect(await pushed(origin, 'culprit-12')).toBe(train);
   }, 60_000);
 
@@ -134,16 +146,16 @@ describe.skip('A failed train names its culprit and sends it back to its agent',
    * culprit's agent gets the whole message, every row of it, so it can fix a flake at its root rather than guess (#3356).
    */
   test("It gives the culprit's agent the failing test's whole message, not just its first lines", async () => {
-    const { cwd, main, heads } = trainRepo([12]);
+    const { cwd, main, heads } = await trainRepo([12]);
     const train = pushTrain(cwd, main, heads);
     pushBranches(cwd, heads);
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const dir = fixture(heads, { train, failed: '2099-01-01T01:00:00Z', files: { ...pullFiles(heads), ...failedJobFiles(7, [FAILURE, ...SCREEN]) } });
-    const agents = standInAgents(cwd, { ...proxyEnv(dir, log), ...env, GH_TOKEN: 'gho_culprit_message' });
+    const agents = await runTf({ fixture: dir, log, cwd, env: { ...env, ...EVERY, GH_TOKEN: 'gho_culprit_message' } });
 
-    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
+    await vi.waitFor(() => expect(names(agents)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
     for (const row of SCREEN) {
-      expect(agents.started[0]?.task).toContain(row);
+      expect(taskOf(agents, names(agents)[0] ?? '')).toContain(row);
     }
   }, 60_000);
 
@@ -154,12 +166,12 @@ describe.skip('A failed train names its culprit and sends it back to its agent',
    * failed half, is the culprit, and only its agent starts, with its own half's run (#1805, #1856).
    */
   test('It leaves a passing fix train to land and sends only the lone pull request of the failing one to its agent', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const [head12, head15] = [heads.get(12) ?? '', heads.get(15) ?? ''];
     const passing = pushTrain(cwd, main, new Map([[12, head12]]), 'split-40-a');
     const failing = pushTrain(cwd, main, new Map([[15, head15]]), 'split-40-b');
     pushBranches(cwd, heads);
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const dir = fixture(heads, {
       fixTrains: [
         { number: 41, branch: 'split-40-a', sha: passing },
@@ -171,14 +183,14 @@ describe.skip('A failed train names its culprit and sends it back to its agent',
       },
       files: { ...pullFiles(heads), ...failedJobFiles(9) },
     });
-    const agents = standInAgents(cwd, { ...proxyEnv(dir, log), ...env, GH_TOKEN: 'gho_culprit_flaky' });
+    const agents = await runTf({ fixture: dir, log, cwd, env: { ...env, ...EVERY, GH_TOKEN: 'gho_culprit_flaky' } });
 
-    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #15']), { timeout: 20_000, interval: 200 });
-    expect(agents.started[0]?.task).toContain(runUrl(9));
-    expect(agents.started[0]?.task).not.toContain(runUrl(8));
+    await vi.waitFor(() => expect(names(agents)).toEqual(['pr #15']), { timeout: 20_000, interval: 200 });
+    expect(taskOf(agents, names(agents)[0] ?? '')).toContain(runUrl(9));
+    expect(taskOf(agents, names(agents)[0] ?? '')).not.toContain(runUrl(8));
 
     await ticked(log, runsOn(passing));
-    expect(agents.started.map(({ name }) => name)).toEqual(['pr #15']);
+    expect(names(agents)).toEqual(['pr #15']);
     expect(branch(origin, 'split-40-a')).toBe(passing);
     expect(branch(origin, 'split-40-b')).toBe(failing);
     expect(branch(origin, 'train')).toBe('');
@@ -193,31 +205,30 @@ describe.skip('A failed train names its culprit and sends it back to its agent',
    * the newer main, tested there rather than at the head that failed (#1992).
    */
   test('It never tests a held culprit again on the head that failed, and lets it ride once main moves on', async () => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const head12 = heads.get(12) ?? '';
     const train = pushTrain(cwd, main, heads);
     pushBranches(cwd, heads);
-    const { log } = await proxyRequests();
+    const { log } = await wiremockRequests();
     const failedRun: Record<string, RunOn> = { [train]: { status: 'completed', conclusion: 'failure', id: 7 } };
     const files = { ...pullFiles(heads), ...failedJobFiles(7) };
-    const agents = standInAgents(cwd, {
-      ...proxyEnv(fixture(heads, { train, failed: '2099-01-01T01:00:00Z', files }), log),
-      ...env,
-      GH_TOKEN: 'gho_culprit_held',
+    const agents = await runTf({
+      fixture: fixture(heads, { train, failed: '2099-01-01T01:00:00Z', files }),
+      log,
+      cwd,
+      env: { ...env, ...EVERY, GH_TOKEN: 'gho_culprit_held' },
     });
 
     expect(await pushed(origin, 'culprit-12')).toBe(train);
     // With #12 held, the failed train has nothing left on it, so tf closes its pull request.
     await vi.waitFor(() => expect(closedPulls(log)).toContain(TRAIN_PR), { timeout: 15_000, interval: 100 });
-    // The start runs `tf prompt` in its own process, which can outlast the ticks below on a loaded runner (#2640).
-    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
-    proxyEnv(fixture(heads, { runs: failedRun, files }), log);
+    await vi.waitFor(() => expect(names(agents)).toEqual(['pr #12']), { timeout: 20_000, interval: 200 });
+    wiremockEnv(fixture(heads, { runs: failedRun, files }), log);
     await ticked(log, openList, 6);
     expect(branch(origin, 'culprit-12')).toBe(train);
     expect(opened(log)).toEqual([]);
     expect(contains(origin, head12, branch(origin, 'train'))).toBe(false);
-    // The stand-in starts an agent only once `tf prompt` returns, which can lag the loop's ticks on a loaded runner.
-    await vi.waitFor(() => expect(agents.started.map(({ name }) => name)).toEqual(['pr #12']), { timeout: 15_000, interval: 100 });
+    await vi.waitFor(() => expect(names(agents)).toEqual(['pr #12']), { timeout: 15_000, interval: 100 });
 
     const landed = landOnMain(origin);
     await vi.waitFor(() => expect(branch(origin, 'culprit-12')).toBe(''), { timeout: 15_000, interval: 100 });

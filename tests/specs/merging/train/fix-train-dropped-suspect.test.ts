@@ -17,7 +17,7 @@ const { repos, runLoop } = sharedLoop();
  * merged main in, and two trains failed with both aboard. A dropped suspect has no verdict yet, so it must wait for its
  * agent's push; once that push lands, it rides. GitHub still reports #12 as clean; only git finds the conflict.
  */
-test.skip('A suspect left out of a fix-train rebuild for conflicting stays off the regular train until its agent pushes', async () => {
+test('A suspect left out of a fix-train rebuild for conflicting stays off the regular train until its agent pushes', async () => {
   const { origin, author, heads } = await repos([12, 15]);
   const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
   const pulls = (twelve: string, fix: Listed) => [feeder(12, twelve), feeder(15, heads[15] ?? ''), fix];
@@ -60,7 +60,7 @@ test.skip('A suspect left out of a fix-train rebuild for conflicting stays off t
  * dropped suspect from git instead, so no bookkeeping commit lands on main with the fix train. Each merge names the
  * pull request's branch, as a regular train's does, so tf throughput can count its issue (#2727).
  */
-test.skip('A fix-train rebuild that leaves a suspect out adds no commit beyond its merges', async () => {
+test('A fix-train rebuild that leaves a suspect out adds no commit beyond its merges', async () => {
   const { origin, author, heads } = await repos([12, 15]);
   const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
   const fixture = github([

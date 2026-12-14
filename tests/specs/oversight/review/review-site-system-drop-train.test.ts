@@ -10,6 +10,7 @@ import path from 'node:path';
 import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { bodyOf, buildBranch, contains, feeder, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from '../../merging/train/train-loop.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 30_000;
 
@@ -61,14 +62,14 @@ const selected = (page: Page) =>
     .evaluateAll(cells => cells.map(cell => Number((cell as HTMLElement).dataset.pull)).toSorted((a, b) => a - b));
 
 /** Kevin, #2872: "as I drag them to the middle pane, a 'new train' dotted border animates down to catch them." */
-describe.skip('Dragging queued pull requests onto the trains on the system tab', () => {
+describe('Dragging queued pull requests onto the trains on the system tab', () => {
   /**
    * #12 rides a train in flight, and #13, #14 and #15 wait behind it. A box dragged around the queue picks all three, a
    * shift-click drops #15, and dragging the rest over the trains column shows the drop zone, which goes away when they
    * come back. Dropped on it, they start `train-2` on main holding #13 and #14 only.
    */
   test('Picked pull requests dropped on the New train zone start a train holding only them', async () => {
-    const { origin, author, checkout, heads } = repos([12, 13, 14, 15]);
+    const { origin, author, checkout, heads } = await repos([12, 13, 14, 15]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const train = buildBranch(author, 'train', [12], heads);
     const fixture = github([...[12, 13, 14, 15].map(number => feeder(number, heads[number] ?? '')), { number: 40, ref: 'train', sha: train, autoMerge: true }]);

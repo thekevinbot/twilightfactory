@@ -9,6 +9,9 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -71,11 +74,11 @@ const dragTo = async (page: Page, from: { x: number; y: number; width: number; h
  * list. The pane shows a message the agent writes after it opened, its border resizes it, and collapsing it puts the
  * agent back in the list.
  */
-test.skip('An agent dragged out of the list opens its chat in a resizable pane, and collapsing the pane puts it back', async () => {
-  const cwd = gitRepo();
+test('An agent dragged out of the list opens its chat in a resizable pane, and collapsing the pane puts it back', async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review'), ...sessionEnv() });
   const session = chatSession(cwd, env, [{ role: 'user', text: 'Start issue 9.' }]);
   const agent = subagent(session.transcript, 'a9', 'issue #9');
   agent.task('Work on issue #9.');

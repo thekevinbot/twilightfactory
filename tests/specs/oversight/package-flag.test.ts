@@ -10,7 +10,7 @@ import { expect, test } from 'vitest';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
 /** CODEOWNERS names no `package.json` owner, so GitHub asks nobody on a pull request that carries a package change. */
-test.skip('CODEOWNERS owns no package.json', () => {
+test('CODEOWNERS owns no package.json', () => {
   const text = (() => {
     try {
       return readFileSync(`${root}.github/CODEOWNERS`, 'utf8');

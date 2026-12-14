@@ -8,6 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 
@@ -49,16 +52,16 @@ const transcript = (config: string, cwd: string, agent: string, description: str
 };
 
 /** A tokens card beside the throughput table, one row per day and one per agent. */
-describe.skip("the tokens tf's agents spent on the analytics tab", () => {
+describe("the tokens tf's agents spent on the analytics tab", () => {
   /** Yesterday the agents of issue #5 and pull request #9 each spent one turn: the day adds both up, and each agent shows its own. */
   test('Analytics shows the tokens agents spent per day and per issue or pull request', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
     const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     transcript(config, cwd, 'a1', 'issue #5', `${day}T10:00:00Z`);
     transcript(config, cwd, 'a2', 'pr #9', `${day}T11:00:00Z`);
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review', CLAUDE_CONFIG_DIR: config });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('state/red', undefined, 'gho_review'), CLAUDE_CONFIG_DIR: config });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());

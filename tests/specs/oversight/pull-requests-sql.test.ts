@@ -10,6 +10,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { wiremockEnv } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const DIRSQL = fileURLToPath(new URL('../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
@@ -27,14 +30,14 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
 };
 
 /** The fixture holds #12, merged and fixing #3 with a comment and a review comment, and #13, still open. */
-describe.skip('pull requests on disk', () => {
+describe('pull requests on disk', () => {
   /**
    * On its first run tf back-fills every pull request, merged ones included, with its branches, head commit, state,
    * merge time and merge commit.
    */
   test('tf writes each pull request to its folder, and dirsql reads them as the pull_requests table', async () => {
-    const cwd = gitRepo();
-    startLoop(cwd, { ...process.env, ...proxyEnv('pull-request-files/list'), GH_TOKEN: 'gho_pull_requests_sql' });
+    const cwd = await gitRepo();
+    startLoop(cwd, { ...process.env, ...wiremockEnv('pull-request-files/list', undefined, 'gho_pull_requests_sql') });
     await expect
       .poll(
         () =>

@@ -7,11 +7,15 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
+import { systemdEnv } from '../../utils/user-manager.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -29,8 +33,8 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 // A repo with one review file, so the review site has a card to show, and a review server port of its own.
-const flaggedRepo = () => {
-  const cwd = gitRepo();
+const flaggedRepo = async () => {
+  const cwd = await gitRepo();
   const dir = path.join(cwd, '.tf', 'review', 'aaaa');
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, 'comment.toml'), 'target = "pr"\nlevel = 0\ncomment = "Changes a machine."\nsource = "issue #2172"\n');
@@ -63,11 +67,11 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
  * without a reload. He then writes in the page: the message reaches the Claude Code session as his own prompt, and
  * shows in the page once the session has it.
  */
-test.skip("The review site's chat follows the mod's Claude Code session and sends into it", async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const cwd = flaggedRepo();
-  const env = { ...proxyEnv('review/session-chat', log), GH_TOKEN: 'gho_mod', XDG_RUNTIME_DIR: runtimeDir() };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+test("The review site's chat follows the mod's Claude Code session and sends into it", async ({ terminal }) => {
+  const { log } = await wiremockRequests();
+  const cwd = await flaggedRepo();
+  const env = { ...wiremockEnv('review/session-chat', log, 'gho_mod'), ...systemdEnv() };
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/review/)).toBeVisible({ timeout: WAIT_MS });
 
   const url = await serve(cwd, { ...process.env, ...env });

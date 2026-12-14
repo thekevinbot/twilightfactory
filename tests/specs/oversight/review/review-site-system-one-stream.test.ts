@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
@@ -47,8 +49,8 @@ const queuedOne = (number: number) => ({
  * The loop is stubbed at the browser: the one-off read answers pull request 13, and `/api/machines` sends a view with
  * pull request 14. The tab shows 14, so it draws from the machines stream, and it never asks for the old stream.
  */
-test.skip('The system tab follows /api/machines and asks for no second stream', async () => {
-  const cwd = gitRepo();
+test('The system tab follows /api/machines and asks for no second stream', async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage();

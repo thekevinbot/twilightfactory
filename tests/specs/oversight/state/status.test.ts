@@ -2,12 +2,15 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 /** The same lines Pi's tf_status tool returns, read from the loop with no write to GitHub. */
-test.skip('It prints the state, the open issues, the pull requests and the runs on main', async () => {
-  const { log } = await proxyRequests();
-  const cwd = gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_status' });
+test('It prints the state, the open issues, the pull requests and the runs on main', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('chat-context/repo', log, 'gho_status') });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'status'], { cwd, env, encoding: 'utf8' });
   expect(stdout).toMatch(/^State: \S+/m);
   expect(stdout).toContain('Open issues:\n  #55 "Fixture issue" [red] https://github.com/thekevinscott/twilightfactory/issues/55');

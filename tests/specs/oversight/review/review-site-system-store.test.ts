@@ -7,6 +7,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
 
@@ -57,8 +60,8 @@ const pullRequest = (number: number, title: string, state: string) => ({
  * GitHub knows no pull requests or issues here; only the store does. The view still lists the open pull request with
  * its stored title, leaves out the merged one, and shows the issue an agent works on.
  */
-test.skip('The system view lists pull requests and issues from the store, while GitHub knows none of them', async () => {
-  const cwd = gitRepo();
+test('The system view lists pull requests and issues from the store, while GitHub knows none of them', async () => {
+  const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', path.join(cwd, '.worktrees', 'issue-30'), '-b', 'issue-30'], { cwd });
   store(cwd, 'pull-requests', 11, pullRequest(11, 'Wait in the queue', 'open'));
   store(cwd, 'pull-requests', 12, pullRequest(12, 'Already merged', 'merged'));
@@ -71,9 +74,9 @@ test.skip('The system view lists pull requests and issues from the store, while 
     url: `${REPO}/issues/30`,
     comments: [],
   });
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const empty = mkdtempSync(path.join(tmpdir(), 'tf-system-store-'));
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(empty, log), GH_TOKEN: 'gho_system_store' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(empty, log, 'gho_system_store') });
   const url = await serve(cwd, env);
 
   const answer = await fetch(`${url}api/system`);

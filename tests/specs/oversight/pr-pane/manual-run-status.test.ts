@@ -7,8 +7,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
-import { expect as expectTerminal } from 'curtaincall';
-import { test, type TerminalFactory } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { startTf, waitForStatus } from '../../../utils/tf.ts';
 
 const RUNS = 'api.github.com/repos/thekevinscott/twilightfactory/actions/workflows/tests.yml/runs';
 
@@ -45,7 +47,7 @@ const isRunList = ({ method, url }: { method: string; url: string }) => method =
 // The refresh stays at its default of a minute, past the wait below, so only the dispatch itself can show the run.
 const pickPlainRun = async (terminal: TerminalFactory, beforePick: (dir: string) => void = () => undefined) => {
   const dir = fixture();
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
     fixture: dir,
     log: requests.log,
@@ -63,13 +65,14 @@ const pickPlainRun = async (terminal: TerminalFactory, beforePick: (dir: string)
   term.keyEnter();
   await expectTerminal(term.getByText('plain run')).toBeVisible();
   beforePick(dir);
+  wiremockEnv(dir, requests.log);
   term.keyEnter();
   const dispatch = await requests.next(isDispatch);
   return { term, dir, requests, dispatch };
 };
 
 /** The dispatch asks for a plain run on main, and the run list read after it already holds the new run. */
-test.skip('After a plain run from the status menu, the status row shows it running when GitHub lists it right away', async ({ terminal }) => {
+test('After a plain run from the status menu, the status row shows it running when GitHub lists it right away', async ({ terminal }) => {
   const { term, dispatch } = await pickPlainRun(terminal, dir => listRuns(dir, started));
   expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'plain' } });
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
@@ -79,7 +82,7 @@ test.skip('After a plain run from the status menu, the status row shows it runni
  * As GitHub does: a dispatched run is listed only seconds later, so the first read after the dispatch still misses it.
  * tf keeps reading until it shows up, rather than settling on the stale list.
  */
-test.skip('After a plain run from the status menu, the status row shows it running once GitHub lists it, before the next refresh', async ({ terminal }) => {
+test('After a plain run from the status menu, the status row shows it running once GitHub lists it, before the next refresh', async ({ terminal }) => {
   const { term, dir, requests, dispatch } = await pickPlainRun(terminal);
   expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'plain' } });
   let dispatched = false;
@@ -90,5 +93,6 @@ test.skip('After a plain run from the status menu, the status row shows it runni
     return dispatched && isRunList(request);
   });
   listRuns(dir, started);
+  wiremockEnv(dir, requests.log);
   await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
 }, 40_000);

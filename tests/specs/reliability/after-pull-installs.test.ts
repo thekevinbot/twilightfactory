@@ -18,7 +18,7 @@ const packages = (dir = 'packages'): string[] =>
     });
 
 /** A pull that adds a package must install it before the build, or tf's build fails and tf crashes on its next start (#812). */
-test.skip('after_pull installs dependencies before it builds', () => {
+test('after_pull installs dependencies before it builds', () => {
   const command = afterPull();
   expect(command).toMatch(/\bjust install\b/);
   expect(command.indexOf('just install')).toBeLessThan(command.indexOf('run build'));

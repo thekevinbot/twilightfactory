@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, expect, test, vi } from 'vitest';
-import { stubBin } from '../../../claude-code.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -27,19 +29,18 @@ const answered = (ready: () => boolean) =>
 const slow = { TF_WATCH_MS: '600000', TF_REFRESH_MS: '600000', TF_POLL_MS: '600000' };
 
 /** The mod runs `tf prompt` on every agent start. The loop builds the prompt from what its client holds, so the command's own request log stays empty while the prompt still carries the issue's title and body (#1403). */
-test.skip('tf prompt sends nothing to GitHub of its own', async () => {
-  const { log: loopLog } = await proxyRequests();
-  const { log: commandLog } = await proxyRequests();
-  const cwd = gitRepo();
+test('tf prompt sends nothing to GitHub of its own', async () => {
+  const { log: loopLog } = await wiremockRequests();
+  const { log: commandLog } = await wiremockRequests();
+  const cwd = await gitRepo();
   const shared = {
     ...process.env,
     ...slow,
     GH_TOKEN: 'gho_prompt_no_reads',
-    PATH: `${stubBin()}:${process.env.PATH}`,
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...proxyEnv('tf-mod/agent-request', loopLog) }, stdio: 'ignore' }));
-  const env = { ...shared, ...proxyEnv('tf-mod/agent-request', commandLog) };
+  started.push(spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env: { ...shared, ...wiremockEnv('tf-mod/agent-request', loopLog) }, stdio: 'ignore' }));
+  const env = { ...shared, ...wiremockEnv('tf-mod/agent-request', commandLog) };
   await answered(() => spawnSync(cli[0], [...cli.slice(1), 'active', '--json'], { cwd, env }).status === 0);
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'issue', '91'], { cwd, env, encoding: 'utf8' });
   expect(requestLog(commandLog).map(({ method, url }) => `${method} ${url}`)).toEqual([]);

@@ -7,6 +7,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 const repo = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-fast-clock-repo-'));
@@ -26,9 +28,9 @@ const fastClock = (rate: number) => ({
  * Main's statuses are read once per refresh, so ten reads are ten refreshes. At two seconds each they take twenty real
  * seconds, past this spec's ten-second timeout; on a clock ten times as fast they take two (#3656).
  */
-test.skip('a sped-up clock makes tf refresh sooner', async () => {
-  const requests = await proxyRequests();
-  runTf({ fixture: 'state/tests-due', log: requests.log, cwd: repo(), env: { GH_TOKEN: 'gho_footer', ...fastClock(10) } });
+test('a sped-up clock makes tf refresh sooner', async () => {
+  const requests = await wiremockRequests();
+  await runTf({ fixture: 'state/tests-due', log: requests.log, cwd: repo(), env: { GH_TOKEN: 'gho_footer', ...fastClock(10) } });
   let reads = 0;
   await requests.next(({ method, url }) => {
     if (method === 'GET' && url.includes('/commits/bbb/statuses')) {

@@ -3,10 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 // A repo with `config` whose .worktrees/green holds a build of tf that only says it ran.
-const repoWithGreenBuild = (config: string) => {
-  const repo = gitRepo();
+const repoWithGreenBuild = async (config: string) => {
+  const repo = await gitRepo();
   writeFileSync(path.join(repo, '.twilightfactory.toml'), config);
   const dist = path.join(repo, '.worktrees/green/packages/twilight-factory/dist');
   mkdirSync(dist, { recursive: true });
@@ -23,7 +25,7 @@ const tfRun = (repo: string) =>
   });
 
 /** tf runs from main now that main only moves on a passing train (#1810). An old config that still says `run_from = "green"` must not hand the loop to a stale build in `.worktrees/green`. */
-test.skip('With run_from = "green" left in the config, tf run never hands off to a build in .worktrees/green', () => {
-  const ran = tfRun(repoWithGreenBuild('run_from = "green"\n'));
+test('With run_from = "green" left in the config, tf run never hands off to a build in .worktrees/green', async () => {
+  const ran = tfRun(await repoWithGreenBuild('run_from = "green"\n'));
   expect(ran.stdout).not.toContain('green build');
 }, 15_000);

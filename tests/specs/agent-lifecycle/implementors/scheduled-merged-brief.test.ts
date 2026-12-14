@@ -9,7 +9,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
 const STATE_FILE = '.state/scheduled/agent.json';
@@ -32,14 +33,14 @@ const flag = (level: number, comment: string) =>
   `target = "file"\ncommit = "abc"\nfile = "packages/a.ts"\nline = 1\ncolumn = 1\nlevel = ${level}\ncomment = "${comment}"\nsource = "issue #101"\ncreated = 2026-12-07T00:00:00Z\n`;
 
 // main's history, with each merge dated where the brief's window needs it. origin/main is main, as a fetch would leave it.
-const history = ({ later = false } = {}) => {
-  const cwd = realpathSync(copiedRepos(`scheduled-merged-brief.test:${later}`, 'tf-repo-', () => buildHistory(later)));
+const history = async ({ later = false } = {}) => {
+  const cwd = realpathSync(await buildHistory(later));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
   return { cwd, git };
 };
 
 const buildHistory = (later: boolean) => {
-  const cwd = realpathSync(mkdtempSync(path.join(tmpdir(), 'tf-repo-template-')));
+  const cwd = realpathSync(mkdtempSync(path.join(tmpdir(), 'tf-repo-')));
   let date = OLD;
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], {
@@ -142,11 +143,11 @@ const worktree = (cwd: string) => path.join(cwd, '.worktrees', 'agent-review');
 
 // `tf run` in `cwd`, ticking slowly enough that the brief is read before the next tick starts the agent.
 const loop = async (cwd: string) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture(), log),
-    GH_TOKEN: 'gho_scheduled',
+    ...wiremockEnv(fixture(), log, 'gho_scheduled'),
+
     TF_WATCH_MS: '3000',
     TF_REFRESH_MS: '3000',
     XDG_RUNTIME_DIR: runtimeDir(),
@@ -161,7 +162,7 @@ const stateOf = (cwd: string) => {
 
 // The brief of the review agent's first run, once its run has started.
 const firstBrief = async () => {
-  const { cwd } = history();
+  const { cwd } = await history();
   await loop(cwd);
   await vi.waitFor(
     () => {
@@ -175,7 +176,7 @@ const firstBrief = async () => {
 };
 
 /** The brief holds each pull request merged in the window, and none from before it. */
-test.skip('A new run of an agent that sets merged gets a brief of each pull request merged since its last run', async () => {
+test('A new run of an agent that sets merged gets a brief of each pull request merged since its last run', async () => {
   const { dir, text } = await firstBrief();
   expect(text).toContain('#11');
   expect(text).toContain('Rank the brief');
@@ -195,7 +196,7 @@ test.skip('A new run of an agent that sets merged gets a brief of each pull requ
  * A train's merges onto `train` end with the branch, and a fix train's start with "Fix train", so the brief reads both
  * to list each pull request a train landed by number (#2604).
  */
-test.skip('The brief lists each pull request a train or a fix train landed', async () => {
+test('The brief lists each pull request a train or a fix train landed', async () => {
   const { text } = await firstBrief();
   expect(text).toContain('## #11 Rank the brief');
   expect(text).toContain('## #12 Reword the guide');
@@ -203,7 +204,7 @@ test.skip('The brief lists each pull request a train or a fix train landed', asy
 }, 60_000);
 
 /** A pull request's flags read most important first, so the level 0 ones aren't missed. */
-test.skip("The brief lists a pull request's flags highest level first", async () => {
+test("The brief lists a pull request's flags highest level first", async () => {
   const { text } = await firstBrief();
   expect(text).toContain('High flag on eleven.');
   expect(text.indexOf('High flag on eleven.')).toBeLessThan(text.indexOf('Low flag on eleven.'));
@@ -212,7 +213,7 @@ test.skip("The brief lists a pull request's flags highest level first", async ()
 /**
  * A pull request that skipped the train is marked, since no batch tested it, and docs-only changes sink to the bottom.
  */
-test.skip('The brief marks a pull request that landed without a train, and ranks docs-only changes last', async () => {
+test('The brief marks a pull request that landed without a train, and ranks docs-only changes last', async () => {
   const { text } = await firstBrief();
   const section = (number: number) => text.split(/^## /m).find(part => part.startsWith(`#${number} `)) ?? '';
   expect(section(13)).toContain('without a train');
@@ -222,8 +223,8 @@ test.skip('The brief marks a pull request that landed without a train, and ranks
 }, 60_000);
 
 /** The window starts where the last run was due, so no merge falls between two runs. */
-test.skip("The next run's brief starts where the last run's fire was due", async () => {
-  const { cwd, git } = history({ later: true });
+test("The next run's brief starts where the last run's fire was due", async () => {
+  const { cwd, git } = await history({ later: true });
   const dir = worktree(cwd);
   git('worktree', 'add', '-q', '--no-track', dir, '-b', 'agent-review', 'origin/main');
   mkdirSync(path.join(dir, '.state/scheduled'), { recursive: true });

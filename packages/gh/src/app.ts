@@ -24,9 +24,8 @@ const readJson = async (file: string): Promise<Record<string, unknown> | undefin
   }
   try {
     return JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    // biome-ignore lint/style/useErrorCause: the message is what the user needs; adding a cause changes the printed error
-    throw new Error(`${file} is not valid JSON`);
+  } catch (error) {
+    throw new Error(`${file} is not valid JSON`, { cause: error });
   }
 };
 
@@ -50,9 +49,8 @@ export const readAppConfig = async (file: string): Promise<AppConfig | undefined
   let privateKey: string;
   try {
     privateKey = await readFile(keyFile, 'utf8');
-  } catch {
-    // biome-ignore lint/style/useErrorCause: the message is what the user needs; adding a cause changes the printed error
-    throw new Error(`can't read the GitHub App key at ${keyFile}`);
+  } catch (error) {
+    throw new Error(`can't read the GitHub App key at ${keyFile}`, { cause: error });
   }
   if (!privateKey.includes('PRIVATE KEY-----')) {
     throw new Error(`${keyFile} is not a PEM private key`);

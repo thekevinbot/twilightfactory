@@ -7,7 +7,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { copiedRepos } from '../../fixture-copy.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
+import { cli, runtimeDir } from '../../utils/tf.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
 
@@ -77,19 +78,17 @@ const fixture = () => {
 
 // A checkout whose origin is a bare repo at `.../github.com/thekevinscott/twilightfactory.git`, with the issue's worktree
 // pushed and one commit ahead of origin.
-const checkout = () => {
-  const root = copiedRepos('shared-worktree-delivery:checkout', 'tf-shared-delivery-repo-', buildCheckout);
+const checkout = async () => {
+  const root = await buildCheckout();
   return { cwd: path.join(root, 'checkout'), origin: path.join(root, 'github.com', 'thekevinscott', 'twilightfactory.git') };
 };
 
 const buildCheckout = () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-shared-delivery-template-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-shared-delivery-'));
   const origin = path.join(root, 'github.com', 'thekevinscott', 'twilightfactory.git');
   const cwd = path.join(root, 'checkout');
-  mkdirSync(origin, { recursive: true });
-  mkdirSync(cwd);
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(cwd, 'init', '-q', '-b', 'main');
+  git(root, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(root, 'init', '-q', '-b', 'main', cwd);
   git(cwd, 'remote', 'add', 'origin', origin);
   git(cwd, 'commit', '-q', '--allow-empty', '-m', 'init');
   git(cwd, 'push', '-q', 'origin', 'main');
@@ -112,18 +111,18 @@ const poll = { timeout: 30_000, interval: 50 };
  * The issue's machine once pushed the PR agent's commits, so the PR's machine found none and posted "The agent finished with no
  * commits". Now the issue side pushes nothing, and the PR's machine delivers its own agent's commits without a comment (#1768).
  */
-test.skip("A pull request agent's finished commits are pushed by its own machine, which posts no comment", async () => {
-  const { cwd, origin } = checkout();
+test("A pull request agent's finished commits are pushed by its own machine, which posts no comment", async () => {
+  const { cwd, origin } = await checkout();
   const dir = path.join(cwd, '.worktrees', 'issue-12');
   write(path.join(dir, '.state/.gitignore'), '*\n');
   write(path.join(dir, '.state/agent/agent.json'), { state: 'complete', tries: 1 });
   write(path.join(dir, '.state/pr/agent.json'), { state: 'complete', tries: 1 });
 
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture(), log),
-    GH_TOKEN: 'gho_shared_delivery',
+    ...wiremockEnv(fixture(), log, 'gho_shared_delivery'),
+
     TF_WATCH_MS: '200',
     TF_REFRESH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),

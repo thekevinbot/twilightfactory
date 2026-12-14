@@ -9,6 +9,9 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const serve = (cwd: string, env: Record<string, string | undefined>) => {
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -31,11 +34,11 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
  * tf prints the site's plain address. A write sent there with no cookie goes through, from the site's own page or with
  * no page at all, and one whose page sits on another site is refused and changes nothing. The site serves no key.
  */
-test.skip('The review site takes a write at its plain address, and not from a page on another site', async () => {
-  const cwd = gitRepo();
+test('The review site takes a write at its plain address, and not from a page on another site', async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('run/go-plain', log), GH_TOKEN: 'gho_write_gate' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('run/go-plain', log, 'gho_write_gate') });
   const tf = (...args: string[]) => promisify(execFile)(cli[0], [...cli.slice(1), ...args], { cwd, env, encoding: 'utf8' });
   const site = await serve(cwd, env);
   const write = (name: string, headers: Record<string, string> = {}) =>

@@ -9,6 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const DIRSQL = fileURLToPath(new URL('../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
@@ -29,9 +32,9 @@ const query = async (cwd: string, sql: string): Promise<unknown[]> => {
  * Each issue the loop hears of becomes a row with its title, body, state and labels, and a pull request does not.
  * The fixture's #9 is a pull request, and #10 a closed sub-issue its full issue history holds (#3399).
  */
-test.skip('tf writes each issue to its folder, and dirsql reads them as the issues table', async () => {
-  const cwd = gitRepo();
-  startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issues_sql' });
+test('tf writes each issue to its folder, and dirsql reads them as the issues table', async () => {
+  const cwd = await gitRepo();
+  startLoop(cwd, { ...process.env, ...wiremockEnv('pane-issues/list', undefined, 'gho_issues_sql') });
   await expect
     .poll(() => query(cwd, 'SELECT number, title, body, state, labels FROM issues ORDER BY number'), { timeout: 20_000, interval: 500 })
     .toEqual([

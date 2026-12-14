@@ -29,7 +29,7 @@ const { delivery, runLoop } = sharedDelivery();
  * it closes the issue (#1207). Without trains, auto-merge goes on right after (#913). A `red` issue's pull request gets
  * no label (#1808). The models behind the commits go in one `Model:` line, each named once in order (#1359).
  */
-test.skip("An issue agent's commits are pushed and open a pull request that fixes the issue, names its models and has auto-merge on", async () => {
+test("An issue agent's commits are pushed and open a pull request that fixes the issue, names its models and has auto-merge on", async () => {
   const { origin, checkout, fixture, branchPulls } = await delivery({ issue: issueEntry({ labels: ['claim', 'red'] }) });
   const dir = worktree(checkout);
   change(dir, 'a.txt', 'a\n', 'Fix the thing', 'Model: anthropic/claude-opus-5-5');
@@ -53,7 +53,7 @@ test.skip("An issue agent's commits are pushed and open a pull request that fixe
  * never passed the merge setting to delivery, and a pull request landed beside its train, untested with its batch. The
  * whole path runs here: claim, worktree, agent start, the agent's commit, delivery.
  */
-test.skip('Under merge = train, an issue agent that finishes opens a ready pull request that fixes the issue, without auto-merge', async () => {
+test('Under merge = train, an issue agent that finishes opens a ready pull request that fixes the issue, without auto-merge', async () => {
   const { origin, checkout, fixture, branchPulls } = await delivery({ merge: 'train', issue: issueEntry() });
   const loop = await runLoop(fixture.dir, { mod: true });
   const dir = `${checkout}/.worktrees/issue-12`;
@@ -72,7 +72,7 @@ test.skip('Under merge = train, an issue agent that finishes opens a ready pull 
 }, 90_000);
 
 /** With its pull request open, delivery is a push and a new body, never a second pull request for the same branch (#1188). */
-test.skip("An issue agent's new commits go to its open pull request, whose body is rewritten from the branch", async () => {
+test("An issue agent's new commits go to its open pull request, whose body is rewritten from the branch", async () => {
   const { origin, checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   const first = change(dir, 'a.txt', 'a\n', 'Fix the thing', 'The thing now returns early on empty input.');
@@ -103,7 +103,7 @@ const firstBody = async (commits: (dir: string) => void) => {
 };
 
 /** The first commit's body is the pull request's summary, ahead of the subjects it would otherwise repeat (#251). */
-test.skip("A new pull request's body opens with the first commit's body", async () => {
+test("A new pull request's body opens with the first commit's body", async () => {
   const input = await firstBody(dir => {
     change(dir, 'a.txt', 'a\n', 'Fix the thing', 'The thing crashed on empty input, so it now returns early.');
     git(dir, 'commit', '-q', '--allow-empty', '-m', 'Tidy the thing', '-m', 'A later body.');
@@ -115,7 +115,7 @@ test.skip("A new pull request's body opens with the first commit's body", async 
  * No pull request waits on Kevin, so one whose commit still says it needs his approval opens ready like any other, and
  * the approval line never reaches its body (#1207).
  */
-test.skip("A commit's approval line stays out of the pull request, which opens ready", async () => {
+test("A commit's approval line stays out of the pull request, which opens ready", async () => {
   const input = await firstBody(dir => {
     change(dir, 'a.txt', 'a\n', 'Add a state', 'Agents wait on review now.', "Needs Kevin's approval: changes the state machine");
   });
@@ -126,7 +126,7 @@ test.skip("A commit's approval line stays out of the pull request, which opens r
 const readme = (lines: string[]) => ['# Issue', '', '```mermaid', 'flowchart TD', ...lines.map(line => `    ${line}`), '```', ''].join('\n');
 
 /** A pull request that changes a machine carries its diagram, Before and After, with what changed colored (#867, #1207). */
-test.skip("A pull request that changes a machine's diagram carries it Before and After", async () => {
+test("A pull request that changes a machine's diagram carries it Before and After", async () => {
   const file = 'packages/state-machines/issue/README.md';
   const old = ['T[Tick] --> C{Closed?}', 'C -- yes --> X[CLOSE]', 'C -- no --> O[OLD]'];
   const { checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
@@ -158,7 +158,7 @@ test.skip("A pull request that changes a machine's diagram carries it Before and
  * An issue agent keeps its state file, so a push that goes through must drop the reason an earlier push was refused
  * (#1383). Otherwise the next restart sends the agent after a refusal that no longer applies.
  */
-test.skip('A delivered push drops the old refusal from the state file', async () => {
+test('A delivered push drops the old refusal from the state file', async () => {
   const { checkout, fixture, branchPulls } = await delivery({ issue: issueEntry() });
   const dir = worktree(checkout);
   const head = change(dir, 'a.txt', 'a\n', 'Fix the thing');

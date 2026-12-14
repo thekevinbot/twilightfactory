@@ -8,6 +8,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 // The first page builds VS Code's modules, so it waits longer than the other review specs.
 const WAIT_MS = 60_000;
@@ -43,16 +46,16 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 /** A markdown file opened through a hostname over http shows rendered, with no error on the page. */
-test.skip('A markdown file opens rendered on a non-loopback hostname over plain http', async () => {
-  const cwd = gitRepo();
+test('A markdown file opens rendered on a non-loopback hostname over plain http', async () => {
+  const cwd = await gitRepo();
   mkdirSync(path.join(cwd, 'docs'), { recursive: true });
   writeFileSync(path.join(cwd, 'docs', 'guide.md'), '# Guide\n\nSome *words*.\n');
   git(cwd, 'add', '.');
   git(cwd, 'commit', '-q', '-m', 'files');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), `[review.server]\nport = 0\nallowedHosts = ["${HOST}"]\n`);
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   const printed = new URL(await serve(cwd, env));
   printed.hostname = HOST;
 

@@ -9,6 +9,9 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -46,7 +49,7 @@ const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
 
 const openSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   for (const [hash, toml] of Object.entries(FLAGS)) {
     const dir = path.join(cwd, '.tf', 'review', hash);
     mkdirSync(dir, { recursive: true });
@@ -56,8 +59,8 @@ const openSite = async () => {
   git(cwd, 'commit', '-q', '-m', 'flags');
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review', ...sessionEnv() });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review'), ...sessionEnv() });
   const session = chatSession(cwd, env, [
     { role: 'user', text: 'Why level 0?' },
     { role: 'assistant', text: 'Heard you.' },
@@ -86,7 +89,7 @@ const showing = (page: Page, text: string) => page.locator('article.card', { has
  * and shows once the session's transcript has it. The column's shut state survives a reload, and its history,
  * which is the transcript, shows again after one (#2174).
  */
-test.skip('The review page has a chat column on the left that drags shut and open, and keeps its messages across cards and reloads', async () => {
+test('The review page has a chat column on the left that drags shut and open, and keeps its messages across cards and reloads', async () => {
   const { page, session } = await openSite();
   await showing(page, 'Changes a machine.');
 

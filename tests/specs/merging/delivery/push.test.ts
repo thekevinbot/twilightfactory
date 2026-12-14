@@ -40,7 +40,7 @@ const hook = (checkout: string, script: string) => {
 const subjects = (origin: string) => git(origin, 'log', '--format=%s', BRANCH);
 
 /** An agent that amends a pushed commit diverges from its own remote branch. tf merges it in, so the new commit still lands (#1038). */
-test.skip("A pull request agent's commits land after it rewrote a pushed commit", async () => {
+test("A pull request agent's commits land after it rewrote a pushed commit", async () => {
   const { origin, fixture, dir } = await pushedOnce();
   git(dir, 'commit', '-q', '--amend', '-m', 'Keep a tab picked while the detail loads');
   change(dir, 'fix.ts', 'the fix\n', 'Fix main');
@@ -51,7 +51,7 @@ test.skip("A pull request agent's commits land after it rewrote a pushed commit"
 }, 90_000);
 
 /** Someone else's push to the branch survives tf's delivery: tf merges it in and never force-pushes over it (#1038). */
-test.skip("A pull request agent's delivery keeps commits others pushed to its branch", async () => {
+test("A pull request agent's delivery keeps commits others pushed to its branch", async () => {
   const { origin, checkout, fixture, dir } = await pushedOnce();
   theirs(checkout, origin, 'other.ts', 'theirs\n');
   change(dir, 'fix.ts', 'the fix\n', 'Fix main');
@@ -75,7 +75,7 @@ const conflicting = async (tries: number) => {
  * so the worktree is clean, and starts the agent again to redo its work on top of the remote branch. Their commit stays
  * the remote branch's head.
  */
-test.skip('A push whose merge of the remote branch conflicts starts the agent again on a clean worktree', async () => {
+test('A push whose merge of the remote branch conflicts starts the agent again on a clean worktree', async () => {
   const { origin, fixture, dir, their } = await conflicting(1);
   const mine = git(dir, 'rev-parse', 'HEAD');
   const loop = await runLoop(fixture.dir, { mod: true });
@@ -91,7 +91,7 @@ test.skip('A push whose merge of the remote branch conflicts starts the agent ag
  * An agent that couldn't resolve a conflict was restarted with no cap (#1042). After three tries tf resets the worktree
  * to the remote branch, dropping the commits that keep conflicting, and starts the agent from there. Nothing is posted.
  */
-test.skip('After three tries on a conflicting push, tf resets the worktree to the remote branch and starts the agent again', async () => {
+test('After three tries on a conflicting push, tf resets the worktree to the remote branch and starts the agent again', async () => {
   const { origin, fixture, dir, their } = await conflicting(3);
   const loop = await runLoop(fixture.dir, { mod: true });
   await expect.poll(() => loop.starts(40), poll).toBe(1);
@@ -105,7 +105,7 @@ test.skip('After three tries on a conflicting push, tf resets the worktree to th
  * At six tries tf resets the worktree and gives up on the agent, without a comment or a label. A stuck agent ends
  * quietly instead of pinging Kevin (#1042, #1463).
  */
-test.skip('After six tries on a conflicting push, tf resets the worktree and stops starting the agent, without asking Kevin', async () => {
+test('After six tries on a conflicting push, tf resets the worktree and stops starting the agent, without asking Kevin', async () => {
   const { origin, fixture, dir, their } = await conflicting(6);
   const loop = await runLoop(fixture.dir, { mod: true });
   await expect.poll(() => readState(dir, PR_STATE), poll).toEqual({ state: 'complete', tries: 6, finished: true });
@@ -121,7 +121,7 @@ test.skip('After six tries on a conflicting push, tf resets the worktree and sto
  * A push refused for any reason but a conflict, such as a pre-push hook, failed on every tick and never told the agent
  * (#1271). tf now starts the agent again, and its task carries the hook's output so it can fix what was rejected.
  */
-test.skip("A refused push starts the agent again with the refusal's reason in its task", async () => {
+test("A refused push starts the agent again with the refusal's reason in its task", async () => {
   const { checkout, fixture, dir } = await pushedOnce();
   change(dir, 'tab.ts', 'mine\n', 'My change');
   hook(checkout, 'echo "lint: tab.ts is unformatted" >&2\nexit 1');
@@ -136,7 +136,7 @@ test.skip("A refused push starts the agent again with the refusal's reason in it
  * tf's push was refused on a stale expected remote value, though origin already held the commit it pushed (#1534). The
  * agent tf started found nothing to do. Now that push counts as delivered and starts no agent.
  */
-test.skip('A refused push whose commit already landed is delivered and starts no agent', async () => {
+test('A refused push whose commit already landed is delivered and starts no agent', async () => {
   const { origin, checkout, fixture, dir } = await pushedOnce();
   const head = change(dir, 'tab.ts', 'mine\n', 'My change');
   // Another push of the same commit lands first, so this one's expected remote value is stale.
@@ -156,7 +156,7 @@ test.skip('A refused push whose commit already landed is delivered and starts no
  * A push that never reached the remote is not a refusal (#1536). Taken for one, the agent would start again and, after
  * three tries, have its worktree reset. tf fails the tick instead and changes nothing.
  */
-test.skip("An offline push keeps the agent's commits and its try count", async () => {
+test("An offline push keeps the agent's commits and its try count", async () => {
   const { origin, fixture, dir } = await pushedOnce();
   const head = change(dir, 'tab.ts', 'mine\n', 'My change');
   // Gone, but at the same URL, so tf still reads its repo from the remote.

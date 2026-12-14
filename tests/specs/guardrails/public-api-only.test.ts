@@ -21,7 +21,8 @@ const workspacePackages = () =>
 
 const specFiles = () =>
   readdirSync(specs, { recursive: true, encoding: 'utf8' })
-    .filter(file => /\.(?:m?[jt]s|tsx?)$/.test(file) && !file.includes('node_modules'))
+    // Budgets time tf's parts from inside, as they did under tests/budget before the move.
+    .filter(file => /\.(?:m?[jt]s|tsx?)$/.test(file) && !file.includes('node_modules') && !file.startsWith('budget/'))
     .map(file => path.join(specs, file));
 
 // Every module a file names: static and type imports and re-exports at a line's start, so source text a spec writes out
@@ -44,7 +45,7 @@ const breaks = (specifier: string, file: string, names: string[]) => {
 };
 
 /** No spec imports tf's packages, by a relative path or by a workspace package's name, so every spec goes through the public surface. */
-test.skip('No spec under tests/specs imports from packages/ or a workspace package', () => {
+test('No spec under tests/specs imports from packages/ or a workspace package', () => {
   const names = workspacePackages();
   const offenders = specFiles().flatMap(file =>
     imports(readFileSync(file, 'utf8'))

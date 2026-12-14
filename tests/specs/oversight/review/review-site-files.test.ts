@@ -3,12 +3,45 @@
  * rendered with a toggle to its source (#1629). It is one VS Code view, like a codespace: a folder tree that expands in
  * place beside the open file, with no page load while browsing, and the URL tracks the open file (#1965).
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, cli } from '../../../utils/tf.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 // The first page builds VS Code's modules, so it waits longer than the other review specs.
 const WAIT_MS = 60_000;
@@ -33,7 +66,7 @@ const git = (cwd: string, ...args: string[]) =>
 
 // The files are committed on origin/main; a draft left in the working tree is not.
 const serveSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   for (const [name, text] of Object.entries(FILES)) {
     mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true });
     writeFileSync(path.join(cwd, name), text);
@@ -43,8 +76,8 @@ const serveSite = async () => {
   git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   writeFileSync(path.join(cwd, 'src', 'draft.ts'), 'export const draft = 1;\n');
   freeReviewPort(cwd);
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   return { url: await serveReview(cwd, env), cwd };
 };
 
@@ -86,7 +119,7 @@ const stayed = (page: Page) => page.evaluate(() => (globalThis as { tfStayed?: b
  * The browser shows main's head, not the working tree, so an uncommitted draft never appears. Folders sort before
  * files, and browsing never loads a new page.
  */
-test.skip("The files page is one view: main's folder tree expands in place, and a file opens beside it, highlighted", async () => {
+test("The files page is one view: main's folder tree expands in place, and a file opens beside it, highlighted", async () => {
   const { page } = await openSite();
   await page.getByRole('link', { name: 'files' }).click();
 
@@ -112,7 +145,7 @@ test.skip("The files page is one view: main's folder tree expands in place, and 
 }, 120_000);
 
 /** A `#L` link can be shared, so opening one selects that line, and selecting another line updates the link. */
-test.skip('A link to a file with #L opens it with that line selected, and selecting a line puts it in the URL', async () => {
+test('A link to a file with #L opens it with that line selected, and selecting a line puts it in the URL', async () => {
   const { url, page } = await openSite();
   await page.goto(new URL('files/src/main.ts#L2', url).href);
 
@@ -128,7 +161,7 @@ test.skip('A link to a file with #L opens it with that line selected, and select
 }, 120_000);
 
 /** Markdown reads best rendered, but Kevin sometimes needs the raw text, so the source opens in its place. */
-test.skip('A markdown file opens rendered, its source opens in its place, and the URL follows the open file', async () => {
+test('A markdown file opens rendered, its source opens in its place, and the URL follows the open file', async () => {
   const { url, page } = await openSite();
   await page.goto(new URL('files/docs/guide.md', url).href);
   await stay(page);
@@ -173,7 +206,7 @@ const renderedText = async (page: Page, heading: string) => {
  * that Kevin refreshes lists what main gained, and a file he reopens shows main's new text, not what it held when the
  * tab first loaded (#2267).
  */
-test.skip("After main moves, Refresh lists main's new files and a reopened README shows main's new text", async () => {
+test("After main moves, Refresh lists main's new files and a reopened README shows main's new text", async () => {
   const { url, page, cwd } = await openSite(await serveSite());
   await page.goto(new URL('files/README.md', url).href);
   await expect.poll(() => renderedText(page, 'Demo repo'), { timeout: WAIT_MS }).toContain('Top readme.');

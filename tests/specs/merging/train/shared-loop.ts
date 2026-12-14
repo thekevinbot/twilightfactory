@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, vi } from 'vitest';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
+import { wiremockRequests, wiremockReset } from '../../../utils/wiremock.ts';
 import { github, loopEnv, loopView, repos, spawnLoop } from './train-loop.ts';
 
 const tfIn = (cwd: string, env: NodeJS.ProcessEnv, command: string) => promisify(execFile)(cli[0], [...cli.slice(1), command], { cwd, env });
@@ -25,9 +27,9 @@ export const sharedLoop = ({ refresh = 2000 } = {}) => {
     return shared;
   };
   beforeAll(async () => {
-    repos([], 'train', root);
+    await repos([], 'train', { shared: root });
     const fixture = github([]);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const env = loopEnv(fixture.dir, requests.log, refresh, runtimeDir());
     shared = { env, log: requests.log, spawned: spawnLoop(checkout, env, () => mod) };
     // Paused until the first test's runLoop, once its socket answers.
@@ -37,13 +39,13 @@ export const sharedLoop = ({ refresh = 2000 } = {}) => {
     shared?.spawned.child.kill('SIGKILL');
   });
   return {
-    repos: async (pulls: number[], merge = 'train') => {
+    repos: async (pulls: number[], merge = 'train', committed?: Date) => {
       await tfIn(checkout, loop().env, 'pause');
-      return repos(pulls, merge, root);
+      return repos(pulls, merge, { shared: root, committed });
     },
     runLoop: async (fixture: string, options: { mod?: boolean } = {}) => {
       const { env, log, spawned } = loop();
-      proxyReset(log, fixture);
+      wiremockReset(log, fixture);
       mod = options.mod ?? false;
       const output = spawned.from(spawned.printed());
       await tfIn(checkout, env, 'resume');

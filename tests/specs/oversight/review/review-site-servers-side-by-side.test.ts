@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -37,8 +39,8 @@ const serve = (cwd: string) => {
   });
 };
 
-const checkout = (github: boolean) => {
-  const cwd = github ? gitRepo() : mkdtempSync(path.join(tmpdir(), 'tf-plain-'));
+const checkout = async (github: boolean) => {
+  const cwd = github ? await gitRepo() : mkdtempSync(path.join(tmpdir(), 'tf-plain-'));
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   return cwd;
 };
@@ -59,7 +61,7 @@ const reads = async (url: string) => {
 };
 
 /** Several review servers on one machine. */
-describe.skip('Review servers side by side', () => {
+describe('Review servers side by side', () => {
   /**
    * Two with a GitHub repo and two without start together, as specs start them, and again, so each kind
    * starts after the other has run. Every page loads its modules and reads the pane.
@@ -67,7 +69,7 @@ describe.skip('Review servers side by side', () => {
   test('Each page reads the pane', async () => {
     const seen: string[] = [];
     for (const _ of [1, 2]) {
-      const urls = await Promise.all([true, false, true, false].map(github => serve(checkout(github))));
+      const urls = await Promise.all([true, false, true, false].map(async github => serve(await checkout(github))));
       seen.push(...(await Promise.all(urls.map(reads))));
     }
     expect(seen).toEqual(seen.map(() => 'read the pane'));

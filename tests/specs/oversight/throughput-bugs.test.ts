@@ -9,6 +9,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, startLoop } from '../../utils/tf.ts';
 
 const merged = (cwd: string, branch: string, pullRequest: number, at: string) => {
   const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
@@ -36,8 +39,8 @@ const throughput = async (cwd: string, env: Record<string, string | undefined>, 
  * Bugs #23 and #25 and red #26 land fixes, and bugs #25 and #31 and red #26 are filed in the week. #23 was filed before
  * it, so it counts only as fixed. #32 has no bug label and counts as neither. The fixture's own issues are years older.
  */
-test.skip('tf throughput counts bugs and red issues filed and fixed per day, apart', async () => {
-  const cwd = gitRepo();
+test('tf throughput counts bugs and red issues filed and fixed per day, apart', async () => {
+  const cwd = await gitRepo();
   filed(cwd, 23, ['bug'], '2030-12-01T08:00:00Z');
   filed(cwd, 25, ['bug'], '2030-12-07T08:00:00Z');
   filed(cwd, 26, ['red', 'claim'], '2030-12-07T09:00:00Z');
@@ -48,7 +51,7 @@ test.skip('tf throughput counts bugs and red issues filed and fixed per day, apa
   merged(cwd, 'issue-26', 8, '2030-12-08T10:00:00Z');
   merged(cwd, 'issue-32', 9, '2030-12-08T11:00:00Z');
 
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_throughput_bugs' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('issues-history', undefined, 'gho_throughput_bugs') });
 
   const bugs = async () => JSON.parse(await throughput(cwd, env, '--since', '2030-12-07', '--json')).bugs;
 

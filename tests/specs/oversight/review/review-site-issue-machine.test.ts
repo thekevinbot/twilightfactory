@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -81,7 +83,7 @@ const machine = {
 };
 
 const opened = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -103,7 +105,7 @@ const opened = async () => {
  * Clicking an issue opens its machine: every state drawn, the one it is in marked current, each input with its value,
  * and the agent and pull request it entered as machines of their own.
  */
-test.skip('An opened issue shows its machine with the current state marked, its inputs and the machines it entered', async () => {
+test('An opened issue shows its machine with the current state marked, its inputs and the machines it entered', async () => {
   const diagram = await opened();
 
   expect(await diagram.locator(':scope > .states [data-state]').allTextContents()).toEqual(['WAIT', 'STOP_AGENT', 'CLEANUP', 'CLOSE', 'AGENT']);

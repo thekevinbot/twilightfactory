@@ -70,3 +70,27 @@ export const latestReleaseTag = async (cwd: string): Promise<string | null> => {
   const [latest] = await db.query('SELECT tag FROM releases WHERE draft = 0 AND prerelease = 0 ORDER BY created_at DESC, id DESC LIMIT 1');
   return typeof latest?.tag === 'string' ? latest.tag : null;
 };
+
+// The copy of GitHub's releases the release check reads (#3397), started once signed in. A failed sign-in is main's to report.
+export const releaseCopy = (
+  cwd: string,
+  signedIn: () => Promise<{ token: string; repo: string }>,
+  clientFor: (token: string) => ReturnType<typeof gh.client>,
+  stopped: () => boolean,
+  changed: () => void,
+) => {
+  let stopCopy: (() => void) | undefined;
+  return {
+    start: async () => {
+      const found = await signedIn().catch(() => undefined);
+      if (!found || stopped() || stopCopy) {
+        return;
+      }
+      stopCopy = releaseFiles(clientFor(found.token), found.repo, cwd, changed);
+    },
+    stop: () => {
+      stopCopy?.();
+      stopCopy = undefined;
+    },
+  };
+};

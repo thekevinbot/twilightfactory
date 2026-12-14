@@ -93,8 +93,8 @@ export const endpointCache = ({ github, repo, onError = () => undefined, streams
     }
     entry.state = state;
     entry.shown = shown;
-    // biome-ignore lint/nursery/noUselessSpread: a callback may unsubscribe while the loop runs
-    for (const callback of [...entry.callbacks.keys()]) {
+    // Copied: a callback may unsubscribe while the loop runs.
+    for (const callback of Array.from(entry.callbacks.keys())) {
       outsideEvent(() => callback(state));
     }
   };

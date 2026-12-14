@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 // One subagent's transcript in the checkout's Claude Code project, as Claude Code writes it: its meta names it, and its
 // first line is when it started.
@@ -33,8 +35,8 @@ const throughput = async (cwd: string, config: string, ...args: string[]) =>
  * of tf's issue or pull-request agents doesn't count. Each start in the window counts, and a restart is any start but
  * the target's first.
  */
-test.skip('tf throughput counts the agent starts and restarts of each issue and pull request', async () => {
-  const cwd = gitRepo();
+test('tf throughput counts the agent starts and restarts of each issue and pull request', async () => {
+  const cwd = await gitRepo();
   const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
   started(config, cwd, 'issue #5', '2026-12-06T09:00:00Z');
   started(config, cwd, 'issue #5', '2026-12-07T10:00:00Z');

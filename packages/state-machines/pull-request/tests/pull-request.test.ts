@@ -73,7 +73,7 @@ const collect = async <T>(states: AsyncIterable<T>) => {
 };
 
 /** A new comment first turns auto-merge off and only then starts the agent, so the pull request can't merge under it (#1198). */
-test.skip('The pull request machine follows its inputs: a new comment turns auto-merge off, then enters the agent machine (#1198)', async () => {
+test('The pull request machine follows its inputs: a new comment turns auto-merge off, then enters the agent machine (#1198)', async () => {
   const machine = pullRequestMachine({
     agentWorking: from(false),
     conflicted: from(false),
@@ -87,7 +87,7 @@ test.skip('The pull request machine follows its inputs: a new comment turns auto
 });
 
 /** Auto-merge comes back on once the agent stops working, so the pull request lands without a hand from Kevin. */
-test.skip('The pull request machine follows its inputs: auto-merge goes off while an agent works and back on after', async () => {
+test('The pull request machine follows its inputs: auto-merge goes off while an agent works and back on after', async () => {
   const machine = pullRequestMachine({
     autoMerge: from(true),
     conflicted: from(false),

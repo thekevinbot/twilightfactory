@@ -4,6 +4,9 @@ import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const inode = (folder: string) => {
   const [socket] = readdirSync(folder).filter(name => name.endsWith('.sock'));
@@ -11,10 +14,10 @@ const inode = (folder: string) => {
 };
 
 /** A second `tf run` unlinked the live loop's socket, and `tf status` stopped answering (#1635). The second loop may give up or take the socket, but `tf status` must still answer after. */
-test.skip('A second tf run for the same repository leaves the running loop answering tf status', async () => {
-  const { log } = await proxyRequests();
-  const cwd = gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('chat-context/repo', log), GH_TOKEN: 'gho_second_loop' });
+test('A second tf run for the same repository leaves the running loop answering tf status', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('chat-context/repo', log, 'gho_second_loop') });
   const folder = path.join(env.XDG_RUNTIME_DIR ?? '', 'twilightfactory');
   const first = inode(folder);
   const second = spawn(cli[0], [...cli.slice(1), 'run'], { cwd, env, stdio: 'ignore' });

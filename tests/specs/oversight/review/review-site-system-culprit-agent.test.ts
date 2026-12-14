@@ -10,7 +10,9 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
 import { chatSession, sessionEnv } from './chat-session.ts';
-import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -77,8 +79,8 @@ const pull = (number: number, title: string, ref: string, sha: string) => ({
 });
 
 // Pull request #16 rode split-19-a alone, a half of failed train #19, and its tests failed.
-const setUp = () => {
-  const cwd = gitRepo();
+const setUp = async () => {
+  const cwd = await gitRepo();
   const failed = commit(cwd, 'refs/remotes/origin/main', 'pr-16.txt');
   git(cwd, 'checkout', '-q', '--detach', 'refs/remotes/origin/main');
   git(cwd, 'merge', '-q', '--no-ff', '-m', 'Fix train: pull request #16', failed);
@@ -102,7 +104,52 @@ const setUp = () => {
     pr21: detail(21, 'Split of #19, half a', 'A train: main with these pull requests, split from a failed train.\n\n- #16'),
   };
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
-  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
+  // biome-ignore lint/security/noSecrets: a GraphQL operation's name, not a secret
+  write(dir, 'graphql#PullRequestRecords.json', {
+    data: {
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: pulls.map(item => {
+            const listed = item as {
+              number: number;
+              title?: string;
+              body?: string | null;
+              draft?: boolean;
+              head: { ref: string; sha: string };
+              base?: { ref: string };
+            };
+            const pullDetail = (
+              details as Record<
+                string,
+                { title?: string; body?: string; mergeable?: string; closingIssuesReferences?: { nodes: { number: number }[] } } | null | undefined
+              >
+            )[`pr${listed.number}`];
+            return {
+              number: listed.number,
+              title: pullDetail?.title ?? listed.title ?? '',
+              body: pullDetail?.body ?? listed.body ?? '',
+              url: `https://github.com/${REPO}/pull/${listed.number}`,
+              author: { login: 'thekevinbot' },
+              headRefName: listed.head.ref,
+              baseRefName: listed.base?.ref ?? 'main',
+              headRefOid: listed.head.sha,
+              state: 'OPEN',
+              isDraft: listed.draft ?? false,
+              mergeable: pullDetail?.mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'MERGEABLE',
+              createdAt: '2026-12-01T00:00:00Z',
+              updatedAt: '2026-12-01T00:00:00Z',
+              mergedAt: null,
+              mergeCommit: null,
+              closingIssuesReferences: { nodes: pullDetail?.closingIssuesReferences?.nodes ?? [] },
+              comments: { nodes: [] },
+              reviewThreads: { nodes: [] },
+            };
+          }),
+        },
+      },
+    },
+  });
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${split}.json`, {
     total_count: 1,
     workflow_runs: [
@@ -152,10 +199,10 @@ const openSystem = async (page: Page, url: string) => {
  * Before the culprit's agent starts, the card says so. Once it works, the card says it is working, and clicking that
  * opens the agent's own messages in the chat.
  */
-test.skip("A failed split's card shows its culprit's agent, not started and then working, and clicking it opens the agent", async () => {
-  const { cwd, dir } = setUp();
-  const { log } = await proxyRequests();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review', ...sessionEnv() });
+test("A failed split's card shows its culprit's agent, not started and then working, and clicking it opens the agent", async () => {
+  const { cwd, dir } = await setUp();
+  const { log } = await wiremockRequests();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(dir, log, 'gho_review'), ...sessionEnv() });
   const session = chatSession(cwd, env, [{ role: 'user', text: 'Watch the trains.' }]);
   const url = await serve(cwd, env);
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

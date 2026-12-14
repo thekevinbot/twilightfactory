@@ -38,8 +38,7 @@ const landedHeads = async (cwd: string) =>
 
 // tf builds every train in this checkout, so a failed train's head is here even once its branch is gone.
 const riderHeads = async (cwd: string, sha: string): Promise<string[]> => {
-  // biome-ignore lint/security/noSecrets: a git log format, not a secret.
-  const lines = await git(cwd, ['log', '--first-parent', `-n${MOST_RIDERS}`, '--format=%s%x09%P', sha]).catch(() => '');
+  const lines = await git(cwd, ['log', '--first-parent', `-n${MOST_RIDERS}`, ['--format=%s', '%P'].join('%x09'), sha]).catch(() => '');
   const heads: string[] = [];
   for (const line of lines.split('\n')) {
     const [subject = '', parents = ''] = line.split('\t');

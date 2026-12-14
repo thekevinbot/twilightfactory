@@ -3,9 +3,44 @@
  * the site a browser copy of Claude Code with the pane. An issue opens in the pane's own issue view, as a row does
  * (#2119); anything else, such as a pull request or a run on GitHub, is a real link that opens in a new tab.
  */
+import { cli } from '../../../utils/tf.ts';
+import { spawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { freeReviewPort, serveReview } from '../../../review-server.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+
+// Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
+const freeReviewPort = (cwd: string) => writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
+
+const servers: ChildProcess[] = [];
+afterAll(() => {
+  for (const child of servers) {
+    child.kill('SIGKILL');
+  }
+});
+
+// Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
+// first fails with its stderr, so the cause shows in the run's log.
+const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
+  const child = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  servers.push(child);
+  return new Promise<string>((resolve, reject) => {
+    let out = '';
+    let err = '';
+    child.stdout.on('data', chunk => {
+      out += String(chunk);
+      if (out.includes('\n')) {
+        resolve(out.split('\n')[0] ?? '');
+      }
+    });
+    child.stderr.on('data', chunk => {
+      err += String(chunk);
+    });
+    child.on('exit', code => reject(new Error(`review-server exited ${code} before printing a URL:\n${err}`)));
+  });
+};
 
 const WAIT_MS = 15_000;
 
@@ -19,7 +54,7 @@ afterAll(async () => {
 
 let url: string;
 beforeAll(async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   freeReviewPort(cwd);
   url = await serveReview(cwd);
 });
@@ -47,7 +82,7 @@ const openSite = async () => {
 };
 
 /** The site has no pull request page, so a row's pull request is a link to it on GitHub, opened in a new tab. */
-test.skip('The mod pane links a row pull request to GitHub in a new tab', async () => {
+test('The mod pane links a row pull request to GitHub in a new tab', async () => {
   const page = await openSite();
   const link = page.locator('.mod-pane .issue-row[data-number="8"] .pr a');
   await link.waitFor({ timeout: WAIT_MS });
@@ -60,7 +95,7 @@ test.skip('The mod pane links a row pull request to GitHub in a new tab', async 
  * The pane's error rows draw a failure's text as the terminal's do, under ERROR. An issue it names opens in the pane's
  * issue view, in place of the list; a run, which has no view on the site, is a real link in a new tab.
  */
-test.skip('The mod pane failure rows open an issue inline and a run as a real link', async () => {
+test('The mod pane failure rows open an issue inline and a run as a real link', async () => {
   const page = await openSite();
   const rows = page.locator('.mod-pane .failure-rows');
   await rows.waitFor({ timeout: WAIT_MS });

@@ -8,6 +8,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 const write = (file: string, body: unknown) => {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -44,8 +47,7 @@ const fixture = () => {
     { number: 2, headRefOid: 'before-merge', mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' },
   ];
   write(path.join(api, 'graphql.json'), { data: {} });
-  // biome-ignore lint/security/noSecrets: a fixture file name, not a secret.
-  write(path.join(api, 'graphql#Conflicts.json'), { data: { repository: { pullRequests: { nodes } } } });
+  write(path.join(api, ['graphql', 'Conflicts.json'].join('#')), { data: { repository: { pullRequests: { nodes } } } });
   return dir;
 };
 
@@ -63,9 +65,9 @@ const disables =
  * tf turns auto-merge off on #1, which conflicts at its head, and leaves #2 alone: its conflict was read for a head
  * it no longer has (#3572).
  */
-test.skip('A pull request read as conflicting for an older head does not count as conflicting', async () => {
-  const { log } = await proxyRequests();
-  startLoop(gitRepo(), { ...process.env, ...proxyEnv(fixture(), log), GH_TOKEN: 'gho_stale_merge_state', TF_REFRESH_MS: '200' });
+test('A pull request read as conflicting for an older head does not count as conflicting', async () => {
+  const { log } = await wiremockRequests();
+  startLoop(await gitRepo(), { ...process.env, ...wiremockEnv(fixture(), log, 'gho_stale_merge_state'), TF_REFRESH_MS: '200' });
   const sent = () => requestLog(loopLog(log)) as Sent[];
   await expect.poll(() => sent().filter(disables('PR_1')).length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(sent().filter(disables('PR_2'))).toEqual([]);

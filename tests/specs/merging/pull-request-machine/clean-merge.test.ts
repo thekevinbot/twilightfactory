@@ -6,10 +6,13 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const pullRequestPrompt = async (token: string) => {
-  const cwd = gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('prompts/pr-thread'), GH_TOKEN: token });
+  const cwd = await gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('prompts/pr-thread', undefined, token) });
   const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'prompt', 'pr', '40'], { cwd, env, encoding: 'utf8' });
   return stdout;
 };
@@ -18,14 +21,14 @@ const pullRequestPrompt = async (token: string) => {
  * GitHub can call a PR conflicting while git merges it cleanly. Merging the base in anyway gives GitHub a new head to
  * recompute (#844).
  */
-test.skip('The PR agent merges the base in even when git finds no conflict', async () => {
+test('The PR agent merges the base in even when git finds no conflict', async () => {
   const prompt = await pullRequestPrompt('gho_pr_prompt_merge');
   expect(prompt).not.toContain('If the branch conflicts');
   expect(prompt).toMatch(/Always merge it.*even when.*merges cleanly/s);
 }, 60_000);
 
 /** The agent gets the merge command, the PR's branch, Kevin's comments and where to write its reply (#782). */
-test.skip("The agent's prompt names the PR's branches and carries its comments", async () => {
+test("The agent's prompt names the PR's branches and carries its comments", async () => {
   const prompt = await pullRequestPrompt('gho_pr_prompt_thread');
   expect(prompt).toContain('git merge origin/main');
   expect(prompt).toContain('`fix-thing`');

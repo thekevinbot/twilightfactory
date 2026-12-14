@@ -3,6 +3,9 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -13,9 +16,9 @@ afterEach(() => {
 
 // #1118: tf runs its loop in a checkout of any repository, here thekevinbot/sample-repo, and never reaches for its own.
 const run = async (fixture: string) => {
-  const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: 'gho_sample_repo' };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo('thekevinbot/sample-repo'), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const requests = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, requests.log, 'gho_sample_repo') };
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo('thekevinbot/sample-repo'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   return requests;
 };
@@ -26,7 +29,7 @@ const ownRepo = (log: string) =>
     .filter(url => url.includes('thekevinscott/twilightfactory'));
 
 /** The dispatch goes to sample-repo, and no request names thekevinscott/twilightfactory, which was hard-coded before (#1118). */
-test.skip('It dispatches the tests on main of the repository it runs in', async () => {
+test('It dispatches the tests on main of the repository it runs in', async () => {
   const requests = await run('run/sample-repo-due');
   const dispatch = await requests.next(
     ({ method, url }) => method === 'POST' && url.endsWith('/repos/thekevinbot/sample-repo/actions/workflows/tests.yml/dispatches'),
@@ -36,7 +39,7 @@ test.skip('It dispatches the tests on main of the repository it runs in', async 
 });
 
 /** Auto-merge goes to sample-repo's pull request, with no request to tf's own repository. */
-test.skip('It turns on auto-merge for an open pull request of the repository it runs in', async () => {
+test('It turns on auto-merge for an open pull request of the repository it runs in', async () => {
   const requests = await run('run/sample-repo-pr');
   const mutation = await requests.next(
     ({ method, url, body }) => method === 'POST' && url.endsWith('/graphql') && String(body).includes('enablePullRequestAutoMerge'),

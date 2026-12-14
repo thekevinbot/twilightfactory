@@ -13,6 +13,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const DIRSQL = fileURLToPath(new URL('../../../packages/twilight-factory/node_modules/.bin/dirsql', import.meta.url));
 
@@ -75,10 +78,10 @@ const query = async (cwd: string, plugin: string, sql: string): Promise<Record<s
  * Each issue the loop hears of is embedded by its title and body, and a question finds the issue nearest it. The
  * fixture's #5 is "An epic".
  */
-test.skip('the issues tf keeps can be searched by similarity', async () => {
-  const cwd = gitRepo();
+test('the issues tf keeps can be searched by similarity', async () => {
+  const cwd = await gitRepo();
   const plugin = pluginStandIn();
-  startLoop(cwd, { ...process.env, ...proxyEnv('pane-issues/list'), GH_TOKEN: 'gho_issues_embeddings' });
+  startLoop(cwd, { ...process.env, ...wiremockEnv('pane-issues/list', undefined, 'gho_issues_embeddings') });
   await expect
     .poll(() => query(cwd, plugin, NEAREST('an epic', 1)).then(rows => rows.map(({ number, title }) => ({ number, title }))), {
       timeout: 20_000,

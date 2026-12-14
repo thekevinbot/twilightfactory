@@ -8,6 +8,9 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 const MINUTE = 60_000;
@@ -51,19 +54,19 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
 };
 
 /** The time from an issue opening to its merge is charted like the other throughput metrics. */
-describe.skip('Issue-to-merge times on the system tab', () => {
+describe('Issue-to-merge times on the system tab', () => {
   /**
    * The fixture's issue #2 opened on 2026-01-01. Its branch merged half an hour before the current local hour, so at the
    * hour zoom the lead chart has one bar, at that hour, holding the minutes from its opening to that merge.
    */
   test('The lead chart holds the minutes from an issue opening to its merge', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const hour = new Date();
     hour.setMinutes(0, 0, 0);
     const at = hour.getTime() - 30 * MINUTE;
     merged(cwd, 'issue-2', 7, 1, new Date(at).toISOString());
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('issues-history'), GH_TOKEN: 'gho_review' });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('issues-history', undefined, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());

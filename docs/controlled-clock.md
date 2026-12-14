@@ -20,7 +20,7 @@ between them. Real time plus jumps keeps all of that working and skips only the 
 
 ## Where it breaks
 
-- **The mod.** `tests/claude-code.ts` runs the native Claude Code binary, not Node, so `NODE_OPTIONS` never reaches
+- **The mod.** `tests/utils/claude-code.ts` runs the native Claude Code binary, not Node, so `NODE_OPTIONS` never reaches
   the mod. Every `claude-code/tf-mod-*` spec, `tf-mod-bg-job` and `tf-mod-bg-spare` included, is out of reach.
 - **Rust and other processes.** dirsql (`agent-table.ts`, `review-files.ts`, `transcripts.ts`) watches files in Rust
   on the real clock. So do git, the systemd stubs and the agents tf spawns. A jump does not move them.

@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, onTestFinished, test } from 'vitest';
+import { cli } from '../../../utils/tf.ts';
 import { sharedLoop } from './shared-loop.ts';
 import { branchHead, buildBranch, feeder, git, github, trainRun } from './train-loop.ts';
 
@@ -75,7 +76,7 @@ const listedRun = (id: number, sha: string, branch: string, pull: number, conclu
 });
 
 /** Older trains get lineage from the synced runs and git, since tf wrote no record when it built them (#2739). */
-describe.skip('Under merge = train, trains built before lineage was recorded are reconstructed', () => {
+describe('Under merge = train, trains built before lineage was recorded are reconstructed', () => {
   /**
    * A landed train and a split half of a failed one, both gone from origin, are rebuilt from their runs: the train's
    * pull request and members from its run and its merge commits, the half's parent from the failed run on #40.
@@ -119,7 +120,7 @@ describe.skip('Under merge = train, trains built before lineage was recorded are
 });
 
 /** Each build in a lane's chain shows how its run ended and how many minutes it took (#2739). */
-describe.skip("The system tab shows each chained build's run", () => {
+describe("The system tab shows each chained build's run", () => {
   /** #40's failed build ran for ten minutes before it split; split-40-a's own run is still going, so it has no minutes yet. */
   test("The chain of split-40-a shows #40's run 900 as failed after 10 minutes", async () => {
     const { origin, author, checkout, heads } = await repos([12, 15]);

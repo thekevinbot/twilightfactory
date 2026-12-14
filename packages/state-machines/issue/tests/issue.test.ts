@@ -79,7 +79,7 @@ const collect = async <T>(states: AsyncIterable<T>) => {
 };
 
 /** Closing an issue while its agent works stops that agent, so tf doesn't spend a run on work nobody wants. */
-test.skip('The issue machine follows its inputs: closing a claimed issue stops its agent', async () => {
+test('The issue machine follows its inputs: closing a claimed issue stops its agent', async () => {
   const states = issueMachine({
     issue: closing(),
     labels: from<IssueInput['labels']>(['claim']),

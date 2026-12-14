@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
@@ -51,13 +53,13 @@ const SYSTEM = {
 };
 
 /** Kevin, #3316: "This is obviously false. This should be an impossible state." */
-describe.skip('Start a train now with no pull request it can pick', () => {
+describe('Start a train now with no pull request it can pick', () => {
   /**
    * Three held and two conflicting pull requests sit in the queue, none waiting. The button is off, and its line names
    * how many are held and how many conflict instead of saying none is waiting.
    */
   test('With only held and conflicting pull requests queued, the line names them and never says none is waiting', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
     const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' });

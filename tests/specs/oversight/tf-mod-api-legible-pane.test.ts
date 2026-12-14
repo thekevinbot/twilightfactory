@@ -7,11 +7,15 @@ import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { expect, test, vi } from 'vitest';
-import { claudeSession, claudeVersion, startClaude } from '../../claude-code.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
+import { expect } from 'vitest';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { screenText } from '../../utils/pane.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
-const COLS = 200;
+const rowText = (term: Parameters<typeof screenText>[0], row: number) => screenText(term).split('\n')[row] ?? '';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -31,6 +35,9 @@ const response = {
 const READ_ONLY = { kind: 'read-only', text: 'read-only: another session is active' };
 
 const agents = [{ name: 'qa', cron: '0 3 * * *', next: '2026-12-08T03:00:00.000Z' }];
+
+// Each agent's row in the robot popover: its name and next fire, in UTC.
+const agentRows = agents.map(({ name, next }) => new RegExp(`${name} +${next.slice(0, 10)} ${next.slice(11, 16)} UTC`));
 
 // `tf pane --json` prints the response, built ten minutes ago, and the scheduled agents, with the read-only warning when
 // the mod names its session; `tf active` says another session writes, so a mod that works read-only out itself shows it unasked.
@@ -54,21 +61,30 @@ process.stdout.write(JSON.stringify({ state, settings: {}, agents: ${JSON.string
 
 type Term = ReturnType<typeof startClaude>;
 
-const session = claudeSession(async terminal => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod' };
-  const term = startClaude(terminal, { mod: tfAnswering(), env, cols: COLS, cwd: gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+const ringOn = (term: Term, text: string | RegExp, timeout = 15_000) => expectTerminal(term.getByText(text)).toHaveStyle({ reverse: true }, { timeout });
+const ringed = (term: Term, text: string | RegExp) =>
+  ringOn(term, text, 100).then(
+    () => true,
+    () => false,
+  );
+
+const ISSUE = '#7 Legible pane';
+const ROBOT = /🤖(?= +⚙)/;
+const SETTINGS = '⚙';
+// The status line under the prompt repeats the status, so only the pane's row, the one with the buttons, counts.
+const STATUS_ROW = [/tests due(?=.* {2}review +release)/, /review(?= +release)/, /release(?: due)?(?= +🤖)/, ROBOT];
+
+const session = async (terminal: TerminalFactory) => {
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod') };
+  const term = startClaude(terminal, await gitRepo(), tfAnswering(), env, { cols: 200 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#7 Legible pane')).toBeVisible({ timeout: 15_000 });
   return term;
-});
+};
 
 // The whole text of the row a match sits on.
-const rowOf = (term: Term, text: string | RegExp) => {
-  const [cell] = term.getByText(text).cells;
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell.
-  return Array.from({ length: COLS }, (_, col) => term._getCharAt(cell?.row ?? 0, col).data).join('');
-};
+const rowOf = (term: Term, text: string | RegExp) => rowText(term, term.getByText(text).cells[0]?.row ?? 0);
 
 const statusText = (term: Term) => {
   const row = rowOf(term, 'tests due');
@@ -82,8 +98,8 @@ const statusText = (term: Term) => {
  * The mod adds no warnings of its own, such as a stale age it works out itself, so an agent reading the API sees what
  * Kevin sees (#1281).
  */
-test.skip("The status row's stale age and read-only come from the API's warnings, and nothing else", async () => {
-  const term = session();
+test("The status row's stale age and read-only come from the API's warnings, and nothing else", async ({ terminal }) => {
+  const term = await session(terminal);
   const warnings = [READ_ONLY, ...response.warnings];
   const expected = [response.main.label, ...warnings.map(({ text }) => `⚠ ${text}`)].join(' · ');
   await expect.poll(() => statusText(term), { timeout: 15_000 }).toBe(expected);
@@ -93,87 +109,53 @@ test.skip("The status row's stale age and read-only come from the API's warnings
  * The fixture's status says tests failed while its old icon says merging, so a row drawn from the icon would show the
  * wrong state (#1281).
  */
-test.skip("An issue row's glyph follows the API's named status, not its icon", async () => {
-  const term = session();
+test("An issue row's glyph follows the API's named status, not its icon", async ({ terminal }) => {
+  const term = await session(terminal);
   const row = rowOf(term, '#7 Legible pane');
   expect(row).toContain('❌');
   expect(row).not.toContain('🚀');
 }, 60_000);
 
-// The focus ring draws its element in reverse video.
-const ringed = (term: Term) => () =>
-  Array.from({ length: 40 }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: COLS }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join(''),
-  );
-
-const ringHolds = (term: Term, pattern: RegExp) => () => ringed(term)().some(text => pattern.test(text));
-
-const until = (check: () => boolean) =>
-  vi.waitFor(
-    () => {
-      if (!check()) {
-        throw new Error('not yet');
-      }
-    },
-    { timeout: 15_000 },
-  );
-
-// The text the ring holds, once it sits on one element.
-const ringLabel = (term: Term) => {
-  const labels = ringed(term)()
-    .map(text => text.trim())
-    .filter(Boolean);
-  return labels.length === 1 ? labels[0] : undefined;
-};
-
-// Presses the key until the check holds, each press waiting for the ring to move; a key sent as the ring lands can be
-// dropped, and the ring that stays put is pressed again. A move is the ring's text changing: a redraw that only shifts
-// blank reversed cells left the ring where it was, and a press sent on it overshot the robot onto ⚙ (#3718).
-const walk = async (term: Term, key: () => string, check: () => boolean) => {
-  for (let step = 0; step < 6 && !check(); step += 1) {
-    const before = ringLabel(term);
-    term.write(key());
-    await vi
-      .waitFor(
-        () => {
-          const now = ringLabel(term);
-          if (now === undefined || now === before) {
-            throw new Error('the ring has not moved');
-          }
-        },
-        { timeout: 5000 },
-      )
-      .catch(() => undefined);
-  }
-  await until(check);
-};
-
 /**
  * Scheduled agents and their next fire times come from tf's API, not from the mod reading their crons itself (#1281).
  */
-test.skip("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async () => {
-  const term = session();
-  // ctrl+x tab rings a cell, the issue's or one on the status row; walk from it to the robot button.
+test.skip("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async ({ terminal }) => {
+  const term = await session(terminal);
+  // ctrl+x tab rings a cell, the issue's or one on the status row, and Up from the issue rings one on the status row.
+  // Right walks the row to the robot, and Left comes back to it from ⚙ at the row's end. Only its popover lists the agents.
+  const onStatusRow = () => Promise.any([...STATUS_ROW, SETTINGS].map(cell => ringOn(term, cell)));
   term.write('\x18');
   term.write('\t');
-  await until(() => ringed(term)().some(text => text.trim()));
-  await walk(term, () => '\x1b[A', ringHolds(term, /tests due|^🤖\s*$|^⚙/));
-  await walk(term, () => (ringHolds(term, /^⚙/)() ? '\x1b[D' : '\x1b[C'), ringHolds(term, /^🤖\s*$/));
-  await until(ringHolds(term, /^🤖\s*$/));
+  await Promise.any([ringOn(term, ISSUE), onStatusRow()]);
+  if (await ringed(term, ISSUE)) {
+    term.write('\x1b[A');
+    await onStatusRow();
+  }
+  for (const [at, cell] of STATUS_ROW.entries()) {
+    const next = STATUS_ROW[at + 1];
+    if (next && (await ringed(term, cell))) {
+      term.write('\x1b[C');
+      await ringOn(term, next);
+    }
+  }
+  if (await ringed(term, SETTINGS)) {
+    term.write('\x1b[D');
+  }
+  await ringOn(term, ROBOT);
   term.write('\r');
   await expectTerminal(term.getByText('Esc close')).toBeVisible({ timeout: 15_000 });
-  for (const { name, next } of agents) {
-    const fire = `${next.slice(0, 10)} ${next.slice(11, 16)} UTC`;
-    await expectTerminal(term.getByText(new RegExp(`${name} +${fire}`))).toBeVisible({ timeout: 15_000 });
+  for (const listed of agentRows) {
+    await expectTerminal(term.getByText(listed)).toBeVisible({ timeout: 15_000 });
   }
-  // Esc closes the popover onto the robot button, and Esc again hands the keys back to the prompt.
+  // Esc closes the popover onto the robot button, so Enter opens it again; Esc twice more hands the keys to the prompt.
   term.write('\x1b');
   await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
-  await until(ringHolds(term, /^🤖\s*$/));
+  term.write('\r');
+  await expectTerminal(term.getByText(agentRows[0] as RegExp)).toBeVisible({ timeout: 15_000 });
   term.write('\x1b');
-  await until(() => !ringHolds(term, /^🤖\s*$/)());
+  await expectTerminal(term.getByText('Esc close')).notToBeVisible({ timeout: 15_000 });
+  term.write('\x1b');
+  await expectTerminal(term.getByText(ROBOT)).toHaveStyle({ reverse: false }, { timeout: 15_000 });
+  term.write('hello');
+  await expectTerminal(term.getByText('❯ hello')).toBeVisible({ timeout: 15_000 });
 }, 60_000);

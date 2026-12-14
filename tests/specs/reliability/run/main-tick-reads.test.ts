@@ -7,6 +7,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -28,12 +31,12 @@ const copy = (fixture: string) => {
 
 // tf run on `fixture`, its main machine ticking every 50ms while its GH polls hourly, so only the first poll reads.
 const ticks = async (fixture: string, token: string, count = TICKS) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   // A runtime folder of its own: another spec's loop on this repo holds the shared one's socket, and this loop would exit.
   const env = {
     ...process.env,
-    ...proxyEnv(fixture, log),
-    GH_TOKEN: token,
+    ...wiremockEnv(fixture, log, token),
+
     TF_REFRESH_MS: String(TICK_MS),
     TF_WATCH_MS: HOUR_MS,
     TF_POLL_MS: HOUR_MS,
@@ -41,7 +44,7 @@ const ticks = async (fixture: string, token: string, count = TICKS) => {
     TF_LISTED_WAIT_MS: '1',
     XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
   };
-  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(cli[0], [...cli.slice(1), 'run', '--ticks'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {
@@ -69,7 +72,7 @@ const ticks = async (fixture: string, token: string, count = TICKS) => {
 };
 
 /** A passed run sits on aaa, 30 minutes old, with main's head at bbb. tf tells bbb is due its one run from the two heads alone, so it reads the head once and compares no commits (#1469, #1809). */
-test.skip("tf run's main machine reads main's head once across many ticks, and compares no commits", async () => {
+test("tf run's main machine reads main's head once across many ticks, and compares no commits", async () => {
   const dir = copy('run/go-plain');
   const createdAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   const run = {
@@ -92,7 +95,7 @@ test.skip("tf run's main machine reads main's head once across many ticks, and c
 }, 70_000);
 
 /** main failed on aaa and its head moved to bbb, which has the tree of fix #5, whose own run passed. Whether the latest fix passed is read once, not on every tick (#1469). */
-test.skip("tf run's main machine checks whether the fix passed once across many ticks", async () => {
+test("tf run's main machine checks whether the fix passed once across many ticks", async () => {
   const requests = await ticks(copy('state/fix-passed'), 'gho_main_tick_fix');
   expect(requests.filter(({ url }) => new URL(url).searchParams.get('labels') === 'run-ci')).toHaveLength(1);
 }, 70_000);

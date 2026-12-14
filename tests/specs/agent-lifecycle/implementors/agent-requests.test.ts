@@ -7,6 +7,9 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -16,11 +19,11 @@ afterEach(() => {
 });
 
 const run = async (fixture: string, cwd: string) => {
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const env = {
     ...process.env,
-    ...proxyEnv(fixture, log),
-    GH_TOKEN: 'gho_agent_requests',
+    ...wiremockEnv(fixture, log, 'gho_agent_requests'),
+
     TF_REFRESH_MS: '200',
     TF_WATCH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),
@@ -39,8 +42,8 @@ const run = async (fixture: string, cwd: string) => {
  * The prompt stays out so the line stays short (#817). The last change is the latest comment that isn't tf's own, so a
  * tf comment doesn't count as new work.
  */
-test.skip('START_AGENT asks the mod for a subagent for the target, with its worktree and seen, and no prompt', async () => {
-  const cwd = realpathSync(gitRepo());
+test('START_AGENT asks the mod for a subagent for the target, with its worktree and seen, and no prompt', async () => {
+  const cwd = realpathSync(await gitRepo());
   const output = await run('agent-requests/start', cwd);
   await expect.poll(output, { timeout: 20_000, interval: 200 }).toMatch(/^agent: start /m);
   const line = output().match(/^agent: start .*\n/m)?.[0] ?? '';
@@ -56,8 +59,8 @@ test.skip('START_AGENT asks the mod for a subagent for the target, with its work
 }, 40_000);
 
 /** Subagents are named `issue #N` or `pr #N`, so the stop request names the one to end. An iceboxed issue's working agent gets one. */
-test.skip('STOP_AGENT asks the mod to stop the subagent by name', async () => {
-  const cwd = realpathSync(gitRepo());
+test('STOP_AGENT asks the mod to stop the subagent by name', async () => {
+  const cwd = realpathSync(await gitRepo());
   const dir = path.join(cwd, '.worktrees', 'issue-12');
   execFileSync('git', ['worktree', 'add', '-q', dir, '-b', 'issue-12'], { cwd });
   const stateFile = path.join(dir, '.state', 'agent', 'agent.json');

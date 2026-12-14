@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import type { Octokit } from '@octokit/rest';
 import { type EmitterWebhookEvent, Webhooks } from '@octokit/webhooks';
 import { LRUCache } from 'lru-cache';
@@ -45,8 +46,7 @@ export class GH {
     remember = 10_000,
     retries = 5,
     delay = 2000,
-    // biome-ignore lint/suspicious/noConsole: the default for callers that pass no onError
-    onError = error => console.error(error),
+    onError = error => process.stderr.write(`${inspect(error)}\n`),
     streams = false,
     gh = 'gh',
   }: GHOptions) {

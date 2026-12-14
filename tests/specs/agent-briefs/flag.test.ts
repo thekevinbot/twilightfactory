@@ -27,7 +27,7 @@ const reviewDir = `${root}.tf/review`;
 const reviews = existsSync(reviewDir) ? readdirSync(reviewDir) : [];
 
 /** Guards the per-file check below, which would pass on an empty folder. */
-test.skip('this repository has review files', () => {
+test('this repository has review files', () => {
   expect(reviews.length).toBeGreaterThan(0);
 });
 

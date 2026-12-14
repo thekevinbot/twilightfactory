@@ -3,9 +3,10 @@ import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { vi } from 'vitest';
+import { startTf } from '../../../utils/tf.ts';
 
 // Pi's models list a fake model whose first turn files an issue with tf_file_issue and whose second stops.
 const agentDir = () => {
@@ -18,7 +19,7 @@ const agentDir = () => {
  * The pane's first issue list has #310; every later one also has the newly filed #311. tf refreshes once a minute by default, so
  * #311 showing within seconds means filing refreshed the pane.
  */
-test.skip('An issue filed from the chat shows in the pane right away', async ({ terminal }) => {
+test('An issue filed from the chat shows in the pane right away', async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'chat-context/file-issue-pane',
     env: { GH_TOKEN: 'gho_file_issue_pane', PI_CODING_AGENT_DIR: agentDir() },

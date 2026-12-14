@@ -5,10 +5,12 @@
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { describe, expect, vi } from 'vitest';
 import { branch, contains, env, fixture, git, listed, moveMain, opened, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 // The origin's update hook logs each ref a push changes, in order, and refuses the ref named in `locked`, as a
 // server-side rule would.
@@ -86,19 +88,19 @@ const ridersOf = (origin: string, main: string, train: string) => {
 };
 
 /** A build that git can't finish, for a reason other than a conflict, fails loudly and leaves no wrong train (#1905, #2379). */
-describe.skip('A train build git cannot finish', () => {
+describe('A train build git cannot finish', () => {
   /**
    * A merge commit git refuses to write, here because the signer fails, used to leave every pull request out and push
    * main's head as the train (#1905). tf must push nothing, open nothing, say why in its pane, and build the train once
    * git can sign again.
    */
   test('A merge that fails without a conflict pushes no train, opens no pull request, shows the error, and builds once it merges', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const { pushes } = watchPushes(origin);
     git(cwd, 'config', 'commit.gpgsign', 'true');
     git(cwd, 'config', 'gpg.format', 'openpgp');
     git(cwd, 'config', 'gpg.program', 'false');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const { term } = await startTf(terminal, { fixture: fixture(heads), log: requests.log, cwd, env });
 
     await expectTerminal(term.getByText(/tf: train: .*git merge/)).toBeVisible({ timeout: 15_000 });
@@ -116,10 +118,10 @@ describe.skip('A train build git cannot finish', () => {
    * since it would test nothing tf built, show the refusal in its pane, and push and open the train once it's allowed.
    */
   test('A refused push of train opens no pull request, shows the error, and the train lands on origin once pushes are allowed', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const { pushes, lock, unlock } = watchPushes(origin);
     lock('refs/heads/train');
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const { term } = await startTf(terminal, { fixture: fixture(heads), log: requests.log, cwd, env });
 
     await expectTerminal(term.getByText(/tf: train: .*git push/)).toBeVisible({ timeout: 15_000 });
@@ -135,15 +137,15 @@ describe.skip('A train build git cannot finish', () => {
 });
 
 /** A train branch or train pull request removed by hand: tf starts over from main, as nothing is stored (#2379). */
-describe.skip('A train removed by hand', () => {
+describe('A train removed by hand', () => {
   /**
    * Deleting `train` while its pull request is open closes that pull request on GitHub. The heads it carried are still
    * open, so tf must build a new train from main with them and open a new pull request, not wait on the gone one.
    */
   test('With train deleted and its pull request closed mid-run, it builds a new train from main and opens a new pull request', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await startTf(terminal, {
       fixture: fixture(heads, { train, runs: { [train]: { status: 'in_progress' } } }),
       log: requests.log,
@@ -154,7 +156,7 @@ describe.skip('A train removed by hand', () => {
     expect(trainOpened(requests.log)).toEqual([]);
 
     git(origin, 'update-ref', '-d', 'refs/heads/train');
-    proxyEnv(fixture(heads), requests.log);
+    wiremockEnv(fixture(heads), requests.log);
 
     const rebuilt = await pushed(origin, 'train');
     expect(ridersOf(origin, main, rebuilt)).toEqual([...heads.values()].toSorted());
@@ -168,10 +170,10 @@ describe.skip('A train removed by hand', () => {
    * branch as a train: it builds a new one on the current main and opens a new pull request for it.
    */
   test('With the train pull request closed and train left behind, it builds a new train on the current main and opens a pull request', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const stale = pushTrain(cwd, main, heads);
     const current = moveMain(cwd);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await startTf(terminal, { fixture: fixture(heads), log: requests.log, cwd, env });
 
     const rebuilt = await pushed(origin, 'train', head => head !== stale && contains(origin, current, head));
@@ -186,19 +188,19 @@ describe.skip('A train removed by hand', () => {
  * GitHub failing or stalling in the middle of a tick (#2379): an error is not an answer, so tf must not split or
  * build on it, and must act on what GitHub says once it answers again.
  */
-describe.skip('GitHub failing mid-tick', () => {
+describe('GitHub failing mid-tick', () => {
   /**
    * A failed train of two pull requests must split into two fix trains. If tf read a 500 on the open pull request
    * list as "no train", it would rebuild `train` first. So the first thing tf pushes must be a half, `split-40-a` or
    * `split-40-b`.
    */
   test('With the open pull request list answering 500 twice, it splits the failed train once GitHub answers, pushing no train first', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const { pushes } = watchPushes(origin);
     const pulls = [...[...heads].map(([number, sha]) => listed(number, `issue-${number}`, sha)), listed(TRAIN_PR, 'train', train, true)];
     const list = `repos/${repo}/pulls?state=open`;
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await startTf(terminal, {
       fixture: fixture(heads, {
         train,
@@ -226,13 +228,13 @@ describe.skip('GitHub failing mid-tick', () => {
    * `train`. tf must wait out the limit, then split the failed train, pushing fix trains first.
    */
   test('With the train run read rate limited twice, it waits and splits the failed train once GitHub answers, pushing no train first', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const { pushes } = watchPushes(origin);
     const reset = String(Math.ceil(Date.now() / 1000) + 4);
     const limited = { 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset };
     const runs = runsPath(train);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     await startTf(terminal, {
       fixture: fixture(heads, {
         train,
@@ -261,9 +263,9 @@ describe.skip('GitHub failing mid-tick', () => {
    * word (#2383). With a short tick bound, tf must say the tick did not finish and build the train on a later tick.
    */
   test('A tick hung on a GitHub read shows that the tick did not finish, and a later tick builds the train', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12]);
+    const { cwd, origin, main, heads } = await trainRepo([12]);
     const rules = `repos/${repo}/rulesets`;
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const { term } = await startTf(terminal, {
       fixture: fixture(heads, {
         files: {
@@ -285,17 +287,17 @@ describe.skip('GitHub failing mid-tick', () => {
 });
 
 /** tf stores nothing, so a restart mid-train derives the same train from git and GitHub and leaves it be (#2379). */
-describe.skip('tf restarting mid-train', () => {
+describe('tf restarting mid-train', () => {
   /**
    * With the train's run in progress, a tf killed and started again must find the train it built and wait on its run:
    * no push to origin, no new pull request, no second auto-merge, while it ticks.
    */
   test('A tf started again while the train tests neither rebuilds the train nor opens or arms a pull request', async ({ terminal }) => {
-    const { cwd, origin, main, heads } = trainRepo([12, 15]);
+    const { cwd, origin, main, heads } = await trainRepo([12, 15]);
     const train = pushTrain(cwd, main, heads);
     const { pushes } = watchPushes(origin);
     const runs = runsPath(train);
-    const requests = await proxyRequests();
+    const requests = await wiremockRequests();
     const options = { fixture: fixture(heads, { train, runs: { [train]: { status: 'in_progress' } } }), log: requests.log, cwd, env };
 
     const first = await startTf(terminal, options);

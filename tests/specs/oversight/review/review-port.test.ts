@@ -7,6 +7,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
 
 const cli = fileURLToPath(new URL('../../../../packages/twilight-factory/dist/cli.js', import.meta.url));
 
@@ -31,9 +32,9 @@ const firstLine = (cwd: string) => {
  * With no port in the config, the URL `tf review-server` prints names a port below the kernel's range for outgoing
  * connections, so no connection can already hold it (#2442).
  */
-test.skip("Without a configured port, the review server's port lies outside the kernel's range for outgoing connections", async () => {
+test("Without a configured port, the review server's port lies outside the kernel's range for outgoing connections", async () => {
   const [low = 0, high = 0] = readFileSync('/proc/sys/net/ipv4/ip_local_port_range', 'utf8').trim().split(/\s+/).map(Number);
-  const url = await firstLine(gitRepo());
+  const url = await firstLine(await gitRepo());
   const port = Number(new URL(url).port);
   expect(port >= low && port <= high, `port ${port} is inside ${low}-${high}`).toBe(false);
 }, 20_000);

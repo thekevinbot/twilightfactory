@@ -8,6 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
 import { storePullRequest } from './pull-request-store.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop, loopLog } from '../../../utils/tf.ts';
 
 const ATTACHMENT = 'https://github.com/user-attachments/assets/0f5e-before';
 
@@ -50,16 +53,16 @@ const mergedPullRequest = (cwd: string) => {
  * GitHub knows no pull request #77 here; only the store does. The card still gets its title, url and body as markdown
  * rendered to HTML, and the loop sends GitHub nothing about the pull request.
  */
-test.skip("A pr card's pull request comes from the store, with no GitHub read", async () => {
-  const cwd = gitRepo();
+test("A pr card's pull request comes from the store, with no GitHub read", async () => {
+  const cwd = await gitRepo();
   mergedPullRequest(cwd);
   storePullRequest(cwd, 77, {
     title: 'Cards read the store',
     body: `Reads the **stored body**.\n\n![before](${ATTACHMENT})\n`,
   });
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const empty = mkdtempSync(path.join(tmpdir(), 'tf-review-store-'));
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(empty, log), GH_TOKEN: 'gho_review_store' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(empty, log, 'gho_review_store') });
   const url = await serve(cwd, env);
 
   const answer = await fetch(`${url}api/reviews/ffff/pull-request`);

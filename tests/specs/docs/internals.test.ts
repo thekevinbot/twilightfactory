@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { buildDocs } from '../../docs-build.ts';
+import { buildDocs } from '../../utils/docs.ts';
 
 const blob = 'https://github.com/thekevinscott/twilightfactory/blob/main/tests';
 
@@ -22,7 +22,7 @@ test('reads the last run', () => {});
 import { test } from 'vitest';
 test('A flag lands in .tf/review', { timeout: 1 }, () => {});
 `,
-  'budget/launch.test.ts': `
+  'specs/budget/launch.test.ts': `
 import { test } from 'vitest';
 test('tf launches in under a second', () => {});
 `,
@@ -35,19 +35,19 @@ const pages: Record<string, string[]> = {
 };
 
 /** Each spec file gets one page at its folder path, with its describes and tests in source order and a link to the file on GitHub. The pages link to each other by folder. */
-test.skip('The docs site has an internals page per spec, grouped by its folder, listing its tests in order', { timeout: 120_000 }, () => {
+test('The docs site has an internals page per spec, grouped by its folder, listing its tests in order', { timeout: 120_000 }, async () => {
   const tests = mkdtempSync(path.join(tmpdir(), 'tf-docs-specs-'));
   for (const [file, source] of Object.entries(specs)) {
     mkdirSync(path.dirname(path.join(tests, file)), { recursive: true });
     writeFileSync(path.join(tests, file), source);
   }
   const out = mkdtempSync(path.join(tmpdir(), 'tf-docs-'));
-  buildDocs(out, { TF_DOCS_TESTS: tests });
+  await buildDocs(out, { TF_DOCS_TESTS: tests });
 
   const sources: Record<string, string> = {
     'main-is-green/gate': 'specs/main-is-green/gate.test.ts',
     'twilight-factory/review/flag': 'specs/twilight-factory/review/flag.test.ts',
-    'budget/launch': 'budget/launch.test.ts',
+    'budget/launch': 'specs/budget/launch.test.ts',
   };
   for (const [page, names] of Object.entries(pages)) {
     const file = path.join(out, 'internals', `${page}.html`);

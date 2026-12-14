@@ -2,10 +2,13 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
-const loop = (fixture: string) => {
-  const cwd = gitRepo();
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv(fixture), GH_TOKEN: 'gho_state' });
+const loop = async (fixture: string) => {
+  const cwd = await gitRepo();
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv(fixture, undefined, 'gho_state') });
   return async () => {
     const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
     return JSON.parse(stdout).main;
@@ -17,8 +20,8 @@ const loop = (fixture: string) => {
  * failed tests, so the pane shows one count. The loop copies the check runs into its store and `tf state` reads them
  * from there, so it sends no read of its own to GitHub (#3395); the copy fills shortly after the loop starts.
  */
-test.skip("It sums a running tests run's progress across its shards", async () => {
-  const main = loop('state/progress');
+test("It sums a running tests run's progress across its shards", async () => {
+  const main = await loop('state/progress');
   await expect
     .poll(async () => (await main()).progress, { timeout: 30_000, interval: 500 })
     .toEqual({ done: 55, total: 200, failed: ['It shows help', 'It lists the issues', 'It merges by default'] });
@@ -26,7 +29,7 @@ test.skip("It sums a running tests run's progress across its shards", async () =
 });
 
 /** A run with no progress checks has no `progress` key at all, not a zero count. */
-test.skip('It shows no progress for a running tests run with no progress checks', async () => {
-  const main = loop('state/progress-none');
+test('It shows no progress for a running tests run with no progress checks', async () => {
+  const main = await loop('state/progress-none');
   expect(await main()).toEqual({ state: 'STOP', running: 'plain', label: 'tests running (plain)', tone: 'green' });
 });

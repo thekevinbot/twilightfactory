@@ -18,7 +18,7 @@ const pick = (...changes: [string, string][]) =>
   );
 
 /** Pure units over `select()`, which reads the diff's file statuses. */
-describe.skip('Repeated specs', () => {
+describe('Repeated specs', () => {
   /** A new spec is where a flake is most likely, so it repeats. */
   test('an added spec runs repeatedly', () => {
     expect(pick(['A', 'tests/specs/twilight-factory/pr-pane/new.test.ts']).repeat).toEqual(['tests/specs/twilight-factory/pr-pane/new.test.ts']);
@@ -38,7 +38,7 @@ describe.skip('Repeated specs', () => {
 
   /** Repeats come on top of the full suite, not instead of it. */
   test('a changed spec still runs repeatedly when the full suite runs', () => {
-    expect(pick(['M', 'tests/setup.ts'], ['A', 'tests/specs/gh/new.test.ts'])).toMatchObject({
+    expect(pick(['M', 'tests/utils/setup.ts'], ['A', 'tests/specs/gh/new.test.ts'])).toMatchObject({
       mode: 'full',
       repeat: ['tests/specs/gh/new.test.ts'],
     });

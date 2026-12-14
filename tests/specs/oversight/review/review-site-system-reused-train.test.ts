@@ -11,6 +11,7 @@ import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { branchHead, buildBranch, feeder, github, repos, runLoop, trainRun } from '../../merging/train/train-loop.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 40_000;
 
@@ -44,14 +45,14 @@ const inside = (page: Page, card: string) =>
   page.locator(`.trains > ${card} section.lane`).evaluateAll(found => found.map(each => (each as HTMLElement).dataset.branch).toSorted());
 
 /** How the system tab draws the splits of an earlier batch on a reused train pull request (#3509). */
-describe.skip('The system tab nests splits under the failed batch they came from', () => {
+describe('The system tab nests splits under the failed batch they came from', () => {
   /**
    * Train #40 with #12 and #15 fails run 900 and splits into split-40-a (#41) and split-40-b (#42). Then #40 carries a
    * new batch, #20 alone, whose run is in progress. The halves draw in the failed batch's card, and the train testing
    * #20 holds none of them.
    */
   test('split-40-a and split-40-b draw under the failed batch, not under train #40 testing #20', async () => {
-    const { origin, author, checkout, heads } = repos([12, 15, 20]);
+    const { origin, author, checkout, heads } = await repos([12, 15, 20]);
     appendFileSync(path.join(checkout, '.twilightfactory.toml'), '\n[review.server]\nport = 0\n');
     const failed = buildBranch(author, 'train', [12, 15], heads);
     const feeders = [feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? ''), feeder(20, heads[20] ?? '')];

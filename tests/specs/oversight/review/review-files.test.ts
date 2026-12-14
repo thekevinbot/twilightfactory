@@ -9,6 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
 import { pushingCheckout } from './review-repos.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startLoop, loopLog } from '../../../utils/tf.ts';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const cli = `${root}packages/twilight-factory/dist/cli.js`;
@@ -30,7 +33,7 @@ const flag = (level: number, comment: string, reviewed = '') =>
 
 const serve = (cwd: string, log: string) => {
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
   const child: ChildProcess = spawn('node', [cli, 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
     child.kill('SIGKILL');
@@ -64,12 +67,12 @@ const list = async (url: string) => (await (await fetch(`${url}api/reviews`)).js
  * The most pressing flags come first: unreviewed before reviewed, then by level. Comments render from markdown and
  * images in the flag's folder are served beside it.
  */
-test.skip('The review site lists review files unreviewed first, by level, with the comment as HTML and its images', async () => {
-  const cwd = gitRepo();
+test('The review site lists review files unreviewed first, by level, with the comment as HTML and its images', async () => {
+  const cwd = await gitRepo();
   review(cwd, 'aaaa', flag(2, 'A **guess** made alone.'));
   review(cwd, 'bbbb', flag(0, 'Already seen.', '\n[reviewed]\nby = "Kevin"\non = 2026-12-01\n'));
   review(cwd, 'cccc', flag(0, 'Changes a machine.'), { 'shot.png': PNG });
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const url = await serve(cwd, log);
 
   const answer = await fetch(`${url}api/reviews`);
@@ -94,10 +97,10 @@ test.skip('The review site lists review files unreviewed first, by level, with t
  * Marking must leave the checkout clean, since tf pulls main there (#1460). So the [reviewed] write goes on a branch
  * from origin/main with its own pull request, and the card shows as pending until it merges.
  */
-test.skip('Marking a review file reviewed pushes [reviewed] by and on on a branch from main and opens a PR with auto-merge on', async () => {
+test('Marking a review file reviewed pushes [reviewed] by and on on a branch from main and opens a PR with auto-merge on', async () => {
   const git = (dir: string, ...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', ...args], { cwd: dir, encoding: 'utf8' }).trim();
-  const { cwd, bare } = pushingCheckout('review-files:dddd', template => {
+  const { cwd, bare } = await pushingCheckout(template => {
     // The server's config and tf's per-checkout folder are this spec's setup, not the mark's doing.
     writeFileSync(path.join(template, '.git', 'info', 'exclude'), '.twilightfactory.toml\n.twilightfactory/\n');
     review(template, 'dddd', flag(1, 'Could lose work.'));
@@ -106,7 +109,7 @@ test.skip('Marking a review file reviewed pushes [reviewed] by and on on a branc
     git(template, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   });
   const main = git(cwd, 'rev-parse', 'HEAD');
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const url = await serve(cwd, log);
 
   const answer = await fetch(`${url}api/reviews/dddd/reviewed`, { method: 'POST' });
@@ -137,8 +140,8 @@ test.skip('Marking a review file reviewed pushes [reviewed] by and on on a branc
  * reading a paragraph (#2593). Each part renders under its label, and Check sits apart from the rest. A flag written
  * before the parts existed renders as plain markdown, as it always has.
  */
-test.skip('A comment in labeled parts renders each part under its label with Check set apart; an old comment renders as before', async () => {
-  const cwd = gitRepo();
+test('A comment in labeled parts renders each part under its label with Check set apart; an old comment renders as before', async () => {
+  const cwd = await gitRepo();
   review(
     cwd,
     'eeee',
@@ -148,7 +151,7 @@ test.skip('A comment in labeled parts renders each part under its label with Che
     ),
   );
   review(cwd, 'ffff', flag(2, 'A **guess** made alone. Check: nothing, for the record.'));
-  const { log } = await proxyRequests();
+  const { log } = await wiremockRequests();
   const url = await serve(cwd, log);
 
   const rows = await list(url);

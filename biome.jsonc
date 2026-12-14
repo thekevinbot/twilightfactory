@@ -132,21 +132,17 @@
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
     },
     {
-      // Helpers are assigned to globalThis in tests/setup.ts and typed with `declare global`.
+      // Helpers are assigned to globalThis in tests/utils/setup.ts and typed with `declare global`.
       "includes": ["tests/**"],
       "javascript": {
         "globals": [
           "cli",
           "gitRepo",
           "originRepo",
-          "proxyEnv",
-          "proxySession",
-          "proxyReset",
           "startTf",
           "runTf",
           "waitForStatus",
           "requestLog",
-          "proxyRequests",
           "startLoop",
           "loopLog",
           "githubChanged",
@@ -158,12 +154,12 @@
     },
     {
       // Specs assert through curtaincall's expect, imported as expectTerminal, which the rule can't see.
-      "includes": ["tests/specs/**", "tests/budget/**"],
+      "includes": ["tests/specs/**", "tests/specs/budget/**"],
       "linter": { "rules": { "suspicious": { "useExpect": "off" } } }
     },
     {
       // `declare global` repeats the helper names, which these rules read as redeclarations.
-      "includes": ["tests/setup.ts"],
+      "includes": ["tests/utils/setup.ts"],
       "linter": {
         "rules": {
           "correctness": { "noInvalidUseBeforeDeclaration": "off", "noUnusedVariables": "off" },
@@ -186,6 +182,11 @@
       // One declaration per line puts the review site's stylesheet past the line cap; it is split by page, not size.
       "includes": ["packages/twilight-factory/review-site/*.css"],
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
+    },
+    {
+      // The review server's Vite config defines it.
+      "includes": ["packages/twilight-factory/review-site/pane-motion.js"],
+      "javascript": { "globals": ["__TF_FADE__"] }
     },
     {
       // A Claude Code mod: `claude-code` is the engine's own module, and its JSX is not React's or Solid's.
@@ -264,6 +265,11 @@
       }
     },
     {
+      // Shared global state leaks between tests in a worker.
+      "includes": ["tests/**"],
+      "plugins": ["./lint/no-global-writes.grit"]
+    },
+    {
       // The same for tf's own code, by call.
       "includes": ["packages/**", "!packages/gh/**", "!**/tests/**", "!**/*.test.ts"],
       "plugins": ["./lint/github-calls.grit", "./lint/gh-cli.grit"]
@@ -274,7 +280,7 @@
         "packages/twilight-factory/review-site/style.css",
         "packages/twilight-factory/src/train.ts",
         "packages/twilight-factory/src/active-session.ts",
-        "tests/setup.ts"
+        "tests/utils/setup.ts"
       ],
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }
     },
@@ -284,7 +290,7 @@
         "packages/twilight-factory/src/extension.ts",
         "packages/twilight-factory/src/agent-tools.ts",
         "**/vitest.config.ts",
-        "tests/progress-reporter.ts",
+        "tests/utils/progress-reporter.ts",
         "packages/docs/.vitepress/config.ts",
         "packages/twilight-factory/review-workbench.config.js"
       ],

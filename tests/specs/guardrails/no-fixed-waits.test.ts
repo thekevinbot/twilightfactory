@@ -23,14 +23,14 @@ const WAITS = [
 
 // Waits that measure a window, or sit out a grace nothing on screen marks. Each entry is a file and a piece of the line.
 const ALLOWED: { file: string; line: string; why: string }[] = [
-  { file: 'tests/budget/idle-calls.test.ts', line: 'timers/promises', why: 'counts calls over a set window' },
-  { file: 'tests/budget/idle-calls.test.ts', line: 'sleep(MEASURED_MS)', why: 'the measured window itself' },
-  { file: 'tests/budget/memory.test.ts', line: 'timers/promises', why: 'samples memory over a set window' },
-  { file: 'tests/budget/memory.test.ts', line: 'sleep(SAMPLE_MS)', why: 'the gap between samples' },
-  { file: 'tests/budget/system-tab.test.ts', line: 'timers/promises', why: 'counts calls over set windows' },
-  { file: 'tests/budget/system-tab.test.ts', line: 'sleep(QUIET_MS)', why: 'a window with no new request is what quiet means' },
-  { file: 'tests/budget/system-tab.test.ts', line: 'sleep(IDLE_MS)', why: 'the idle window itself' },
-  { file: 'tests/budget/system-tab.test.ts', line: 'sleep(POLL_GAP_MS)', why: "a tab's gap between polls" },
+  { file: 'tests/specs/budget/idle-calls.test.ts', line: 'timers/promises', why: 'counts calls over a set window' },
+  { file: 'tests/specs/budget/idle-calls.test.ts', line: 'sleep(MEASURED_MS)', why: 'the measured window itself' },
+  { file: 'tests/specs/budget/memory.test.ts', line: 'timers/promises', why: 'samples memory over a set window' },
+  { file: 'tests/specs/budget/memory.test.ts', line: 'sleep(SAMPLE_MS)', why: 'the gap between samples' },
+  { file: 'tests/specs/budget/system-tab.test.ts', line: 'timers/promises', why: 'counts calls over set windows' },
+  { file: 'tests/specs/budget/system-tab.test.ts', line: 'sleep(QUIET_MS)', why: 'a window with no new request is what quiet means' },
+  { file: 'tests/specs/budget/system-tab.test.ts', line: 'sleep(IDLE_MS)', why: 'the idle window itself' },
+  { file: 'tests/specs/budget/system-tab.test.ts', line: 'sleep(POLL_GAP_MS)', why: "a tab's gap between polls" },
   { file: 'tests/claude-code.ts', line: 'timers/promises', why: "clickable sits out Claude Code's mount settle" },
   { file: 'tests/claude-code.ts', line: 'export const clickable', why: "Claude Code's mountSettleMs shows on no screen" },
   { file: 'tests/dialog-grace.ts', line: 'setTimeout(resolve, GRACE_MS)', why: "Claude Code's dialog grace shows on no screen" },
@@ -47,7 +47,7 @@ const allowed = (file: string, line: string) => ALLOWED.some(entry => entry.file
 const comment = (line: string) => /^\s*(?:\/\/|\*|\/\*)/.test(line);
 
 /** No file under tests/ waits a fixed time, except the listed windows and graces, so every wait ends on the event it is for. */
-test.skip('No spec or helper under tests/ waits a fixed number of milliseconds', () => {
+test('No spec or helper under tests/ waits a fixed number of milliseconds', () => {
   const offenders = sources().flatMap(file =>
     readFileSync(path.join(root, file), 'utf8')
       .split('\n')

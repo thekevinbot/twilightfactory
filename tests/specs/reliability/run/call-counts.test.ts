@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -24,8 +27,8 @@ const tfCopy = () => {
   return copy;
 };
 
-const tfRun = (cli: string, env: NodeJS.ProcessEnv) => {
-  const child = spawn('node', [cli, 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+const tfRun = async (cli: string, env: NodeJS.ProcessEnv) => {
+  const child = spawn('node', [cli, 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   const out = { text: '' };
   child.stdout.on('data', (chunk: Buffer) => {
@@ -40,13 +43,13 @@ const tfRun = (cli: string, env: NodeJS.ProcessEnv) => {
 const counts = (when: string) => new RegExp(`^github calls: ${when}: pr \\d+, issue \\d+, run \\d+, graphql \\d+, other \\d+$`, 'm');
 
 /** The loop restarts on every merge, so an hourly count alone never prints (#1140). The count prints on exit instead. */
-test.skip('tf run prints its GitHub call counts when it exits on new code', async () => {
+test('tf run prints its GitHub call counts when it exits on new code', async () => {
   const copy = tfCopy();
-  const requests = await proxyRequests();
-  const { out, exited } = tfRun(path.join(copy, 'dist/cli.js'), {
+  const requests = await wiremockRequests();
+  const { out, exited } = await tfRun(path.join(copy, 'dist/cli.js'), {
     ...process.env,
-    ...proxyEnv('pr-pane/recent', requests.log),
-    GH_TOKEN: 'gho_counts_exit',
+    ...wiremockEnv('pr-pane/recent', requests.log, 'gho_counts_exit'),
+
     XDG_RUNTIME_DIR: runtimeDir(),
   });
   await expect.poll(() => out.text, { timeout: 15_000 }).toMatch(/^main: /m);
@@ -81,11 +84,16 @@ const rateLimited = (reset: number) => {
 };
 
 /** Every endpoint answers 403 with no calls left. The counts print right then, when they explain the most. */
-test.skip('tf run prints its GitHub call counts when it hits the rate limit', async () => {
+test('tf run prints its GitHub call counts when it hits the rate limit', async () => {
   const reset = Math.ceil(Date.now() / 1000) + 600;
-  const requests = await proxyRequests();
+  const requests = await wiremockRequests();
   const cli = path.join(pkg, 'dist/cli.js');
-  const { out } = tfRun(cli, { ...process.env, ...proxyEnv(rateLimited(reset), requests.log), GH_TOKEN: 'gho_counts_limit', XDG_RUNTIME_DIR: runtimeDir() });
+  const { out } = await tfRun(cli, {
+    ...process.env,
+    ...wiremockEnv(rateLimited(reset), requests.log, 'gho_counts_limit'),
+
+    XDG_RUNTIME_DIR: runtimeDir(),
+  });
   await expect.poll(() => out.text, { timeout: 15_000 }).toMatch(/^main: ⏸ GitHub rate limit/m);
   await expect.poll(() => out.text, { timeout: 5000 }).toMatch(counts('at rate limit'));
 }, 30_000);

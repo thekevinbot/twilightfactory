@@ -8,6 +8,9 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, runtimeDir } from '../../utils/tf.ts';
 
 const API = 'api.github.com/repos/thekevinscott/twilightfactory';
 
@@ -39,8 +42,8 @@ const fixture = (answers: Record<string, unknown>) => {
 };
 
 // A repo whose `.worktrees/issue-12` holds an agent at work, under `stateFile`.
-const workingIn = (stateFile: string) => {
-  const cwd = gitRepo();
+const workingIn = async (stateFile: string) => {
+  const cwd = await gitRepo();
   git(cwd, 'worktree', 'add', '-q', path.join('.worktrees', 'issue-12'), '-b', 'issue-12');
   const file = path.join(cwd, '.worktrees', 'issue-12', stateFile);
   mkdirSync(path.dirname(file), { recursive: true });
@@ -52,8 +55,8 @@ const workingIn = (stateFile: string) => {
 const loop = (cwd: string, fixtureDir: string, log: string) => {
   const env = {
     ...process.env,
-    ...proxyEnv(fixtureDir, log),
-    GH_TOKEN: 'gho_shared_worktree',
+    ...wiremockEnv(fixtureDir, log, 'gho_shared_worktree'),
+
     TF_WATCH_MS: '200',
     TF_REFRESH_MS: '200',
     XDG_RUNTIME_DIR: runtimeDir(),
@@ -130,18 +133,18 @@ const disabled = (sent: Sent[], nodeId: string) =>
  * A conflicted pull request would normally start an agent to merge `main` in. With the issue's agent working in the same worktree,
  * it only turns auto-merge off and waits.
  */
-test.skip('A conflicted pull request with auto-merge on turns it off and starts no agent while its issue agent works', async () => {
-  const { log } = await proxyRequests();
-  const cwd = workingIn('.state/agent/agent.json');
+test('A conflicted pull request with auto-merge on turns it off and starts no agent while its issue agent works', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await workingIn('.state/agent/agent.json');
   const journal = loop(cwd, conflicted(true), log);
   await expect.poll(() => disabled(requestLog(log) as Sent[], 'PR_40'), poll).toBe(true);
   expect(startsOf(journal())).not.toContain('pr #40');
 }, 60_000);
 
 /** With auto-merge already off, the pull request just waits for the issue's agent to finish. */
-test.skip('A conflicted pull request with auto-merge off keeps it off and starts no agent while its issue agent works', async () => {
-  const { log } = await proxyRequests();
-  const cwd = workingIn('.state/agent/agent.json');
+test('A conflicted pull request with auto-merge off keeps it off and starts no agent while its issue agent works', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await workingIn('.state/agent/agent.json');
   const journal = loop(cwd, conflicted(false), log);
   await expect.poll(() => disabled(requestLog(log) as Sent[], 'PR_41'), poll).toBe(true);
   expect(disabled(requestLog(log) as Sent[], 'PR_40')).toBe(false);
@@ -167,9 +170,9 @@ const issue = (number: number) => ({
  * The agent implementor refuses to start beside a working agent (#1499), so the issue never writes a state file of its own, launches
  * nothing and writes nothing to GitHub. #13, claimed with no agent beside it, starts one, which marks the ticks.
  */
-test.skip('A claimed issue starts no agent while its pull request agent works in the worktree', async () => {
-  const { log } = await proxyRequests();
-  const cwd = workingIn('.state/pr/agent.json');
+test('A claimed issue starts no agent while its pull request agent works in the worktree', async () => {
+  const { log } = await wiremockRequests();
+  const cwd = await workingIn('.state/pr/agent.json');
   const journal = loop(
     cwd,
     fixture({

@@ -6,9 +6,10 @@
  */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { guardSession, MAIN, ranElsewhere, verdict } from './worker-guard-session.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 // A clone of the sample repo inside the session's checkout of tf. https is off, so a push that gets through fails at once.
 const sampleClone = (cwd: string) => {
@@ -24,8 +25,8 @@ const sampleClone = (cwd: string) => {
  * command or an `echo` names the sample repo. In the sample repo's clone, a push that never names it, `git -C` on it, and gh after a
  * `cd` into it pass (#2013), and so does a note that only names a push (#2011).
  */
-test.skip('The mod lets the QA agent use gh and push on the sample repo only', async ({ terminal }) => {
-  const cwd = gitRepo();
+test('The mod lets the QA agent use gh and push on the sample repo only', async ({ terminal }) => {
+  const cwd = await gitRepo();
   const sample = sampleClone(cwd);
   const refused = [
     'git push -q origin qa-draft; gh pr create -R thekevinbot/sample-repo --fill',

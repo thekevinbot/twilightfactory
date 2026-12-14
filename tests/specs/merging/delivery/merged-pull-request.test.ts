@@ -49,7 +49,7 @@ const followUps = (loop: Awaited<ReturnType<typeof runLoop>>) => sentTo(loop.sen
  * An agent that finished on its own after its pull request merged has its commits go to a new pull request into main,
  * named after the merged one and linking the issue. The merged branch is not pushed to (#1883, #1894).
  */
-test.skip('An agent that finished after its pull request merged has its commits go to a new pull request into main', async () => {
+test('An agent that finished after its pull request merged has its commits go to a new pull request into main', async () => {
   const { origin, fixture, mergedHead, head } = await merged({ state: 'complete', tries: 1 });
   const loop = await runLoop(fixture.dir);
   await expect.poll(() => followUps(loop).length, poll).toBe(1);
@@ -70,7 +70,7 @@ test.skip('An agent that finished after its pull request merged has its commits 
  * comes from tf's local store of pull requests, with no GitHub read of pull requests by branch, so a merge made while tf
  * was down counts too (#1859, #3388).
  */
-test.skip('A pull request that merged while its agent works has the agent stopped and its commits sent to a new pull request', async () => {
+test('A pull request that merged while its agent works has the agent stopped and its commits sent to a new pull request', async () => {
   const { origin, checkout, fixture, dir, mergedHead, head } = await merged({ state: 'working', tries: 1, pid: process.pid });
   const loop = await runLoop(fixture.dir);
   await expect.poll(() => readState(dir, PR_STATE)?.state, poll).toBe('stopped');

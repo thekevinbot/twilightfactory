@@ -1,0 +1,11 @@
+target = "commit"
+commit = "2475b41d"
+level = 2
+comment = """
+Changed: Every spec runs again, apart from 26 this branch skipped while they wait for a rewrite against the real loop.
+Why: Main skipped every spec while the test setup moved (#3769), and this branch is that move.
+Risk: It undoes one of Kevin's changes. Specs that fail under the new setup now fail trains instead of sitting skipped.
+Check: Which specs fail on the first train after this lands.
+"""
+source = "systemd-stubs"
+created = 2026-12-12T22:24:37Z

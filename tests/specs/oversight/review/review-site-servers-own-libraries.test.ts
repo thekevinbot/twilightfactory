@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -19,8 +21,8 @@ afterAll(async () => {
   await browser?.close();
 });
 
-const serve = (env: NodeJS.ProcessEnv) => {
-  const cwd = gitRepo();
+const serve = async (env: NodeJS.ProcessEnv) => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const child: ChildProcess = spawn(cli[0], [...cli.slice(1), 'review-server'], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   onTestFinished(() => {
@@ -56,7 +58,7 @@ const reads = async (url: string) => {
 const other = { ...process.env, NODE_ENV: process.env.NODE_ENV === 'production' ? 'development' : 'production' };
 
 /** Review servers on one machine, built for different environments. */
-describe.skip('Review servers that build their libraries differently', () => {
+describe('Review servers that build their libraries differently', () => {
   /**
    * Servers under two NODE_ENVs start together, as the mod's own server and a spec's can, and again, so each kind starts
    * after the other has built its libraries. Every page loads its modules and reads the pane.

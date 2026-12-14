@@ -5,6 +5,9 @@
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { afterEach, expect, test } from 'vitest';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -16,9 +19,9 @@ afterEach(() => {
 const isFiled = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/repos/thekevinscott/twilightfactory/issues');
 
 const runTf = async (fixture: string, token: string) => {
-  const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv(fixture, requests.log), GH_TOKEN: token, XDG_RUNTIME_DIR: runtimeDir() };
-  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const requests = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv(fixture, requests.log, token), XDG_RUNTIME_DIR: runtimeDir() };
+  const child = spawn(cli[0], [...cli.slice(1), 'run'], { cwd: await gitRepo(), env, stdio: ['ignore', 'pipe', 'ignore'] });
   started.push(child);
   let output = '';
   child.stdout.on('data', (chunk: Buffer) => {
@@ -28,7 +31,7 @@ const runTf = async (fixture: string, token: string) => {
 };
 
 /** Main's last run, 7, failed on its head `aaa`, and no fixer is open: tf files the fixer's issue naming that run and commit. */
-test.skip('It files a red claim issue for the commit a failed run on main tested', async () => {
+test('It files a red claim issue for the commit a failed run on main tested', async () => {
   const requests = await runTf('run/red-main', 'gho_main_fixer');
   const filed = () =>
     requestLog(requests.log)
@@ -45,7 +48,7 @@ test.skip('It files a red claim issue for the commit a failed run on main tested
  * A fixer for an earlier failure is still open, so the failure on `aaa` waits in the queue and tf files nothing yet. tf
  * prints main's state once its tick has acted, so the spec checks then.
  */
-test.skip('It files no second fixer issue while one is open', async () => {
+test('It files no second fixer issue while one is open', async () => {
   const requests = await runTf('run/fixer-queued', 'gho_main_fixer_queued');
   await expect.poll(requests.output, { timeout: 20_000 }).toMatch(/^main: /m);
   expect(requestLog(requests.log).filter(isFiled)).toEqual([]);

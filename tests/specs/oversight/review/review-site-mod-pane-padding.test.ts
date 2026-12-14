@@ -7,6 +7,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -42,7 +44,7 @@ const SNAPSHOT = {
 };
 
 const openSite = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -58,7 +60,7 @@ const openSite = async () => {
  * The gap from the pane's right edge to the PR cell, the PR header and the layout toggle matches the gap on the left,
  * from the line between the chat and the pane to the row's first cell.
  */
-test.skip('The mod tab pads the issue table on its right as on its left', async () => {
+test('The mod tab pads the issue table on its right as on its left', async () => {
   const page = await openSite();
   await page.locator('.mod-pane .issue-row[data-number="8"]').waitFor({ timeout: WAIT_MS });
   const gaps = await page.evaluate(() => {

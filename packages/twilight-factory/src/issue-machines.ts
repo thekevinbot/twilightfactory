@@ -1,29 +1,23 @@
-// biome-ignore-all lint/style/noExcessiveLinesPerFile: over the limit on main since #1867; split it in its own change.
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setImmediate as settle } from 'node:timers/promises';
-import type { AgentStateFile } from 'twilight-agent-machine';
 import * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueState } from 'twilight-issue-machine';
 import { machine } from 'twilight-state-machine';
-import { syncRuns } from './actions-runs.js';
-import { fileFlakyBugs } from './flaky-bugs.js';
-import { checkRunFiles } from './check-run-files.js';
-import { backfillRun, backfillTrains } from './train-backfill.js';
 import type { Launch } from './agent-requests.js';
 import { type Config, loadConfig } from './config.js';
 import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
-import { entity, ran } from './entity.js';
+import { entity } from './entity.js';
 import { decided, forget } from './machine-states.js';
 import { issueFiles } from './issue-files.js';
-import { yieldRuns } from './yield-runs.js';
 import { type GitHub, nothing } from './implementors/action.js';
 import { agentStep, targetLastChange } from './implementors/agent.js';
-import { ISSUE_STATE_FILE, issueAgent, issueImplementor } from './implementors/issue.js';
+import { agentStateOf, ISSUE_STATE_FILE, issueAgent, issueImplementor } from './implementors/issue.js';
 import { pullRequestAgentWorking } from './implementors/pull-request.js';
 import { readSetting } from './settings.js';
+import { channel } from './channel.js';
+import { watchRuns } from './run-watchers.js';
 
 export { issueAgentPrompt } from './issue-agent-prompt.js';
 
@@ -42,47 +36,6 @@ export interface IssueMachinesOptions {
   config?: () => Promise<Config>;
 }
 
-// One machine input, fed by pushes.
-const channel = <T>() => {
-  const queued: T[] = [];
-  let waiting: ((result: IteratorResult<T, undefined>) => void) | undefined;
-  let ended = false;
-  const done = { value: undefined, done: true } as const;
-  const end = () => {
-    ended = true;
-    waiting?.(done);
-    waiting = undefined;
-  };
-  const values: AsyncIterableIterator<T> = {
-    [Symbol.asyncIterator]: () => values,
-    next: () => {
-      if (queued.length > 0) {
-        return Promise.resolve({ value: queued.shift() as T, done: false });
-      }
-      if (ended) {
-        return Promise.resolve(done);
-      }
-      return new Promise(resolve => {
-        waiting = resolve;
-      });
-    },
-    return: () => {
-      end();
-      return Promise.resolve(done);
-    },
-  };
-  const push = (value: T) => {
-    if (!waiting) {
-      queued.push(value);
-      return;
-    }
-    const resolve = waiting;
-    waiting = undefined;
-    resolve({ value, done: false });
-  };
-  return { values, push, end };
-};
-
 type Channels = { [K in keyof IssueInput]: ReturnType<typeof channel<IssueInput[K]>> };
 
 interface Tracked {
@@ -99,12 +52,6 @@ interface Tracked {
   claimed: boolean;
   run: () => Promise<void>;
 }
-
-const agentStateOf = (file: string) =>
-  readFile(file, 'utf8').then(
-    text => (JSON.parse(text) as AgentStateFile).state as string,
-    () => undefined,
-  );
 
 // tf's side of the issue machine: one machine per issue, its inputs from GitHub's events and the issue's worktree.
 // A new state runs its action, except an agent's start; so does `tick`, which stands for the worktree and the agent's
@@ -287,17 +234,8 @@ export const issueMachines = ({
     return entry;
   };
 
-  void backfillTrains(cwd).catch(() => undefined);
   const stops = [
-    // Not an issue's, but it lives as long as the issue machines do, beside #2659's issues (#2688).
-    // Each new run, as every synced run did at start, gives lineage to a train build tf has no record of (#2739).
-    syncRuns(runs, github, repo, cwd, run => backfillRun(cwd, run), ran),
-    // A running tests run's progress, which the state read takes from the copy (#3395).
-    checkRunFiles(runs, cwd, onError),
-    // Low-priority runs give way to normal ones on the same runs reads (#2816).
-    yieldRuns(runs, github, repo, cwd, onError),
-    // A test a train passed only on a retry gets a bug (#3541).
-    fileFlakyBugs(runs, github, repo, onError),
+    ...watchRuns(runs, github, repo, cwd, onError),
     issueFiles(events, cwd, onError, { github, repo }),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);

@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
@@ -55,7 +57,7 @@ const system = (boarded: boolean) => ({
 });
 
 const openSystem = async (answer: () => object) => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1280, height: 700 }, reducedMotion: 'no-preference' });
@@ -77,7 +79,7 @@ const openSystem = async (answer: () => object) => {
 };
 
 /** A scroll of the lanes carries a moving circle along with them. */
-describe.skip('Moving circles while the lanes scroll', () => {
+describe('Moving circles while the lanes scroll', () => {
   /**
    * Pull request 13 boards the first train and flies there from Queued. The test holds the flight still, scrolls the
    * lanes, then plays it to its last frame: the copy must sit on the circle's real place, not where the lane was.

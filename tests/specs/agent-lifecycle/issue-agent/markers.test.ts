@@ -7,7 +7,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
+import { wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
@@ -20,9 +23,9 @@ const isResume = ({ method, url, body }: { method: string; url: string; body: st
   method === 'POST' && url.endsWith('/issues/91/comments') && body.includes('<!-- tf:resumed -->');
 
 /** #91 has a comment that quotes both markers in prose, inside backticks, as #377's audit comment did. Only a marker on a line of its own, as tf writes it, counts, so the resume says 1 of 3 and the agent still starts. */
-test.skip("A comment that quotes tf's markers in prose neither stops the issue's agents nor counts as a new agent", async ({ terminal }) => {
-  const requests = await proxyRequests();
-  const cwd = gitRepo();
+test("A comment that quotes tf's markers in prose neither stops the issue's agents nor counts as a new agent", async ({ terminal }) => {
+  const requests = await wiremockRequests();
+  const cwd = await gitRepo();
   execFileSync('git', ['worktree', 'add', '-q', '.worktrees/issue-91', '-b', 'issue-91', 'origin/main'], { cwd });
   await startTf(terminal, {
     fixture: 'issue-agent/quoted-marker',

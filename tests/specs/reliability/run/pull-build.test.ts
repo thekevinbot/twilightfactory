@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
-import { copiedRepos } from '../../../fixture-copy.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { runtimeDir } from '../../../utils/tf.ts';
 
 const started: ChildProcess[] = [];
 afterEach(() => {
@@ -32,8 +33,8 @@ const tfCopy = () => {
 };
 
 // A repo whose main's upstream, a local bare repo, is one commit ahead, so `git pull` works without a network.
-const repoBehind = (afterPull: string) => {
-  const root = copiedRepos('pull-build:repo-behind', 'tf-pull-build-', buildRepoBehind);
+const repoBehind = async (afterPull: string) => {
+  const root = await buildRepoBehind();
   const repo = path.join(root, 'repo');
   writeFileSync(path.join(repo, '.twilightfactory.toml'), `after_pull = ${JSON.stringify(afterPull)}\n`);
   git(repo, 'add', '.twilightfactory.toml');
@@ -45,7 +46,7 @@ const repoBehind = (afterPull: string) => {
 };
 
 const buildRepoBehind = () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'tf-pull-build-template-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'tf-pull-build-'));
   const repo = path.join(root, 'repo');
   const bare = path.join(root, 'upstream.git');
   mkdirSync(repo);
@@ -61,13 +62,13 @@ const buildRepoBehind = () => {
 };
 
 /** Exiting mid-build killed after_pull under systemd and left a dist the restarted loop crashed on forever (#1174). The build here writes one file, waits 6s, then writes the next, and tf must log after_pull before its exit line. */
-test.skip('tf run waits for after_pull to finish before it exits on its new code', async () => {
+test('tf run waits for after_pull to finish before it exits on its new code', async () => {
   const copy = tfCopy();
   // A build that writes one package, holds still a while, then writes the next.
   const build = `echo '// half' >> ${path.join(copy, 'dist/status-row.js')}; sleep 6; echo '// rest' >> ${path.join(copy, 'dist/core.js')}`;
-  const repo = repoBehind(build);
-  const requests = await proxyRequests();
-  const env = { ...process.env, ...proxyEnv('worktrees/closed', requests.log), GH_TOKEN: 'gho_worktrees', TF_POLL_MS: '50', XDG_RUNTIME_DIR: runtimeDir() };
+  const repo = await repoBehind(build);
+  const requests = await wiremockRequests();
+  const env = { ...process.env, ...wiremockEnv('worktrees/closed', requests.log, 'gho_worktrees'), TF_POLL_MS: '50', XDG_RUNTIME_DIR: runtimeDir() };
   const child = spawn('node', [path.join(copy, 'dist/cli.js'), 'run'], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
   started.push(child);
   let output = '';

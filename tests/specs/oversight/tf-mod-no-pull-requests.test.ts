@@ -5,9 +5,11 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
@@ -26,10 +28,10 @@ const noPullsFixture = () => {
  * The issue-table fixture with its pull requests taken out, as when the PR queue clears. That state once crashed tf's loop
  * (#1658).
  */
-test.skip('With open issues and no open pull requests, the loop answers and the pane draws the list', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv(noPullsFixture(), log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+test('With open issues and no open pull requests, the loop answers and the pane draws the list', async ({ terminal }) => {
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv(noPullsFixture(), log, 'gho_mod') }, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('#91 Open and in review')).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText('tf crashed')).notToBeVisible();
 });

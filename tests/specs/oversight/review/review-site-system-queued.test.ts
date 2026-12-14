@@ -7,6 +7,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const REPO = 'https://github.com/thekevinscott/twilightfactory';
@@ -54,13 +56,13 @@ const SYSTEM = {
 };
 
 /** The queue is a loose grid of circles, two to a row, not a boxed card (#2573, #2882). */
-describe.skip('The queued pull requests on the system canvas', () => {
+describe('The queued pull requests on the system canvas', () => {
   /**
    * Kevin: "Queued should not be a cell, issues should just float to the left in a column." (#2573) Then, on that
    * column: "These should wrap to two columns." (#2882)
    */
   test('Queued circles sit two to a row left of the trains, with no card around them', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
     const url = await serve(cwd);
     const page: Page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, reducedMotion: 'reduce' });

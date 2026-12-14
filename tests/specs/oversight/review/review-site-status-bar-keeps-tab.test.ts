@@ -7,6 +7,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -46,7 +48,7 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 
 // Opens the system tab, with the loop's /pane and /agents stubbed at the browser.
 const openSystem = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -64,7 +66,7 @@ const openSystem = async () => {
 const shownTab = (page: Page) => page.locator('nav.pages a[aria-current="page"]').getAttribute('data-tab');
 
 /** The header's controls act above the tabs and leave the shown tab alone (#2735). */
-describe.skip('The status row on the system tab', () => {
+describe('The status row on the system tab', () => {
   /** Opening the agents dropdown and picking an agent keeps the system tab, its URL and its content showing. */
   test('Opening the agents dropdown and picking an agent stays on system', async () => {
     const page = await openSystem();

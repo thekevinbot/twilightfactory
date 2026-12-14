@@ -8,6 +8,9 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 
@@ -37,10 +40,10 @@ const serve = (cwd: string, env: Record<string, string | undefined>) => {
 };
 
 /** With trains off and the last run on main's head failed, the card says failing, as the pane does, not passing. */
-test.skip("The main card shows a failed run on main's head without trains", async () => {
-  const cwd = gitRepo();
+test("The main card shows a failed run on main's head without trains", async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-  const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review' });
+  const env = startLoop(cwd, { ...process.env, ...wiremockEnv('state/red', undefined, 'gho_review') });
   const url = await serve(cwd, env);
   const page = await browser.newPage();
   onTestFinished(() => page.close());

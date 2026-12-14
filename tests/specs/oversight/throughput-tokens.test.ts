@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
 
 interface Turn {
   id: string;
@@ -43,8 +45,8 @@ const transcript = (config: string, cwd: string, session: string, agent: string,
  * turn's usage once per content block, so a repeated message counts once. Subagents that aren't tf's, and days before
  * `--since`, don't count.
  */
-test.skip('tf throughput counts the tokens tf agents spent per day and per issue or pull request', async () => {
-  const cwd = gitRepo();
+test('tf throughput counts the tokens tf agents spent per day and per issue or pull request', async () => {
+  const cwd = await gitRepo();
   const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
   const turn = { input: 1, output: 10, cacheRead: 100, cacheWrite: 1000 };
   transcript(config, cwd, 'session-1', 'a1', 'issue #5', [

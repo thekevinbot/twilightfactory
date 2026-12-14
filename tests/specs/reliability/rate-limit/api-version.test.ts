@@ -7,14 +7,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
+import { wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
+import { runTf } from '../../../utils/tf.ts';
 
 /** Once tf has read GitHub a few times, every request it sent to api.github.com names version 2026-03-10. */
-test.skip('Every request tf sends to GitHub names API version 2026-03-10', async () => {
+test('Every request tf sends to GitHub names API version 2026-03-10', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-api-version-'));
   cpSync(fileURLToPath(new URL('../../../fixtures/state/waiting', import.meta.url)), dir, { recursive: true });
   writeFileSync(path.join(dir, 'api.github.com/repos/thekevinscott/twilightfactory/issues.json'), '[]');
-  const { log } = await proxyRequests();
-  runTf({ fixture: dir, log, env: { GH_TOKEN: 'gho_api_version', TF_REFRESH_MS: '200', TF_POLL_MS: '200' } });
+  const { log } = await wiremockRequests();
+  await runTf({ fixture: dir, log, env: { GH_TOKEN: 'gho_api_version', TF_REFRESH_MS: '200', TF_POLL_MS: '200' } });
   const github = () => requestLog(log).filter(({ url }) => url.startsWith('https://api.github.com/'));
   await expect.poll(() => github().length, { timeout: 30_000 }).toBeGreaterThanOrEqual(10);
   const versions = new Set(github().map(({ headers }) => headers['x-github-api-version']));

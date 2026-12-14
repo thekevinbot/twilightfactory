@@ -10,6 +10,9 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { wiremockEnv } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 
@@ -52,19 +55,19 @@ const merged = (cwd: string, branch: string, pullRequest: number, lines: number,
 };
 
 /** The numbers sit on the system tab, one row per day with merges, and main's card keeps to main's state. */
-describe.skip("tf throughput's numbers on the system tab", () => {
+describe("tf throughput's numbers on the system tab", () => {
   /**
    * Yesterday two pull requests merged 90 minutes apart, one from an issue's branch and one not: two merges, one issue,
    * their lines added up, a 1h30m gap and no wait, since each merged as it was pushed, as `tf throughput` prints them.
    * The trains tab's main card shows no table.
    */
   test('System shows merges, issues, lines, the median gap between merges and the median wait per day, and main does not', async () => {
-    const cwd = gitRepo();
+    const cwd = await gitRepo();
     const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     merged(cwd, 'issue-5', 7, 10, `${day}T10:00:00Z`);
     merged(cwd, 'agent-tests-speed', 8, 4, `${day}T11:30:00Z`);
     writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('state/red'), GH_TOKEN: 'gho_review' });
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('state/red', undefined, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage();
     onTestFinished(() => page.close());

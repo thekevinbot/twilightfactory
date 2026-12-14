@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { RECORDS_OPERATION, recordsFromDetails } from '../../../pull-request-records.ts';
+import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli, startLoop } from '../../../utils/tf.ts';
 
 const WAIT_MS = 20_000;
 const REPO = 'thekevinscott/twilightfactory';
@@ -91,8 +93,8 @@ const apiRun = (id: number, branch: string, sha: string, status: string, conclus
 });
 
 // #11 rides a train whose run started 10 minutes ago. Recent green train runs took 40 minutes, so about 30 are left.
-const withTrain = () => {
-  const cwd = gitRepo();
+const withTrain = async () => {
+  const cwd = await gitRepo();
   const rider = head(cwd, 11);
   git(cwd, ['checkout', '-q', '--detach', 'refs/remotes/origin/main']);
   git(cwd, ['merge', '-q', '--no-ff', '-m', `Train: ${rider}`, rider]);
@@ -109,7 +111,52 @@ const withTrain = () => {
     pr20: { number: 20, title: 'Train', body: `A train.\n\nRiders:\n- #11 at ${rider}`, mergeable: 'MERGEABLE', closingIssuesReferences: { nodes: [] } },
   };
   write(dir, 'graphql#PullRequestDetails.json', { data: { repository: details } });
-  write(dir, `${RECORDS_OPERATION}.json`, recordsFromDetails(REPO, pulls, details));
+  // biome-ignore lint/security/noSecrets: a GraphQL operation's name, not a secret
+  write(dir, 'graphql#PullRequestRecords.json', {
+    data: {
+      repository: {
+        pullRequests: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: pulls.map(item => {
+            const listed = item as {
+              number: number;
+              title?: string;
+              body?: string | null;
+              draft?: boolean;
+              head: { ref: string; sha: string };
+              base?: { ref: string };
+            };
+            const detail = (
+              details as Record<
+                string,
+                { title?: string; body?: string; mergeable?: string; closingIssuesReferences?: { nodes: { number: number }[] } } | null | undefined
+              >
+            )[`pr${listed.number}`];
+            return {
+              number: listed.number,
+              title: detail?.title ?? listed.title ?? '',
+              body: detail?.body ?? listed.body ?? '',
+              url: `https://github.com/${REPO}/pull/${listed.number}`,
+              author: { login: 'thekevinbot' },
+              headRefName: listed.head.ref,
+              baseRefName: listed.base?.ref ?? 'main',
+              headRefOid: listed.head.sha,
+              state: 'OPEN',
+              isDraft: listed.draft ?? false,
+              mergeable: detail?.mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'MERGEABLE',
+              createdAt: '2026-12-01T00:00:00Z',
+              updatedAt: '2026-12-01T00:00:00Z',
+              mergedAt: null,
+              mergeCommit: null,
+              closingIssuesReferences: { nodes: detail?.closingIssuesReferences?.nodes ?? [] },
+              comments: { nodes: [] },
+              reviewThreads: { nodes: [] },
+            };
+          }),
+        },
+      },
+    },
+  });
   write(dir, `${repo}/actions/workflows/train-tests.yml/runs?head_sha=${train}.json`, {
     total_count: 1,
     workflow_runs: [apiRun(201, 'train', train, 'in_progress', null, ago(10 * MINUTE_MS), ago(MINUTE_MS))],
@@ -135,16 +182,16 @@ const withTrain = () => {
 };
 
 /** A train's run shows how long it has left before it should be done, as the waiting pull requests show their train's departure. */
-describe.skip("The countdown clock on a testing train's run", () => {
+describe("The countdown clock on a testing train's run", () => {
   /**
    * The budget is how long recent green train runs took, the same estimate the run's text gave as "about 30m left"
    * before the clock replaced it: 40 minutes. Ten minutes in, about 30 are left and a quarter of the ring is gone. The
    * run's text no longer says it too.
    */
   test("A testing train's lane shows a clock with the time left against recent green train runs", async () => {
-    const { cwd, dir } = withTrain();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv(dir, log), GH_TOKEN: 'gho_review' });
+    const { cwd, dir } = await withTrain();
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv(dir, log, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     onTestFinished(() => page.close());
@@ -164,8 +211,8 @@ describe.skip("The countdown clock on a testing train's run", () => {
 });
 
 // One scheduled agent, daily at 03:00 UTC, that ran already and is due again next year; one turned off.
-const withAgents = () => {
-  const cwd = gitRepo();
+const withAgents = async () => {
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   for (const [name, active] of [
     ['nightly', true],
@@ -189,15 +236,15 @@ const shareToNextFire = () => {
 };
 
 /** The pane's scheduled agents list counts down to each agent's next run (#2952). */
-describe.skip("The countdown clock on a scheduled agent's next run", () => {
+describe("The countdown clock on a scheduled agent's next run", () => {
   /**
    * The ring is the time left of the day between the cron's last fire and its next. An agent that is off has no next
    * run, so it has no clock.
    */
   test("The review site's scheduled agents list shows a clock to each active agent's next run", async () => {
-    const cwd = withAgents();
-    const { log } = await proxyRequests();
-    const env = startLoop(cwd, { ...process.env, ...proxyEnv('review/review-files', log), GH_TOKEN: 'gho_review' });
+    const cwd = await withAgents();
+    const { log } = await wiremockRequests();
+    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('review/review-files', log, 'gho_review') });
     const url = await serve(cwd, env);
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     onTestFinished(() => page.close());

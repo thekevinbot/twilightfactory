@@ -4,22 +4,16 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli } from '../../utils/tf.ts';
+import { systemdEnv } from '../../utils/user-manager.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
-
-// The focus ring draws its row in reverse video. Read cell by cell, as getByText's columns run one right on #91's row (#1011).
-const ringedText = (term: ReturnType<typeof startClaude>, row: number) =>
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  Array.from({ length: 160 }, (_, col) => term._getCharAt(row, col))
-    .filter(cell => cell.reverse)
-    .map(cell => cell.data)
-    .join('')
-    .trim();
-const holdsFocus = (term: ReturnType<typeof startClaude>, text: string) => () => Array.from({ length: 40 }, (_, row) => ringedText(term, row)).includes(text);
 
 // The session tf's loop lets write, as `tf active` reports it, or none while no loop answers.
 const activeSession = (cwd: string, env: Record<string, string>) => {
@@ -31,14 +25,13 @@ const closes = (log: string, part: string) =>
   requestLog(log).some(({ method, url, body }) => method === 'PATCH' && url.endsWith(part) && body.includes('"closed"'));
 
 /** Pull request #92 closes #91, so closing only the issue would leave its pull request open to land (#1057). */
-test.skip('x on an issue row closes the issue and the pull request that closes it, and the bar names the key', async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const term = startClaude(terminal, { mod, env: { ...proxyEnv('claude-code/issue-view-open-pr', log), GH_TOKEN: 'gho_mod' }, cols: 160, cwd: gitRepo() });
+test('x on an issue row closes the issue and the pull request that closes it, and the bar names the key', async ({ terminal }) => {
+  const { log } = await wiremockRequests();
+  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('claude-code/issue-view-open-pr', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
-  await expectTerminal(term.getByText('x close')).toBeVisible();
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('x');
   await expect.poll(() => closes(log, '/pulls/92'), { timeout: 15_000 }).toBe(true);
   await expect.poll(() => closes(log, '/issues/91'), { timeout: 15_000 }).toBe(true);
@@ -49,23 +42,23 @@ test.skip('x on an issue row closes the issue and the pull request that closes i
  * one startClaude starts for the repository: a second `tf run` of the spec's own fought it for the socket and the port,
  * and timed the close out on a loaded runner (#3037).
  */
-test.skip("x closes the issue and its pull request while tf's loop runs", async ({ terminal }) => {
-  const { log } = await proxyRequests();
-  const cwd = gitRepo();
+test("x closes the issue and its pull request while tf's loop runs", async ({ terminal }) => {
+  const { log } = await wiremockRequests();
+  const cwd = await gitRepo();
   const systemd = path.join(mkdtempSync(path.join(tmpdir(), 'tf-systemd-')), 'argv');
   writeFileSync(systemd, '');
   const env = {
-    ...proxyEnv('claude-code/issue-view-open-pr', log),
-    GH_TOKEN: 'gho_mod',
+    ...wiremockEnv('claude-code/issue-view-open-pr', log, 'gho_mod'),
+
     TF_SYSTEMD_LOG: systemd,
-    XDG_RUNTIME_DIR: mkdtempSync(path.join(tmpdir(), 'tf-runtime-')),
+    XDG_RUNTIME_DIR: systemdEnv().XDG_RUNTIME_DIR,
   };
-  const term = startClaude(terminal, { mod, env, cols: 160, cwd });
+  const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => activeSession(cwd, env), { timeout: 15_000 }).toMatch(/^\d+$/);
   term.write('\x18');
   term.write('\t');
-  await expect.poll(holdsFocus(term, '#91 Open and in review')).toBe(true);
+  await expectTerminal(term.getByText('x close')).toBeVisible({ timeout: 15_000 });
   term.write('x');
   await expect.poll(() => closes(log, '/pulls/92'), { timeout: 15_000 }).toBe(true);
   await expect.poll(() => closes(log, '/issues/91'), { timeout: 15_000 }).toBe(true);

@@ -9,6 +9,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { wiremockEnv } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
+import { cli, startLoop } from '../../utils/tf.ts';
 
 const repo = 'thekevinscott/twilightfactory';
 const DAY = '2026-12-07';
@@ -94,8 +97,8 @@ const failedRun = (id: number, sha: string, branch: string, minute: number, test
  * them again. Both pull requests then landed on a later train with the same heads, so those two failures were flakes.
  * The third, of #7, failed a test, and #7 landed only after a new commit fixed it, so that failure was real.
  */
-const flakyRepo = () => {
-  const cwd = gitRepo(repo);
+const flakyRepo = async () => {
+  const cwd = await gitRepo(repo);
   const git = gitIn(cwd);
   const five = pullRequest(cwd, 'issue-5');
   const six = pullRequest(cwd, 'issue-6');
@@ -128,20 +131,20 @@ const flakyRepo = () => {
   }
   // GitHub lists none of these runs, so every count comes from tf's copy of them. The loop holds the checkout's one
   // dirsql instance, so `tf throughput` asks it (#1474, #3335).
-  return { cwd, env: startLoop(cwd, { ...process.env, ...proxyEnv('run/go-plain'), GH_TOKEN: 'gho_flakes' }) };
+  return { cwd, env: startLoop(cwd, { ...process.env, ...wiremockEnv('run/go-plain', undefined, 'gho_flakes') }) };
 };
 
 const throughput = async (cwd: string, env: NodeJS.ProcessEnv, ...args: string[]) =>
   (await promisify(execFile)(cli[0], [...cli.slice(1), 'throughput', '--since', DAY, ...args], { cwd, env, encoding: 'utf8' })).stdout;
 
 /** Flaky train failures in `tf throughput`, per day and per failing test (#3216). */
-describe.skip('tf throughput counts flaky train failures', () => {
+describe('tf throughput counts flaky train failures', () => {
   /**
    * Two failed train runs had every pull request land unchanged, so the day has two flakes. The test that failed in both
    * comes first, and the test that failed before a real fix counts nowhere.
    */
   test('It counts trains that failed with no change to their pull requests, per day and per failing test, flakiest first', async () => {
-    const { cwd, env } = flakyRepo();
+    const { cwd, env } = await flakyRepo();
 
     const report = JSON.parse(await throughput(cwd, env, '--json'));
 
@@ -156,7 +159,7 @@ describe.skip('tf throughput counts flaky train failures', () => {
 
   /** Without `--json`, the flaky tests print under the day table, one row each, with how many times each failed. */
   test('It prints each flaky test with its failures', async () => {
-    const { cwd, env } = flakyRepo();
+    const { cwd, env } = await flakyRepo();
 
     const printed = await throughput(cwd, env);
 

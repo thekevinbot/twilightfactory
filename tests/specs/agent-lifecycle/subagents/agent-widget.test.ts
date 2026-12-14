@@ -5,10 +5,11 @@ import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
+import { expect as expectTerminal } from 'curtaincall-cli';
 import { expect } from 'vitest';
-import { test } from 'curtaincall/vitest';
+import { test } from 'curtaincall-cli/vitest';
 import { startIssueAgent } from './start-issue-agent.ts';
+import { startTf } from '../../../utils/tf.ts';
 
 const agentDir = () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-agent-'));
@@ -17,7 +18,7 @@ const agentDir = () => {
 };
 
 /** The fake model's every turn runs `sleep 5`, so the issue agent on #91 keeps working and its row shows 🟡. The chat shows neither the agent's session nor the async widget for it. */
-test.skip("It keeps a running tf agent out of Pi's chat", async ({ terminal }) => {
+test("It keeps a running tf agent out of Pi's chat", async ({ terminal }) => {
   const { term } = await startTf(terminal, {
     fixture: 'subagents/working',
     env: { GH_TOKEN: 'gho_issue_agent_widget', PI_CODING_AGENT_DIR: agentDir(), TF_REFRESH_MS: '200' },

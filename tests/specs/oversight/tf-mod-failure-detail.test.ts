@@ -6,10 +6,12 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect as expectTerminal } from 'curtaincall';
-import { test } from 'curtaincall/vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { claudeVersion, startClaude } from '../../claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
+import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
+import { gitRepo } from '../../utils/repos.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const realCli = path.join(path.dirname(mod), 'dist/cli.js');
@@ -29,17 +31,17 @@ const crashing = `process.stderr.write(${JSON.stringify(
 )});\nprocess.exit(1);\n`;
 
 const start = async (terminal: Parameters<typeof startClaude>[0], pkg: string, extra: Record<string, string> = {}) => {
-  const { log } = await proxyRequests();
-  const env = { ...proxyEnv('pr-pane/recent', log), GH_TOKEN: 'gho_mod', ...extra };
-  const term = startClaude(terminal, { mod: path.join(pkg, 'mod'), env, cols: 160, cwd: gitRepo() });
-  await expectTerminal(term.getByText(`Claude Code v${claudeVersion}`)).toBeVisible({ timeout: 15_000 });
+  const { log } = await wiremockRequests();
+  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod'), ...extra };
+  const term = startClaude(terminal, await gitRepo(), path.join(pkg, 'mod'), env, { cols: 160 });
+  await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });
   return term;
 };
 
 const rowOf = (term: Awaited<ReturnType<typeof start>>, text: string) => term.getByText(text).cells[0]?.row ?? -1;
 
 /** The error line says what broke; the stack is noise on a pane this small (#839). */
-test.skip("It shows a tf crash's error line under the status row, without its stack", async ({ terminal }) => {
+test("It shows a tf crash's error line under the status row, without its stack", async ({ terminal }) => {
   const term = await start(
     terminal,
     tfWith(() => crashing),
@@ -54,7 +56,7 @@ test.skip("It shows a tf crash's error line under the status row, without its st
 });
 
 /** A long message must not push the issue list off the pane (#839). */
-test.skip("It cuts a long failure's detail to its rows", async ({ terminal }) => {
+test("It cuts a long failure's detail to its rows", async ({ terminal }) => {
   const long = `Error: ${'x'.repeat(2000)} TAIL_OF_THE_ERROR`;
   const term = await start(
     terminal,
@@ -66,7 +68,7 @@ test.skip("It cuts a long failure's detail to its rows", async ({ terminal }) =>
 });
 
 /** Once tf reads again the error is over, so its rows go and the issues come back (#839). */
-test.skip("It clears a failure's detail once tf's state reads again", async ({ terminal }) => {
+test("It clears a failure's detail once tf's state reads again", async ({ terminal }) => {
   const pkg = tfWith(
     dir =>
       `import { existsSync } from 'node:fs';\nif (process.argv[2] === 'pane' && existsSync(${JSON.stringify(path.join(dir, 'broken'))})) { throw new Error('boom mid-rebuild'); }\nimport(${JSON.stringify(realCli)});\n`,

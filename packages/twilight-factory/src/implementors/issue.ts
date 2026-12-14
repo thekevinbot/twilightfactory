@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
+import type { AgentStateFile } from 'twilight-agent-machine';
 import type { IssueState } from 'twilight-issue-machine';
 import type { Implementor } from 'twilight-state-machine';
 import { agentWorktree, dropWorktree, issueBranch } from '../agent-worktree.js';
@@ -10,6 +11,13 @@ import type { AgentTarget } from './agent.js';
 import { pullRequestBody } from './pull-request-body.js';
 
 export const ISSUE_STATE_FILE = '.state/agent/agent.json';
+
+// The state an issue agent's state file holds, if it has one.
+export const agentStateOf = (file: string) =>
+  readFile(file, 'utf8').then(
+    text => (JSON.parse(text) as AgentStateFile).state as string,
+    () => undefined,
+  );
 
 export interface IssueContext {
   github: GitHub;

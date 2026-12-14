@@ -26,7 +26,7 @@ const failedBehindMain = async () => {
  * Seen 2026-12-09: #2193 failed alone at 17:00:40 and main moved at 17:00:51. tf must leave the fix train at the head
  * that failed, since testing it again on the newer main would retry a failed run.
  */
-test.skip('Under merge = train, a failed one-member fix train behind main is not rebuilt before its culprit is answered', async () => {
+test('Under merge = train, a failed one-member fix train behind main is not rebuilt before its culprit is answered', async () => {
   const { origin, failed, fixture } = await failedBehindMain();
   const loop = await runLoop(fixture.dir, { mod: true });
   await expect.poll(loop.ticks, { timeout: 30_000 }).toBeGreaterThanOrEqual(4);
@@ -34,7 +34,7 @@ test.skip('Under merge = train, a failed one-member fix train behind main is not
 }, 90_000);
 
 /** The same fix train names #12 the culprit with its failed run, so the pull request's agent starts with it. */
-test.skip("Under merge = train, a failed one-member fix train behind main starts its pull request's agent with the failed run", async () => {
+test("Under merge = train, a failed one-member fix train behind main starts its pull request's agent with the failed run", async () => {
   const { fixture } = await failedBehindMain();
   const loop = await runLoop(fixture.dir, { mod: true });
   await expect.poll(() => loop.starts(12), { timeout: 30_000 }).toBe(1);
@@ -45,7 +45,7 @@ test.skip("Under merge = train, a failed one-member fix train behind main starts
  * Once its agent answered the failed run with a comment and no push, as when only flaky specs failed, main having moved
  * frees the culprit: the fix train is rebuilt on the newer main, as a held culprit rides again (#1992).
  */
-test.skip('Under merge = train, a failed one-member fix train behind main is rebuilt once its agent answered the run', async () => {
+test('Under merge = train, a failed one-member fix train behind main is rebuilt once its agent answered the run', async () => {
   const { origin, heads, fixture, main } = await failedBehindMain();
   fixture.tfComment(12, '2026-12-02T00:20:00Z');
   await runLoop(fixture.dir);

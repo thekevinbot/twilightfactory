@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import type { Octokit } from '@octokit/rest';
 import { PR_WORKFLOW } from './index.js';
 import type { JobLogReader } from './jobs.js';
@@ -12,13 +13,11 @@ const split = (repo: string) => {
 
 const FAILED = new Set(['failure', 'timed_out', 'cancelled']);
 const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: strips ANSI colour codes from job logs.
-const ANSI = /\x1b\[[0-9;]*m/g;
 // A failed test run can log far more than a model should read; its end holds the summary.
 const LOG_LINES = 400;
 
 const failedSection = (log: string, step: string, limit: number) => {
-  const lines = log.split('\n').map(line => line.replace(TIMESTAMP, '').replace(ANSI, ''));
+  const lines = log.split('\n').map(line => stripVTControlCharacters(line.replace(TIMESTAMP, '')));
   const start = Math.max(0, lines.indexOf(`##[group]${step}`));
   return lines.slice(start).slice(-limit).join('\n');
 };

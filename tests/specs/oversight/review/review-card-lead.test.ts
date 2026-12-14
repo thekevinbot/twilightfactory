@@ -9,6 +9,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 
@@ -75,8 +77,8 @@ const review = {
  * The card's heading is the Changed sentence, the Check sits right under it and above Why and Risk, the pull request's
  * title shows once, and the level's meaning is out of sight until the details are opened.
  */
-test.skip('A review card leads with what changed and what to check, shows the title once, and folds the level meaning', async () => {
-  const url = await serve(gitRepo());
+test('A review card leads with what changed and what to check, shows the title once, and folds the level meaning', async () => {
+  const url = await serve(await gitRepo());
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   onTestFinished(() => page.close());
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -107,8 +109,8 @@ test.skip('A review card leads with what changed and what to check, shows the ti
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(new Set(order).size).toBe(order.length);
 
-  // biome-ignore lint/performance/useDomNodeTextContent: only rendered text leaves out the folded sections.
-  const shown = await card.evaluate(element => (element as HTMLElement).innerText);
+  // Rendered text, which leaves out the folded sections.
+  const shown = (await card.allInnerTexts()).join('\n');
   expect(shown.split(TITLE).length - 1).toBe(1);
   expect(shown).not.toContain('changes a state machine or stored state');
   expect(await card.textContent()).toContain('changes a state machine or stored state');

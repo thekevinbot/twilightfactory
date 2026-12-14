@@ -9,6 +9,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
+import { gitRepo } from '../../../utils/repos.ts';
+import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 15_000;
 const STREAM_RETRY_MS = 300;
@@ -80,7 +82,7 @@ const passes = [
 const transition = (from: string, to: string) => `li[data-from="${from}"][data-to="${to}"]`;
 
 const opened = async () => {
-  const cwd = gitRepo();
+  const cwd = await gitRepo();
   writeFileSync(path.join(cwd, '.twilightfactory.toml'), '[review.server]\nport = 0\n');
   const url = await serve(cwd);
   const page: Page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -110,7 +112,7 @@ const opened = async () => {
  * The issue's machine lists the transition the stream reported, from the state it left to the one it entered, with
  * the time the page saw it; its agent's machine lists its own, and another issue's transition shows in neither.
  */
-test.skip("An opened issue lists its machines' recent transitions from the loop's stream", async () => {
+test("An opened issue lists its machines' recent transitions from the loop's stream", async () => {
   const { diagram, before } = await opened();
 
   const transitions = diagram.locator(':scope > ol.transitions > li');
