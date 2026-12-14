@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { afterAll } from 'vitest';
+import { afterAll, vi } from 'vitest';
 import { admin } from './wiremock-admin.ts';
 import { loadAndFollow } from './wiremock-follow.ts';
 import { fixturePath, id, installationId, regexEscape, wiremockToken } from './wiremock-names.ts';
@@ -282,12 +281,10 @@ export const wiremockRequests = async () => {
         throw new Error('WireMock request assertions require NETWORK=replay; live traffic goes directly to the internet.');
       }
       const ready = (request: Request) => (completedAt.get(request) ?? 0) <= Date.now() && match(request);
-      let found = requestLog(log).find(ready);
-      while (!found) {
-        await sleep(25);
-        found = requestLog(log).find(ready);
-      }
-      return found;
+      const pending = (): never => {
+        throw new Error('No matching request yet');
+      };
+      return vi.waitFor(() => requestLog(log).find(ready) ?? pending(), { timeout: 60_000, interval: 25 });
     },
   };
 };
