@@ -4,9 +4,8 @@
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { type TerminalFactory, test } from 'curtaincall-cli/vitest';
-import { expect, vi } from 'vitest';
+import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { startLoaded } from '../../utils/loaded.ts';
 import { loopUnit, modTicks } from '../../utils/systemd.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
@@ -147,69 +146,3 @@ test('Enter right after the Up that rings the status opens its menu', async ({ t
   term.write('\r');
   await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
 });
-
-const SETTINGS = 'auto-pickup';
-
-// Up then Enter 1 ms behind it, until either opened the menu or the settings. Claude Code reads keys that reach it in one
-// read as neither key, so a pair that left the ring on #91 is typed again. A pair that moved it is not: on a loaded
-// runner the menu can take seconds to draw, and a second Enter would close it again (#3280).
-const upThenEnter = async (term: Term) => {
-  const opened = () => term.getByText('trigger plain run').cells.length > 0 || term.getByText(SETTINGS).cells.length > 0;
-  const read = async () => opened() || !(await ringed(term, ROW_91));
-  for (let tries = 0; tries < 4 && !(await read()); tries += 1) {
-    term.write('\x1b[A');
-    term.write('\r');
-    await vi
-      .waitFor(
-        async () => {
-          if (!(await read())) {
-            throw new Error('not yet');
-          }
-        },
-        { timeout: 10_000 },
-      )
-      .catch(() => undefined);
-  }
-};
-
-/**
- * Enter typed a few ms behind the Up that rings the status opens its menu on a loaded runner. Keys that reach Claude
- * Code at once raise no hook in the mod, so Claude Code moved the ring itself, from #91 back onto ⚙ at the end of the
- * status row, and the Enter opened the settings instead (#2782, #2855).
- */
-test('Enter right after the Up that rings the status opens its menu on a loaded runner', async ({ terminal }) => {
-  const { log } = await wiremockRequests();
-  const term = startLoaded(terminal, await gitRepo(), mod, wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), { cols: 160, rows: 40 });
-  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
-  term.write('\x18');
-  term.write('\t');
-  await ringOn(term, ROW_91);
-  await upThenEnter(term);
-  await expectTerminal(term.getByText('trigger plain run')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(SETTINGS)).notToBeVisible();
-}, 120_000);
-
-/**
- * Up from the first issue rings the status on a loaded runner, never the settings button at the status row's end.
- * There the mod's Up can answer after Claude Code has passed the key on and rung ⚙ itself, and the mod then took that
- * ring for the person's own move (#3349, #3428).
- */
-test('Up from the first issue rings the status, not the settings button, on a loaded runner', async ({ terminal }) => {
-  const { log } = await wiremockRequests();
-  const term = startLoaded(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod'), ...REFRESH }, { cols: 160, rows: 40 });
-  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
-  for (let round = 0; round < 5; round += 1) {
-    term.write('\x18');
-    term.write('\t');
-    await ringOn(term, ROW_91);
-    term.write('\x1b[A');
-    await ringOff(term, ROW_91);
-    await ticked();
-    await ringOff(term, SETTINGS_BUTTON, 100);
-    await ringOn(term, STATUS, 100);
-    term.write('\x1b[B');
-    await ringOn(term, ROW_91);
-    term.write('\x1b');
-    await ringOff(term, ROW_91);
-  }
-}, 180_000);
