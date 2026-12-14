@@ -1,9 +1,6 @@
 /**
  * A worktree sweep notice shows tf's fixed reason in the chat; git's output goes to the pane's error rows (#852).
  */
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
@@ -11,15 +8,21 @@ import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { loopJournal, specRepo } from '../../utils/systemd.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 const startWith = async (terminal: Parameters<typeof startClaude>[0], lines: string[]) => {
   const { log } = await wiremockRequests();
-  const journal = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
-  writeFileSync(journal, [...lines, ''].join('\n'));
-  const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod'), TF_JOURNAL: journal };
-  return startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
+  const repo = specRepo();
+  const cwd = gitRepo(repo);
+  const journal = loopJournal(repo);
+  const term = startClaude(terminal, cwd, mod, startLoop(cwd, wiremockEnv('pr-pane/recent', log, 'gho_mod', repo)), { cols: 160 });
+  for (const line of lines) {
+    await journal.write(line);
+  }
+  return term;
 };
 
 const rowOf = (term: Awaited<ReturnType<typeof startWith>>, text: string) => term.getByText(text).cells[0]?.row ?? -1;
