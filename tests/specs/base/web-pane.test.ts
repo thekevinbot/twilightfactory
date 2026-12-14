@@ -7,7 +7,7 @@ import { checkout } from '../../utils/repo.ts';
 import { serveWebPane } from '../../utils/web-pane.ts';
 
 /** The review site asks tf's loop for its state and draws main's passing run. */
-test('The web pane shows main passing on an idle repository, and tf writes nothing to GitHub', { timeout: 1000 }, async () => {
+test('The web pane shows main passing on an idle repository, and tf writes nothing to GitHub', async () => {
   const repo = 'acme/widgets';
   const { cwd, sha } = await checkout(repo);
   const github = await idleGitHub(repo, sha);

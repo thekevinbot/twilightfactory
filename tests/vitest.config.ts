@@ -25,7 +25,9 @@ export default defineConfig({
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
     maxWorkers: '50%',
     passWithNoTests: true,
-    testTimeout: 10_000,
+    // Every test and hook gets 1s; a slow one is the thing to fix, not its limit.
+    testTimeout: 1000,
+    hookTimeout: 1000,
     // Set only on a train's run, as a stopgap for flakes (#3532).
     retry: Number(process.env.RETRY || 0),
     // One file at a time, so no launch competes with another for the CPU.

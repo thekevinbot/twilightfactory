@@ -13,7 +13,7 @@ import { checkout } from '../../utils/repo.ts';
 const machines = ['scheduled', 'agents', 'train', 'pane', 'main', 'state'];
 
 /** Each of tf's machines ticks once, GitHub answers every read, main's machine finds nothing to test, and tf writes nothing. */
-test("tf's loop on an idle repository stops and writes nothing to GitHub", { timeout: 1000 }, async () => {
+test("tf's loop on an idle repository stops and writes nothing to GitHub", async () => {
   const repo = 'acme/widgets';
   const { cwd, sha } = await checkout(repo);
   const github = await idleGitHub(repo, sha);

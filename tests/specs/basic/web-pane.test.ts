@@ -6,7 +6,7 @@ import { serveWebPane } from '../../utils/web-pane.ts';
 let site: Awaited<ReturnType<typeof serveWebPane>>;
 beforeAll(async () => {
   site = await serveWebPane();
-}, 1000);
+});
 afterAll(() => site?.stop());
 
 /** Starts the site as tf does and opens its page. */
