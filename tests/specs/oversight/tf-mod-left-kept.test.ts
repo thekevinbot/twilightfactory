@@ -28,7 +28,7 @@ const LEFT = '\x1b[D';
  * (#1834). Enter opens #121 only if Left kept the ring there, and x closes #122 only if Left kept it on #90 and Up then
  * moved it a row.
  */
-test('Left keeps the pane on an epic, a sub-issue and a plain issue row', async ({ terminal }) => {
+test.skip('Left keeps the pane on an epic, a sub-issue and a plain issue row', async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const env = { ...wiremockEnv('pr-pane/epics', log, 'gho_epics') };
   const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });

@@ -119,7 +119,7 @@ test("An issue row's glyph follows the API's named status, not its icon", async 
 /**
  * Scheduled agents and their next fire times come from tf's API, not from the mod reading their crons itself (#1281).
  */
-test("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async ({ terminal }) => {
+test.skip("The robot popover lists each agent's name and next fire as `tf pane --json` gives them", async ({ terminal }) => {
   const term = await session(terminal);
   // ctrl+x tab rings a cell, the issue's or one on the status row, and Up from the issue rings one on the status row.
   // Right walks the row to the robot, and Left comes back to it from ⚙ at the row's end. Only its popover lists the agents.

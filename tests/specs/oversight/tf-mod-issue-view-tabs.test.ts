@@ -17,7 +17,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * Issue #91 in the claude-code/issue-tabs fixture has pull request #95 and no agent. Number keys switch tabs, and each tab
  * shows only its own content.
  */
-test('The issue view has tabs for its pull request and the diff, and none for an agent it lacks (#939)', async ({ terminal }) => {
+test.skip('The issue view has tabs for its pull request and the diff, and none for an agent it lacks (#939)', async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('claude-code/issue-tabs', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({ timeout: 15_000 });

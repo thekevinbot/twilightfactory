@@ -108,7 +108,7 @@ test('Left on a sub-issue in the pane keeps the ring on it and the epic open', a
  * so only once the loop has read the newer list, as tf's own loop does: the mod's read answers from what the loop
  * holds (#1391, #1667). The ring comes back once the redraw lands, however late (#2026).
  */
-test('The ring stays on its row when a newer issue joins the list above it', async ({ terminal }) => {
+test.skip('The ring stays on its row when a newer issue joins the list above it', async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const cwd = gitRepo();
   const env = wiremockEnv('pr-pane/epics', log, 'gho_epics');

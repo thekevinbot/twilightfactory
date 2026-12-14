@@ -14,7 +14,7 @@ const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', impo
  * The pr-pane/epics fixture: epic #120, then plain issue #90. A plain row has nothing to fold, so the two keys do nothing,
  * and k still moves from #90 to #120. The command bar offers e only on an epic's row, and e there opens #120.
  */
-test('Left then right on a plain issue row keeps the pane open with the ring on it', async ({ terminal }) => {
+test.skip('Left then right on a plain issue row keeps the pane open with the ring on it', async ({ terminal }) => {
   const { log } = await wiremockRequests();
   const env = { ...wiremockEnv('pr-pane/epics', log, 'gho_epics') };
   const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });

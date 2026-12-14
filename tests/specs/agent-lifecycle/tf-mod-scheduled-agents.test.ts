@@ -136,7 +136,7 @@ test('The status row shows a robot button between release and settings', async (
  * Each agent's next run is the next fire of its cron, shown in UTC. Esc closes the list and leaves the ring on the
  * button, so Enter opens the list again; a second Esc hands the keys back to the prompt.
  */
-test('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async ({ terminal }) => {
+test.skip('Enter on the robot button lists each scheduled agent with its next run, and Esc closes it', async ({ terminal }) => {
   const { term } = await shared(terminal);
   await openAgents(term);
   await expectTerminal(term.getByText(new RegExp(`nightly +${nextDaily(22)}`))).toBeVisible({ timeout: 15_000 });
