@@ -1,0 +1,14 @@
+target = "file"
+commit = "6e785832"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 79
+column = 1
+level = 3
+comment = """
+Changed: The review site answers "tf isn't running" when the loop's socket file is missing, instead of passing the request to whatever holds the loop's port.
+Why: main's run failed when a spec with no loop got a 200 from another process on that port (#3802).
+Risk: A socket file left behind by a killed loop still lets the request through, so the same port clash can happen in that case.
+Check: Nothing, for the record.
+"""
+source = "issue #3802"
+created = 2026-12-14T13:50:25Z
