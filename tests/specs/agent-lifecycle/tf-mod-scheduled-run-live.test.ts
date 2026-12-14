@@ -2,7 +2,6 @@
  * The robot popover's run-now refuses a scheduled agent while Claude Code lists a live subagent for it (#2129). tf's loop
  * can't see the session's subagents, so its run-now route goes only by the state file (#2118); the mod checks first.
  */
-// @ts-nocheck: it calls a test helper this branch deleted; skipped until it is rewritten against the real loop.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -10,9 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { loopJournal, startClaude } from '../../utils/claude-code.ts';
+import { startClaude } from '../../utils/claude-code.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';
+import { loopJournal, specRepo } from '../../utils/systemd.ts';
+import { startLoop } from '../../utils/tf.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -37,8 +38,8 @@ const answerDialog = async (term: ReturnType<typeof startClaude>, option: string
 };
 
 // origin/main holds qa, daily at 03:00 UTC, and the session's settings allow no tools, so its subagent does nothing.
-const withAgent = async () => {
-  const cwd = await gitRepo();
+const withAgent = (repo: string) => {
+  const cwd = gitRepo(repo);
   mkdirSync(path.join(cwd, 'agents', 'qa'), { recursive: true });
   writeFileSync(path.join(cwd, 'agents', 'qa', 'agent.json'), JSON.stringify({ name: 'qa', cron: '0 3 * * *', label: 'qa' }));
   writeFileSync(path.join(cwd, 'agents', 'qa', 'system.md'), '# qa\n\nSpec brief: read README.md and report what is stale.\n');
@@ -66,11 +67,12 @@ const lastFire = () => {
  * complete, as a stale or hand-edited one can. Run now must keep that file's `due`, so tf's loop queues no second run,
  * and say qa is already running (#2129).
  */
-test.skip('Run now on a scheduled agent whose subagent is live says it is already running and leaves its state file alone', async ({ terminal }) => {
+test('Run now on a scheduled agent whose subagent is live says it is already running and leaves its state file alone', async ({ terminal }) => {
   const { log } = await wiremockRequests();
-  const cwd = await withAgent();
-  const journal = loopJournal();
-  const env = { ...wiremockEnv('tf-mod/scheduled-run-live', log, 'gho_mod'), TF_JOURNAL: journal.file, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  const repo = specRepo();
+  const cwd = withAgent(repo);
+  const journal = loopJournal(repo);
+  const env = startLoop(cwd, { ...wiremockEnv('tf-mod/scheduled-run-live', log, 'gho_mod', repo), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' });
   const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/review +release/)).toBeVisible({ timeout: 20_000 });
 
@@ -79,7 +81,7 @@ test.skip('Run now on a scheduled agent whose subagent is live says it is alread
   const stateFile = path.join(dir, '.state/scheduled/agent.json');
   mkdirSync(path.dirname(stateFile), { recursive: true });
   writeFileSync(stateFile, JSON.stringify({ state: 'not-started', tries: 0 }));
-  journal.write(`agent: start ${JSON.stringify({ kind: 'agent', name: 'qa', dir, stateFile })}`);
+  await journal.write(`agent: start ${JSON.stringify({ kind: 'agent', name: 'qa', dir, stateFile })}`);
   await expect.poll(() => JSON.parse(readFileSync(stateFile, 'utf8')), { timeout: 20_000 }).toMatchObject({ state: 'working' });
   await expectTerminal(term.getByText(/agent qa/)).toBeVisible({ timeout: 20_000 });
   const complete = { state: 'complete', tries: 0, due: lastFire() };
