@@ -22,8 +22,9 @@ test("It gives a loaded loop unit the session's SSH command, so systemd's restar
   loadedLoop(repo);
   startClaude(terminal, gitRepo(repo), mod, { ...wiremockEnv('pr-pane/recent', log, 'gho_mod'), GIT_SSH_COMMAND: 'ssh -i /robot' }, { cols: 160 });
   const loop = loopUnit(repo);
+  // The session's unit wants the loop, so the loaded unit is active before the mod writes its drop-ins.
+  await expect.poll(() => dropIn(loop, 'ssh.conf'), { timeout: 15_000 }).toBe(['[Service]', 'Environment="GIT_SSH_COMMAND=ssh -i /robot"', ''].join('\n'));
   await expect.poll(() => unitShow(loop, 'ActiveState').ActiveState, { timeout: 15_000 }).toBe('active');
-  expect(dropIn(loop, 'ssh.conf')).toBe(['[Service]', 'Environment="GIT_SSH_COMMAND=ssh -i /robot"', ''].join('\n'));
-  expect(unitEnvironment(loop)).toContain('GIT_SSH_COMMAND=ssh -i /robot');
+  await expect.poll(() => unitEnvironment(loop), { timeout: 15_000 }).toContain('GIT_SSH_COMMAND=ssh -i /robot');
   expect(unitShow(loop, 'NeedDaemonReload').NeedDaemonReload).toBe('no');
 });
