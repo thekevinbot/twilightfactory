@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { onTestFinished } from 'vitest';
 
 const admin = async (route: string, init?: RequestInit) => {
   const response = await fetch(
@@ -90,14 +89,13 @@ export const idleGitHub = async (repo: string, sha: string) => {
       ],
     }),
   });
-  onTestFinished(() =>
+  const stop = () =>
     admin('mappings/remove-by-metadata', {
       method: 'POST',
       body: JSON.stringify({
         matchesJsonPath: { expression: '$.token', equalTo: token },
       }),
-    }).catch(() => undefined),
-  );
+    }).catch(() => undefined);
   const requests = async () => {
     // biome-ignore lint/security/noSecrets: a WireMock admin route, not a secret.
     const { requests: logged } = (await admin('requests?limit=1000')) as {
@@ -129,5 +127,5 @@ export const idleGitHub = async (repo: string, sha: string) => {
         ({ method, absoluteUrl, status }) =>
           `${status} ${method} ${absoluteUrl}`,
       );
-  return { env: { GH_TOKEN: token }, requests, writes, unanswered };
+  return { env: { GH_TOKEN: token }, requests, writes, unanswered, stop };
 };

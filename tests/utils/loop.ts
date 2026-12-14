@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { onTestFinished } from 'vitest';
 
 // tf's loop in `cwd`, printing its ticks. `env` carries its runtime folder, so a tf started with it finds this loop.
 export const runLoop = async (cwd: string, env: Record<string, string>) => {
@@ -18,8 +17,8 @@ export const runLoop = async (cwd: string, env: Record<string, string>) => {
   loop.stdout.on('data', chunk => {
     output += chunk;
   });
-  onTestFinished(() => {
+  const stop = () => {
     loop.kill('SIGKILL');
-  });
-  return { env: runtime, output: () => output };
+  };
+  return { env: runtime, output: () => output, stop };
 };
