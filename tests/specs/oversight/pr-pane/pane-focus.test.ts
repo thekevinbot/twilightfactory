@@ -20,8 +20,6 @@ const pane = async (terminal: TerminalFactory) => {
 
 const ruleRow = (term: Term) => (term.getByText(/#91\s+●/).cells[0]?.row ?? -1) + 1;
 const ruleLine = (term: Term) => term.getViewableBuffer()[ruleRow(term)].join('');
-// biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's color
-const ruleColor = (term: Term) => term._getCharAt(ruleRow(term), 0).fg;
 
 /** The hint is only there while the pane has focus. Without focus the rule is a plain line. */
 test('The bottom rule shows the keys while the pane has focus, and drops them when it gives focus back', async ({ terminal }) => {
@@ -37,9 +35,9 @@ test('The bottom rule shows the keys while the pane has focus, and drops them wh
 /** The colour change is a second sign of focus, and it reverts when Down hands focus back. */
 test('The bottom rule changes color while the pane has focus, and changes back when it gives focus back', async ({ terminal }) => {
   const term = await pane(terminal);
-  const unfocused = ruleColor(term);
+  await expectTerminal(term.getByText(/─{20,}/)).toHaveStyle({ dim: true });
   term.keyUp();
-  await expect.poll(() => ruleColor(term)).not.toBe(unfocused);
+  await expectTerminal(term.getByText(HINT)).toHaveFgColor('magenta');
   term.keyDown();
-  await expect.poll(() => ruleColor(term)).toBe(unfocused);
+  await expectTerminal(term.getByText(/─{20,}/)).toHaveStyle({ dim: true });
 });

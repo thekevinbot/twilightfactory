@@ -16,11 +16,6 @@ const start = async (terminal: TerminalFactory) => {
   return term;
 };
 
-type Term = Awaited<ReturnType<typeof startTf>>['term'];
-
-// biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's color
-const color = (term: Term, cell?: { row: number; col: number }) => cell && term._getCharAt(cell.row, cell.col).fg;
-
 /** The ● takes the same colour as the issue number, so an idle issue doesn't draw the eye. */
 test('An open issue nobody has claimed shows a quiet, dim ●', async ({ terminal }) => {
   const term = await start(terminal);
@@ -28,7 +23,8 @@ test('An open issue nobody has claimed shows a quiet, dim ●', async ({ termina
   const [number] = term.getByText('#50').cells;
   const [circle] = term.getByText(/●\s+Nobody has claimed this/).cells;
   expect(circle?.row).toBe(number?.row);
-  expect(color(term, circle)).toBe(color(term, number));
+  await expectTerminal(term.getByText('#50')).toHaveStyle({ dim: true });
+  await expectTerminal(term.getByText(/●(?=\s+Nobody has claimed this)/)).toHaveStyle({ dim: true });
 }, 30_000);
 
 /** ● is one cell wide and emoji are two. Padding it keeps every title starting in the same column. */
