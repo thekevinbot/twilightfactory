@@ -21,7 +21,8 @@ const workspacePackages = () =>
 
 const specFiles = () =>
   readdirSync(specs, { recursive: true, encoding: 'utf8' })
-    .filter(file => /\.(?:m?[jt]s|tsx?)$/.test(file) && !file.includes('node_modules'))
+    // Budgets time tf's parts from inside, as they did under tests/budget before the move.
+    .filter(file => /\.(?:m?[jt]s|tsx?)$/.test(file) && !file.includes('node_modules') && !file.startsWith('budget/'))
     .map(file => path.join(specs, file));
 
 // Every module a file names: static and type imports and re-exports at a line's start, so source text a spec writes out

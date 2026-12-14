@@ -22,7 +22,7 @@ test('reads the last run', () => {});
 import { test } from 'vitest';
 test('A flag lands in .tf/review', { timeout: 1 }, () => {});
 `,
-  'budget/launch.test.ts': `
+  'specs/budget/launch.test.ts': `
 import { test } from 'vitest';
 test('tf launches in under a second', () => {});
 `,
@@ -47,7 +47,7 @@ test('The docs site has an internals page per spec, grouped by its folder, listi
   const sources: Record<string, string> = {
     'main-is-green/gate': 'specs/main-is-green/gate.test.ts',
     'twilight-factory/review/flag': 'specs/twilight-factory/review/flag.test.ts',
-    'budget/launch': 'budget/launch.test.ts',
+    'budget/launch': 'specs/budget/launch.test.ts',
   };
   for (const [page, names] of Object.entries(pages)) {
     const file = path.join(out, 'internals', `${page}.html`);
