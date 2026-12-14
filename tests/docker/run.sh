@@ -28,7 +28,6 @@ compose="docker compose -f tests/docker/compose.yaml"
 # Made here, as the host user: a directory Docker makes for a bind mount belongs to root.
 export TEST_CACHE=${TEST_CACHE:-$PWD/.cache/tests}
 mkdir -p "$TEST_CACHE/xdg" "$TEST_CACHE/jiti"
-trap '$compose down --volumes --remove-orphans >/dev/null 2>&1' EXIT
 # The container has just from apt, so the runner needs none.
 # CI builds the image once, from a layer cache, and names it in TF_TEST_IMAGE.
 # Locally the tag hashes the image inputs, shared by every worktree, and builds only when missing:
@@ -37,7 +36,11 @@ if [ -z "${TF_TEST_IMAGE:-}" ]; then
   export TF_TEST_IMAGE=tf-tests:$(sha256sum tests/docker/Dockerfile tests/docker/test-ca.crt | sha256sum | cut -c1-12)
   docker image inspect "$TF_TEST_IMAGE" >/dev/null 2>&1 || docker build -t "$TF_TEST_IMAGE" tests/docker
 fi
-if [ "$NETWORK" = replay ]; then
+# Removing a container takes this daemon about 25s, so wiremock stays up between runs and the tests' container is
+# removed in the background.
+if [ "$NETWORK" = replay ] && [ "$(docker inspect -f '{{.State.Health.Status}}' "$COMPOSE_PROJECT_NAME-wiremock-1" 2>/dev/null)" != healthy ]; then
   $compose up -d --wait --wait-timeout 60 wiremock
 fi
-$compose run --rm tests just _test-host "$@"
+run=$COMPOSE_PROJECT_NAME-tests-$$
+trap '(docker rm -f "$run" >/dev/null 2>&1 &)' EXIT
+$compose run --name "$run" tests just _test-host "$@"
