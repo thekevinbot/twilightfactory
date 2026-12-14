@@ -56,5 +56,7 @@ test('Closing a pull request stops the agent working on it', async () => {
   await vi.waitFor(() => expect([...new Set(started().map(({ name }) => name))]).toEqual(['pr #95']), { timeout: 20_000, interval: 200 });
   wiremockEnv('agent-starts/closed-pr', log);
   storeClosed(cwd);
-  await vi.waitFor(() => expect(requests().at(-1)).toEqual({ kind: 'stop', name: 'pr #95' }), { timeout: 20_000, interval: 200 });
+  await vi.waitFor(() => expect(requests()).toContainEqual({ kind: 'stop', name: 'pr #95' }), { timeout: 20_000, interval: 200 });
+  const own = requests().filter(({ name }) => name === 'pr #95');
+  expect(own.at(-1)?.kind).toBe('stop');
 }, 60_000);

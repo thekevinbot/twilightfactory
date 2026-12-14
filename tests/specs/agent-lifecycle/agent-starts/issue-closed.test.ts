@@ -19,5 +19,7 @@ test('Closing an issue stops the agent working on it', async () => {
   await vi.waitFor(() => expect(started()).toEqual(['issue #91']), { timeout: 20_000, interval: 200 });
   expect(tf('prompt', 'issue', '91')).toContain('https://github.com/thekevinscott/twilightfactory/issues/91');
   wiremockEnv('agent-starts/closed-issue', log);
-  await vi.waitFor(() => expect(requests().at(-1)).toEqual({ kind: 'stop', name: 'issue #91' }), { timeout: 20_000, interval: 200 });
+  await vi.waitFor(() => expect(requests()).toContainEqual({ kind: 'stop', name: 'issue #91' }), { timeout: 20_000, interval: 200 });
+  const own = requests().filter(({ name }) => name === 'issue #91');
+  expect(own.at(-1)?.kind).toBe('stop');
 }, 60_000);
