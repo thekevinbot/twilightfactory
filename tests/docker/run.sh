@@ -34,7 +34,7 @@ trap '$compose down --volumes --remove-orphans >/dev/null 2>&1' EXIT
 # Locally the tag hashes the image inputs, shared by every worktree, and builds only when missing:
 # a rebuild with every layer cached still cost 40s to minutes per run (#1705).
 if [ -z "${TF_TEST_IMAGE:-}" ]; then
-  export TF_TEST_IMAGE=tf-tests:$(sha256sum tests/docker/Dockerfile tests/docker/test-ca.crt tests/docker/entrypoint.sh | sha256sum | cut -c1-12)
+  export TF_TEST_IMAGE=tf-tests:$(sha256sum tests/docker/Dockerfile tests/docker/test-ca.crt | sha256sum | cut -c1-12)
   docker image inspect "$TF_TEST_IMAGE" >/dev/null 2>&1 || docker build -t "$TF_TEST_IMAGE" tests/docker
 fi
 if [ "$NETWORK" = replay ]; then

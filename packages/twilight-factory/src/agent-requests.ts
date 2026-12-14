@@ -10,7 +10,7 @@ export type AgentKind = 'issue' | 'pr';
 export type AgentTarget = { kind: AgentKind; number: number } | { kind: 'agent'; name: string; model?: string };
 
 // A subagent the Claude Code mod starts in `dir`, named `issue #N`, `pr #N` or `agent <name>`. The mod writes the state
-// file. No prompt: journald splits a line over about 48K, so the mod fetches it with `tf prompt` (#817).
+// file. No prompt: a long line is fetched with `tf prompt` (#817).
 export type AgentRequest = AgentTarget & {
   dir: string;
   stateFile: string;

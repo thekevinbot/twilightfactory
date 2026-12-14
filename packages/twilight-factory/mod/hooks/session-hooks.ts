@@ -9,7 +9,7 @@ import { cliPath, wanted } from './format';
 import { STALE_MS, restarting, snapshotAge } from './pane-look';
 import { closedStatuses, rereadCrashedIssue, resumeFading, trackClosed } from './issue-list';
 import { findHome } from './home';
-import { originRepo, startLoop } from './loop';
+import { claudeProcess, loopOutput, originRepo } from './loop';
 import { followNotices } from './notices';
 import { PANE, TITLE, refreshAgents, resize, session } from './pane';
 import { isSpare, offInBackground } from './session';
@@ -31,15 +31,15 @@ const AGENTS_MS = 500;
 // A loop back from a restart may miss its first read while it builds its first snapshot (#1309).
 const RETRY_MS = 5000;
 
-// The session's hooks: its start runs the loop, follows its journal and reads the state, and a loaded session reads it again.
+// The session's hooks: its start runs the loop, follows its output and reads the state, and a loaded session reads it again.
 // The rest follow agents and add tf to the prompt.
 export function sessionHooks(on: Parameters<Register>[0]) {
   // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
   // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
   let refreshing = false;
   let again: 'tick' | 'github' | undefined;
-  // One journal follower per session, started once the repository is known.
-  let journaling = false;
+  // One loop per session, started once the repository is known.
+  let looping = false;
   // Set once session.start has run; /clear binds a new session with the atoms reset and raises no session.start (#927).
   let reread: (() => Promise<void>) | undefined;
 
@@ -53,17 +53,17 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     void serveToggles($);
     void serveMenu($);
     const cli = cliPath($.plugin.root);
-    const journal = (repo: string) => {
-      if (journaling) {
+    const follow = () => {
+      if (looping) {
         return;
       }
-      journaling = true;
+      looping = true;
       // The next notice or read draws what a failed update missed.
       const mark = (change: Partial<Snapshot>) =>
         void update($, snapshot, last => ({ ...last, ...change }))
           .then(() => resize($))
           .catch(() => undefined);
-      void followNotices($, repo, {
+      void followNotices($, loopOutput($, cli, home), {
         onChange: () => void refresh('github'),
         onRestart: () => mark({ restarting: Date.now() }),
         onLine: line => void agentRequest($, home, line),
@@ -83,8 +83,8 @@ export function sessionHooks(on: Parameters<Register>[0]) {
         return;
       }
       // From origin, not a state read, so a `tf state` that hangs can't keep agents from starting (#1218).
-      journal(repo);
-      claude = (await startLoop($, cli, home, repo)) ?? claude;
+      follow();
+      claude = (await claudeProcess($).catch(() => undefined)) ?? claude;
     };
     const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0);
     const readGithub = async () => {

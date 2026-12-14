@@ -23,7 +23,7 @@ between them. Real time plus jumps keeps all of that working and skips only the 
 - **The mod.** `tests/utils/claude-code.ts` runs the native Claude Code binary, not Node, so `NODE_OPTIONS` never reaches
   the mod. Every `claude-code/tf-mod-*` spec, `tf-mod-bg-job` and `tf-mod-bg-spare` included, is out of reach.
 - **Rust and other processes.** dirsql (`agent-table.ts`, `review-files.ts`, `transcripts.ts`) watches files in Rust
-  on the real clock. So do git, the systemd stubs and the agents tf spawns. A jump does not move them.
+  on the real clock. So do git and the agents tf spawns. A jump does not move them.
 - **Timestamps that cross processes.** The rate-limit specs build `x-ratelimit-reset` from the test's own
   `Date.now()`, and tf compares it to its own `Date.now()` (`packages/gh/src/client.ts`). After a jump the two disagree.
   The spec would have to read tf's clock, or start it at an epoch it chose, and build headers from that.

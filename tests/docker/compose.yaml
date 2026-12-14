@@ -19,16 +19,11 @@ services:
   tests:
     build: .
     image: ${TF_TEST_IMAGE:-${COMPOSE_PROJECT_NAME}-tests}
-    # Root only until the entrypoint has made the user's systemd manager; the specs run as the host user.
-    # Privileged, with a cgroup namespace of its own, so that manager can make cgroups for the loop's units.
-    privileged: true
-    cgroup: private
-    # PID 1 reaps the processes a spec's killed tf or user manager orphans. Without it their zombies filled the pids limit.
+    user: ${HOST_UID}:${HOST_GID}
+    # PID 1 reaps the processes a spec's killed tf orphans. Without it their zombies filled the pids limit.
     init: true
     working_dir: ${WORKTREE}
     environment:
-      HOST_UID: ${HOST_UID}
-      HOST_GID: ${HOST_GID}
       NETWORK: ${NETWORK:-replay}
       WIREMOCK_URL: http://wiremock:8080
       # budget runs only tests/specs/budget (see tests/vitest.config.ts).
@@ -44,10 +39,6 @@ services:
       # jiti caches Pi's extensions under os.tmpdir(), with no setting to move it.
       - ${TEST_CACHE}/jiti:/tmp/jiti
     networks: ["${EGRESS:-nowhere}"]
-    # A spec's loops share their port while one hands it to the next (#2415). When the old one lets go, the kernel
-    # moves connects still queued on it to the new one instead of resetting them (#3288).
-    sysctls:
-      net.ipv4.tcp_migrate_req: 1
 
 networks:
   internet: {}

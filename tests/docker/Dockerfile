@@ -1,7 +1,7 @@
 FROM node:24-trixie-slim
 # libfaketime lets a spec speed up the clock of the tf it starts, through LD_PRELOAD, instead of waiting real seconds (#3656).
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates curl dbus-user-session fd-find g++ gh git just libfaketime make python3 ripgrep systemd \
+  && apt-get install -y --no-install-recommends ca-certificates curl fd-find g++ gh git just libfaketime make python3 ripgrep \
   && ln -s /usr/bin/fdfind /usr/local/bin/fd \
   && rm -rf /var/lib/apt/lists/*
 COPY test-ca.crt /usr/local/share/ca-certificates/tf-test.crt
@@ -32,9 +32,6 @@ RUN pnpm add -g @anthropic-ai/claude-code@2.1.334 --allow-build=@anthropic-ai/cl
   && chmod -R a+rwX /tmp/node-compile-cache
 # Claude Code starts at its prompt: no first-run screens, and the specs' repos under /tmp already trusted.
 # The auto mode notice grew mid-test and pushed the pane off screen (#3604).
-RUN mkdir -p /tmp/home \
+RUN mkdir -p /tmp/home && chmod 777 /tmp/home \
   && echo '{"hasCompletedOnboarding":true,"hasSeenAutoDefaultNotice":true,"theme":"dark","projects":{"/tmp":{"hasTrustDialogAccepted":true}}}' > /tmp/home/.claude.json \
   && chmod 666 /tmp/home/.claude.json
-# The mod starts tf's loop under systemd; each run gets a user manager of its own (entrypoint.sh).
-COPY entrypoint.sh /usr/local/bin/tests-entrypoint
-ENTRYPOINT ["/usr/local/bin/tests-entrypoint"]

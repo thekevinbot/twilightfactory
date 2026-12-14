@@ -104,7 +104,7 @@ When Kevin asks for agents on several issues, start them all at once, one per is
 
 ## Running tf
 
-`tf` in the main checkout opens Claude Code with tf's mod (`packages/twilight-factory/mod`). The mod starts tf's loop (`tf run`) as a systemd user service and draws the pane. `tf pi` opens the old Pi screen; its specs stay, so going back is one command.
+`tf` in the main checkout opens Claude Code with tf's mod (`packages/twilight-factory/mod`). The mod starts tf's loop (`tf run`) as a child process that exits with Claude Code, and draws the pane. `tf pi` opens the old Pi screen; its specs stay, so going back is one command.
 
 ## State machines
 

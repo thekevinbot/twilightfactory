@@ -1,23 +1,22 @@
-import { mkdirSync, readFileSync, rmSync, statSync, watch } from 'node:fs';
+import { mkdirSync, rmSync, statSync, watch } from 'node:fs';
 import type { IncomingMessage, RequestListener, Server } from 'node:http';
 import { connect } from 'node:net';
 import path from 'node:path';
 import { paneRead } from './pane-read.js';
 import { answerWarnings } from './main-label.js';
 import { Missing } from './missing.js';
-import { socketPath, unitName } from './loop-socket.js';
+import { socketPath } from './loop-socket.js';
 import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
 import { answerSessionChat } from './session-chat.js';
 import type { LoopReads } from './loop-reads.js';
-import { runFile } from './run-file.js';
 
 // Not an ESM import, which loads undici and slows the loop's start (#3659).
 const { createServer } = process.getBuiltinModule('node:http');
 
-// One Claude Code session per repository writes: the oldest whose tf-session unit runs. tf's loop answers
-// for it over HTTP on a Unix socket, and derives it from systemd on every call, so a restart changes nothing.
+// One Claude Code session per repository writes: the one whose loop this is. tf's loop answers for it over HTTP
+// on a Unix socket.
 // The loop serves the same handler on a localhost port too, which the review site's Vite server proxies to (#1959).
 
 // Calls the mod makes before it changes anything.
@@ -25,42 +24,8 @@ const WRITES = new Set(['agent', 'release', 'dispatch', 'review', 'close', 'clai
 
 export const loopUrl = (repo: string) => `http://${LOOP_HOST}:${portFor(socketPath(repo))}/`;
 
-// Field 22 of /proc/<pid>/stat. Split after the command name, which may hold spaces, the list starts at field 3.
-const startTime = (pid: string) => {
-  try {
-    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
-    return Number(stat.slice(stat.lastIndexOf(') ') + 2).split(' ')[19]);
-  } catch {
-    return Number.NaN;
-  }
-};
-
-const readActiveSession = async (repo: string): Promise<string | undefined> => {
-  const prefix = `tf-session-${unitName(repo)}-`;
-  const { stdout } = await runFile('systemctl', ['--user', 'list-units', '--plain', '--no-legend', '--state=active', `${prefix}*.service`]);
-  const sessions = stdout
-    .split('\n')
-    .map(line => line.trim().split(' ')[0] ?? '')
-    .filter(unit => unit.startsWith(prefix) && unit.endsWith('.service'))
-    .map(unit => unit.slice(prefix.length, -'.service'.length))
-    .flatMap(pid => {
-      const started = startTime(pid);
-      return Number.isNaN(started) ? [] : [{ pid, started }];
-    });
-  return sessions.sort((a, b) => a.started - b.started)[0]?.pid;
-};
-
-// Asks made while one is out share its systemctl call: the pane's read makes two, and each spawn holds its answer (#3679).
-const inFlight = new Map<string, Promise<string | undefined>>();
-
-export const activeSession = (repo: string): Promise<string | undefined> => {
-  let asked = inFlight.get(repo);
-  if (!asked) {
-    asked = readActiveSession(repo).finally(() => inFlight.delete(repo));
-    inFlight.set(repo, asked);
-  }
-  return asked;
-};
+// The loop is the child of the Claude Code session that started it, so that session writes.
+export const activeSession = async (_repo: string): Promise<string | undefined> => String(process.ppid);
 
 export type { LoopReads } from './loop-reads.js';
 export { askLoop, fromLoop, socketPath } from './loop-socket.js';

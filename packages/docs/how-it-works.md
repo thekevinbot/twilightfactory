@@ -9,7 +9,7 @@ tf is a deterministic loop. About once a minute it reads GitHub and acts:
 
 Under trains, tf doesn't test `main` on its own. A train's tests are the run that counts, and `main` only moves when one passes.
 
-Run `tf` in the repository's main checkout. It opens Claude Code with tf's mod, and the mod starts the loop as a systemd user service, one per repository, that outlives the session. `tf run` runs the loop alone, with no screen.
+Run `tf` in the repository's main checkout. It opens Claude Code with tf's mod, and the mod starts the loop as a child process that exits with Claude Code. `tf run` runs the loop alone, with no screen.
 
 ## The state machines
 

@@ -35,7 +35,7 @@ tf context    print what twilight factory is, how it works and the rules agents 
 ```
 
 `tf` needs `claude` on `PATH`. The mod (`mod/`) starts the loop, `tf run`, as
-a systemd user service, one per repository, and shows its state in a pane.
+a child process that exits with Claude Code, and shows its state in a pane.
 
 Under `tf pi`, agents run through Claude (`pi-claude-bridge`);
 tf keeps a copy of Claude's binary in `.cache/` so reinstalling
