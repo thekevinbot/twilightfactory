@@ -21,10 +21,6 @@ const isRelease = ({ method, url }: { method: string; url: string }) => method =
 
 const cellAt = (term: Term, text: string | RegExp) => term.getByText(text).cells[0];
 
-const bold = (term: Term, cell?: { row: number; col: number }) =>
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall has no public way to read a cell's bold flag
-  cell !== undefined && term._getCharAt(cell.row, cell.col).bold;
-
 const pane = async (terminal: TerminalFactory, fixture: string) => {
   const requests = await wiremockRequests();
   const { term } = await startTf(terminal, {
@@ -57,7 +53,7 @@ test('A green main with code changes since the last release lights the release b
   const cell = cellAt(term, 'release due');
   expect(cell?.row).toBe(cellAt(term, 'tests running')?.row);
   expect(cell?.col).toBeGreaterThan(COLS - 'release due'.length - 4);
-  expect(bold(term, cell)).toBe(true);
+  await expectTerminal(term.getByText('release due')).toHaveStyle({ bold: true });
 });
 
 /** Changes that don't reach users don't call for a release, so the button stays plain. */

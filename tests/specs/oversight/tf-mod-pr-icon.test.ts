@@ -12,36 +12,11 @@ import { gitRepo } from '../../utils/repos.ts';
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
 
 type Term = ReturnType<typeof startClaude>;
-interface Cell {
-  getChars: () => string;
-  isDim: () => number;
-  getFgColor: () => number;
-  getFgColorMode: () => number;
-}
-interface Line {
-  getCell: (col: number) => Cell | undefined;
-}
-interface Screen {
-  buffer: { active: { getLine: (row: number) => Line | undefined } };
-}
 
-// biome-ignore lint/nursery/noDanglingUnderscore: curtaincall exposes xterm's buffer on its private emulator only.
-const screenLine = (term: Term, row: number) => (term as unknown as { _screen: Screen })._screen.buffer.active.getLine(row);
+const colOf = (term: Term, text: string) => term.getByText(text).cells[0]?.col;
 
-// curtaincall's locator counts 🏷️'s variation selector as a column of its own, so find the text in the buffer's cells.
-const colOf = (term: Term, text: string) =>
-  term
-    .getBuffer()
-    .map(row => row.findIndex((_, col) => row.slice(col).join('').startsWith(text)))
-    .find(col => col >= 0);
-
-// curtaincall's cell style has no dim, so read xterm's cell, two cells left of the row's text.
-const dotStyle = (term: Term, text: string) => () => {
-  const [at] = term.getByText(text).cells;
-  const col = colOf(term, text);
-  const cell = at === undefined || col === undefined ? undefined : screenLine(term, at.row)?.getCell(col - 2);
-  return cell === undefined ? undefined : { chars: cell.getChars(), dim: cell.isDim(), mode: cell.getFgColorMode(), fg: cell.getFgColor() };
-};
+// The colour an unclaimed issue's dot is drawn in, read from the spec terminal with COLORTERM=truecolor.
+const DIMMED = '999999';
 
 /**
  * 🏷️ is U+1F3F7 and a variation selector, which terminals draw one cell wide where Claude Code counts two (#697, #1011).
@@ -51,6 +26,7 @@ test('It shows 🏷️ on an issue with an open pull request, its title in the c
   const { log } = await wiremockRequests();
   const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('tf-mod/issue-states', log, 'gho_mod') }, { cols: 160 });
   await expectTerminal(term.getByText(/🏷️? +● #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
+  await expectTerminal(term.getByText('#90 Open since last week')).toBeVisible();
   await expect.poll(() => colOf(term, '#91 Open and in review')).toBe(colOf(term, '#90 Open since last week'));
 }, 60_000);
 
@@ -61,6 +37,10 @@ test('It dims the dot of an issue with an open pull request as it dims an unclai
   const term = startClaude(terminal, await gitRepo(), mod, env, { cols: 160 });
   await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/◯ #90 Open since last week/)).toBeVisible();
-  const { chars: _empty, ...unclaimed } = dotStyle(term, '#90 Open since last week')() ?? {};
-  await expect.poll(dotStyle(term, '#91 Open and in review')).toEqual({ chars: '●', ...unclaimed });
+  const unclaimed = term.getByText(/◯(?= #90 Open since last week)/);
+  const withPullRequest = term.getByText(/●(?= #91 Open and in review)/);
+  await expectTerminal(unclaimed).toHaveFgColor(DIMMED);
+  await expectTerminal(unclaimed).toHaveStyle({ dim: false });
+  await expectTerminal(withPullRequest).toHaveFgColor(DIMMED);
+  await expectTerminal(withPullRequest).toHaveStyle({ dim: false });
 }, 60_000);

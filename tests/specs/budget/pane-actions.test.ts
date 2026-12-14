@@ -35,47 +35,42 @@ const EXEMPT: Record<string, string> = {
 
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] as number;
 
-// The focus ring draws its row in reverse video.
-const holdsFocus = (term: Term, text: string) => () => {
-  const { cells } = term.getByText(text);
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-  return cells.length > 0 && cells.every(({ row, col }) => term._getCharAt(row, col).reverse);
+// The focus ring draws its row in reverse video. A one-shot check, so the key's timing loop polls every millisecond.
+const lit = async (term: Term, text: string | RegExp) => {
+  try {
+    await expectTerminal(term.getByText(text)).toBeHighlighted({ timeout: 1 });
+    return true;
+  } catch {
+    return false;
+  }
 };
 
-// What the ring holds on screen, row by row. Read by cell, since ⚙ is two cells wide.
-const ringRows = (term: Term) =>
-  // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen's size.
-  Array.from({ length: term._rows }, (_, row) =>
-    // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read a cell's style.
-    Array.from({ length: term._cols }, (__, col) => term._getCharAt(row, col))
-      .filter(cell => cell.reverse)
-      .map(cell => cell.data)
-      .join('')
-      .trim(),
-  ).filter(Boolean);
+const holdsFocus = (term: Term, text: string | RegExp) => () => lit(term, text);
 
-// The status line under the prompt repeats the status, so only the pane's row, the first, counts.
-const ringsStatus = (term: Term) => () => ringRows(term).some(row => row.includes('tests running (plain)'));
+// The status line under the prompt repeats the status, so only the pane's row, the first match, counts.
+const ringsStatus = (term: Term) => () => lit(term, 'tests running (plain)');
 
-const ringsOnly = (term: Term, text: string) => () => ringRows(term).includes(text);
+const ringsOnly = (term: Term, text: string | RegExp) => async () => (await lit(term, text)) && !(await lit(term, 'tests running (plain)'));
 
-const shows = (term: Term, text: string) => () => term.getByText(text).cells.length > 0;
+// The status row's button, not the review in #91's title.
+const REVIEW_BUTTON = /(?<= {2})review/;
 
-const hides = (term: Term, text: string) => () => term.getByText(text).cells.length === 0;
+const shows = (term: Term, text: string) => async () => term.getByText(text).cells.length > 0;
+
+const hides = (term: Term, text: string) => async () => term.getByText(text).cells.length === 0;
 
 // A Claude Code session with tf's mod, its pane focused on #91, and a key press timed from the write to the first
 // screen that shows its change.
 const focused = async (terminal: Parameters<typeof startClaude>[0], times: Record<string, number[]>) => {
   const term = startClaude(terminal, gitRepo(), mod, wiremockEnv('pr-pane/status-menu', undefined, 'gho_mod'), { cols: 160 });
   await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 30_000 });
-  const press = async (name: string, key: string, changed: () => boolean) => {
+  const press = async (name: string, key: string, changed: () => Promise<boolean>) => {
     const started = performance.now();
     term.write(key);
     await vi.waitFor(
-      () => {
-        if (!changed()) {
-          // biome-ignore lint/nursery/noDanglingUnderscore: curtaincall's one way to read the screen.
-          throw new Error(`no change after ${name}; ringed: ${ringRows(term).join(' | ') || 'nothing'}\n${term._getScreenText()}`);
+      async () => {
+        if (!(await changed())) {
+          throw new Error(`no change after ${name}\n${term.toSnapshot()}`);
         }
       },
       { timeout: WAIT_MS, interval: 1 },
@@ -103,7 +98,7 @@ test(`Each status row and menu key changes the pane within ${BUDGET_MS}ms`, asyn
     await press('Up: the status row', '\x1b[A', ringsStatus(term));
     await press('Enter: open the status menu', '\r', shows(term, 'trigger plain run'));
     await press('Escape: close the status menu', '\x1b', hides(term, 'trigger plain run'));
-    await press('Right: the next button', '\x1b[C', ringsOnly(term, 'review'));
+    await press('Right: the next button', '\x1b[C', ringsOnly(term, REVIEW_BUTTON));
     await press('Left: back to the status', '\x1b[D', ringsStatus(term));
     await press('Down: back to the list', '\x1b[B', holdsFocus(term, '#91 Open and in review'));
   }
