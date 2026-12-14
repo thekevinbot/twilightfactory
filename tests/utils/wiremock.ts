@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterAll, vi } from 'vitest';
 import { admin } from './wiremock-admin.ts';
 import { loadAndFollow } from './wiremock-follow.ts';
-import { fixturePath, id, installationId, regexEscape, wiremockToken } from './wiremock-names.ts';
+import { fixturePath, forRepo, id, installationId, regexEscape, wiremockToken } from './wiremock-names.ts';
 
 export { fixturePath, installationId, wiremockToken } from './wiremock-names.ts';
 
@@ -31,6 +31,8 @@ const completedAt = new WeakMap<Request, number>();
 const replay = (process.env.NETWORK ?? 'replay') === 'replay';
 export const sessionFixtures = new Map<string, string>();
 export const sessionLogs = new Map<string, string>();
+// The repository each log's fixtures answer for, when a spec names one of its own.
+export const sessionRepos = new Map<string, string>();
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Keep the fixture suffix grammar and its precedence together in the one converter.
 const load = (log: string, session: Session) => {
   if (session.mappings.size > 0) {
@@ -66,7 +68,7 @@ const load = (log: string, session: Session) => {
     const operation = matchSuffix.startsWith('#') ? matchSuffix.slice(1).split('?')[0] : undefined;
     const query = new URLSearchParams(key.includes('?') ? key.slice(key.indexOf('?') + 1) : '');
     const [host, ...segments] = route.split('/');
-    const urlPath = `/${segments.join('/')}`.replace('/app/installations/456/', `/app/installations/${installationId(log)}/`);
+    const urlPath = forRepo(`/${segments.join('/')}`, sessionRepos.get(log)).replace('/app/installations/456/', `/app/installations/${installationId(log)}/`);
     const headers: Record<string, unknown> = { Host: { equalTo: host }, Authorization: { matches: `(?i)(?:token|bearer) .*_${regexEscape(log)}` } };
     const bodyPatterns: Record<string, unknown>[] = [];
     if (urlPath.includes('/app/installations/')) {
@@ -183,7 +185,8 @@ const load = (log: string, session: Session) => {
   session.mappings = current;
 };
 
-export const wiremockEnv = (fixture: string, log: string = randomUUID(), token?: string): Record<string, string> => {
+export const wiremockEnv = (fixture: string, log: string = randomUUID(), token?: string, repo?: string): Record<string, string> => {
+  sessionRepos.set(log, repo ?? sessionRepos.get(log) ?? '');
   if (!replay) {
     const liveToken = token ?? process.env.GH_TOKEN ?? '';
     sessionFixtures.set(liveToken, fixturePath(fixture));

@@ -13,3 +13,6 @@ export const id = (value: string) =>
     .digest('hex')
     .slice(0, 32)
     .replace(/^(?<a>.{8})(?<b>.{4})(?<c>.{4})(?<d>.{4})(?<e>.{12})$/, '$1-$2-$3-$4-$5');
+// Fixtures answer for thekevinscott/twilightfactory; a spec with a repository of its own gets them under its name.
+export const forRepo = (urlPath: string, repo?: string) =>
+  repo ? urlPath.replace(/^\/repos\/thekevinscott\/twilightfactory(?=\/|$)/, `/repos/${repo}`) : urlPath;

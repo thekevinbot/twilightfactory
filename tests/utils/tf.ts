@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal, type Terminal } from 'curtaincall-cli';
 import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { afterAll, onTestFinished } from 'vitest';
-import { sessionFixtures, sessionLogs, wiremockEnv } from './wiremock.ts';
+import { sessionFixtures, sessionLogs, sessionRepos, wiremockEnv } from './wiremock.ts';
 import { gitRepo } from './repos.ts';
 import { retire } from './loop-retire.ts';
 import { handOver, harnessPort, listeners } from './loop-swap.ts';
@@ -113,7 +113,7 @@ export const startLoop = <Env extends Record<string, string | undefined>>(cwd: s
   if (fixture === undefined || log === undefined) {
     return shared;
   }
-  const loopEnv = { ...process.env, ...shared, ...wiremockEnv(fixture, loopLog(log)) };
+  const loopEnv = { ...process.env, ...shared, ...wiremockEnv(fixture, loopLog(log), undefined, sessionRepos.get(log) || undefined) };
   const sockets = path.join(shared.XDG_RUNTIME_DIR, 'twilightfactory');
   let port = harnessPort(cwd, sockets);
   // A new loop listens in a runtime folder of its own and shares the port; its socket then replaces the old one, so a

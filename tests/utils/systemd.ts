@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, onTestFinished, vi } from 'vitest';
 import { systemdEnv } from './user-manager.ts';
@@ -112,4 +113,40 @@ export const modTicks = async (unit: string, count: number, timeout = 15_000) =>
       { timeout, interval: 50 },
     );
   }
+};
+
+// Whether a `journalctl --follow` of the loop's unit, as tf's mod runs, has the journal open, so it shows what comes next.
+const following = (repo: string) =>
+  readdirSync('/proc').some(pid => {
+    try {
+      const argv = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+      if (!(argv.some(arg => arg.endsWith('journalctl')) && argv.includes(`--unit=${loopUnit(repo).replace(/\.service$/, '')}`) && argv.includes('--follow'))) {
+        return false;
+      }
+      return readdirSync(`/proc/${pid}/fd`).some(fd => readlinkSync(`/proc/${pid}/fd/${fd}`).endsWith('.journal'));
+    } catch {
+      return false;
+    }
+  });
+
+// The repository's loop as a unit that prints what the spec writes, so the lines reach the journal tf's mod follows.
+// It holds the loop's name, so the mod starts no real loop. The mod follows from the end, so a write waits for it.
+export const loopJournal = (repo: string) => {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'tf-journal-')), 'journal');
+  writeFileSync(file, '');
+  const unit = loopUnit(repo);
+  execFileSync('systemd-run', ['--user', `--unit=${unit}`, 'tail', '-n', '+1', '-f', file], { stdio: 'ignore', env: env() });
+  whenDone(() => stopUnit(unit));
+  const write = async (line: string) => {
+    await vi.waitFor(
+      () => {
+        if (!following(repo)) {
+          throw new Error(`tf's mod does not follow ${unit}'s journal`);
+        }
+      },
+      { timeout: 30_000, interval: 50 },
+    );
+    appendFileSync(file, `${line}\n`);
+  };
+  return { write };
 };
