@@ -37,6 +37,11 @@
   },
   "overrides": [
     {
+      // The new specs and their helpers read in a narrow pane.
+      "includes": ["tests/specs/**", "tests/utils/**"],
+      "formatter": { "lineWidth": 80 }
+    },
+    {
       // Biome's CSS format puts each declaration on its own line, so a stylesheet's length tracks its rules, not its complexity.
       "includes": ["**/*.css"],
       "linter": { "rules": { "style": { "noExcessiveLinesPerFile": "off" } } }

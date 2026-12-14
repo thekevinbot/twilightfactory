@@ -13,6 +13,8 @@ afterAll(() => docs?.stop());
 test('It builds the docs and loads their home page', async () => {
   const { page, errors } = await openPage(docs.url);
   expect(await page.title()).toContain('Twilight Factory');
-  await page.getByRole('heading', { level: 1, name: 'Twilight Factory' }).waitFor();
+  await page
+    .getByRole('heading', { level: 1, name: 'Twilight Factory' })
+    .waitFor();
   expect(errors).toEqual([]);
 });

@@ -17,5 +17,7 @@ export const served = (child: ChildProcess, name: string) =>
     };
     child.stdout?.on('data', read);
     child.stderr?.on('data', read);
-    child.on('exit', code => reject(new Error(`${name} exited ${code}:\n${out}`)));
+    child.on('exit', code =>
+      reject(new Error(`${name} exited ${code}:\n${out}`)),
+    );
   });

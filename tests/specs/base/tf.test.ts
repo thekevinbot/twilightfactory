@@ -19,7 +19,11 @@ test("tf's loop on an idle repository stops and writes nothing to GitHub", async
   const github = await idleGitHub(repo, sha);
   const loop = spawn('tf', ['run', '--ticks'], {
     cwd,
-    env: { ...process.env, ...github.env, XDG_RUNTIME_DIR: await mkdtemp(path.join(tmpdir(), 'tf-runtime-')) },
+    env: {
+      ...process.env,
+      ...github.env,
+      XDG_RUNTIME_DIR: await mkdtemp(path.join(tmpdir(), 'tf-runtime-')),
+    },
   });
   let out = '';
   loop.stdout.on('data', chunk => {
@@ -38,7 +42,11 @@ test("tf's loop on an idle repository stops and writes nothing to GitHub", async
     loop.kill('SIGKILL');
   }
   expect(out).toMatch(/^main: STOP$/m);
-  expect((await github.requests()).map(({ absoluteUrl }) => new URL(absoluteUrl).pathname)).toContain(`/repos/${repo}/actions/workflows/tests.yml/runs`);
+  expect(
+    (await github.requests()).map(
+      ({ absoluteUrl }) => new URL(absoluteUrl).pathname,
+    ),
+  ).toContain(`/repos/${repo}/actions/workflows/tests.yml/runs`);
   expect(await github.unanswered()).toEqual([]);
   expect(await github.writes()).toEqual([]);
 });

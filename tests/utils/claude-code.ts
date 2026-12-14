@@ -6,7 +6,9 @@ import type { Terminal } from 'curtaincall-cli';
 import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { vi } from 'vitest';
 
-const mod = fileURLToPath(new URL('../../packages/twilight-factory/mod', import.meta.url));
+const mod = fileURLToPath(
+  new URL('../../packages/twilight-factory/mod', import.meta.url),
+);
 
 interface Position {
   dock: 'right' | 'bottom';
@@ -24,26 +26,45 @@ export class ModPane {
   constructor(screen: string[][], position: Position) {
     this.position = position;
     const { row, col, rows, cols } = position;
-    this.region = screen.slice(row, row + rows).map(cells => cells.slice(col, col + cols));
+    this.region = screen
+      .slice(row, row + rows)
+      .map(cells => cells.slice(col, col + cols));
   }
 }
 
 // Found by its box lines rather than its text, which can change.
 const dockedRight = (screen: string[][]): Position | undefined => {
   const width = screen[0]?.length ?? 0;
-  const right = Array.from({ length: Math.floor(width / 2) }, (_, i) => width - 1 - i);
-  const divider = right.find(c => screen.filter(row => row[c] === '│').length > screen.length / 2);
+  const right = Array.from(
+    { length: Math.floor(width / 2) },
+    (_, i) => width - 1 - i,
+  );
+  const divider = right.find(
+    c => screen.filter(row => row[c] === '│').length > screen.length / 2,
+  );
   if (divider === undefined) {
     return undefined;
   }
   const top = screen.findIndex(cells => cells[divider] === '│');
   const run = screen.slice(top).findIndex(cells => cells[divider] !== '│');
   const rows = run < 0 ? screen.length - top : run;
-  return { dock: 'right', row: top, col: divider + 1, rows, cols: width - 1 - divider };
+  return {
+    dock: 'right',
+    row: top,
+    col: divider + 1,
+    rows,
+    cols: width - 1 - divider,
+  };
 };
 const dockedBottom = (screen: string[][]): Position | undefined => {
   const half = Math.floor(screen.length / 2);
-  const found = screen.slice(half).findIndex(row => row.slice(0, 4).includes('╭') && row.filter(cell => cell === '─').length > row.length / 2);
+  const found = screen
+    .slice(half)
+    .findIndex(
+      row =>
+        row.slice(0, 4).includes('╭') &&
+        row.filter(cell => cell === '─').length > row.length / 2,
+    );
   if (found < 0) {
     return undefined;
   }
@@ -54,7 +75,13 @@ const dockedBottom = (screen: string[][]): Position | undefined => {
   if (right < 0 || bottom < 0) {
     return undefined;
   }
-  return { dock: 'bottom', row: top + 1, col: left + 1, rows: bottom - top - 1, cols: right - left - 1 };
+  return {
+    dock: 'bottom',
+    row: top + 1,
+    col: left + 1,
+    rows: bottom - top - 1,
+    cols: right - left - 1,
+  };
 };
 
 const readMod = (term: Terminal) => {
@@ -85,17 +112,32 @@ const findMod =
 
 // curtaincall's terminal takes no cwd, so `env -C` sets it.
 // Panes draw only in fullscreen.
-export const startClaude = async (terminal: TerminalFactory, cols: number, { cwd, env = {} }: { cwd?: string; env?: Record<string, string> } = {}) => {
+export const startClaude = async (
+  terminal: TerminalFactory,
+  cols: number,
+  { cwd, env = {} }: { cwd?: string; env?: Record<string, string> } = {},
+) => {
   const dir = cwd ?? (await mkdtemp(path.join(tmpdir(), 'tf-claude-')));
   // Claude Code asks to trust a git checkout even under the image's trusted /tmp, so each start trusts its own folder.
   const config = await mkdtemp(path.join(tmpdir(), 'tf-claude-config-'));
   await writeFile(
     path.join(config, '.claude.json'),
-    JSON.stringify({ hasCompletedOnboarding: true, hasSeenAutoDefaultNotice: true, theme: 'dark', projects: { [dir]: { hasTrustDialogAccepted: true } } }),
+    JSON.stringify({
+      hasCompletedOnboarding: true,
+      hasSeenAutoDefaultNotice: true,
+      theme: 'dark',
+      projects: { [dir]: { hasTrustDialogAccepted: true } },
+    }),
   );
   const term = terminal(`env -C ${dir} claude --plugin-dir ${mod}`, {
     cols,
-    env: { CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_NO_FLICKER: '1', ANTHROPIC_BASE_URL: 'https://anthropic.test', ANTHROPIC_AUTH_TOKEN: 'test', ...env },
+    env: {
+      CLAUDE_CONFIG_DIR: config,
+      CLAUDE_CODE_NO_FLICKER: '1',
+      ANTHROPIC_BASE_URL: 'https://anthropic.test',
+      ANTHROPIC_AUTH_TOKEN: 'test',
+      ...env,
+    },
   });
   return Object.assign(term, { findMod: findMod(term) });
 };

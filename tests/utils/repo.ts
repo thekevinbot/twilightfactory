@@ -7,7 +7,19 @@ import path from 'node:path';
 export const checkout = async (repo: string) => {
   const cwd = await mkdtemp(path.join(tmpdir(), 'tf-repo-'));
   const git = (...args: string[]) =>
-    execFileSync('git', ['-c', 'user.name=tf', '-c', 'user.email=tf@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' }).trim();
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=tf',
+        '-c',
+        'user.email=tf@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      ],
+      { cwd, encoding: 'utf8' },
+    ).trim();
   git('init', '-q', '-b', 'main');
   git('remote', 'add', 'origin', `https://github.com/${repo}.git`);
   git('commit', '-q', '--allow-empty', '-m', 'init');
