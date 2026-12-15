@@ -1,4 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -16,8 +17,29 @@ export const runLoop = async (cwd: string, env: Record<string, string>) => {
     env: { ...process.env, ...runtime },
   });
   let output = '';
+  // Each agent start is answered as the mod answers it: its state file says working.
+  let answered = 0;
   loop.stdout.on('data', chunk => {
     output += chunk;
+    const requests = [
+      ...output.matchAll(/^agent: start (?<request>.*)\n/gm),
+    ].slice(answered);
+    answered += requests.length;
+    for (const [, request] of requests) {
+      const { stateFile } = JSON.parse(request ?? '{}') as {
+        stateFile: string;
+      };
+      let state = {};
+      try {
+        state = JSON.parse(readFileSync(stateFile, 'utf8')) as object;
+      } catch {
+        // The mod writes none before its first start.
+      }
+      writeFileSync(
+        stateFile,
+        `${JSON.stringify({ ...state, state: 'working', pid: process.pid })}\n`,
+      );
+    }
   });
   let errors = '';
   loop.stderr.on('data', chunk => {
@@ -29,6 +51,16 @@ export const runLoop = async (cwd: string, env: Record<string, string>) => {
   return {
     env: runtime,
     output: () => output,
+    // The agents tf asked the mod to start, in order.
+    starts: () =>
+      [...output.matchAll(/^agent: start (?<request>.*)$/gm)].map(
+        ([, request]) =>
+          JSON.parse(request ?? '{}') as {
+            kind: string;
+            number: number;
+            dir: string;
+          },
+      ),
     errors: () => errors,
     stop,
     term: () => loop.kill('SIGTERM'),

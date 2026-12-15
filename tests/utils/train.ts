@@ -155,6 +155,7 @@ export const startTrain = async (
     github,
     env: loop.env,
     output: loop.output,
+    starts: loop.starts,
     errors: loop.errors,
     pullWrites,
     stop: loop.stop,
