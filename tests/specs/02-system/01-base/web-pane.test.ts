@@ -1,10 +1,10 @@
 /** The web pane on the base state's idle repository: it shows main passing, and tf writes nothing. */
 import { beforeAll, expect, test } from 'vitest';
-import { openPage } from '../../utils/browser.ts';
-import { idleGitHub } from '../../utils/github.ts';
-import { runLoop } from '../../utils/loop.ts';
-import { checkout } from '../../utils/repo.ts';
-import { serveWebPane } from '../../utils/web-pane.ts';
+import { openPage } from '../../../utils/browser.ts';
+import { idleGitHub } from '../../../utils/github.ts';
+import { runLoop } from '../../../utils/loop.ts';
+import { checkout } from '../../../utils/repo.ts';
+import { serveWebPane } from '../../../utils/web-pane.ts';
 
 let github: Awaited<ReturnType<typeof idleGitHub>>;
 let site: Awaited<ReturnType<typeof serveWebPane>>;
