@@ -116,7 +116,7 @@ describe('A train tick', () => {
       800,
     );
     const ticks = await trainTicks(loop.output, 0, 0);
-    await trainTicks(loop.output, ticks + 2, 400);
+    await trainTicks(loop.output, ticks + 1, 200);
     expect(
       (await loop.github.writes()).filter(write =>
         write.endsWith('/dispatches'),
