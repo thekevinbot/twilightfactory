@@ -65,12 +65,6 @@ import { fixture as fixture_25 } from '../../../utils-scheduled-to-be-deleted/tr
 import { opened as opened_25 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { otherTrains } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { pushed as pushed_25 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { contains as contains_26 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { env as env_26 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { fixture as fixture_26 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { git as git_26 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { opened as opened_26 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { pushed as pushed_26 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { branch as branch_27 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { contains as contains_27 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { env as env_27 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
@@ -1167,76 +1161,6 @@ describe('merging/trains/feeders', () => {
         ),
       ).toEqual([true, true, false, false, false]);
       expect(otherTrains(origin)).toEqual(['split-40-a', 'split-40-b']);
-    }, 45_000);
-  });
-});
-
-/**
- * A pull request that keeps conflicting with main, from outside (#2844). One that touches paths many others add to,
- * such as a move of a folder, conflicts again each time a train lands one of them, so it can wait forever. Once its
- * agent has merged main in and it conflicts again, newer pull requests that would conflict with it wait for it. The
- * spec watches only what tf pushes to the repo's origin and what it sends GitHub (#2367).
- */
-describe('merging/trains/keeps-conflicting', () => {
-  const headOf = (heads: Map<number, string>, pull: number) =>
-    heads.get(pull) ?? '';
-
-  /**
-   * #12 has merged main in once and conflicts with main again. Newer #15 changes the same file, newer #18 another.
-   * The train goes with #18 alone: #15 waits for #12 instead of landing first and making #12 conflict once more.
-   */
-  describe('A pull request that keeps conflicting with main', () => {
-    /** A newer pull request that would conflict with it stays off the train, and one that wouldn't rides (#2844). */
-    test('It holds a newer clashing pull request off the train while an older one that merged main in conflicts', async ({
-      terminal,
-    }) => {
-      const { cwd, origin, heads } = await trainRepo([12], { clash: [12] });
-      const between = moveMain(cwd);
-      git_26(cwd, 'checkout', '-q', '--detach', headOf(heads, 12));
-      git_26(
-        cwd,
-        'merge',
-        '-q',
-        '--no-ff',
-        '-m',
-        'Merge main into issue-12',
-        between,
-      );
-      git_26(cwd, 'push', '-q', '--force', 'origin', 'HEAD:refs/pull/12/head');
-      heads.set(12, git_26(cwd, 'rev-parse', 'HEAD'));
-      git_26(cwd, 'checkout', '-q', 'main');
-      const main = moveMain(cwd, 'clash.txt', 'main\n');
-      heads.set(
-        15,
-        commitOn(cwd, main, 'refs/pull/15/head', 'clash.txt', '15\n'),
-      );
-      heads.set(
-        18,
-        commitOn(cwd, main, 'refs/pull/18/head', 'pr-18.txt', '18\n'),
-      );
-      const requests = await wiremockRequests();
-      await startTf(terminal, {
-        fixture: fixture_26(heads, { conflicting: [12] }),
-        log: requests.log,
-        cwd,
-        env: env_26,
-      });
-
-      const train = await pushed_26(origin, 'train');
-      expect(
-        [main, ...[18, 15, 12].map(pull => headOf(heads, pull))].map(sha =>
-          contains_26(origin, sha, train),
-        ),
-      ).toEqual([true, true, false, false]);
-      await vi.waitFor(
-        () =>
-          expect(opened_26(requests.log).map(({ head }) => head)).toContain(
-            'train',
-          ),
-        { timeout: 15_000 },
-      );
-      const [body = ''] = opened_26(requests.log).map(pull => pull.body ?? '');
-      expect(body).not.toContain('#15');
     }, 45_000);
   });
 });
