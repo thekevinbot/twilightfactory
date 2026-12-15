@@ -178,6 +178,17 @@ export const idleGitHub = async (
         ),
         stub(1, 'POST', `${base}/actions/runs/[0-9]+/cancel`, {}, 202),
         stub(1, 'PATCH', `${base}/pulls/[0-9]+`, {}),
+        stub(
+          1,
+          'POST',
+          `${base}/pulls`,
+          {
+            number: 50,
+            node_id: 'PR_50',
+            html_url: `https://github.com/${repo}/pull/50`,
+          },
+          201,
+        ),
         // No created_at, so tf takes its mark as made just now.
         stub(
           1,

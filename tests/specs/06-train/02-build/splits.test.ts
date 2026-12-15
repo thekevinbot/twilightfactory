@@ -1,0 +1,146 @@
+/**
+ * A failed train splits. A train whose run failed with more than one pull request on it tells tf only that one of them
+ * broke it, so tf splits its pull requests into two fix trains, each tested on its own, and splits a failed half again
+ * until one pull request is left (#1805, #1856, #2580). Read from the sync's copy of GitHub (#3396).
+ */
+import { describe, expect, test } from 'vitest';
+import {
+  feeder,
+  startTrain,
+  trainRun,
+  trainStore,
+} from '../../../utils/train.ts';
+import {
+  git,
+  pushCommit,
+  pushTrain,
+  trainCheckout,
+} from '../../../utils/train-git.ts';
+
+const repo = 'acme/widgets';
+const TRAIN_PR = 40;
+const failed = { status: 'completed', conclusion: 'failure' };
+
+// Whether origin's `branch` holds `sha`.
+const holds = (origin: string, branch: string, sha: string) => {
+  try {
+    git(origin, 'merge-base', '--is-ancestor', sha, `refs/heads/${branch}`);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Train `name` of `pulls`, open as pull request #`number`, whose run failed, once tf has pushed `halves`. `moved` lands
+// a commit on main after it. tf spaces its writes a second apart, so the second half's pull request opens after the
+// test's budget; both branches are pushed before then.
+const failedTrain = async (
+  pulls: number[],
+  halves: [string, string],
+  { name = 'train', number = TRAIN_PR, moved = false } = {},
+) => {
+  const checkout = await trainCheckout(repo, pulls);
+  const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, name);
+  const main = moved
+    ? await pushCommit(
+        checkout.cwd,
+        checkout.main,
+        'refs/heads/main',
+        'later.txt',
+      )
+    : checkout.main;
+  const now = { ...checkout, main };
+  const { github } = await startTrain(now, {
+    ...trainStore(now, [
+      ...pulls.map(pull => feeder(checkout, pull)),
+      { number, head: name, sha },
+    ]),
+    'runs/9.json': trainRun(repo, 9, name, sha, failed),
+  });
+  for (const half of halves) {
+    if (!(await checkout.pushed(half, 800))) {
+      throw new Error(`tf never pushed ${half}`);
+    }
+  }
+  return { checkout, sha, github };
+};
+
+describe('A failed train splits', () => {
+  /** Each half gets its own branch, named after the failed train's pull request (#2580). */
+  test('It splits a failed train of two pull requests into split-40-a and split-40-b, one each', async () => {
+    const { checkout } = await failedTrain(
+      [12, 15],
+      ['split-40-a', 'split-40-b'],
+    );
+    const { origin, heads } = checkout;
+    expect(holds(origin, 'split-40-a', heads.get(12) ?? '')).toBe(true);
+    expect(holds(origin, 'split-40-a', heads.get(15) ?? '')).toBe(false);
+    expect(holds(origin, 'split-40-b', heads.get(15) ?? '')).toBe(true);
+    expect(holds(origin, 'split-40-b', heads.get(12) ?? '')).toBe(false);
+  });
+
+  /** Halves split by order: the lower pull requests on one, the upper on the other. */
+  test('It splits a failed train of four pull requests into its lower and upper halves', async () => {
+    const { checkout } = await failedTrain(
+      [12, 15, 18, 21],
+      ['split-40-a', 'split-40-b'],
+    );
+    const { origin, heads } = checkout;
+    const on = (branch: string) =>
+      [12, 15, 18, 21].filter(pull =>
+        holds(origin, branch, heads.get(pull) ?? ''),
+      );
+    expect(on('split-40-a')).toEqual([12, 15]);
+    expect(on('split-40-b')).toEqual([18, 21]);
+  });
+
+  /** Each half's pull request is titled as a half of the failed train and lists its members (#2580, #2721). */
+  test("It opens the first half's pull request titled as half a of #40, listing its members", async () => {
+    const { github } = await failedTrain(
+      [12, 15, 18, 21],
+      ['split-40-a', 'split-40-b'],
+    );
+    const opened = (await github.requests())
+      .filter(
+        ({ method, absoluteUrl }) =>
+          method === 'POST' && absoluteUrl.endsWith('/pulls'),
+      )
+      .map(({ body }) => JSON.parse(body) as Record<string, string>);
+    expect(opened[0]?.head).toBe('split-40-a');
+    expect(opened[0]?.title).toBe('Split of #40, half a');
+    expect(opened[0]?.body.match(/^- #\d+$/gm)).toEqual(['- #12', '- #15']);
+  });
+
+  /** A failed half splits again, one fix train per pull request, named after the half. */
+  test('It splits a failed fix train split-40-a of two pull requests into split-40-aa and split-40-ab', async () => {
+    const { checkout } = await failedTrain(
+      [12, 15],
+      ['split-40-aa', 'split-40-ab'],
+      {
+        name: 'split-40-a',
+        number: 41,
+      },
+    );
+    const { origin, heads } = checkout;
+    expect(holds(origin, 'split-40-aa', heads.get(12) ?? '')).toBe(true);
+    expect(holds(origin, 'split-40-ab', heads.get(15) ?? '')).toBe(true);
+  });
+
+  /**
+   * A failed run is never retried (#1961), so main moving after a failed train doesn't rebuild it. The halves sit on the
+   * failed train's own base, so each tests what the train tested, and `train` stays at the head that failed (#2273).
+   */
+  test("It builds a failed train's halves on its own base and leaves it at the head that failed, once main has moved", async () => {
+    const { checkout, sha } = await failedTrain(
+      [12, 15],
+      ['split-40-a', 'split-40-b'],
+      {
+        moved: true,
+      },
+    );
+    const { origin, main } = checkout;
+    expect(checkout.branch('train')).toBe(sha);
+    expect(git(origin, 'rev-parse', 'split-40-a^1')).toBe(main);
+    expect(git(origin, 'rev-parse', 'split-40-b^1')).toBe(main);
+  });
+});

@@ -81,7 +81,17 @@ export const trainCheckout = async (
     )
       .split('\n')
       .filter(Boolean);
-  return { repo, cwd, origin, main, heads, branch, otherTrains };
+  // Origin's `name` once tf has pushed it, or '' after `ms`.
+  const pushed = async (name: string, ms: number) => {
+    const deadline = Date.now() + ms;
+    while (!branch(name) && Date.now() < deadline) {
+      await new Promise(resolve => {
+        setTimeout(resolve, 25);
+      });
+    }
+    return branch(name);
+  };
+  return { repo, cwd, origin, main, heads, branch, pushed, otherTrains };
 };
 
 // Long ago, so tf's own rebuild on the same main never shares a train's sha.
