@@ -48,7 +48,13 @@ const loop = async (
     }
     return seen;
   };
-  return { sha, github, until, status: () => tfStatus(cwd, running.env) };
+  return {
+    sha,
+    github,
+    until,
+    output: running.output,
+    status: () => tfStatus(cwd, running.env),
+  };
 };
 
 const DISPATCH = `POST /repos/${repo}/actions/workflows/tests.yml/dispatches`;
@@ -106,6 +112,17 @@ describe('One run at a time', () => {
       statuses(head, new Date().toISOString()),
     );
     expect(await until(dispatched, 300)).toEqual([]);
+  });
+
+  /** The skipped GO prints why, so a loop that does not dispatch doesn't look stuck (#1486). */
+  test('A GO that does not dispatch prints why', async () => {
+    const { output, until } = await loop(head =>
+      statuses(head, new Date().toISOString()),
+    );
+    await until(() => output().includes('GO did not dispatch'), 600);
+    expect(output()).toMatch(
+      /^tf: main: GO did not dispatch: tests\.yml was dispatched on [0-9a-f]+ at .+$/m,
+    );
   });
 
   /** A mark from long ago with no run after it means the dispatch was lost, so tf tries again. */
@@ -168,5 +185,56 @@ describe('The dispatcher', () => {
       `token ${github.appToken}`,
       `token ${github.token}`,
     ]);
+  });
+});
+
+/** What tf sends when it starts a run, and where (#1118, #1486). */
+describe('The dispatch', () => {
+  /** A plain run of tests.yml on main, sent only to the repository tf runs in, which was once hard-coded (#1118). */
+  test('It dispatches a plain tests run on main of the repository it runs in, and names no other', async () => {
+    const { github, until } = await loop(head => statuses(head));
+    await until(dispatched);
+    const requests = await github.requests();
+    const dispatch = requests.find(({ absoluteUrl }) =>
+      absoluteUrl.endsWith('/tests.yml/dispatches'),
+    );
+    expect(JSON.parse(dispatch?.body ?? '')).toEqual({
+      ref: 'main',
+      inputs: { kind: 'plain' },
+    });
+    expect(
+      requests.filter(
+        ({ absoluteUrl }) =>
+          absoluteUrl.includes('/repos/') &&
+          !absoluteUrl.includes(`/repos/${repo}/`),
+      ),
+    ).toEqual([]);
+  });
+
+  /** The loop runs with no screen and prints `main: GO` for the journal (#542). */
+  test('It prints main: GO for the journal when it dispatches', async () => {
+    const { output, until } = await loop(head => statuses(head));
+    await until(dispatched);
+    await until(() => /^main: GO$/m.test(output()), 500);
+    expect(output()).toMatch(/^main: GO$/m);
+  });
+
+  /** The sync has not yet listed the run tf just started, and the loop reruns main meanwhile; it must not dispatch again (#1887). */
+  test('One GO dispatches one run per commit, though the store has not yet listed the run', async () => {
+    const { until } = await loop(head => statuses(head));
+    await until(dispatched);
+    await sleep(400);
+    expect(
+      (await until(() => false, 0)).filter(write => write === DISPATCH),
+    ).toEqual([DISPATCH]);
+  });
+
+  /** A fix merged since main's last failed run, so tf runs the tests again to see if it worked (#185). */
+  test('It reruns tests once a fix has merged past the failed run', async () => {
+    const { until } = await loop(head => ({
+      'runs/9.json': mainRun(9, OLDER, { conclusion: 'failure' }),
+      ...statuses(head),
+    }));
+    expect(dispatched(await until(dispatched))).toBe(true);
   });
 });
