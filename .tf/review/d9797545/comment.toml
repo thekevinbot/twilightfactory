@@ -1,0 +1,12 @@
+target = "commit"
+commit = "4986530a8"
+file = "packages/twilight-factory/src/dirsql.ts"
+level = 2
+comment = """
+Changed: tf parses its store files in its own process, and .twilightfactory/dirsql.toml is gone.
+Why: Each of the 30 tables started a node process on boot and on every store change, most of tf's time to its first tick.
+Risk: Picked without Kevin. dirsql's CLI can no longer query the store by table name, only by path, so hand queries change.
+Check: That nothing you run by hand uses .twilightfactory/dirsql.toml.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-15T22:19:52Z
