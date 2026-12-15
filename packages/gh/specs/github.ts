@@ -215,7 +215,7 @@ export const github = async () => {
       await rest('GET', '/git/ref/heads/main', { body: { object: { sha } } });
       await graphql();
     },
-    start: (options: { gh?: string; intervalMs?: number } = {}) => {
+    start: (options: { gh?: string; intervalMs?: number; socket?: string } = {}) => {
       const sync = startSync({
         dir,
         repo: REPO,
@@ -226,6 +226,7 @@ export const github = async () => {
           errors.push(`${family}: ${error instanceof Error ? error.message : String(error)}`);
         },
         ...(options.gh ? { gh: options.gh } : {}),
+        ...(options.socket ? { socket: options.socket } : {}),
       });
       syncs.push(sync);
       return sync;

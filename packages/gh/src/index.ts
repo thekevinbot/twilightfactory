@@ -185,6 +185,7 @@ export {
 } from './runs.js';
 export * from './client.js';
 export { startSync, type Sync, type SyncOptions } from './sync/sync.js';
+export { askSync } from './sync/socket.js';
 export * from './request-path.js';
 export * from './events.js';
 export * from './gh.js';
