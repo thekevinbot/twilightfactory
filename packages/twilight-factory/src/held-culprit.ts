@@ -1,4 +1,5 @@
 import * as gh from 'twilight-gh';
+import { storedHeadRun } from './actions-runs.js';
 import { culpritBranch, FIX_TRAIN_GLOBS, git, isFixTrainBranch, TRAIN_WORKFLOW } from './fix-train.js';
 import { type Origin, recordTrain } from './train-lineage.js';
 
@@ -6,7 +7,6 @@ import { type Origin, recordTrain } from './train-lineage.js';
 // again and the rest ride without it. Its agent's push empties the branch and tf deletes it (#1961). So does main moving
 // on: an agent that found only flaky specs pushes nothing, and the culprit rides again on the newer main (#1992).
 
-type GitHub = ReturnType<typeof gh.client>;
 type Members = (ref: string) => Promise<number[]>;
 
 const REMOTE = 'refs/remotes/origin/';
@@ -56,7 +56,7 @@ export const releaseHeld = async (cwd: string, branches: string[], members: Memb
 };
 
 // A held culprit stays the culprit, with the failed run, until its agent pushes or main moves on.
-export const heldCulprits = async (cwd: string, github: GitHub, repo: string, branches: string[], members: Members, onOldMain = false) => {
+export const heldCulprits = async (cwd: string, branches: string[], members: Members, onOldMain = false) => {
   const culprits = new Map<number, gh.Run>();
   for (const branch of branches) {
     const ref = `${REMOTE}${branch}`;
@@ -65,7 +65,7 @@ export const heldCulprits = async (cwd: string, github: GitHub, repo: string, br
     if (pulls.length !== 1 || only === undefined || !(onOldMain || (await onMain(cwd, ref)))) {
       continue;
     }
-    const run = await gh.headRun(github, repo, await git(cwd, 'rev-parse', ref), TRAIN_WORKFLOW);
+    const run = await storedHeadRun(cwd, await git(cwd, 'rev-parse', ref), TRAIN_WORKFLOW);
     if (run?.status === 'completed' && gh.isRed(run)) {
       culprits.set(only, run);
     }

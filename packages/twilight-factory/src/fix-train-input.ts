@@ -1,4 +1,5 @@
-import * as gh from 'twilight-gh';
+import type * as gh from 'twilight-gh';
+import { storedHeadRun } from './actions-runs.js';
 import { type FixTrainInput, TRAIN_WORKFLOW } from './fix-train.js';
 import { comments, tfCommented } from './pull-request-comments.js';
 import { isAncestor, MAIN, ridersOf, runOf } from './train-refs.js';
@@ -17,7 +18,7 @@ export const fixTrainInput = async (
   conflicting = false,
   read: typeof comments = comments,
 ) => {
-  const found = known === undefined ? await gh.headRun(github, repo, headSha, TRAIN_WORKFLOW) : known;
+  const found = known === undefined ? await storedHeadRun(cwd, headSha, TRAIN_WORKFLOW) : known;
   const run = runOf(found);
   const current = await isAncestor(cwd, MAIN, ref);
   const riders = await ridersOf(cwd, ref);

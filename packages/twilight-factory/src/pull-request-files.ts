@@ -56,3 +56,19 @@ export const storedOpenPulls = async (cwd: string): Promise<StoredOpenPull[]> =>
     closes: fixes.filter(fix => Number(fix.pull_request) === Number(row.number)).map(fix => Number(fix.issue)),
   }));
 };
+
+// A pull request's body from the sync's copy; empty until the copy holds it.
+export const storedPullBody = async (cwd: string, pullRequest: number): Promise<string> => {
+  const db = database(cwd);
+  await db.ready;
+  const [row] = await db.query('SELECT body FROM pull_requests WHERE number = ?', [pullRequest]);
+  return typeof row?.body === 'string' ? row.body : '';
+};
+
+// The pull requests on a branch of this repository, any state, newest first.
+export const storedBranchPulls = async (cwd: string, branch: string): Promise<{ number: number; closed: boolean }[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const rows = await db.query('SELECT number, state FROM pull_requests WHERE head = ? ORDER BY number DESC', [branch]);
+  return rows.map(row => ({ number: Number(row.number), closed: row.state !== 'open' }));
+};

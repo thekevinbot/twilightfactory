@@ -6,6 +6,7 @@ import { type Build, type Member, type Origin, recordTrain } from './train-linea
 import { stillCurrent } from './train-tick-scope.js';
 import { serially } from './worktrees.js';
 import { runFile } from './run-file.js';
+import { storedBranchPulls } from './pull-request-files.js';
 
 // Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
 export const TRAIN_WORKFLOW = 'train-tests.yml';
@@ -195,8 +196,13 @@ export type GitHub = ReturnType<typeof gh.client>;
 
 // A branch that already has an open pull request keeps it; the force-push updates its head, and its body is rewritten
 // to name the new members (#2233). Returns its number, if it has one.
-const relistFixTrain = async (github: GitHub, repo: string, branch: string, body: string) => {
-  const open = (await gh.branchPullRequests(github, repo, branch)).filter(({ closed }) => !closed);
+// GitHub refused a second one, so one is open: until the sync's copy shows it, this throws rather than let the caller
+// delete the branch under it.
+const relistFixTrain = async (cwd: string, github: GitHub, repo: string, branch: string, body: string) => {
+  const open = (await storedBranchPulls(cwd, branch)).filter(({ closed }) => !closed);
+  if (open.length === 0) {
+    throw new Error(`the pull request of ${branch} is not in the sync's copy yet`);
+  }
   for (const { number } of open) {
     await gh.updatePullRequestBody(github, repo, number, body);
   }
@@ -221,7 +227,7 @@ export const relistRebuilt = async (github: GitHub, repo: string, number: number
 
 // Opens the branch's pull request into main with auto-merge on, listing the members its build merged (#2721). Returns
 // the number of its open pull request, if any.
-export const openFixTrain = async (github: GitHub, repo: string, branch: string, members: number[]) => {
+export const openFixTrain = async (cwd: string, github: GitHub, repo: string, branch: string, members: number[]) => {
   const body = fixTrainBody(branch, members);
   const opened = await gh.openPullRequest(github, repo, { head: branch, base: 'main', title: trainTitle(branch), body }).catch((error: { status?: number }) => {
     if (error.status === 422) {
@@ -230,7 +236,7 @@ export const openFixTrain = async (github: GitHub, repo: string, branch: string,
     throw error;
   });
   if (!opened) {
-    return relistFixTrain(github, repo, branch, body);
+    return relistFixTrain(cwd, github, repo, branch, body);
   }
   await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
   return opened.number;
@@ -253,6 +259,7 @@ export const startFixTrain = async (
 ) => {
   const built = await buildFixTrain(cwd, pulls, branch, branches, onto);
   const number = await openFixTrain(
+    cwd,
     github,
     repo,
     branch,

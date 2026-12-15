@@ -4,7 +4,8 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
 import { storedHeadRun, storedMainPasses } from './actions-runs.js';
-import { storedOpenPulls } from './pull-request-files.js';
+import { storedOpenPulls, storedPullBody } from './pull-request-files.js';
+import { storedRedCommits } from './issue-files.js';
 import { type Config, loadConfig } from './config.js';
 import { storedMergeStates } from './merge-states.js';
 import { buildFixTrain, fixTrainState, forkBranch, identity, nextTrainBranch, relistRebuilt, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
@@ -225,10 +226,8 @@ const tickFixTrains = async (
   return started;
 };
 
-// Each open train's run on its head, read once per tick from tf's copy of the runs (#3387). A head the copy has no run
-// for yet, such as one just pushed or one tf started on before the copy filled, is read from GitHub.
-const trainHeadRun = async ({ cwd, github, repo }: Context, sha: string) =>
-  (await storedHeadRun(cwd, sha, TRAIN_WORKFLOW)) ?? (await gh.headRun(github, repo, sha, TRAIN_WORKFLOW));
+// Each open train's run on its head, read once per tick from the sync's copy of the runs (#3387).
+const trainHeadRun = async ({ cwd }: Context, sha: string) => storedHeadRun(cwd, sha, TRAIN_WORKFLOW);
 
 const headRuns = async (context: Context, trains: gh.OpenPull[]) =>
   new Map(await Promise.all(trains.map(async ({ number, headSha }) => [number, await trainHeadRun(context, headSha)] as const)));
@@ -262,7 +261,7 @@ export const trainCulprits = async ({ cwd, github, repo }: Context, { onOldMain 
   }
   const held = await heldBranches(cwd, new Set(trains.map(({ head }) => head)));
   const members = (ref: string) => membersOf(cwd, ref, listed);
-  return new Map([...culprits, ...(await heldCulprits(cwd, github, repo, held, members, onOldMain))]);
+  return new Map([...culprits, ...(await heldCulprits(cwd, held, members, onOldMain))]);
 };
 
 // Main's rules from the sync's copy of the rulesets (#3398); a tick with no copy yet skips them. What tf writes goes
@@ -510,7 +509,7 @@ const holds = (failing: string[], fixerForks: Set<string>, branch: string) => fa
 
 // The open red issues' fixers and their forks, the commits main failed on, and the splits dropped for them (#3542).
 const mainFailing = async (context: Context, pulls: gh.OpenPull[], listed: gh.OpenPull[], runs: Map<number, gh.Run | null>) => {
-  const red = await gh.openRedCommits(context.github, context.repo);
+  const red = await storedRedCommits(context.cwd);
   const fixerBranches = new Set(red.map(({ number }) => `issue-${number}`));
   const fixerForks = new Set(listed.filter(({ head }) => fixerBranches.has(head)).map(({ number }) => forkBranch(number)));
   const failing = await stillFailing(
@@ -586,7 +585,7 @@ const unloadFailedTrain = async (
 };
 
 // The body is read only when the machine reaches it: a failed train that merges cleanly, with auto-merge on.
-const trainOf = async ({ cwd, github, repo }: Context, open: gh.OpenPull, headRun: gh.Run | null, conflicting: boolean): Promise<Train> => {
+const trainOf = async ({ cwd }: Context, open: gh.OpenPull, headRun: gh.Run | null, conflicting: boolean): Promise<Train> => {
   const ci = ciOf(headRun);
   const needsBody = ci === 'failure' && !conflicting && open.autoMerge;
   return {
@@ -594,6 +593,6 @@ const trainOf = async ({ cwd, github, repo }: Context, open: gh.OpenPull, headRu
     conflicting,
     autoMerge: open.autoMerge,
     riders: await riders(cwd),
-    leftOut: needsBody ? leftOutHeads((await gh.pullRequestBody(github, repo, open.number)).body) : [],
+    leftOut: needsBody ? leftOutHeads(await storedPullBody(cwd, open.number)) : [],
   };
 };
