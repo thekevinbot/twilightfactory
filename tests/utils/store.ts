@@ -1,0 +1,45 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+// The sync's copy of GitHub in a checkout, .twilightfactory/, written as the sync writes it. Each key is a path under
+// that folder; `synced` marks the first full read done, which tf waits for.
+export const seedStore = async (
+  cwd: string,
+  files: Record<string, unknown>,
+  synced = true,
+) => {
+  const dir = path.join(cwd, '.twilightfactory');
+  const all = synced
+    ? { 'sync.json': { syncedAt: '2026-12-14T00:00:00Z' }, ...files }
+    : files;
+  await Promise.all(
+    Object.entries(all).map(async ([file, content]) => {
+      await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+      await writeFile(path.join(dir, file), JSON.stringify(content));
+    }),
+  );
+};
+
+// One tests.yml run on main, as the sync writes runs/<id>.json.
+export const mainRun = (
+  id: number,
+  sha: string,
+  fields: Record<string, unknown> = {},
+) => ({
+  id,
+  workflow: 'tests.yml',
+  name: 'Tests',
+  title: 'Tests (plain)',
+  event: 'workflow_dispatch',
+  branch: 'main',
+  sha,
+  status: 'completed',
+  conclusion: 'success',
+  attempt: 1,
+  pullRequests: [],
+  createdAt: '2026-12-14T00:00:00Z',
+  startedAt: '2026-12-14T00:00:00Z',
+  updatedAt: '2026-12-14T00:05:00Z',
+  url: `https://github.com/acme/widgets/actions/runs/${id}`,
+  ...fields,
+});
