@@ -1,13 +1,14 @@
 /** Claude Code loads tf's mod and places its pane for the terminal's width. If this fails, Kevin has no pane to see tf in. */
 import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
+import { FULL_WIDTH } from '../../config.ts';
 import { startClaude } from '../../utils/claude-code.ts';
 
 /** On a wide terminal Claude Code docks tf's pane on the right by itself. */
 test('It docks the pane on the right in a wide terminal', async ({
   terminal,
 }) => {
-  const term = await startClaude(terminal, 160);
+  const term = await startClaude(terminal, FULL_WIDTH);
   const mod = await term.findMod();
   expect(mod.position.dock).toBe('right');
 });
