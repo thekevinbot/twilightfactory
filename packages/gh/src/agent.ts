@@ -16,7 +16,7 @@ const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
 // A failed test run can log far more than a model should read; its end holds the summary.
 const LOG_LINES = 400;
 
-const failedSection = (log: string, step: string, limit: number) => {
+export const failedSection = (log: string, step: string, limit = LOG_LINES) => {
   const lines = log.split('\n').map(line => stripVTControlCharacters(line.replace(TIMESTAMP, '')));
   const start = Math.max(0, lines.indexOf(`##[group]${step}`));
   return lines.slice(start).slice(-limit).join('\n');

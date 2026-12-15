@@ -4,10 +4,9 @@ import * as gh from 'twilight-gh';
 import type { AgentKind } from './agent-requests.js';
 import { agentWorktree, issueBranch } from './agent-worktree.js';
 import { loadConfig } from './config.js';
-import { failedJobsSection } from './failed-jobs.js';
+import { failedJobsSection, storedFailedRunLog } from './failed-jobs.js';
 import type { GitHub } from './implementors/action.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
-import { storedJobLogs } from './job-logs.js';
 import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
 import { issueAgentPrompt } from './issue-agent-prompt.js';
 import { pullRequestAgentPrompt } from './pull-request-agent.js';
@@ -19,8 +18,8 @@ export const FAILED_RUN_LOG = path.join(path.dirname(PULL_REQUEST_STATE_FILE), '
 
 // The parsed failures can miss some, and the agent may not read the run itself (#1721), so it gets each failed job's
 // whole log from its failed step on. A failed download only costs the file.
-const writeFailedRunLog = async (cwd: string, github: GitHub, repo: string, run: gh.Run, worktree: string) => {
-  const log = await gh.failedRunLogs(github, repo, run.id, { lines: Number.POSITIVE_INFINITY, log: storedJobLogs(cwd, github, repo) }).catch(() => undefined);
+const writeFailedRunLog = async (cwd: string, run: gh.Run, worktree: string) => {
+  const log = await storedFailedRunLog(cwd, run.id);
   if (log === undefined) {
     return [];
   }
@@ -31,11 +30,11 @@ const writeFailedRunLog = async (cwd: string, github: GitHub, repo: string, run:
 };
 
 // A failed train run, with its failed jobs.
-const failedRunText = async (cwd: string, github: GitHub, repo: string, run: gh.Run, worktree: string) =>
+const failedRunText = async (cwd: string, run: gh.Run, worktree: string) =>
   [
     `${gh.WORKFLOW} run ${run.id} failed at ${run.headSha}: ${run.url}`,
     `Conclusion: ${run.conclusion}`,
-    ...(await writeFailedRunLog(cwd, github, repo, run, worktree)),
+    ...(await writeFailedRunLog(cwd, run, worktree)),
     ...(await failedJobsSection(cwd, run.id)),
   ].join('\n\n');
 
@@ -48,10 +47,10 @@ const culpritRun = async (number: number, cwd: string | undefined): Promise<gh.R
   return (await trainCulprits({ cwd }, { onOldMain: true })).get(number);
 };
 
-const pullRequestPrompt = async (github: GitHub, repo: string, number: number, cwd = process.cwd()) => {
+const pullRequestPrompt = async (number: number, cwd = process.cwd()) => {
   const { comments, ...pr } = await storedPullThread(cwd, number);
   const run = await culpritRun(number, cwd);
-  const failed = run ? await failedRunText(cwd, github, repo, run, await agentWorktree(cwd, pr.head)) : undefined;
+  const failed = run ? await failedRunText(cwd, run, await agentWorktree(cwd, pr.head)) : undefined;
   return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed) };
 };
 
@@ -76,7 +75,7 @@ export const agentPrompt = async (github: GitHub, repo: string, kind: AgentKind 
   }
   const number = Number(target);
   const { prompt, head } =
-    kind === 'issue' ? { prompt: await issueAgentPrompt(github, repo, number), head: issueBranch(number) } : await pullRequestPrompt(github, repo, number, cwd);
+    kind === 'issue' ? { prompt: await issueAgentPrompt(github, repo, number), head: issueBranch(number) } : await pullRequestPrompt(number, cwd);
   if (cwd === undefined) {
     return prompt;
   }
