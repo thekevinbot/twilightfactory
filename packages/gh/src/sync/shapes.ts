@@ -30,7 +30,8 @@ const PULL = `
 
 export const itemField = (number: number) => `n${number}: issueOrPullRequest(number: ${number}) { ... on Issue { ${ISSUE} } ... on PullRequest { ${PULL} } }`;
 
-export const OPEN_PULLS = 'open: pullRequests(states: OPEN, first: 100) { nodes { number headRefOid mergeable mergeStateStatus } }';
+export const OPEN_PULLS =
+  'open: pullRequests(states: OPEN, first: 100) { nodes { number headRefOid mergeable mergeStateStatus isDraft autoMergeRequest { enabledAt } } }';
 
 interface CommentNode {
   databaseId: number | null;
@@ -95,6 +96,8 @@ export interface OpenPullNode {
   headRefOid: string;
   mergeable: string;
   mergeStateStatus: string | null;
+  isDraft?: boolean;
+  autoMergeRequest?: { enabledAt?: string | null } | null;
 }
 
 export const issueFile = (node: IssueNode) => {

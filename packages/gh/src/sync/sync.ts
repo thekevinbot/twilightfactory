@@ -1,5 +1,6 @@
 import { type Api, api as makeApi, RateLimited } from './api.js';
 import * as shape from './shapes.js';
+import { blockedTimes } from './blocked-times.js';
 import { families } from './families.js';
 import { scheduler } from './cycle.js';
 import { runJobs } from './run-jobs.js';
@@ -115,8 +116,18 @@ export const startSync = (options: SyncOptions): Sync => {
   };
 
   const writeOpen = async (open: shape.OpenPullNode[]) => {
+    const times = await blockedTimes(github, owner, name, open);
     const pullRequests = open
-      .map(node => ({ number: node.number, head: node.headRefOid, mergeable: node.mergeable.toLowerCase(), mergeStateStatus: node.mergeStateStatus }))
+      .map(node => {
+        const since = times.get(node.number);
+        return {
+          number: node.number,
+          head: node.headRefOid,
+          mergeable: node.mergeable.toLowerCase(),
+          mergeStateStatus: node.mergeStateStatus,
+          ...(since ? { blockedSince: since } : {}),
+        };
+      })
       .sort((a, b) => a.number - b.number);
     const known = await files.read<{ pullRequests: unknown }>('merge-states.json');
     if (JSON.stringify(known?.pullRequests) !== JSON.stringify(pullRequests)) {
