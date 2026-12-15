@@ -1,5 +1,5 @@
 /**
- * A pull request's new comment starts its agent (#799), read from the sync's copy of GitHub (#3396): tf reads no
+ * A pull request's new comment starts its agent, so review left on it gets acted on (#2377, #799), read from the sync's copy of GitHub (#3396): tf reads no
  * comments from GitHub itself.
  */
 import { execFile } from 'node:child_process';
