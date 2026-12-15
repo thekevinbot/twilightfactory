@@ -1,30 +1,18 @@
-import { mkdirSync, readlinkSync, realpathSync, renameSync, symlinkSync } from 'node:fs';
+import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { DirSQL, type RowEvent } from 'dirsql';
+import { SETTINGS } from './store-tables/settings.js';
+import { AGENTS } from './store-tables/agents.js';
+import { TRAINS } from './store-tables/trains.js';
+import { PULL_REQUESTS } from './store-tables/pull-requests.js';
+import { RUNS } from './store-tables/runs.js';
+import { ISSUES } from './store-tables/issues.js';
+import { STATUSES } from './store-tables/statuses.js';
 
 // Per-checkout settings, kept apart from actions (#959). The folder is gitignored, so they have no history.
 export const SETTINGS_DIR = '.twilightfactory';
 
-const SCHEMA = fileURLToPath(new URL('../.dirsql.toml', import.meta.url));
-
-// dirsql anchors a config's globs at the folder it is opened from, and tf runs in any checkout (#1118).
-const linkSchema = (root: string) => {
-  const link = path.join(root, SETTINGS_DIR, 'dirsql.toml');
-  try {
-    if (readlinkSync(link) === SCHEMA) {
-      return link;
-    }
-  } catch {
-    mkdirSync(path.dirname(link), { recursive: true });
-  }
-  const temp = `${link}.${process.pid}`;
-  symlinkSync(SCHEMA, temp);
-  renameSync(temp, link);
-  return link;
-};
-
-// Where the schema's globs start.
+// Where the tables' globs start.
 const ANCHORS = [
   '.worktrees',
   'agents',
@@ -37,6 +25,12 @@ const ANCHORS = [
   path.join(SETTINGS_DIR, 'check-runs'),
   path.join(SETTINGS_DIR, 'releases'),
 ];
+
+// tf's data as SQL, each table parsing its files in-process (#1214). A file caught mid-write gives no row, and the end of
+// the write is another event.
+const TABLES = [...SETTINGS, ...AGENTS, ...TRAINS, ...PULL_REQUESTS, ...RUNS, ...ISSUES, ...STATUSES];
+
+const IGNORE = ['.worktrees', 'agents', '.tf/review'].flatMap(dir => [`${dir}/*/[!.]*/**`, `${dir}/*/.[!s]*/**`]);
 
 const open = new Map<string, DirSQL>();
 
@@ -54,7 +48,8 @@ export const database = (root: string) => {
     mkdirSync(path.join(key, dir), { recursive: true });
   }
   // `.worktrees/` and `.twilightfactory/` are often gitignored.
-  const db = new DirSQL({ root: key, config: linkSchema(key), noIgnore: true });
+  // Only `.state/` in each worktree; the rest of a checkout is thousands of files no table reads.
+  const db = new DirSQL({ root: key, tables: TABLES, ignore: IGNORE, noIgnore: true });
   open.set(key, db);
   db.ready.catch(() => {
     if (open.get(key) === db) {

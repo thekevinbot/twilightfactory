@@ -1,5 +1,5 @@
 // GitHub's answers as the files in `.twilightfactory/`. The shapes are the dirsql tables' contract
-// (packages/twilight-factory/.dirsql.toml).
+// (packages/twilight-factory/src/store-tables/).
 
 interface Author {
   kind?: string;

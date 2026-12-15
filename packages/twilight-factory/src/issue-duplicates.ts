@@ -25,7 +25,7 @@ const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
 const checkout = async (cwd: string) =>
   path.dirname((await run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' })).stdout.trim());
 
-// The issues nearest the new one, under the threshold. The query is the one documented in tf's .dirsql.toml.
+// The issues nearest the new one, under the threshold.
 const similarIssues = async (cwd: string, title: string, body: string): Promise<SimilarIssue[]> => {
   const root = await checkout(cwd);
   const copies = await readdir(path.join(root, ISSUES)).catch(() => []);
