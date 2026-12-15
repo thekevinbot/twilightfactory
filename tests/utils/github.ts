@@ -24,9 +24,18 @@ interface Logged {
   response: { status: number };
 }
 
-// GitHub, as WireMock answers it for one repository: main's head has passed its tests, and nothing is open.
+interface Issue {
+  number: number;
+  title: string;
+}
+
+// GitHub, as WireMock answers it for one repository: main's head has passed its tests, and nothing is open but `issues`.
 // Each call gets its own token, so specs running at once never see each other's requests.
-export const idleGitHub = async (repo: string, sha: string) => {
+export const idleGitHub = async (
+  repo: string,
+  sha: string,
+  { issues = [] }: { issues?: Issue[] } = {},
+) => {
   const token = `ghp_${randomUUID().replaceAll('-', '')}`;
   const run = {
     id: 1,
@@ -75,6 +84,23 @@ export const idleGitHub = async (repo: string, sha: string) => {
           jobs: [],
         }),
         stub(1, 'GET', `${base}/commits/[^/]+`, { sha }),
+        stub(
+          1,
+          'GET',
+          `${base}/issues`,
+          issues.map(({ number, title }) => ({
+            number,
+            title,
+            state: 'open',
+            body: null,
+            user: { login: 'thekevinbot' },
+            labels: [],
+            html_url: `https://github.com/${repo}/issues/${number}`,
+            created_at: '2026-12-14T00:00:00Z',
+            updated_at: '2026-12-14T00:00:00Z',
+            closed_at: null,
+          })),
+        ),
         stub(1, 'POST', '/graphql', {
           data: {
             repository: {

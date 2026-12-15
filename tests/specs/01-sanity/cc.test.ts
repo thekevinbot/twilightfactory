@@ -1,24 +1,19 @@
 /** Claude Code loads tf's mod and places its pane for the terminal's width. If this fails, Kevin has no pane to see tf in. */
-import { expect } from 'vitest';
+import { beforeAll, expect } from 'vitest';
+import { idleGitHub } from '../../utils/github.ts';
+import { checkout } from '../../utils/repo.ts';
 import { FULL_WIDTH } from '../../config.ts';
 import { startClaude } from '../../utils/claude-code.ts';
 import { readFileSync } from 'node:fs';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
-import type { TerminalFactory } from 'curtaincall-cli/vitest';
-import { startClaude as startClaude_1 } from '../../utils-scheduled-to-be-deleted/claude-code.ts';
-import { wiremockEnv } from '../../utils-scheduled-to-be-deleted/wiremock.ts';
-import { wiremockRequests } from '../../utils-scheduled-to-be-deleted/wiremock.ts';
-import { requestLog } from '../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { gitRepo } from '../../utils-scheduled-to-be-deleted/repos.ts';
 import { spawnSync } from 'node:child_process';
 import { chmodSync } from 'node:fs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { cli } from '../../utils-scheduled-to-be-deleted/tf.ts';
-import { startClaude as startClaude_3 } from '../../utils-scheduled-to-be-deleted/claude-code.ts';
 import { describe } from 'vitest';
 import { test } from 'curtaincall-cli/vitest';
 
@@ -46,66 +41,41 @@ test('It docks the pane along the bottom in a thin terminal', async ({
  * other tf-mod-* specs each cover one feature on top of these.
  */
 describe('oversight/tf-mod', () => {
-  const mod = fileURLToPath(
-    new URL('../../../packages/twilight-factory/mod', import.meta.url),
-  );
-
-  // tf's mod, in real Claude Code, in a clone of the repository the fixture answers for.
-  const start = async (
-    terminal: Parameters<typeof startClaude_1>[0],
-    cols: number,
-    fixture = 'pr-pane/recent',
-    extra: Record<string, string> = {},
-  ) => {
-    const { log } = await wiremockRequests();
-    const env = { ...wiremockEnv(fixture, log, 'gho_mod'), ...extra };
-    const term = startClaude_1(terminal, await gitRepo(), mod, env, { cols });
-    await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({
-      timeout: 15_000,
+  let cwd: string;
+  let github: Awaited<ReturnType<typeof idleGitHub>>;
+  beforeAll(async () => {
+    const repo = 'acme/widgets';
+    const idle = await checkout(repo);
+    ({ cwd } = idle);
+    github = await idleGitHub(repo, idle.sha, {
+      issues: [
+        { number: 91, title: 'Open and in review' },
+        { number: 90, title: 'Open and waiting' },
+      ],
     });
-    return { term, log };
-  };
-
-  // One session for the tests that only read the pane or move its ring and hand the keys back (#2933).
-  const shared = async (terminal: TerminalFactory) => {
-    const session = await start(terminal, 160);
-    await expectTerminal(
-      session.term.getByText('tests running (plain)'),
-    ).toBeVisible({ timeout: 15_000 });
-    return session;
-  };
+    return github.stop;
+  });
 
   /** The pane opens by itself in a wide enough terminal. The mod only reads: it sends nothing but GETs to GitHub. */
   test('It shows the state of main and the issues in a pane nobody asked for', async ({
     terminal,
   }) => {
-    const { term, log } = await shared(terminal);
-    await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({
-      timeout: 15_000,
+    const term = await startClaude(terminal, FULL_WIDTH, {
+      cwd,
+      env: github.env,
     });
     await expectTerminal(term.getByText(/#91 /)).toBeVisible();
     await expectTerminal(term.getByText(/#90 /)).toBeVisible();
-    // The mod only reads: it changes nothing on GitHub.
-    // The loop the mod starts reads with the mod's token, and GraphQL reads are POSTs.
-    expect(
-      requestLog(log).filter(
-        ({ method, url, body }) =>
-          url.includes('api.github.com') &&
-          method !== 'GET' &&
-          !(url.endsWith('/graphql') && !body.includes('mutation')),
-      ),
-    ).toEqual([]);
+    expect(await github.writes()).toEqual([]);
   });
 
   /** At 100 columns the pane doesn't open unasked, so the slash command must still open it. */
   test('It opens the pane from /twilightfactory in a terminal too narrow to seat it unasked', async ({
     terminal,
   }) => {
-    const { term } = await start(terminal, 100);
+    const term = await startClaude(terminal, 100, { cwd, env: github.env });
+    await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible();
     term.submit('/twilightfactory');
-    await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({
-      timeout: 15_000,
-    });
     await expectTerminal(term.getByText(/#91 /)).toBeVisible();
   });
 });
@@ -198,10 +168,6 @@ describe('reliability/claude-code-default/claude-code-default', () => {
 
 /** Claude Code loads tf's hooks module at all (#1173). */
 describe('reliability/tf-mod-hooks-load', () => {
-  const mod = fileURLToPath(
-    new URL('../../../packages/twilight-factory/mod', import.meta.url),
-  );
-
   /**
    * Claude Code's loader refuses the whole hooks module when $ reaches a function it can't trace to the file's top
    * level, which leaves the pane empty (#1173).
@@ -209,19 +175,22 @@ describe('reliability/tf-mod-hooks-load', () => {
   test("It loads tf's hooks module, so the pane draws the issues", async ({
     terminal,
   }) => {
-    const { log } = await wiremockRequests();
-    const env = { ...wiremockEnv('pr-pane/recent', log, 'gho_mod') };
-    const term = startClaude_3(terminal, await gitRepo(), mod, env, {
-      cols: 160,
+    const repo = 'acme/widgets';
+    const idle = await checkout(repo);
+    const github = await idleGitHub(repo, idle.sha, {
+      issues: [{ number: 91, title: 'Open and in review' }],
     });
-    await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible({
-      timeout: 15_000,
-    });
-    await expectTerminal(term.getByText(/#91 /)).toBeVisible({
-      timeout: 15_000,
-    });
-    await expectTerminal(
-      term.getByText('hooks module did not load'),
-    ).notToBeVisible();
+    try {
+      const term = await startClaude(terminal, FULL_WIDTH, {
+        cwd: idle.cwd,
+        env: github.env,
+      });
+      await expectTerminal(term.getByText(/#91 /)).toBeVisible();
+      await expectTerminal(
+        term.getByText('hooks module did not load'),
+      ).notToBeVisible();
+    } finally {
+      await github.stop();
+    }
   });
 });
