@@ -1,0 +1,163 @@
+/**
+ * A scheduled agent can have tf dispatch a workflow for it instead of firing on a cron (#2643). The tests-flaky agent
+ * runs the suite n times this way: tf dispatches flaky.yml once at least a day has passed since its last run and no CI
+ * run has started or finished in the last 30 minutes, so it never competes with real work. Both times come from the
+ * sync's copy of the runs, so tf lists no runs itself (#2652, #3396).
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { mainRun } from '../../../utils/store.ts';
+import { startTrain, trainStore } from '../../../utils/train.ts';
+import { git, trainCheckout } from '../../../utils/train-git.ts';
+
+const repo = 'acme/widgets';
+const HOUR_MS = 60 * 60_000;
+const MINUTE_MS = 60_000;
+
+const waitFor = async <T>(
+  read: () => Promise<T> | T,
+  done: (value: T) => boolean,
+  ms = 800,
+) => {
+  const deadline = Date.now() + ms;
+  let value = await read();
+  while (!done(value) && Date.now() < deadline) {
+    await new Promise(resolve => {
+      setTimeout(resolve, 25);
+    });
+    value = await read();
+  }
+  return value;
+};
+
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+const run = (id: number, sha: string, workflow: string, at: string) =>
+  mainRun(id, sha, {
+    workflow,
+    name: workflow,
+    title: workflow,
+    createdAt: at,
+    startedAt: at,
+    updatedAt: at,
+  });
+
+// tf's loop on a repo whose origin/main holds a tests-flaky agent that has tf dispatch flaky.yml with n = 10, and a
+// witness on a due cron whose start shows the scheduled machine has stepped. The store holds the last flaky.yml run and
+// the last CI run, a train's, each that long ago.
+const loop = async ({ flaky, ci }: { flaky: number; ci: number }) => {
+  const checkout = await trainCheckout(repo, []);
+  const { cwd } = checkout;
+  const agents = {
+    'tests-flaky': {
+      label: 'flaky',
+      runs: 1,
+      workflow: 'flaky.yml',
+      dispatch: { n: 10 },
+    },
+    witness: { label: 'witness', cron: '0 0 1 1 *' },
+  };
+  for (const [name, config] of Object.entries(agents)) {
+    mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
+    writeFileSync(
+      path.join(cwd, 'agents', name, 'agent.json'),
+      JSON.stringify({ name, ...config }),
+    );
+    writeFileSync(
+      path.join(cwd, 'agents', name, 'system.md'),
+      `The ${name} agent.\n`,
+    );
+  }
+  git(cwd, 'add', 'agents');
+  git(cwd, 'commit', '-q', '-m', 'agents');
+  git(cwd, 'push', '-q', 'origin', 'HEAD:main');
+  git(cwd, 'fetch', '-q', 'origin');
+  const main = git(cwd, 'rev-parse', 'HEAD');
+  const started = await startTrain(
+    { ...checkout, main },
+    {
+      ...trainStore({ ...checkout, main }, []),
+      'runs/9.json': run(9, main, 'flaky.yml', ago(flaky)),
+      'runs/12.json': {
+        ...run(12, main, 'train-tests.yml', ago(ci)),
+        branch: 'train',
+      },
+    },
+  );
+  const requests = () => started.github.requests();
+  return {
+    witnessed: () =>
+      waitFor(
+        () =>
+          started
+            .starts()
+            .some(request => (request as { name?: string }).name === 'witness'),
+        Boolean,
+      ),
+    dispatches: async () =>
+      (await requests())
+        .filter(
+          ({ method, absoluteUrl }) =>
+            method === 'POST' &&
+            absoluteUrl.endsWith('/actions/workflows/flaky.yml/dispatches'),
+        )
+        .map(({ body }) => JSON.parse(body)),
+    runReads: async () =>
+      (await requests()).filter(
+        ({ method, absoluteUrl }) =>
+          method === 'GET' &&
+          /\/actions\/(?:runs|workflows\/[^/]+\/runs)(?:\?|$)/.test(
+            absoluteUrl,
+          ),
+      ),
+  };
+};
+
+/** The tests-flaky agent runs only when a day has passed since its last run and CI has been quiet for 30 minutes (#2643). */
+describe('A scheduled agent that dispatches a workflow', () => {
+  /** Both conditions hold, so tf dispatches flaky.yml on main with the agent's n, once. */
+  test('tf dispatches flaky.yml once when its last run was 25 hours ago and the last CI run 40 minutes ago', async () => {
+    const { dispatches } = await loop({
+      flaky: 25 * HOUR_MS,
+      ci: 40 * MINUTE_MS,
+    });
+    expect(await waitFor(dispatches, found => found.length > 0)).toEqual([
+      { ref: 'main', inputs: { n: '10' } },
+    ]);
+  });
+
+  /** A CI run 10 minutes ago means real work may still be going, so the flaky run waits for a quiet spell. */
+  test('tf dispatches nothing when the last CI run was 10 minutes ago', async () => {
+    const { witnessed, dispatches } = await loop({
+      flaky: 25 * HOUR_MS,
+      ci: 10 * MINUTE_MS,
+    });
+    expect(await witnessed()).toBe(true);
+    expect(await waitFor(dispatches, found => found.length > 0, 150)).toEqual(
+      [],
+    );
+  });
+
+  /** It runs at most once a day, so a run 20 hours ago holds the next one back however quiet CI is. */
+  test('tf dispatches nothing when the last flaky run was 20 hours ago', async () => {
+    const { witnessed, dispatches } = await loop({
+      flaky: 20 * HOUR_MS,
+      ci: 40 * MINUTE_MS,
+    });
+    expect(await witnessed()).toBe(true);
+    expect(await waitFor(dispatches, found => found.length > 0, 150)).toEqual(
+      [],
+    );
+  });
+
+  /** The sync feeds the flaky run and the last CI run, so no tick lists runs itself (#2652, #3396). */
+  test('tf lists no runs while the flaky agent waits for a quiet spell', async () => {
+    const { witnessed, runReads } = await loop({
+      flaky: 25 * HOUR_MS,
+      ci: 10 * MINUTE_MS,
+    });
+    expect(await witnessed()).toBe(true);
+    expect(await runReads()).toEqual([]);
+  });
+});
