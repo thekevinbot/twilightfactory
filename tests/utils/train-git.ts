@@ -7,7 +7,7 @@ export const git = (cwd: string, ...args: string[]) =>
   dated(cwd, undefined, ...args);
 
 // `git` with its commits dated `at`, when given.
-const dated = (cwd: string, at: Date | undefined, ...args: string[]) =>
+export const dated = (cwd: string, at: Date | undefined, ...args: string[]) =>
   execFileSync(
     'git',
     [
