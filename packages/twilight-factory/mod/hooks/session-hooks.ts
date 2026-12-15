@@ -89,8 +89,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0);
     const readGithub = async () => {
       // Named, so the answer says whether this session may write (#1281).
-      const asking = claude ? ['--session', claude] : [];
-      const { value, failure, detail } = await readPane<Snapshot>($, 'state', asking, timeoutMs ? { timeoutMs } : undefined);
+      const { value, failure, detail } = await readPane<Snapshot>($, 'state', { cwd: home, session: claude }, timeoutMs ? { timeoutMs } : undefined);
       const { issues: previous } = await read($, snapshot);
       const listed = readIssues(value);
       const statuses = listed && (await closedStatuses($, previous, listed));

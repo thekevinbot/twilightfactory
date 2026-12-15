@@ -39,7 +39,7 @@ const shownNext = ({ active, next, last }: ScheduledAgent) => {
 };
 
 async function load($: EngineInterface) {
-  const { value, failure } = await readPane<ScheduledAgent[]>($, 'agents');
+  const { value, failure } = await readPane<ScheduledAgent[]>($, 'agents', { cwd: session.cwd });
   await update($, scheduled, last => ({ open: last.open, ...(value ? { agents: value } : { failure }) }));
   await resize($);
 }

@@ -1,7 +1,6 @@
 import type { EngineInterface } from 'claude-code';
 
-import { runJson } from './failure';
-import { cliPath } from './format';
+import { originRepo } from './loop';
 import type { Failure } from '../types';
 
 // The pane reads tf's loop at /pane, the one read the review site's browser copy draws too, so the two can't drift
@@ -18,21 +17,54 @@ const partError = (part: unknown) =>
     ? String((part as { error: unknown }).error)
     : undefined;
 
+// The loop's socket, as src/loop-socket.ts names it: asked here, not through a `tf pane` process, which cost a node
+// start on every read.
+const repos = new Map<string, Promise<string | undefined>>();
+
+async function socketOf($: EngineInterface, cwd: string | undefined) {
+  if (cwd === undefined) {
+    throw new Error('no checkout yet');
+  }
+  let named = repos.get(cwd);
+  if (!named) {
+    named = originRepo($, cwd).catch(() => undefined);
+    repos.set(cwd, named);
+  }
+  const repo = await named;
+  if (!repo) {
+    repos.delete(cwd);
+    throw new Error('no GitHub origin');
+  }
+  const dir = (await $.env.get('XDG_RUNTIME_DIR')) || (await $.env.get('TMPDIR')) || '/tmp';
+  return `${dir}/twilightfactory/${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}.sock`;
+}
+
 export async function readPane<T>(
   $: EngineInterface,
   key: Part,
-  asking: string[] = [],
+  { cwd, session }: { cwd: string | undefined; session?: string },
   init?: Init,
 ): Promise<{ value?: T; failure?: Failure; detail?: string }> {
-  const { value, failure, detail } = await runJson<Partial<Record<Part, unknown>>>($, ['node', cliPath($.plugin.root), 'pane', '--json', ...asking], init);
-  if (!value) {
+  const url = session ? `http://tf/pane?session=${encodeURIComponent(session)}` : 'http://tf/pane';
+  const failed = (failure: Failure, detail: string) => {
+    $.ui.log(`tf: ${failure}: GET /pane: ${detail}`, { to: 'debug' });
     return { failure, detail };
+  };
+  let value: Partial<Record<Part, unknown>>;
+  try {
+    const answer = await $.http.fetch(url, { socketPath: await socketOf($, cwd), ...(init?.timeoutMs ? { timeoutMs: init.timeoutMs } : {}) });
+    if (!answer.ok) {
+      return failed('crashed', `${answer.status} ${answer.text}`);
+    }
+    value = JSON.parse(answer.text) as Partial<Record<Part, unknown>>;
+  } catch (error_) {
+    const detail = error_ instanceof Error ? error_.message : String(error_);
+    return failed(/timed? ?out|timeout/i.test(detail) ? 'timed-out' : 'crashed', detail);
   }
   const part = value[key];
   const error = part === undefined ? `tf's loop serves no ${key}` : partError(part);
   if (error !== undefined) {
-    $.ui.log(`tf: crashed: tf pane --json: ${key}: ${error}`, { to: 'debug' });
-    return { failure: 'crashed', detail: error };
+    return failed('crashed', `${key}: ${error}`);
   }
   return { value: part as T };
 }

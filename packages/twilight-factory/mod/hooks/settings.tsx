@@ -29,7 +29,7 @@ const toggle = (on: boolean) => (on ? '━● on' : '◯━ off');
 const shownValue = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
 
 async function load($: EngineInterface) {
-  const { value, failure } = await readPane<Record<string, unknown>>($, 'settings');
+  const { value, failure } = await readPane<Record<string, unknown>>($, 'settings', { cwd: session.cwd });
   await update($, settings, last => ({ open: last.open, ...(last.ringed ? { ringed: true as const } : {}), ...(value ? { values: value } : { failure }) }));
   await resize($);
   return value;
