@@ -1,4 +1,5 @@
 import type { StartAgent } from './agent-host.js';
+import { storedOpenPulls } from './pull-request-files.js';
 import * as gh from 'twilight-gh';
 import { alive, idle, markActive, stopIn } from './agent-worktree.js';
 
@@ -36,11 +37,11 @@ export const pullRequestFollowUp = async (
 
 // One open PR per issue: the newest ready one stays, as it is the one tf follows. A draft goes ready on the next tick, so tf leaves it until then.
 // One read of the open list for every issue, so an idle refresh costs nothing (#1377).
-export const closeSuperseded = async (github: GitHub, repo: string, issues: number[]) => {
+export const closeSuperseded = async (cwd: string, github: GitHub, repo: string, issues: number[]) => {
   if (issues.length === 0) {
     return;
   }
-  const open = (await gh.openPullRequests(github, repo)).filter(pr => !pr.draft);
+  const open = (await storedOpenPulls(cwd)).filter(pr => !pr.draft);
   for (const issue of issues) {
     const [kept, ...older] = open.filter(pr => pr.closes.includes(issue));
     for (const pr of older) {

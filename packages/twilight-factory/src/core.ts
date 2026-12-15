@@ -20,7 +20,6 @@ import type { Host, Reactions } from './core-host.js';
 import { loopClients } from './loop-clients.js';
 import { mainSources } from './main-sources.js';
 import { pullRequestRuns } from './pull-request-runs.js';
-import { stopCopyingRulesets } from './ruleset-files.js';
 import { releaseCopy } from './release-files.js';
 import { changesOnly, message } from './messages.js';
 
@@ -141,16 +140,10 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   let stopped = false;
   let stopListening: (() => void) | undefined;
   // A new copy of the releases reruns main, whose tick checks for a release.
-  const releases = releaseCopy(
-    cwd,
-    signedIn,
-    clientFor,
-    () => stopped,
-    () => {
-      void machines.main();
-      releasesChanged?.();
-    },
-  );
+  const releases = releaseCopy(cwd, () => {
+    void machines.main();
+    releasesChanged?.();
+  });
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
 
   const start = ({ conflicts, closed, onError }: Reactions) =>
@@ -174,7 +167,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           listen(cwd, { timer: refresh }, () => void scheduled()),
         ];
         void issueRun.run(refresh);
-        void releases.start();
+        releases.start();
         stopListening = () => {
           releases.stop();
           stopAgentEndWatches();
@@ -182,7 +175,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
             stop();
           }
           issueRun.stop();
-          stopCopyingRulesets(cwd);
         };
         return pullRequestEvents(
           cwd,

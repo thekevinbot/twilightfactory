@@ -1,13 +1,5 @@
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import type { DirSQL } from 'dirsql';
-import * as gh from 'twilight-gh';
-import { database, SETTINGS_DIR } from './dirsql.js';
-
-// A copy of GitHub's releases for dirsql (#3397). The release check reads the latest one from it.
-export const RELEASES_DIR = path.join(SETTINGS_DIR, 'releases');
-
-const file = (cwd: string) => path.join(cwd, RELEASES_DIR, 'releases.json');
+import { database } from './dirsql.js';
 
 // One watch per checkout, never stopped: a stopped dirsql stream kept polling (#1227), and each watch holds a libuv
 // pool thread (#1214).
@@ -36,25 +28,13 @@ const listeners = (db: DirSQL) => {
   return all;
 };
 
-// Its own GH, quiet on errors: a failed read leaves the copy as it was until the next poll. `changed` hears each new
-// copy once dirsql holds it.
-export const releaseFiles = (github: ReturnType<typeof gh.client>, repo: string, cwd: string, changed: () => void) => {
-  const events = new gh.GH({ github, repo, onError: () => undefined });
-  const stop = events.on('releases.changed', ({ data }) => {
-    const target = file(cwd);
-    mkdirSync(path.dirname(target), { recursive: true });
-    // Renamed into place, so dirsql never reads half a file.
-    const temp = `${target}.${process.pid}`;
-    writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`);
-    renameSync(temp, target);
-  });
+// `changed` hears each new copy the sync writes, once dirsql holds it.
+export const releaseFiles = (cwd: string, changed: () => void) => {
   const all = listeners(database(cwd));
   const listener = () => changed();
   all.add(listener);
   return () => {
     all.delete(listener);
-    stop();
-    void events.stop();
   };
 };
 
@@ -71,22 +51,12 @@ export const latestReleaseTag = async (cwd: string): Promise<string | null> => {
   return typeof latest?.tag === 'string' ? latest.tag : null;
 };
 
-// The copy of GitHub's releases the release check reads (#3397), started once signed in. A failed sign-in is main's to report.
-export const releaseCopy = (
-  cwd: string,
-  signedIn: () => Promise<{ token: string; repo: string }>,
-  clientFor: (token: string) => ReturnType<typeof gh.client>,
-  stopped: () => boolean,
-  changed: () => void,
-) => {
+// The release check reruns on each new copy of GitHub's releases (#3397), which the sync writes.
+export const releaseCopy = (cwd: string, changed: () => void) => {
   let stopCopy: (() => void) | undefined;
   return {
-    start: async () => {
-      const found = await signedIn().catch(() => undefined);
-      if (!found || stopped() || stopCopy) {
-        return;
-      }
-      stopCopy = releaseFiles(clientFor(found.token), found.repo, cwd, changed);
+    start: () => {
+      stopCopy ??= releaseFiles(cwd, changed);
     },
     stop: () => {
       stopCopy?.();

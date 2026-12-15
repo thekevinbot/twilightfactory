@@ -3,6 +3,7 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type PullRequestInput, type PullRequestState, pullRequestState } from 'twilight-pull-request-machine';
 import { type AgentRequests, requestAgent } from './agent-requests.js';
+import { storedOpenPulls } from './pull-request-files.js';
 import { agentWorktree } from './agent-worktree.js';
 import { decided, forgetAll } from './machine-states.js';
 import { type StoredMergeStates, storedMergeStates } from './merge-states.js';
@@ -71,7 +72,7 @@ const once = <T>(read: () => Promise<T>) => {
   };
 };
 
-export const openPullRequests = (github: GitHub, repo: string): Promise<OpenPullRequest[]> => gh.openPulls(github, repo);
+export const openPullRequests = (cwd: string): Promise<OpenPullRequest[]> => storedOpenPulls(cwd);
 
 type Conflicted = () => Promise<boolean>;
 type Stuck = () => Promise<boolean>;
@@ -201,7 +202,7 @@ export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullReques
 // An event says only that the pull request changed. It is taken from the open list, which the hub polls anyway, rather
 // than read alone: that read's ETag never holds (#1139). A closed one only has its agent stopped.
 export const tickPullRequestNumber = async (tick: PullRequestTick, number: number) => {
-  const open = await openPullRequests(tick.github, tick.repo);
+  const open = await openPullRequests(tick.cwd);
   const pr = open.find(({ number: each }) => each === number);
   if (!pr) {
     await stopClosedAgents(
@@ -221,7 +222,7 @@ export const tickPullRequestNumber = async (tick: PullRequestTick, number: numbe
 // Only the blocked ones cost the details query.
 export const tickPullRequests = async (given: PullRequestTick, onError: (number: number, error: unknown) => void) => {
   const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
-  const open = await openPullRequests(tick.github, tick.repo);
+  const open = await openPullRequests(tick.cwd);
   const known = tick.comments ?? new Map<number, Comment[]>();
   for (const number of known.keys()) {
     if (open.every(pr => pr.number !== number)) {

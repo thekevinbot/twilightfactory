@@ -4,7 +4,8 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
 import { storedHeadRun, storedMainPasses } from './actions-runs.js';
-import { type Config, loadConfig, timing } from './config.js';
+import { storedOpenPulls } from './pull-request-files.js';
+import { type Config, loadConfig } from './config.js';
 import { storedMergeStates } from './merge-states.js';
 import { buildFixTrain, fixTrainState, forkBranch, identity, nextTrainBranch, relistRebuilt, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
@@ -13,11 +14,10 @@ import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-cul
 import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { kindOf, type Origin, recordTrain } from './train-lineage.js';
 import { regularTrainPulls } from './train-suspects.js';
-import { copyRulesets, storedRulesets, writeRulesets } from './ruleset-files.js';
+import { storedRulesets, writeRulesets } from './ruleset-files.js';
 import { decided, forgetAll } from './machine-states.js';
 import { askedPulls, dropTrainAsk, trainAsked } from './train-ask.js';
 import { heldPulls } from './train-holder.js';
-import { outsideTrainTick } from './train-tick-scope.js';
 
 // One tick of the train machine under merge = "train" (packages/state-machines/train/README.md).
 type GitHub = ReturnType<typeof gh.client>;
@@ -236,7 +236,7 @@ const headRuns = async (context: Context, trains: gh.OpenPull[]) =>
 // The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
 // The agent's task reads it again when the agent starts, after main may have moved on, so it takes `onOldMain` (#2211).
 export const trainCulprits = async ({ cwd, github, repo }: Context, { onOldMain = false } = {}): Promise<Map<number, gh.Run>> => {
-  const pulls = await gh.openPulls(github, repo);
+  const pulls = await storedOpenPulls(cwd);
   const trains = pulls.filter(isTrain);
   const culprits = new Map<number, gh.Run>();
   const openFeeders = pulls.filter(isFeeder);
@@ -265,11 +265,9 @@ export const trainCulprits = async ({ cwd, github, repo }: Context, { onOldMain 
   return new Map([...culprits, ...(await heldCulprits(cwd, github, repo, held, members, onOldMain))]);
 };
 
-// Main's rules from tf's copy of the rulesets (#3398). The tick that starts the copy waits for its first poll, so the
-// rules are set before the first train; a later tick with no copy yet skips them. What tf writes goes into the copy at
-// once, so the next tick doesn't write it again before the copy's next poll.
+// Main's rules from the sync's copy of the rulesets (#3398); a tick with no copy yet skips them. What tf writes goes
+// into the copy at once, so the next tick doesn't write it again before the sync reads it.
 const setUpRules = async (cwd: string, github: GitHub, repo: string) => {
-  await outsideTrainTick(async () => copyRulesets(cwd, github, repo, (await timing(cwd)).poll));
   const rulesets = await storedRulesets(cwd);
   if (rulesets === undefined) {
     return;
@@ -301,7 +299,7 @@ export const trainTick = async ({
   }
   // Without the rules, a pull request can land on main beside the train (#1877).
   await setUpRules(cwd, github, repo).catch(onRulesError);
-  const pulls = await gh.openPulls(github, repo);
+  const pulls = await storedOpenPulls(cwd);
   const open = pulls.find(pull => pull.head === TRAIN_BRANCH && pull.base === 'main');
   const openFeeders = pulls.filter(isFeeder);
   const fetched = await fetchRefs(
@@ -436,7 +434,7 @@ export const forkTrain = async (context: Context, forked: number) => {
       throw error;
     },
   } = context;
-  const pulls = await gh.openPulls(github, repo);
+  const pulls = await storedOpenPulls(cwd);
   const pull = pulls.find(p => p.number === forked && isFeeder(p));
   if (!pull) {
     throw new Error(`#${forked} is not an open pull request into main`);

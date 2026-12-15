@@ -1,13 +1,11 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import * as gh from 'twilight-gh';
+import type * as gh from 'twilight-gh';
 import { database, SETTINGS_DIR } from './dirsql.js';
 
 // A copy of the repository's rulesets for dirsql, which the train tick reads (#3398). One file, so a ruleset GitHub
 // deleted leaves it too, and so a repository with none still shows that it was read.
 const RULESETS_FILE = path.join(SETTINGS_DIR, 'rulesets.json');
-
-type GitHub = ReturnType<typeof gh.client>;
 
 // Renamed into place, so dirsql never reads half a file.
 export const writeRulesets = (cwd: string, rulesets: gh.Ruleset[]) => {
@@ -16,34 +14,6 @@ export const writeRulesets = (cwd: string, rulesets: gh.Ruleset[]) => {
   const temp = `${file}.${process.pid}`;
   writeFileSync(temp, `${JSON.stringify(rulesets, null, 2)}\n`);
   renameSync(temp, file);
-};
-
-const copies = new Map<string, () => void>();
-
-// Keeps the copy current while trains run, polling every `interval`. Its own GH, quiet on errors: a failed poll only
-// leaves the copy stale until the next one. The call that starts it gets a promise of its first poll, ended either way.
-export const copyRulesets = (cwd: string, github: GitHub, repo: string, interval: number): Promise<void> | undefined => {
-  if (copies.has(cwd)) {
-    return undefined;
-  }
-  const { promise: polled, resolve } = Promise.withResolvers<void>();
-  const events = new gh.GH({ github, repo, interval, onError: () => resolve() });
-  const stop = events.on('rulesets.changed', ({ data }) => {
-    writeRulesets(cwd, data);
-    resolve();
-  });
-  // A stop before the first poll lands ends the wait too, or the tick waiting on it holds `tf pause` (#3669).
-  copies.set(cwd, () => {
-    stop();
-    void events.stop();
-    resolve();
-  });
-  return polled;
-};
-
-export const stopCopyingRulesets = (cwd: string) => {
-  copies.get(cwd)?.();
-  copies.delete(cwd);
 };
 
 const parsed = (value: unknown) => (typeof value === 'string' ? (JSON.parse(value) as unknown) : undefined);

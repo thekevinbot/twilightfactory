@@ -10,7 +10,6 @@ import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
 import { entity } from './entity.js';
 import { decided, forget } from './machine-states.js';
-import { issueFiles } from './issue-files.js';
 import { type GitHub, nothing } from './implementors/action.js';
 import { agentStep, targetLastChange } from './implementors/agent.js';
 import { agentStateOf, ISSUE_STATE_FILE, issueAgent, issueImplementor } from './implementors/issue.js';
@@ -236,7 +235,6 @@ export const issueMachines = ({
 
   const stops = [
     ...watchRuns(runs, github, repo, cwd, onError),
-    issueFiles(events, cwd, onError, { github, repo }),
     events.on('issues', ({ type, data }) => {
       const entry = track(data.number);
       if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {

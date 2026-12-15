@@ -91,6 +91,7 @@ export const loopCore = (
             return [];
           });
           await closeSuperseded(
+            cwd,
             gh.client(token, {}, { background: true }),
             repo,
             found.map(({ issue }) => issue),
