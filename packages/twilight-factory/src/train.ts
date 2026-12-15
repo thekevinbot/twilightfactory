@@ -395,7 +395,7 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(context.github, { nodeId: open.nodeId, draft: open.draft });
   }
-  // A held culprit moves only git, which no copy of GitHub shows, so the caller reruns the tick to rebuild without it.
+  // A hold or a split moves git, which no copy of GitHub shows yet, so the caller reruns the tick to rebuild without its riders.
   return state === 'WAIT' && open !== undefined && train?.ci === 'failure' && (await unloadFailedTrain(context, open, train.riders, listed, runnersFull, run));
 };
 
@@ -590,6 +590,7 @@ const unloadFailedTrain = async (
   }
   if (onBoard.length > 0 && onTrain.length > 1 && !runnersFull) {
     await splitFailedTrain(cwd, github, repo, parent, onBoard, branchesOf(listed), onFixTrainError, run);
+    return true;
   }
   return false;
 };
