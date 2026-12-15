@@ -137,11 +137,7 @@ export const github = async () => {
   const rest = (method: string, urlPattern: string, answer: Answer, headers?: Record<string, unknown>) =>
     add([mapping(headers ? 1 : 2, { method, urlPattern: `${AT}${urlPattern}`, ...(headers ? { headers } : {}) }, answer)]);
 
-  const graphql = async () => {
-    const repository: Record<string, unknown> = { defaultBranchRef: main, open: { nodes: open } };
-    for (const [number, node] of items) {
-      repository[`n${number}`] = node;
-    }
+  const answerGraphql = async (body: unknown, headers: Record<string, string> = {}) => {
     await admin('mappings/remove-by-metadata', { matchesJsonPath: { expression: '$.graphql', equalTo: token } });
     await admin('mappings/import', {
       mappings: [
@@ -149,10 +145,18 @@ export const github = async () => {
           priority: 1,
           metadata: { token, graphql: token },
           request: { method: 'POST', url: '/graphql', headers: { Authorization: { contains: token } } },
-          response: { status: 200, jsonBody: { data: { repository } }, headers: { 'content-type': 'application/json' } },
+          response: { status: 200, jsonBody: body, headers: { 'content-type': 'application/json', ...headers } },
         },
       ],
     });
+  };
+
+  const graphql = () => {
+    const repository: Record<string, unknown> = { defaultBranchRef: main, open: { nodes: open } };
+    for (const [number, node] of items) {
+      repository[`n${number}`] = node;
+    }
+    return answerGraphql({ data: { repository } });
   };
 
   await add([
@@ -193,12 +197,22 @@ export const github = async () => {
       items.set(number, node);
       await graphql();
     },
+    items: async (nodes: { number: number }[]) => {
+      for (const node of nodes) {
+        items.set(node.number, node);
+      }
+      await graphql();
+    },
+    // A raw GraphQL answer, such as an error.
+    graphqlAnswer: answerGraphql,
     openPulls: async (nodes: unknown[]) => {
       open = nodes;
       await graphql();
     },
+    // main's head, as both its ref and GraphQL answer it.
     mainAt: async (sha: string) => {
       main = { name: 'main', target: { oid: sha } };
+      await rest('GET', '/git/ref/heads/main', { body: { object: { sha } } });
       await graphql();
     },
     start: (options: { gh?: string; intervalMs?: number } = {}) => {
@@ -240,30 +254,19 @@ export const github = async () => {
 };
 
 // A stand-in for the gh CLI's Event Streams: `subscription create` answers one subscription, and `listen` prints each
-// line appended to `<dir>/events-<number>` as it arrives.
+// line appended to `<dir>/events-<number>` as it arrives. A shell script, since a node one takes too long to start.
 export const fakeGh = async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'gh-cli-'));
   const bin = path.join(dir, 'gh');
   await writeFile(
     bin,
-    `#!/usr/bin/env node
-const fs = require('node:fs');
-const path = require('node:path');
-const args = process.argv.slice(2);
-fs.appendFileSync(path.join(${JSON.stringify(dir)}, 'calls'), args.join(' ') + '\\n');
-if (args[1] === 'subscription' && args[2] === 'create') {
-  const number = args[args.indexOf('--resource') + 1].split('/').pop();
-  console.log(JSON.stringify({ id: 'sub-' + number, expiresAt: new Date(Date.now() + 86400000).toISOString() }));
-} else if (args[1] === 'listen') {
-  const number = args[args.indexOf('--subscription') + 1].replace('sub-', '');
-  const file = path.join(${JSON.stringify(dir)}, 'events-' + number);
-  fs.writeFileSync(file, '', { flag: 'a' });
-  let at = 0;
-  setInterval(() => {
-    const text = fs.readFileSync(file, 'utf8');
-    if (text.length > at) { process.stdout.write(text.slice(at)); at = text.length; }
-  }, 5);
-}
+    `#!/bin/sh
+dir=${JSON.stringify(dir)}
+echo "$*" >> "$dir/calls"
+case "$1 $2 $3" in
+  'event subscription create') echo "{\\"id\\":\\"sub-\${5##*/}\\",\\"expiresAt\\":\\"2099-01-01T00:00:00Z\\"}" ;;
+  'event listen '*) touch "$dir/events-\${4#sub-}"; exec tail -s 0.01 -n +1 -f "$dir/events-\${4#sub-}" ;;
+esac
 `,
   );
   await chmod(bin, 0o755);
@@ -285,5 +288,5 @@ export const until = async (check: () => Promise<boolean>, ms = 300) => {
       setTimeout(resolve, 5);
     });
   }
-  throw new Error('timed out waiting');
+  throw new Error(`timed out waiting for ${check.toString()}`);
 };

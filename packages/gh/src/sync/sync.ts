@@ -230,7 +230,8 @@ export const startSync = (options: SyncOptions): Sync => {
       branch = main?.branch;
       mainSha = main?.sha;
     }
-    await Promise.all([guard('items', items), guard('main', mainRef), guard('runs', runs), slow()]);
+    // A new head on main changes every open pull request's merge state, so the items read must see it.
+    await Promise.all([guard('main', mainRef).then(() => guard('items', items)), guard('runs', runs), slow()]);
     if (mainSha) {
       await guard('statuses', () => statuses(mainSha as string));
     }

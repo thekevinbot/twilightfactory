@@ -95,7 +95,8 @@ export const api = (token: string, base = 'https://api.github.com'): Api => {
     }
     const { data, errors } = (await response.json()) as { data?: T; errors?: { message: string; type?: string }[] };
     if (errors?.some(error => error.type === 'RATE_LIMITED')) {
-      throw new RateLimited(new Date(Date.now() + 60_000));
+      const reset = Number(response.headers.get('x-ratelimit-reset'));
+      throw new RateLimited(new Date(reset > 0 ? reset * 1000 : Date.now() + 60_000));
     }
     if (!data) {
       throw new ApiError(200, `graphql: ${errors?.map(error => error.message).join('; ')}`);
