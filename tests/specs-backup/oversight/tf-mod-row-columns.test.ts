@@ -31,17 +31,3 @@ test('Each row draws its emoji, then a dot, then its text, each in a column of i
   expect(column(term, /◯ #90/)).toBe(column(term, /● +tests running/));
   expect(column(term, '#90 Open since last week')).toBe(column(term, 'tests running'));
 }, 60_000);
-
-/**
- * Starting an agent with `a` on #91, the first row, turns its dot into a spinner beside a robot. The spinner is held to
- * its first frame, and the title must not shift.
- */
-test('The dot spins on a row whose agent is at work', async ({ terminal }) => {
-  const term = await start(terminal);
-  term.write('\x18');
-  term.write('\t');
-  await expectTerminal(term.getByText('a start an agent')).toBeVisible({ timeout: 15_000 });
-  term.write('a');
-  await expectTerminal(term.getByText(/🤖 +◐ #91 Open and in review/)).toBeVisible({ timeout: 15_000 });
-  expect(column(term, '#91 Open and in review')).toBe(column(term, '#90 Open since last week'));
-}, 60_000);

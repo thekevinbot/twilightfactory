@@ -9,30 +9,6 @@ import { bodyOf, branchHead, contains, feeder, git, github, mutation, pathOf } f
 
 const { repos, runLoop } = sharedLoop();
 
-/**
- * The train is main plus one merge commit per open pull request, so it tests the batch exactly as it would land. Its
- * own pull request gets auto-merge, since a green train is the only thing that moves main.
- */
-test('Under merge = train, a tick with two open pull requests builds train from main with both heads and opens its pull request with auto-merge on', async () => {
-  const { origin, main, heads } = await repos([12, 15]);
-  const fixture = github([feeder(12, heads[12] ?? ''), feeder(15, heads[15] ?? '')]);
-  const loop = await runLoop(fixture.dir);
-  await expect.poll(() => loop.sent().some(request => mutation(request, 'enablePullRequestAutoMerge')), { timeout: 30_000 }).toBe(true);
-  const train = branchHead(origin, 'train');
-  expect(train).not.toBe('');
-  for (const head of [heads[12], heads[15]]) {
-    expect(contains(origin, head ?? '', train)).toBe(true);
-  }
-  const merges = git(origin, 'rev-list', '--first-parent', '--merges', train).split('\n');
-  expect(merges).toHaveLength(2);
-  expect(merges.map(merge => git(origin, 'rev-parse', `${merge}^2`)).toSorted()).toEqual([heads[12], heads[15]].toSorted());
-  expect(git(origin, 'rev-list', '--first-parent', '--max-parents=1', train)).toBe(main);
-  const opened = loop.sent().find(request => request.method === 'POST' && pathOf(request) === '/pulls');
-  expect(opened && bodyOf(opened)).toMatchObject({ head: 'train', base: 'main' });
-  const autoMerge = loop.sent().find(request => mutation(request, 'enablePullRequestAutoMerge'));
-  expect(autoMerge && mutation(autoMerge, 'enablePullRequestAutoMerge')).toEqual({ pullRequestId: 'PR_50', mergeMethod: 'MERGE' });
-}, 90_000);
-
 /** Without trains, the train tick must do nothing at all: no branch, and no call to GitHub about a train. */
 test('Under merge = main, a tick builds no train and sends nothing about one', async () => {
   const { origin, heads } = await repos([12, 15], 'main');

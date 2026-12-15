@@ -14,9 +14,6 @@ const statusLine = (term: Terminal) => term.getViewableBuffer()[0].join('');
 const shows = async (terminal: TerminalFactory, fixture: string, status: RegExp, env: Record<string, string> = { GH_TOKEN: 'gho_footer' }) =>
   waitForStatus((await startTf(terminal, { fixture, env })).term, status);
 
-/** A repository with tests due and no run yet shows a blue dot and "tests due". */
-test('It has never run', ({ terminal }) => shows(terminal, 'state/tests-due', /🔵\s+tests due/));
-
 /** A run in progress is green, with its kind in brackets, so a reader can tell a plain run from others. */
 test('It shows the green dot, with the kind of run as a detail, while a run is in progress', ({ terminal }) =>
   shows(terminal, 'state/waiting', /🟢\s+tests running \(plain\)/));
@@ -32,9 +29,6 @@ test('It shows fixing and names the issue while the fix PR is open and no fixer 
   const term = await shows(terminal, 'state/red-fixing', /🟠\s+fixing #237/);
   expect(statusLine(term)).not.toMatch(/\bred\b|🟢|stuck/);
 });
-
-/** A cancelled run is not a failure, so main shows tests due again. */
-test('It does not show fixing when the last run was cancelled', ({ terminal }) => shows(terminal, 'state/cancelled', /🔵\s+tests due/));
 
 /** A timed-out run counts as a failure. */
 test('It shows failing when the last run timed out and no issue is open', ({ terminal }) => shows(terminal, 'state/timed-out', /🔴\s+failing/));

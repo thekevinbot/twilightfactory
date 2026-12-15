@@ -89,29 +89,6 @@ describe('A blocked issue in the pane', () => {
     url = await serveReview(cwd);
   });
 
-  /**
-   * GitHub counts only open blockers, so a closed blocker leaves the row unblocked. In the fixture an open issue blocks #3,
-   * and #4's only blocker has closed.
-   */
-  test('tf state marks an issue an open issue blocks', async () => {
-    const cwd = await gitRepo();
-    const env = startLoop(cwd, { ...process.env, ...wiremockEnv('pane-issues/list', undefined, 'gho_blocked') });
-    const { stdout } = await promisify(execFile)(cli[0], [...cli.slice(1), 'state', '--json'], { cwd, env, encoding: 'utf8' });
-    const rows: { number: number; blocked?: true }[] = JSON.parse(stdout).issues;
-    expect(rows.filter(({ number }) => number === 3 || number === 4).map(({ number, blocked }) => ({ number, blocked }))).toEqual([
-      { number: 4, blocked: undefined },
-      { number: 3, blocked: true },
-    ]);
-  }, 60_000);
-
-  /** The lead column shows the blocked emoji, beside the empty dot of an issue no agent has started. */
-  test('Its row shows the blocked emoji', async () => {
-    const pane = await openPane([{ number: 2, blocked: true }, { number: 1 }]);
-    expect(await pane.emoji(2)).toBe('🚧');
-    expect(await pane.dot(2)).toBe('◯');
-    expect(await pane.emoji(1)).toBe('');
-  }, 60_000);
-
   /** An agent at work or an open pull request says more than the blocker does, so those rows keep their icons. */
   test('Work on it wins over the blocker', async () => {
     const pane = await openPane([

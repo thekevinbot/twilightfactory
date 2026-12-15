@@ -192,48 +192,6 @@ test('The review site draws the mod pane issue list with its epics', async () =>
 const SPIN = ['◐', '◓', '◑', '◒'];
 
 /**
- * A row whose agent is at work shows the robot and a dot that spins in the suggestion colour, as the mod's row does
- * for a live agent (#2123). The loop marks that row as working only while its agent's process lives.
- */
-test('The review site shows an agent at work on its row with the robot and a spinning dot', async () => {
-  const page = await openSite();
-  const row = page.locator('.mod-pane .issue-row[data-number="5"]');
-  await row.waitFor({ timeout: WAIT_MS });
-  expect(await row.locator('.emoji').textContent()).toBe('🤖');
-  const dot = row.locator('.dot');
-  expect(await dot.getAttribute('class')).toContain('tone-suggestion');
-  const first = (await dot.textContent()) ?? '';
-  expect(SPIN).toContain(first);
-  await expect.poll(() => dot.textContent(), { timeout: WAIT_MS }).not.toBe(first);
-  expect(SPIN).toContain(await dot.textContent());
-  expect(await page.locator('.mod-pane .issue-row[data-number="6"] .dot').textContent()).toBe('◯');
-}, 60_000);
-
-/**
- * The rows follow the session's live agents, not the loop's working mark, as the mod's rows do (#2144). A row tf marks
- * working with no live agent of the session shows tf's yellow dot and a still dot. A pull request's agent in an issue's
- * worktree spins that row's dot and keeps its emoji, and an issue agent shows the robot even where tf asks Kevin.
- */
-test('The review site marks each row from the live agents, as the mod does', async () => {
-  const asking = { ...SNAPSHOT, issues: [...SNAPSHOT.issues, { number: 16, title: 'Asks Kevin', state: 'open', status: 'NEEDS_KEVIN' }] };
-  const live = [
-    { description: 'pr issue-8', cwd: '/repo/.worktrees/issue-8' },
-    { description: 'issue #16', cwd: '/repo/.worktrees/issue-16' },
-  ];
-  const page = await openSite([asking], live);
-  const row = (number: number) => page.locator(`.mod-pane .issue-row[data-number="${number}"]`);
-  await row(16).waitFor({ timeout: WAIT_MS });
-  expect(await row(5).locator('.emoji').textContent()).toBe('🟡');
-  expect(await row(5).locator('.dot').textContent()).toBe('●');
-  expect(await row(5).locator('.dot').getAttribute('data-spin')).toBeNull();
-  expect(await row(8).locator('.emoji').textContent()).toBe('❌');
-  expect(SPIN).toContain(await row(8).locator('.dot').textContent());
-  expect(await row(8).locator('.dot').getAttribute('class')).toContain('tone-suggestion');
-  expect(await row(16).locator('.emoji').textContent()).toBe('🤖');
-  expect(SPIN).toContain(await row(16).locator('.dot').textContent());
-}, 60_000);
-
-/**
  * An issue that leaves the open list stays a moment as a closed row, 🚫 when closed without a fix, then goes, as the
  * mod's pane fades it out (#2123). The site holds and fades it for as long as the server's TF_FADE_HOLD_MS and
  * TF_FADE_MS say, as the mod does, so it goes well before the default 6.5 s (#3051).

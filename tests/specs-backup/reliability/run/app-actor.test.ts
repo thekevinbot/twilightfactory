@@ -29,25 +29,6 @@ const appConfig = (log: string, { key = true } = {}) => {
   return config;
 };
 
-/** The dispatch carries the app's installation token, while reads keep the user's token. Runs then show the app as their actor. */
-test('It starts runs as the GitHub App when one is configured', async ({ terminal }) => {
-  const requests = await wiremockRequests();
-  await startTf(terminal, { fixture: 'run/go-plain-app', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: appConfig(requests.log) } });
-  const dispatch = await requests.next(isDispatch);
-  expect(dispatch.authorization).toBe(`token ${wiremockToken(requests.log, 'ghs_fromapp')}`);
-  const reads = requestLog(requests.log).filter(({ method, url }) => method === 'GET' && url.includes('api.github.com/repos/'));
-  expect(reads.map(request => request.authorization)).toEqual(reads.map(() => `token ${wiremockToken(requests.log, 'gho_run')}`));
-});
-
-/** With no app config, the dispatch falls back to the user's token, so tf works out of the box. */
-test('It starts runs with the user token when no app is configured', async ({ terminal }) => {
-  const requests = await wiremockRequests();
-  const config = mkdtempSync(path.join(tmpdir(), 'tf-config-'));
-  await startTf(terminal, { fixture: 'run/go-plain-app', log: requests.log, env: { GH_TOKEN: 'gho_run', XDG_CONFIG_HOME: config } });
-  const dispatch = await requests.next(isDispatch);
-  expect(dispatch.authorization).toBe(`token ${wiremockToken(requests.log, 'gho_run')}`);
-});
-
 /** A config with no key shows the error and dispatches nothing. A silent fallback would start runs as the wrong actor. */
 test('It shows an error instead of falling back when the app config is broken', async ({ terminal }) => {
   const requests = await wiremockRequests();

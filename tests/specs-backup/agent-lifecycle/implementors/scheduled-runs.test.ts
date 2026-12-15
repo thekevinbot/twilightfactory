@@ -110,85 +110,6 @@ const readRuns = (cwd: string, name: string, file = 'runs.json') => JSON.parse(r
 
 /** By default a scheduled agent that asks for runs reads main's tests.yml runs, their jobs and logs (#1564, #2370). */
 describe('runs of tests.yml on main', () => {
-  /** tf writes runs.json, a jobs.json per run and a log per job under .state/runs/, so the speed agent can read timings without touching GitHub. */
-  test("A new run of an agent that asks for runs gets main's last tests runs, their jobs and the job logs", async () => {
-    const { log } = await wiremockRequests();
-    const cwd = await repoWith({ 'tests-speed': SPEED });
-    const github = fixture({
-      [`${TESTS_RUNS}.json`]: listing([RUN]),
-      [`${API}/actions/runs/7/jobs.json`]: { total_count: 1, jobs: [JOB] },
-      [`${API}/actions/jobs/70/logs.json`]: 'tf start-up in ms: first status 300, ready 450',
-    });
-    loop(cwd, github, log, 3000);
-    await expect.poll(() => stateOf(cwd, 'tests-speed'), poll).toMatchObject({ state: 'not-started' });
-    expect(readRuns(cwd, 'tests-speed')).toMatchObject([{ id: 7, conclusion: 'success', headSha: 'abc' }]);
-    expect(readRuns(cwd, 'tests-speed', '7/jobs.json')).toMatchObject([{ id: 70, name: 'budget', startedAt: JOB.started_at, completedAt: JOB.completed_at }]);
-    expect(readFileSync(path.join(worktree(cwd, 'tests-speed'), '.state/runs/7/70.log'), 'utf8')).toContain('tf start-up in ms:');
-  }, 60_000);
-
-  /**
-   * Job logs come from tf's local store, `.twilightfactory/job-logs/<job id>.log`, not from GitHub (#3393, #3273). A log
-   * already in the store reaches the agent with no read of it, and one read from GitHub lands in the store.
-   */
-  test("A new run's job logs come from tf's store, and a log read from GitHub lands there", async () => {
-    const { log } = await wiremockRequests();
-    const cwd = await repoWith({ 'tests-speed': SPEED });
-    const store = path.join(cwd, '.twilightfactory', 'job-logs');
-    mkdirSync(store, { recursive: true });
-    writeFileSync(path.join(store, '70.log'), 'tf start-up in ms: first status 111, ready 222');
-    const second = { ...RUN, id: 8 };
-    const github = fixture({
-      [`${TESTS_RUNS}.json`]: listing([second, RUN]),
-      [`${API}/actions/runs/7/jobs.json`]: { total_count: 1, jobs: [JOB] },
-      [`${API}/actions/runs/8/jobs.json`]: { total_count: 1, jobs: [{ ...JOB, id: 80 }] },
-      [`${API}/actions/jobs/70/logs.json`]: 'tf start-up in ms: first status 300, ready 450',
-      [`${API}/actions/jobs/80/logs.json`]: 'tf start-up in ms: first status 333, ready 444',
-    });
-    loop(cwd, github, log, 3000);
-    await expect.poll(() => stateOf(cwd, 'tests-speed'), poll).toMatchObject({ state: 'not-started' });
-    expect(readFileSync(path.join(worktree(cwd, 'tests-speed'), '.state/runs/7/70.log'), 'utf8')).toBe('tf start-up in ms: first status 111, ready 222');
-    expect(requestLog(log).filter(({ url }) => new URL(url).pathname.endsWith('/actions/jobs/70/logs'))).toEqual([]);
-    expect(readFileSync(path.join(worktree(cwd, 'tests-speed'), '.state/runs/8/80.log'), 'utf8')).toBe('tf start-up in ms: first status 333, ready 444');
-    expect(readFileSync(path.join(store, '80.log'), 'utf8')).toBe('tf start-up in ms: first status 333, ready 444');
-  }, 60_000);
-
-  /** With no runs on main, runs.json is an empty list and the run still starts (#1564). An empty history is not an error. */
-  test('A new run of an agent that asks for runs starts when main has none', async () => {
-    const { log } = await wiremockRequests();
-    const cwd = await repoWith({ 'tests-speed': SPEED });
-    loop(cwd, fixture(), log, 3000);
-    await expect.poll(() => stateOf(cwd, 'tests-speed'), poll).toMatchObject({ state: 'not-started' });
-    expect(readRuns(cwd, 'tests-speed')).toEqual([]);
-  }, 60_000);
-
-  /** A failed read must not leave a half-started run behind. No state file is written, so the next tick tries the whole step again. */
-  test('A new run whose runs read fails leaves the state file as it was and is tried again on the next tick', async () => {
-    const { log } = await wiremockRequests();
-    const cwd = await repoWith({ 'tests-speed': SPEED });
-    const github = fixture({
-      [`${TESTS_RUNS}?per_page=2@1.500.json`]: { message: 'Server Error' },
-      [`${TESTS_RUNS}?per_page=2@2.json`]: listing([RUN]),
-      [`${API}/actions/runs/7/jobs.json`]: { total_count: 1, jobs: [JOB] },
-      [`${API}/actions/jobs/70/logs.json`]: '',
-    });
-    const reads = () => requestLog(log).filter(({ url }) => url.includes('/tests.yml/runs') && new URL(url).searchParams.get('per_page') === '2');
-    loop(cwd, github, log, 3000);
-    await expect.poll(() => reads().length, poll).toBe(1);
-    expect(existsSync(path.join(worktree(cwd, 'tests-speed'), STATE_FILE))).toBe(false);
-    await expect.poll(() => stateOf(cwd, 'tests-speed'), poll).toMatchObject({ state: 'not-started', tries: 0 });
-    expect(reads().length).toBeGreaterThanOrEqual(2);
-  }, 60_000);
-
-  /** Only agents that ask for runs pay for the Actions reads, which share tf's rate limit. */
-  test('A new run of an agent that asks for no runs reads none', async () => {
-    const { log } = await wiremockRequests();
-    const cwd = await repoWith({ qa: { cron: YEARLY } });
-    loop(cwd, fixture({ [`${TESTS_RUNS}.json`]: listing([RUN]) }), log, 3000);
-    await expect.poll(() => stateOf(cwd, 'qa'), poll).toMatchObject({ state: 'not-started' });
-    expect(existsSync(path.join(worktree(cwd, 'qa'), '.state/runs'))).toBe(false);
-    // The loop reads main's runs for itself, so only the per-run reads an agent's `runs` brings count here.
-    expect(requestLog(log).filter(({ url }) => /\/actions\/(?:runs|jobs)\//.test(new URL(url).pathname))).toEqual([]);
-  }, 60_000);
 
   /** Reads the repo's real tests-speed config, so dropping `runs` from it fails here and not in a silent empty run. */
   test('The tests-speed agent asks for runs', () => {
@@ -199,19 +120,6 @@ describe('runs of tests.yml on main', () => {
 
 /** An agent can name another workflow to read runs of (#1682, #2370). */
 describe('runs of the workflow an agent names', () => {
-  /** With `workflow` set, tf reads that workflow's runs instead of tests.yml's, so the tests-flaky agent can read flaky.yml (#1682). */
-  test("A new run of an agent that names a workflow gets that workflow's runs", async () => {
-    const { log } = await wiremockRequests();
-    const cwd = await repoWith({ 'tests-flaky': { cron: YEARLY, label: 'flaky', runs: 1, workflow: 'flaky.yml' } });
-    const flaky = { ...RUN, id: 9, conclusion: 'failure', display_title: 'Flaky (10)' };
-    const github = fixture({
-      [`${API}/actions/workflows/flaky.yml/runs.json`]: listing([flaky]),
-      [`${API}/actions/runs/9/jobs.json`]: { total_count: 0, jobs: [] },
-    });
-    loop(cwd, github, log, 3000);
-    await expect.poll(() => stateOf(cwd, 'tests-flaky'), poll).toMatchObject({ state: 'not-started' });
-    expect(readRuns(cwd, 'tests-flaky')).toMatchObject([{ id: 9, displayTitle: 'Flaky (10)' }]);
-  }, 60_000);
 });
 
 /** Under trains, main gets no runs, so an agent can ask for the Train tests runs of train and the other trains instead (#2370). */
@@ -235,27 +143,4 @@ describe('runs of trains', () => {
     run(2, 'split-40-a', 'completed', 'success'),
     run(1, 'train', 'completed', 'failure'),
   ];
-
-  /**
-   * Under trains nothing runs on main (#1924), so the tests-flaky agent found no runs and did nothing (#2087). tf lists
-   * train-tests.yml's runs across branches and keeps the finished ones from train and the other trains, up to `runs`, each with
-   * its branch.
-   */
-  test('A new run of an agent that asks for train runs gets the last finished Train tests runs of train and the other trains', async () => {
-    const { log } = await wiremockRequests();
-    const cwd = await repoWith({ 'tests-flaky': { cron: YEARLY, label: 'flaky', runs: 2, trains: true } });
-    const github = fixture({
-      [`${API}/actions/workflows/train-tests.yml/runs.json`]: listing(RUNS),
-      [`${API}/actions/runs/3/jobs.json`]: { total_count: 0, jobs: [] },
-      [`${API}/actions/runs/2/jobs.json`]: { total_count: 0, jobs: [] },
-    });
-    loop(cwd, github, log, 3000);
-    await expect.poll(() => stateOf(cwd, 'tests-flaky'), poll).toMatchObject({ state: 'not-started' });
-    const runs = readRuns(cwd, 'tests-flaky');
-    expect(runs).toMatchObject([
-      { id: 3, conclusion: 'failure', headSha: 'sha3', headBranch: 'train' },
-      { id: 2, conclusion: 'success', headSha: 'sha2', headBranch: 'split-40-a' },
-    ]);
-    expect(runs).toHaveLength(2);
-  }, 60_000);
 });

@@ -29,14 +29,6 @@ const run = async (fixture: string) => {
 
 const isDispatch = ({ method, url }: { method: string; url: string }) => method === 'POST' && url.endsWith('/actions/workflows/tests.yml/dispatches');
 
-/** The loop does its work without a pane, and prints `main: GO` for the journal. */
-test('It dispatches the run that is due with no screen attached', async () => {
-  const { requests, output } = await run('state/tests-due');
-  const dispatch = await requests.next(isDispatch);
-  expect(JSON.parse(dispatch.body).inputs).toEqual({ kind: 'plain' });
-  await expect.poll(output, { timeout: 15_000 }).toMatch(/^main: GO$/m);
-});
-
 /** A plain run in progress prints as `main: STOP` with the kind of run, so the journal says why nothing was dispatched. */
 test('It prints the state of a run in progress', async () => {
   const { output } = await run('pr-pane/recent');

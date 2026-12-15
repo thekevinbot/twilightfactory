@@ -168,32 +168,3 @@ test('The robot list shows an inactive agent as off', async ({ terminal }) => {
   await expectTerminal(term.getByText(/nightly +off\b/)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(new RegExp(`qa +${nextDaily(3)}`))).toBeVisible();
 }, 60_000);
-
-/**
- * Run clears the `due` on qa's state file, and a state file with no `due` counts as due, so the scheduled machine starts
- * the run on tf's next tick. The mod itself sends no prompt for qa (#1253).
- */
-test("Down rings a scheduled agent, and Enter on it asks to run it now; Run marks it due for tf's loop and starts nothing itself", async ({ terminal }) => {
-  const { log } = await wiremockRequests();
-  const cwd = await withAgents();
-  const qaState = stateFile(cwd, 'qa');
-  const term = start(terminal, cwd, log, { TF_REFRESH_MS: '300' });
-  await openAgents(term);
-  await expectTerminal(term.getByText(/qa +\d{4}-/)).toBeVisible({ timeout: 15_000 });
-  // The popover rings its Esc hint a moment after it draws.
-  await expectTerminal(term.getByText('Esc close')).toHaveStyle({ reverse: true }, { timeout: 15_000 });
-  // Esc close, then nightly, then qa: the list is in name order.
-  term.write('\x1b[B');
-  await expectTerminal(term.getByText(/nightly(?= +\d{4}-)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
-  term.write('\x1b[B');
-  await expectTerminal(term.getByText(/qa(?= +\d{4}-)/)).toHaveStyle({ reverse: true }, { timeout: 15_000 });
-  term.write('\r');
-  await expectTerminal(term.getByText('Run qa now?')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText('❯ 1. Run')).toBeVisible();
-  await answerDialog(term, '❯ 1. Run');
-  // A state file with no `due` counts as due, so the scheduled machine starts the run on tf's next tick.
-  await expect.poll(() => JSON.parse(readFileSync(qaState, 'utf8')), { timeout: 15_000 }).toEqual({ state: 'complete', tries: 0 });
-  // Five refreshes of the mod: a prompt it sent for Run would have gone by then.
-  await modTicks(loopUnit('thekevinscott/twilightfactory'), 5);
-  expect(requestLog(log).some(({ body }) => body.includes(`${BRIEF} (qa)`))).toBe(false);
-}, 60_000);

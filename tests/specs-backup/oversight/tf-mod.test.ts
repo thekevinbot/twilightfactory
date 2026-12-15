@@ -33,29 +33,6 @@ const shared = async (terminal: TerminalFactory) => {
   return session;
 };
 
-/** The pane opens by itself in a wide enough terminal. The mod only reads: it sends nothing but GETs to GitHub. */
-test('It shows the state of main and the issues in a pane nobody asked for', async ({ terminal }) => {
-  const { term, log } = await shared(terminal);
-  await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#91 /)).toBeVisible();
-  await expectTerminal(term.getByText(/#90 /)).toBeVisible();
-  // The mod only reads: it changes nothing on GitHub.
-  // The loop the mod starts reads with the mod's token, and GraphQL reads are POSTs.
-  expect(
-    requestLog(log).filter(
-      ({ method, url, body }) => url.includes('api.github.com') && method !== 'GET' && !(url.endsWith('/graphql') && !body.includes('mutation')),
-    ),
-  ).toEqual([]);
-});
-
-/** At 100 columns the pane doesn't open unasked, so the slash command must still open it. */
-test('It opens the pane from /twilightfactory in a terminal too narrow to seat it unasked', async ({ terminal }) => {
-  const { term } = await start(terminal, 100);
-  term.submit('/twilightfactory');
-  await expectTerminal(term.getByText('tests running (plain)')).toBeVisible({ timeout: 15_000 });
-  await expectTerminal(term.getByText(/#91 /)).toBeVisible();
-});
-
 const toModel = ({ url, body }: { url: string; body: string }) => url.includes('/v1/messages') && body.includes('twilight factory');
 
 /**
@@ -276,21 +253,3 @@ test('It opens the pane tall enough to show every issue, not a third of the term
   await expectTerminal(term.getByText(/#112 /)).toBeVisible({ timeout: 15_000 });
   await expectTerminal(term.getByText(/#101 /)).toBeVisible();
 });
-
-/** `a` in the issue view adds .worktrees/issue-91 and sends the agent its task with the issue's URL. */
-test('It starts an agent on the open issue from its start agent button, in a worktree of its own', async ({ terminal }) => {
-  const { log, next } = await wiremockRequests();
-  const cwd = await gitRepo();
-  const term = startClaude(terminal, cwd, mod, { ...wiremockEnv('claude-code/issue-view', log, 'gho_mod') }, { cols: 160 });
-  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
-  term.write('\x18');
-  term.write('\t');
-  await ringOn(term, '#91 Open and in review');
-  term.write('\r');
-  await expectTerminal(term.getByText('start agent')).toBeVisible({ timeout: 15_000 });
-  term.write('a');
-  const toAgent = ({ url, body: sent }: { url: string; body: string }) => url.includes('/v1/messages') && sent.includes('Work on issue #91');
-  const { body } = await next(toAgent);
-  expect(body).toContain('https://github.com/thekevinscott/twilightfactory/issues/91');
-  expect(existsSync(path.join(cwd, '.worktrees/issue-91'))).toBe(true);
-}, 60_000);

@@ -40,14 +40,4 @@ describe('Under merge = train, forking pull request A off a train in flight that
     const autoMerge = sent.map(request => mutation(request, 'enablePullRequestAutoMerge')).filter(variables => variables !== undefined);
     expect(autoMerge.map(variables => variables.pullRequestId)).toEqual(['PR_41']);
   }, 60_000);
-
-  /**
-   * A leaves the regular train: it is rebuilt on main without A and keeps its other riders, so a failure of either
-   * train no longer holds back the other.
-   */
-  test('takes A off the regular train and keeps the others on it', async () => {
-    const { origin, heads } = await forked();
-    expect(contains(origin, heads[15] ?? '', 'refs/heads/train')).toBe(false);
-    expect(contains(origin, heads[12] ?? '', 'refs/heads/train')).toBe(true);
-  }, 60_000);
 });
