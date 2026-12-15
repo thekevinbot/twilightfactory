@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const admin = async (route: string, init?: RequestInit) => {
+export const admin = async (route: string, init?: RequestInit) => {
   const response = await fetch(
     `${process.env.WIREMOCK_URL}/__admin/${route}`,
     init,
