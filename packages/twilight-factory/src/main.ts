@@ -177,6 +177,11 @@ program
   .action(async (action: string, { session }: { session: string }) => (await import('./loop-commands.js')).askWrite(action, session));
 
 program
+  .command('sync')
+  .description("read GitHub into .twilightfactory/, which tf's loop reads")
+  .action(async () => (await import('./sync.js')).sync(process.cwd()));
+
+program
   .command('run')
   .description("run tf's loop with no screen, printing what it does")
   .option('--ticks', 'also print tick: <machine> <n> each time a machine finishes a tick, watching: lines and settled: lines, for specs to wait on')

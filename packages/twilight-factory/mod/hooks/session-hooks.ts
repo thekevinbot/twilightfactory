@@ -9,7 +9,7 @@ import { cliPath, wanted } from './format';
 import { STALE_MS, restarting, snapshotAge } from './pane-look';
 import { closedStatuses, rereadCrashedIssue, resumeFading, trackClosed } from './issue-list';
 import { findHome } from './home';
-import { claudeProcess, loopOutput, originRepo } from './loop';
+import { claudeProcess, loopOutput, originRepo, runSync } from './loop';
 import { followNotices } from './notices';
 import { PANE, TITLE, refreshAgents, resize, session } from './pane';
 import { isSpare, offInBackground } from './session';
@@ -58,6 +58,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
         return;
       }
       looping = true;
+      void runSync($, cli, home).catch(() => undefined);
       // The next notice or read draws what a failed update missed.
       const mark = (change: Partial<Snapshot>) =>
         void update($, snapshot, last => ({ ...last, ...change }))

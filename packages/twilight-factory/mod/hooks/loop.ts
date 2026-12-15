@@ -20,3 +20,16 @@ export async function* loopOutput($: EngineInterface, cli: string, checkout: str
     ({ code } = yield* spawn($, { argv: ['node', cli, 'run'], cwd: checkout }));
   }
 }
+
+// GitHub's one reader, beside the loop: it writes `.twilightfactory/`, which the loop reads.
+export async function runSync($: EngineInterface, cli: string, checkout: string) {
+  let code: number | null = 0;
+  while (code === 0) {
+    const output = spawn($, { argv: ['node', cli, 'sync'], cwd: checkout });
+    let next = await output.next();
+    while (!next.done) {
+      next = await output.next();
+    }
+    ({ code } = next.value);
+  }
+}
