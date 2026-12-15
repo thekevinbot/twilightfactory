@@ -140,8 +140,9 @@ export const trainStore = (
 export const startTrain = async (
   checkout: Checkout,
   files: Record<string, unknown>,
+  options: Parameters<typeof idleGitHub>[2] = {},
 ) => {
-  const github = await idleGitHub(checkout.repo, checkout.main);
+  const github = await idleGitHub(checkout.repo, checkout.main, options);
   await seedStore(checkout.cwd, files);
   const loop = await runLoop(checkout.cwd, github.env);
   onTestFinished(async () => {

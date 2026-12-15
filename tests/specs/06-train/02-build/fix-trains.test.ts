@@ -34,6 +34,41 @@ const holds = (origin: string, branch: string, sha: string) => {
 
 const passed = { status: 'completed', conclusion: 'success' };
 
+// A green fix train split-40-a of #12 and #15, open as pull request #41 and conflicting with a main that has since moved.
+// `left` drops #12's pull request, as when it closed.
+const conflictingFixTrain = async (left = false) => {
+  const checkout = await trainCheckout(repo, [12, 15]);
+  const { cwd, heads } = checkout;
+  const sha = pushTrain(cwd, checkout.main, heads, 'split-40-a');
+  const main = await pushCommit(
+    cwd,
+    checkout.main,
+    'refs/heads/main',
+    'later.txt',
+  );
+  const now = { ...checkout, main };
+  await startTrain(now, {
+    ...trainStore(now, [
+      ...(left ? [] : [feeder(now, 12)]),
+      feeder(now, 15),
+      { number: 41, head: 'split-40-a', sha, mergeable: 'CONFLICTING' },
+    ]),
+    'runs/9.json': trainRun(repo, 9, 'split-40-a', sha, passed),
+  });
+  return now;
+};
+
+// Polls until origin's `branch` holds `sha`, for up to 600ms.
+const reaches = async (origin: string, branch: string, sha: string) => {
+  const deadline = Date.now() + 600;
+  while (!holds(origin, branch, sha) && Date.now() < deadline) {
+    await new Promise(resolve => {
+      setTimeout(resolve, 25);
+    });
+  }
+  return holds(origin, branch, sha);
+};
+
 // Fix train split-40-a of #12 and #15 passed, then main moved with a change #12 conflicts with, though GitHub still
 // calls #12 clean. `pushed` is #12's head after its agent pushed, if it has.
 const droppedSuspect = async (rebuilt: boolean) => {
@@ -202,5 +237,84 @@ describe('A fix train after its run', () => {
     const { checkout, twelve } = await droppedSuspect(true);
     expect(await checkout.pushed('train', 800)).not.toBe('');
     expect(holds(checkout.origin, 'train', twelve)).toBe(true);
+  });
+
+  /**
+   * A fix train that conflicts with main can't land, so tf rebuilds it on the new main with the same pull requests, or
+   * it sits blocked and its members stay off every regular train (#2050, #2462).
+   */
+  test('It rebuilds a fix train that conflicts with main on the new main with the same pull requests', async () => {
+    const { origin, main, heads } = await conflictingFixTrain();
+    expect(await reaches(origin, 'split-40-a', main)).toBe(true);
+    expect(holds(origin, 'split-40-a', heads.get(12) ?? '')).toBe(true);
+    expect(holds(origin, 'split-40-a', heads.get(15) ?? '')).toBe(true);
+  });
+
+  /**
+   * A fix train keeps its branch and pull request when its lowest member leaves (#2230). Renamed after the next member,
+   * the rebuild pushed a branch with no pull request and no run, and that member sat on no train at all.
+   */
+  test('It keeps the branch of a fix train rebuilt after its lowest member left', async () => {
+    const checkout = await conflictingFixTrain(true);
+    const { origin, main, heads } = checkout;
+    expect(await reaches(origin, 'split-40-a', main)).toBe(true);
+    expect(holds(origin, 'split-40-a', heads.get(15) ?? '')).toBe(true);
+    expect(
+      git(
+        origin,
+        'for-each-ref',
+        '--format=%(refname:lstrip=2)',
+        'refs/heads/split-*',
+      ),
+    ).toBe('split-40-a');
+  });
+
+  /**
+   * A split GitHub refuses pull requests for must not stop every other train (#2389). Seen for hours: a fix train whose
+   * lowest member had pushed split every tick, GitHub refused the halves' pull requests, and nothing else landed.
+   */
+  test('It still builds the regular train when GitHub refuses the pull requests of a split, and says so', async () => {
+    const checkout = await trainCheckout(repo, [12, 15, 18, 20]);
+    const { cwd, heads } = checkout;
+    const sha = pushTrain(
+      cwd,
+      checkout.main,
+      new Map([12, 15, 18].map(n => [n, heads.get(n) ?? ''])),
+      'split-40-a',
+    );
+    const twelve = await pushCommit(
+      cwd,
+      heads.get(12) ?? '',
+      'refs/heads/issue-12',
+      'pull-12-again.txt',
+    );
+    const loop = await startTrain(
+      checkout,
+      {
+        ...trainStore(checkout, [
+          { ...feeder(checkout, 12), sha: twelve },
+          feeder(checkout, 15),
+          feeder(checkout, 18),
+          feeder(checkout, 20),
+          { number: 41, head: 'split-40-a', sha },
+        ]),
+        'runs/7.json': trainRun(repo, 7, 'split-40-a', sha, failed),
+      },
+      { refusePulls: 'No commits between main and split-40-aa' },
+    );
+    expect(await checkout.pushed('train', 800)).not.toBe('');
+    expect(holds(checkout.origin, 'train', heads.get(20) ?? '')).toBe(true);
+    const deadline = Date.now() + 400;
+    while (
+      !loop.output().includes('tf: train: a fix train has no pull request') &&
+      Date.now() < deadline
+    ) {
+      await new Promise(resolve => {
+        setTimeout(resolve, 25);
+      });
+    }
+    expect(loop.output()).toContain(
+      'tf: train: a fix train has no pull request',
+    );
   });
 });

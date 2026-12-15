@@ -9,6 +9,7 @@ import {
   startTrain,
   trainRun,
   trainStore,
+  trainTicks,
 } from '../../../utils/train.ts';
 import {
   git,
@@ -134,7 +135,9 @@ describe('A failed train splits', () => {
     );
     const { origin, heads } = checkout;
     expect(holds(origin, 'split-40-aa', heads.get(12) ?? '')).toBe(true);
+    expect(holds(origin, 'split-40-aa', heads.get(15) ?? '')).toBe(false);
     expect(holds(origin, 'split-40-ab', heads.get(15) ?? '')).toBe(true);
+    expect(holds(origin, 'split-40-ab', heads.get(12) ?? '')).toBe(false);
   });
 
   /**
@@ -262,5 +265,31 @@ describe('A failed train splits', () => {
       checkout.branch('split-40-a'),
       checkout.branch('split-40-b'),
     ]).toEqual([halfA, halfB]);
+  });
+
+  /**
+   * GitHub refuses a half's pull request because one already exists that the sync hasn't copied yet. The half's branch
+   * stays, so that pull request isn't closed under it; only another refusal deletes it (#2389).
+   */
+  test("It keeps a half's branch when GitHub says its pull request already exists", async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
+    const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
+    const loop = await startTrain(
+      checkout,
+      {
+        ...trainStore(checkout, [
+          feeder(checkout, 12),
+          feeder(checkout, 15),
+          { number: TRAIN_PR, head: 'train', sha },
+        ]),
+        'runs/9.json': trainRun(repo, 9, 'train', sha, failed),
+      },
+      { refusePulls: 'A pull request already exists for acme:split-40-a.' },
+    );
+    expect(await checkout.pushed('split-40-a', 800)).not.toBe('');
+    const ticks = await trainTicks(loop.output, 0, 0);
+    await trainTicks(loop.output, ticks + 1, 300);
+    expect(checkout.branch('split-40-a')).not.toBe('');
+    expect(loop.output()).not.toContain('a fix train has no pull request');
   });
 });

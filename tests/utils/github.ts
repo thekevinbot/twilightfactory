@@ -41,10 +41,13 @@ export const idleGitHub = async (
   {
     issues = [],
     refuseDispatch = false,
+    refusePulls,
     app,
   }: {
     issues?: Issue[];
     refuseDispatch?: boolean;
+    // GitHub refuses every pull request tf opens, with this reason.
+    refusePulls?: string;
     // A GitHub App installation tf can mint tokens for, whose dispatches GitHub allows or denies.
     app?: 'allowed' | 'denied';
   } = {},
@@ -182,12 +185,23 @@ export const idleGitHub = async (
           1,
           'POST',
           `${base}/pulls`,
-          {
-            number: 50,
-            node_id: 'PR_50',
-            html_url: `https://github.com/${repo}/pull/50`,
-          },
-          201,
+          refusePulls
+            ? {
+                message: 'Validation Failed',
+                errors: [
+                  {
+                    resource: 'PullRequest',
+                    code: 'custom',
+                    message: refusePulls,
+                  },
+                ],
+              }
+            : {
+                number: 50,
+                node_id: 'PR_50',
+                html_url: `https://github.com/${repo}/pull/50`,
+              },
+          refusePulls ? 422 : 201,
         ),
         // No created_at, so tf takes its mark as made just now.
         stub(
