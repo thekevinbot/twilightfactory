@@ -1,6 +1,7 @@
 import { type Api, api as makeApi, RateLimited } from './api.js';
 import * as shape from './shapes.js';
 import { families } from './families.js';
+import { scheduler } from './cycle.js';
 import { runJobs } from './run-jobs.js';
 import { store as makeStore } from './store.js';
 import { serveSync } from './socket.js';
@@ -52,6 +53,8 @@ export const startSync = (options: SyncOptions): Sync => {
 
   const pending = new Set<number>();
   let cursor: string | undefined;
+  // When the first full read ended, so tf tells an empty store from one not yet read.
+  let syncedAt: string | undefined;
   let branch: string | undefined;
   let mainSha: string | undefined;
   let openDue = true;
@@ -180,7 +183,7 @@ export const startSync = (options: SyncOptions): Sync => {
       const next = new Date(Date.parse(newest) - OVERLAP_MS).toISOString();
       if (!cursor || next > cursor) {
         cursor = next;
-        await files.write('sync.json', { cursor });
+        await files.write('sync.json', { cursor, syncedAt });
       }
     }
   };
@@ -227,8 +230,9 @@ export const startSync = (options: SyncOptions): Sync => {
       return;
     }
     if (!started) {
-      const known = await files.read<{ cursor?: string }>('sync.json');
+      const known = await files.read<{ cursor?: string; syncedAt?: string }>('sync.json');
       cursor = known?.cursor;
+      syncedAt = known?.syncedAt;
       const main = await files.read<{ branch?: string; sha?: string }>('main.json');
       branch = main?.branch;
       mainSha = main?.sha;
@@ -238,41 +242,14 @@ export const startSync = (options: SyncOptions): Sync => {
     if (mainSha) {
       await guard('statuses', () => statuses(mainSha as string));
     }
+    if (!started) {
+      syncedAt = new Date().toISOString();
+      await files.write('sync.json', { cursor, syncedAt });
+    }
     started = true;
   };
 
-  let running: Promise<void> | undefined;
-  // A cycle asked for while one runs waits for a whole cycle after it, so its caller sees what it just wrote.
-  let queued: Promise<void> | undefined;
-  let timer: NodeJS.Timeout | undefined;
-  let stopped = false;
-
-  const done = () => {
-    running = undefined;
-    if (!(stopped || queued)) {
-      timer = setTimeout(() => void cycle(), intervalMs);
-    }
-  };
-
-  const begin = () => {
-    clearTimeout(timer);
-    running = once().then(done, done);
-    return running;
-  };
-
-  const cycle = (): Promise<void> => {
-    if (queued) {
-      return queued;
-    }
-    if (!running) {
-      return begin();
-    }
-    queued = running.then(() => {
-      queued = undefined;
-      return stopped ? undefined : begin();
-    });
-    return queued;
-  };
+  const { cycle, stop } = scheduler(once, intervalMs);
 
   void cycle();
 
@@ -288,8 +265,7 @@ export const startSync = (options: SyncOptions): Sync => {
   return {
     cycle,
     stop: () => {
-      stopped = true;
-      clearTimeout(timer);
+      stop();
       events?.stop();
       void closing?.then(close => close());
     },
