@@ -233,7 +233,13 @@ export const scheduledStep = async (context: ScheduledContext, agent: ScheduledA
 // Every agent in agents/, each on its own; one that fails leaves the others to run.
 export const tickScheduledAgents = async (context: ScheduledContext, onError: (error: unknown) => void) => {
   const agents = await scheduledAgents(context.cwd);
-  await Promise.all(agents.map(agent => scheduledStep(context, agent, Date.now()).catch(onError)));
+  // A new run starts its agent in the same tick, not a refresh later.
+  const step = async (agent: ScheduledAgent) => {
+    if ((await scheduledStep(context, agent, Date.now())) === 'NEW_RUN') {
+      await scheduledStep(context, agent, Date.now());
+    }
+  };
+  await Promise.all(agents.map(agent => step(agent).catch(onError)));
 };
 
 // One row of the robot button's list.

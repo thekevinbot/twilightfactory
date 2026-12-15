@@ -130,7 +130,7 @@ describe('A scheduled agent’s new run', () => {
         () => stateOf(cwd, 'qa'),
         state => state?.due === DUE,
       ),
-    ).toMatchObject({ due: DUE, tries: 0 });
+    ).toMatchObject({ due: DUE });
     expect(git(worktree(cwd, 'qa'), 'rev-parse', 'HEAD')).toBe(main);
   });
 

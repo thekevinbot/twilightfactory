@@ -132,6 +132,11 @@ export const loopCore = (
       return { number };
     },
     release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub(), storeTimedOut(cwd)) }),
+    runAgent: async (name: string) => {
+      const answer = await (await import('./scheduled-agents.js')).requestScheduledRun(cwd, name);
+      void core.machines.scheduled();
+      return answer;
+    },
     startTrain: async (pulls: number[]) => {
       await (await import('./train-ask.js')).askForTrain(cwd, pulls);
       void core.machines.train();

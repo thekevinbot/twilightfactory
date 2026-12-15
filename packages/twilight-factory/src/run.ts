@@ -56,7 +56,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       const session = await activeSession(await githubRepo(cwd)).catch(() => undefined);
       return (await import('./live-agents.js')).liveAgents(cwd, session);
     },
-    runAgent: async (name: string) => (await scheduledModule()).requestScheduledRun(cwd, name),
+    runAgent: later('runAgent'),
     test: later('test'),
     reviews: {
       list: async () => (await reviewFiles()).listReviewFiles(cwd),
