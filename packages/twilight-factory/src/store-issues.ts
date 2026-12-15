@@ -128,7 +128,7 @@ export const commentFamily: Family<Map<string, Row>> = {
   read: async query => {
     const [onIssues, onPulls] = await Promise.all([
       query('SELECT id, issue, author, body, url, created_at, bot FROM issue_comments'),
-      query("SELECT id, pull_request AS issue, author, body, url, created_at, bot FROM pull_request_comments WHERE kind = 'issue'"),
+      query("SELECT id, pull_request AS issue, author, body, url, created_at, bot FROM pull_request_comments WHERE kind = 'comment'"),
     ]);
     return new Map([...onIssues, ...onPulls].map(row => [`${row.issue}:${row.id}`, row] as const));
   },
