@@ -1,0 +1,278 @@
+import { type Api, api as makeApi, RateLimited } from './api.js';
+import * as shape from './shapes.js';
+import { families } from './families.js';
+import { runJobs } from './run-jobs.js';
+import { store as makeStore } from './store.js';
+import { streams } from './streams.js';
+
+export interface SyncOptions {
+  // The checkout's `.twilightfactory/`.
+  dir: string;
+  repo: string;
+  token: string;
+  base?: string;
+  intervalMs?: number;
+  slowMs?: number;
+  // How far back an empty store reads closed issues and pull requests.
+  historyDays?: number;
+  // The gh CLI, for Event Streams. Without it the sync only polls.
+  gh?: string;
+  onError?: (family: string, error: unknown) => void;
+}
+
+export interface Sync {
+  // Reads GitHub now, as after a write.
+  cycle: () => Promise<void>;
+  stop: () => void;
+}
+
+const CHUNK = 50;
+const OVERLAP_MS = 60_000;
+const TESTS = 'tests.yml';
+
+interface Listed {
+  number: number;
+  updated_at: string;
+}
+
+const chunks = <T>(items: T[]) => Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, index) => items.slice(index * CHUNK, (index + 1) * CHUNK));
+
+export const startSync = (options: SyncOptions): Sync => {
+  const { repo, dir, intervalMs = 5000, slowMs = 60_000, historyDays = 30, onError = () => undefined } = options;
+  const [owner = '', name = ''] = repo.split('/');
+  const github: Api = makeApi(options.token, options.base);
+  const files = makeStore(dir);
+  const at = `/repos/${repo}`;
+  const jobsOf = runJobs(github, files, at);
+  const read = families(github, files, at);
+  const { statuses, checkRuns } = read;
+
+  const pending = new Set<number>();
+  let cursor: string | undefined;
+  let branch: string | undefined;
+  let mainSha: string | undefined;
+  let openDue = true;
+  let slowAt = 0;
+  let pausedUntil = 0;
+  let started = false;
+
+  // An event says only which pull request changed; the next read fetches it.
+  const events = options.gh
+    ? streams({
+        gh: options.gh,
+        repo,
+        onEvent: (number, type) => {
+          pending.add(number);
+          if (type.includes('merge_conflict') || type.includes('head.changed')) {
+            openDue = true;
+          }
+          void cycle();
+        },
+      })
+    : undefined;
+
+  const guard = async (family: string, work: () => Promise<void>) => {
+    try {
+      await work();
+    } catch (error) {
+      if (error instanceof RateLimited) {
+        pausedUntil = Math.max(pausedUntil, error.reset.getTime());
+      }
+      onError(family, error);
+    }
+  };
+
+  const changedNumbers = async () => {
+    const since = cursor ?? new Date(Date.now() - historyDays * 86_400_000).toISOString();
+    const lists = [github.pages<Listed>(`${at}/issues?state=all&sort=updated&direction=desc&per_page=100&since=${encodeURIComponent(since)}`)];
+    if (!cursor) {
+      lists.push(github.pages<Listed>(`${at}/issues?state=open&per_page=100`));
+    }
+    const found = (await Promise.all(lists)).flatMap(list => (list.changed ? list.data : []));
+    const newest = found
+      .map(item => item.updated_at)
+      .sort()
+      .at(-1);
+    return { numbers: found.map(item => item.number), newest };
+  };
+
+  const pullFiles = async (node: shape.PullNode) => {
+    if (node.state !== 'OPEN') {
+      return [];
+    }
+    const known = await files.read<{ headSha: string; files: shape.PullFile[] }>(`pull-requests/${node.number}.json`);
+    if (known?.headSha === node.headRefOid && known.files.length > 0) {
+      return known.files;
+    }
+    const listed = await github.pages<shape.ListedFile>(`${at}/pulls/${node.number}/files?per_page=100`);
+    return listed.data.map(shape.listedFile);
+  };
+
+  const writeOpen = async (open: shape.OpenPullNode[]) => {
+    const pullRequests = open
+      .map(node => ({ number: node.number, head: node.headRefOid, mergeable: node.mergeable.toLowerCase(), mergeStateStatus: node.mergeStateStatus }))
+      .sort((a, b) => a.number - b.number);
+    const known = await files.read<{ pullRequests: unknown }>('merge-states.json');
+    if (JSON.stringify(known?.pullRequests) !== JSON.stringify(pullRequests)) {
+      await files.write('merge-states.json', { readAt: new Date().toISOString(), pullRequests });
+    }
+    openDue = open.some(node => node.mergeable === 'UNKNOWN');
+    events?.follow(open.map(node => node.number));
+  };
+
+  const readItems = async (numbers: number[], withOpen: boolean) => {
+    const groups = chunks(numbers);
+    if (groups.length === 0) {
+      groups.push([]);
+    }
+    await Promise.all(
+      groups.map(async (group, index) => {
+        const open = withOpen && index === 0;
+        const fields = [...group.map(shape.itemField), ...(open ? [shape.OPEN_PULLS] : []), 'defaultBranchRef { name target { oid } }'];
+        const { repository } = await github.graphql<{ repository: Record<string, unknown> }>(
+          `query Sync($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields.join(' ')} } }`,
+          { owner, name },
+        );
+        const main = repository.defaultBranchRef as { name: string; target: { oid: string } } | null;
+        if (main) {
+          branch = main.name;
+          await setMain(main.target.oid);
+        }
+        await Promise.all(
+          group.map(async number => {
+            const node = repository[`n${number}`] as shape.IssueNode | shape.PullNode | null;
+            if (node?.kind === 'Issue') {
+              await files.write(`issues/${number}.json`, shape.issueFile(node));
+            } else if (node?.kind === 'PullRequest') {
+              await files.write(`pull-requests/${number}.json`, shape.pullFile(node, await pullFiles(node)));
+              openDue = true;
+            }
+          }),
+        );
+        if (open) {
+          await writeOpen((repository.open as { nodes: shape.OpenPullNode[] }).nodes);
+        }
+      }),
+    );
+  };
+
+  const setMain = async (sha: string) => {
+    if (sha !== mainSha) {
+      mainSha = sha;
+      openDue = true;
+    }
+    await files.write('main.json', { branch, sha });
+  };
+
+  const items = async () => {
+    const { numbers, newest } = await changedNumbers();
+    const asked = [...new Set([...numbers, ...pending])];
+    pending.clear();
+    if (asked.length > 0 || openDue || !started) {
+      const withOpen = openDue || !started;
+      openDue = false;
+      await readItems(asked, withOpen);
+    }
+    if (newest) {
+      const next = new Date(Date.parse(newest) - OVERLAP_MS).toISOString();
+      if (!cursor || next > cursor) {
+        cursor = next;
+        await files.write('sync.json', { cursor });
+      }
+    }
+  };
+
+  const mainRef = async () => {
+    const ref = await github.get<{ object: { sha: string } }>(`${at}/git/ref/heads/${branch ?? 'main'}`);
+    if (ref.changed) {
+      await setMain(ref.data.object.sha);
+    }
+  };
+
+  const runs = async () => {
+    const listed = await github.get<{ workflow_runs: shape.ListedRun[] }>(`${at}/actions/runs?per_page=100`);
+    const all = listed.data.workflow_runs;
+    const live = all.filter(run => run.status !== 'completed');
+    await Promise.all(live.map(run => checkRuns(run.head_sha)));
+    const failedMain = all.find(run => run.path.endsWith(TESTS) && run.head_branch === (branch ?? 'main') && run.status === 'completed');
+    if (failedMain && failedMain.conclusion !== 'success' && failedMain.head_sha !== mainSha) {
+      await statuses(failedMain.head_sha);
+    }
+    if (!listed.changed) {
+      return;
+    }
+    await Promise.all(
+      all.map(async listedRun => {
+        const run: shape.RunFile = shape.runFile(listedRun);
+        const file = `runs/${run.id}.json`;
+        const jobs = await jobsOf(run, await files.read<shape.RunFile>(file));
+        await files.write(file, jobs ? { ...run, jobs } : run);
+      }),
+    );
+  };
+
+  const slow = async () => {
+    if (Date.now() < slowAt) {
+      return;
+    }
+    slowAt = Date.now() + slowMs;
+    await Promise.all([guard('releases', read.releases), guard('rulesets', read.rulesets)]);
+  };
+
+  const once = async () => {
+    if (Date.now() < pausedUntil) {
+      return;
+    }
+    if (!started) {
+      const known = await files.read<{ cursor?: string }>('sync.json');
+      cursor = known?.cursor;
+      const main = await files.read<{ branch?: string; sha?: string }>('main.json');
+      branch = main?.branch;
+      mainSha = main?.sha;
+    }
+    await Promise.all([guard('items', items), guard('main', mainRef), guard('runs', runs), slow()]);
+    if (mainSha) {
+      await guard('statuses', () => statuses(mainSha as string));
+    }
+    started = true;
+  };
+
+  let running: Promise<void> | undefined;
+  let again = false;
+  let timer: NodeJS.Timeout | undefined;
+  let stopped = false;
+
+  const next = () => {
+    running = undefined;
+    if (stopped) {
+      return;
+    }
+    if (again) {
+      again = false;
+      void cycle();
+    } else {
+      timer = setTimeout(() => void cycle(), intervalMs);
+    }
+  };
+
+  const cycle = (): Promise<void> => {
+    if (running) {
+      again = true;
+      return running;
+    }
+    clearTimeout(timer);
+    running = once().then(next, next);
+    return running;
+  };
+
+  void cycle();
+
+  return {
+    cycle,
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+      events?.stop();
+    },
+  };
+};

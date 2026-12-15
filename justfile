@@ -27,6 +27,15 @@ _test-host *args: build
     PATH="$PWD/node_modules/.bin:$PATH" vitest run --config tests/vitest.config.ts --root . "$@"
 
 [positional-arguments]
+_test-gh-host *args:
+    PATH="$PWD/node_modules/.bin:$PATH" vitest run --config packages/gh/specs/vitest.config.ts --root . "$@"
+
+# The gh package's sync, against WireMock.
+[positional-arguments]
+test-gh *args:
+    TEST_RECIPE=_test-gh-host tests/docker/run.sh replay "$@"
+
+[positional-arguments]
 test *args:
     just test-docker replay "$@"
 

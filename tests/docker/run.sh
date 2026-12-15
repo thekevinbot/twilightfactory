@@ -46,5 +46,5 @@ fi
 sid=/tmp/run-$$.sid
 trap 'docker exec "$tests" sh -c "kill -- -\$(cat $sid); rm -f $sid" >/dev/null 2>&1' EXIT
 trap 'exit 143' INT TERM HUP
-docker exec $([ -t 1 ] && echo -t) -e SUITE="${SUITE:-}" -e RETRY="${RETRY:-0}" -w "$WORKTREE" "$tests" \
-  setsid -w sh -c 'echo $$ > "$0"; exec just _test-host "$@"' "$sid" "$@"
+docker exec $([ -t 1 ] && echo -t) -e SUITE="${SUITE:-}" -e TEST_RECIPE="${TEST_RECIPE:-_test-host}" -e RETRY="${RETRY:-0}" -w "$WORKTREE" "$tests" \
+  setsid -w sh -c 'echo $$ > "$0"; exec just "$TEST_RECIPE" "$@"' "$sid" "$@"

@@ -16,10 +16,10 @@ export interface FailedJob {
   failingTests?: string[];
 }
 
-const STEP_FAILED = new Set(['failure', 'timed_out', 'cancelled']);
+export const STEP_FAILED = new Set(['failure', 'timed_out', 'cancelled']);
 
 // A test step is one named for tests that the failure skipped; tf's tests.yml runs `just test` after setup.
-const skippedTests = (steps: { name: string; conclusion: string | null }[], failedAt: number) =>
+export const skippedTests = (steps: { name: string; conclusion: string | null }[], failedAt: number) =>
   steps.slice(failedAt + 1).some(step => step.conclusion === 'skipped' && /\btest\b/i.test(step.name));
 
 const TIMESTAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
@@ -27,7 +27,7 @@ const ERROR_LINE = /^(?:##\[error\]|\w*Error:|error:|fatal:)/i;
 const EXIT_CODE = '##[error]Process completed with exit code';
 
 // The first error-looking line in the failed step's section, before GitHub's generic exit-code line.
-const errorLine = (log: string, step: string): string | undefined => {
+export const errorLine = (log: string, step: string): string | undefined => {
   const lines = log.split('\n').map(line => stripVTControlCharacters(line.replace(TIMESTAMP, '')).trim());
   const start = Math.max(0, lines.indexOf(`##[group]${step}`));
   const section = lines.slice(start);
@@ -73,7 +73,7 @@ const named = (log: string, marker: RegExp): FailingTest[] => {
   return Array.from(found, ([test, message]) => ({ test, message: message.join('\n') }));
 };
 
-const failures = (log: string) => named(log, FAIL);
+export const failures = (log: string) => named(log, FAIL);
 export const flakyTests = (log: string) => named(log, FLAKY);
 
 // A failing test as `tf test` prints it: its name, then its message indented.
