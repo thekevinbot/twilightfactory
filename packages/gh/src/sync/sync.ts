@@ -3,6 +3,7 @@ import * as shape from './shapes.js';
 import { families } from './families.js';
 import { runJobs } from './run-jobs.js';
 import { store as makeStore } from './store.js';
+import { serveSync } from './socket.js';
 import { streams } from './streams.js';
 
 export interface SyncOptions {
@@ -17,6 +18,8 @@ export interface SyncOptions {
   historyDays?: number;
   // The gh CLI, for Event Streams. Without it the sync only polls.
   gh?: string;
+  // Where writers ask for a read now.
+  socket?: string;
   onError?: (family: string, error: unknown) => void;
 }
 
@@ -273,12 +276,22 @@ export const startSync = (options: SyncOptions): Sync => {
 
   void cycle();
 
+  const closing = options.socket
+    ? serveSync(options.socket, numbers => {
+        for (const number of numbers) {
+          pending.add(number);
+        }
+        return cycle();
+      })
+    : undefined;
+
   return {
     cycle,
     stop: () => {
       stopped = true;
       clearTimeout(timer);
       events?.stop();
+      void closing?.then(close => close());
     },
   };
 };

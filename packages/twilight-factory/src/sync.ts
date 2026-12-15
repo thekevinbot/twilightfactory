@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { startSync } from 'twilight-gh';
 import { githubRepo, gitToplevel } from './github-repo.js';
+import { syncSocket } from './loop-socket.js';
 import { githubToken } from './token.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -15,6 +16,7 @@ export const sync = async (cwd: string) => {
     repo,
     token,
     gh: 'gh',
+    socket: syncSocket(repo),
     onError: (family, error) => process.stderr.write(`tf sync: ${family}: ${message(error)}\n`),
   });
   const stop = () => {

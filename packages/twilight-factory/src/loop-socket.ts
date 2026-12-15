@@ -11,6 +11,8 @@ export const unitName = (repo: string) => repo.replaceAll(/[^A-Za-z0-9]+/g, '-')
 
 export const socketPath = (repo: string) => path.join(process.env.XDG_RUNTIME_DIR || tmpdir(), 'twilightfactory', `${unitName(repo)}.sock`);
 
+export const syncSocket = (repo: string) => path.join(process.env.XDG_RUNTIME_DIR || tmpdir(), 'twilightfactory', `${unitName(repo)}-sync.sock`);
+
 export const askLoop = (repo: string, method: 'GET' | 'POST', pathname: string) =>
   new Promise<{ status: number; body: Record<string, unknown> }>((resolve, reject) => {
     const req = request({ socketPath: socketPath(repo), method, path: pathname }, res => {
