@@ -144,3 +144,19 @@ describe('polling', () => {
     expect((await gh.requests()).filter(request => request.url.startsWith('/repos/acme/widgets/releases'))).toHaveLength(1);
   });
 });
+
+/** tf waits for the store's first full read, so an empty store is told apart from one not yet read (#3396). */
+describe('first read', () => {
+  /** sync.json carries when the first cycle ended, and keeps it as the cursor moves. */
+  test('It marks the store read once its first cycle ends', async () => {
+    gh = await github();
+    await gh.rest('GET', '/issues\\?state=all.*', { body: [listed(3)] });
+    await gh.item(3, issueNode(3));
+    const sync = gh.start();
+    await sync.cycle();
+    const first = (await gh.file('sync.json'))?.syncedAt;
+    expect(Date.parse(String(first))).toBeGreaterThan(0);
+    await sync.cycle();
+    expect((await gh.file('sync.json'))?.syncedAt).toBe(first);
+  });
+});
