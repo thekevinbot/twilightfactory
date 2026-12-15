@@ -290,11 +290,11 @@ export const trainTick = async ({
   config = () => loadConfig(cwd),
   onRulesError = () => undefined,
   onFixTrainError,
-}: TrainTick): Promise<void> => {
+}: TrainTick): Promise<boolean> => {
   const context = { cwd, github, repo, ...(onFixTrainError ? { onFixTrainError } : {}) };
   // A broken config leaves tf on the default, merging into main.
   if ((await config().catch(() => undefined))?.merge !== 'train') {
-    return;
+    return false;
   }
   // Without the rules, a pull request can land on main beside the train (#1877).
   await setUpRules(cwd, github, repo).catch(onRulesError);
@@ -315,7 +315,7 @@ export const trainTick = async ({
   // train is built.
   const states = await storedMergeStates(cwd, new Map(pulls.map(({ number, headSha }) => [number, headSha])));
   if (!states) {
-    return;
+    return false;
   }
   const { conflicting } = states;
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
@@ -359,12 +359,20 @@ export const trainTick = async ({
   const input = { feeders, train, runnersFull: frozen(TRAIN_BRANCH), asked };
   const state = trainState(input);
   decided('train', 'train', state, input);
-  await act(context, state, { feeders, train, open, listed, runnersFull: input.runnersFull, run: open ? runs.get(open.number)?.id : undefined });
+  const culpritHeld = await act(context, state, {
+    feeders,
+    train,
+    open,
+    listed,
+    runnersFull: input.runnersFull,
+    run: open ? runs.get(open.number)?.id : undefined,
+  });
   // An ask is kept only while the runners hold back the train it would start, so its picks outlive them (#2892).
   const unfull = asked && state === 'WAIT' ? trainState({ feeders, train, asked }) : 'WAIT';
   if (asked && unfull !== 'NEXT' && !(unfull === 'BUILD' && train === null)) {
     await dropTrainAsk(cwd);
   }
+  return culpritHeld;
 };
 
 interface Read {
@@ -387,9 +395,8 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
   if (state === 'AUTO_MERGE' && open) {
     await gh.enableAutoMerge(context.github, { nodeId: open.nodeId, draft: open.draft });
   }
-  if (state === 'WAIT' && open && train?.ci === 'failure') {
-    await unloadFailedTrain(context, open, train.riders, listed, runnersFull, run);
-  }
+  // A held culprit moves only git, which no copy of GitHub shows, so the caller reruns the tick to rebuild without it.
+  return state === 'WAIT' && open !== undefined && train?.ci === 'failure' && (await unloadFailedTrain(context, open, train.riders, listed, runnersFull, run));
 };
 
 // With no train in flight, pull requests Kevin dropped on the system tab ride the new one alone; the rest wait for the
@@ -579,9 +586,12 @@ const unloadFailedTrain = async (
   // culprit: it splits off alone (#3135).
   if (boarded.length === 1 && only !== undefined && onTrain.length === 1) {
     await holdCulprit(cwd, { number: only.number, head: only.headSha }, parent, run);
-  } else if (onBoard.length > 0 && onTrain.length > 1 && !runnersFull) {
+    return true;
+  }
+  if (onBoard.length > 0 && onTrain.length > 1 && !runnersFull) {
     await splitFailedTrain(cwd, github, repo, parent, onBoard, branchesOf(listed), onFixTrainError, run);
   }
+  return false;
 };
 
 // The body is read only when the machine reaches it: a failed train that merges cleanly, with auto-merge on.

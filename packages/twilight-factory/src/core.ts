@@ -127,7 +127,13 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
               config,
               onRulesError: unlessLate(unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`))),
               onFixTrainError: unlessLate(error => screen.notify(`tf: train: ${message(error)}`)),
-            }).catch(unlessLate(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`)))),
+            })
+              .then(again => {
+                if (again) {
+                  void machines.train();
+                }
+              })
+              .catch(unlessLate(unlessRateLimit(error => screen.notify(`tf: train: ${message(error)}`)))),
           ),
           seconds => screen.notify(`tf: train: tick did not finish in ${seconds}s`),
           () => screen.notify('tf: train: late tick ended'),
