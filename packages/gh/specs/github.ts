@@ -133,7 +133,9 @@ export const github = async () => {
   const add = (mappings: unknown[]) => admin('mappings/import', { mappings });
 
   // A REST answer for one path, matched with its query. Later answers for the same path win.
-  const rest = (method: string, urlPattern: string, answer: Answer) => add([mapping(1, { method, urlPattern: `${AT}${urlPattern}` }, answer)]);
+  // With headers, the answer wins over one without, as for a conditional request.
+  const rest = (method: string, urlPattern: string, answer: Answer, headers?: Record<string, unknown>) =>
+    add([mapping(headers ? 1 : 2, { method, urlPattern: `${AT}${urlPattern}`, ...(headers ? { headers } : {}) }, answer)]);
 
   const graphql = async () => {
     const repository: Record<string, unknown> = { defaultBranchRef: main, open: { nodes: open } };
@@ -160,6 +162,10 @@ export const github = async () => {
     mapping(9, { method: 'GET', urlPattern: `${AT}/commits/[^/]+/statuses.*` }, { body: [] }),
     mapping(9, { method: 'GET', urlPattern: `${AT}/commits/[^/]+/check-runs.*` }, { body: { total_count: 0, check_runs: [] } }),
     mapping(9, { method: 'GET', urlPattern: `${AT}/releases.*` }, { body: [] }),
+    mapping(9, { method: 'GET', urlPattern: `${AT}/pulls/\\d+/files.*` }, { body: [] }),
+    mapping(9, { method: 'GET', urlPattern: `${AT}/actions/runs/\\d+/jobs.*` }, { body: { total_count: 0, jobs: [] } }),
+    mapping(9, { method: 'GET', urlPattern: `${AT}/check-runs/\\d+/annotations.*` }, { body: [] }),
+    mapping(9, { method: 'GET', urlPattern: `${AT}/actions/jobs/\\d+/logs` }, { text: '' }),
     mapping(9, { method: 'GET', urlPattern: `${AT}/rulesets.*` }, { body: [] }),
   ]);
   await graphql();

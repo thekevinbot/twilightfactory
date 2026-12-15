@@ -238,31 +238,36 @@ export const startSync = (options: SyncOptions): Sync => {
   };
 
   let running: Promise<void> | undefined;
-  let again = false;
+  // A cycle asked for while one runs waits for a whole cycle after it, so its caller sees what it just wrote.
+  let queued: Promise<void> | undefined;
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
 
-  const next = () => {
+  const done = () => {
     running = undefined;
-    if (stopped) {
-      return;
-    }
-    if (again) {
-      again = false;
-      void cycle();
-    } else {
+    if (!(stopped || queued)) {
       timer = setTimeout(() => void cycle(), intervalMs);
     }
   };
 
-  const cycle = (): Promise<void> => {
-    if (running) {
-      again = true;
-      return running;
-    }
+  const begin = () => {
     clearTimeout(timer);
-    running = once().then(next, next);
+    running = once().then(done, done);
     return running;
+  };
+
+  const cycle = (): Promise<void> => {
+    if (queued) {
+      return queued;
+    }
+    if (!running) {
+      return begin();
+    }
+    queued = running.then(() => {
+      queued = undefined;
+      return stopped ? undefined : begin();
+    });
+    return queued;
   };
 
   void cycle();
