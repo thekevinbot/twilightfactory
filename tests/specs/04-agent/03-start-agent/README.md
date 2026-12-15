@@ -1,3 +1,3 @@
 # start-agent
 
-The agent machine returns START_AGENT.
+The [agent machine](../../../../packages/state-machines/agent/README.md) returns START_AGENT.

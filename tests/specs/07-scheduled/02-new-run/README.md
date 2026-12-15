@@ -1,3 +1,3 @@
 # new-run
 
-The scheduled machine returns NEW_RUN.
+The [scheduled machine](../../../../packages/state-machines/scheduled/README.md) returns NEW_RUN.

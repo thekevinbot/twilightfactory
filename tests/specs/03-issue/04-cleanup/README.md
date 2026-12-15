@@ -1,3 +1,3 @@
 # cleanup
 
-The issue machine returns CLEANUP.
+The [issue machine](../../../../packages/state-machines/issue/README.md) returns CLEANUP.

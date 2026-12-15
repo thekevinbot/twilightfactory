@@ -1,3 +1,3 @@
 # auto-merge
 
-The train machine returns AUTO_MERGE.
+The [train machine](../../../../packages/state-machines/train/README.md) returns AUTO_MERGE.

@@ -1,3 +1,3 @@
 # deliver
 
-The agent machine returns DELIVER.
+The [agent machine](../../../../packages/state-machines/agent/README.md) returns DELIVER.

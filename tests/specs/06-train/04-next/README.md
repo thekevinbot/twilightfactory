@@ -1,3 +1,3 @@
 # next
 
-The train machine returns NEXT.
+The [train machine](../../../../packages/state-machines/train/README.md) returns NEXT.

@@ -1,3 +1,3 @@
 # stuck
 
-The pull-request machine returns STUCK.
+The [pull-request machine](../../../../packages/state-machines/pull-request/README.md) returns STUCK.

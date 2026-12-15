@@ -1,3 +1,3 @@
 # agent
 
-The scheduled machine returns AGENT.
+The [scheduled machine](../../../../packages/state-machines/scheduled/README.md) returns AGENT.

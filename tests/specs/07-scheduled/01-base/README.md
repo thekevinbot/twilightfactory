@@ -1,3 +1,3 @@
 # base
 
-The scheduled machine at rest: nothing for it to do, so it waits.
+The [scheduled machine](../../../../packages/state-machines/scheduled/README.md) at rest: nothing for it to do, so it waits.

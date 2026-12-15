@@ -1,3 +1,3 @@
 # base
 
-The agent machine at rest: nothing for it to do, so it waits.
+The [agent machine](../../../../packages/state-machines/agent/README.md) at rest: nothing for it to do, so it waits.
