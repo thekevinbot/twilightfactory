@@ -95,7 +95,7 @@ describe('A failed train splits', () => {
   });
 
   /** Each half's pull request is titled as a half of the failed train and lists its members (#2580, #2721). */
-  test("It opens the first half's pull request titled as half a of #40, listing its members", async () => {
+  test("It opens each half's pull request titled as a half of #40, listing its members", async () => {
     const { github } = await failedTrain(
       [12, 15, 18, 21],
       ['split-40-a', 'split-40-b'],
@@ -106,9 +106,16 @@ describe('A failed train splits', () => {
           method === 'POST' && absoluteUrl.endsWith('/pulls'),
       )
       .map(({ body }) => JSON.parse(body) as Record<string, string>);
-    expect(opened[0]?.head).toBe('split-40-a');
-    expect(opened[0]?.title).toBe('Split of #40, half a');
-    expect(opened[0]?.body.match(/^- #\d+$/gm)).toEqual(['- #12', '- #15']);
+    expect(
+      opened.map(({ head, title, body }) => [
+        head,
+        title,
+        body?.match(/^- #\d+$/gm),
+      ]),
+    ).toEqual([
+      ['split-40-a', 'Split of #40, half a', ['- #12', '- #15']],
+      ['split-40-b', 'Split of #40, half b', ['- #18', '- #21']],
+    ]);
   });
 
   /** A failed half splits again, one fix train per pull request, named after the half. */
