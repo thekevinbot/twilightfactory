@@ -1,0 +1,14 @@
+target = "file"
+commit = "3a9fc7349"
+file = "packages/gh/src/lines.ts"
+line = 10
+column = 1
+level = 3
+comment = """
+Changed: Under the specs' GitHub spacing setting, pull request opens and comments are no longer held 3 seconds apart.
+Why: A split train's second half opened past a one-second spec, so specs could not see it.
+Risk: Only specs set that variable; a real loop that set it would ignore GitHub's guidance on content-creating writes.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-15T22:30:51Z

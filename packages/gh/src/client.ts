@@ -6,7 +6,7 @@ import { Octokit } from '@octokit/rest';
 import { type Calls, counted, routeOf, takePoolCallers, takePoolCalls } from './calls.js';
 import { forgetHeld, holder } from './held.js';
 import { sending } from './quiet.js';
-import { inLine, lineOf, stallMs } from './lines.js';
+import { inLine, lineOf, notificationLine, stallMs } from './lines.js';
 import { callerOf, PATH_HEADER, pathOf } from './request-path.js';
 import { type Fetch, timed } from './timed-fetch.js';
 
@@ -209,6 +209,7 @@ export const pooled = (
 ): Octokit => {
   const fetch = options.request?.fetch as Fetch | undefined;
   const spent = budget === undefined ? undefined : AbortSignal.timeout(budget);
+  const notifications = notificationLine();
   const octokit = new Throttled({
     log: silent,
     ...options,
@@ -217,6 +218,7 @@ export const pooled = (
     throttle: {
       id: pool,
       write: unlimited,
+      ...(notifications ? { notifications } : {}),
       onRateLimit: () => false,
       onSecondaryRateLimit: (_retryAfter, _options, _octokit, retryCount) => timeout === undefined && retryCount === 0,
     },

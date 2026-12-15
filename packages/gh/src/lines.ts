@@ -7,6 +7,17 @@ const lines = new Map<string, Bottleneck>();
 // Specs set this lower: a spec's writes and queries go to a local proxy, and a second between each was most of its time (#2748).
 const spacingMs = () => Number(process.env.TF_GITHUB_LINE_MS) || 1000;
 
+// The throttling plugin spaces writes that notify people, such as opening a pull request, 3s apart on a line of its own.
+// Under the spec knob that line follows it too.
+let notified: Bottleneck.Group | undefined;
+export const notificationLine = () => {
+  if (!process.env.TF_GITHUB_LINE_MS) {
+    return;
+  }
+  notified ??= new Bottleneck.Group({ maxConcurrent: 1, minTime: spacingMs() });
+  return notified;
+};
+
 const line = (key: string) => {
   const existing = lines.get(key);
   if (existing) {

@@ -100,22 +100,27 @@ describe('A failed train splits', () => {
       [12, 15, 18, 21],
       ['split-40-a', 'split-40-b'],
     );
-    const opened = (await github.requests())
-      .filter(
-        ({ method, absoluteUrl }) =>
-          method === 'POST' && absoluteUrl.endsWith('/pulls'),
+    const opened = async () =>
+      (await github.requests())
+        .filter(
+          ({ method, absoluteUrl }) =>
+            method === 'POST' && absoluteUrl.endsWith('/pulls'),
+        )
+        .map(({ body }) => JSON.parse(body) as Record<string, string>);
+    await expect
+      .poll(
+        async () =>
+          (await opened()).map(({ head, title, body }) => [
+            head,
+            title,
+            body?.match(/^- #\d+$/gm),
+          ]),
+        { timeout: 400, interval: 25 },
       )
-      .map(({ body }) => JSON.parse(body) as Record<string, string>);
-    expect(
-      opened.map(({ head, title, body }) => [
-        head,
-        title,
-        body?.match(/^- #\d+$/gm),
-      ]),
-    ).toEqual([
-      ['split-40-a', 'Split of #40, half a', ['- #12', '- #15']],
-      ['split-40-b', 'Split of #40, half b', ['- #18', '- #21']],
-    ]);
+      .toEqual([
+        ['split-40-a', 'Split of #40, half a', ['- #12', '- #15']],
+        ['split-40-b', 'Split of #40, half b', ['- #18', '- #21']],
+      ]);
   });
 
   /** A failed half splits again, one fix train per pull request, named after the half. */
