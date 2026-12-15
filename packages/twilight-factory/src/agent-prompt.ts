@@ -35,7 +35,7 @@ const failedRunText = async (cwd: string, github: GitHub, repo: string, run: gh.
     `${gh.WORKFLOW} run ${run.id} failed at ${run.headSha}: ${run.url}`,
     `Conclusion: ${run.conclusion}`,
     ...(await writeFailedRunLog(cwd, github, repo, run, worktree)),
-    ...(await failedJobsSection(cwd, github, repo, run.id)),
+    ...(await failedJobsSection(cwd, run.id)),
   ].join('\n\n');
 
 // Under merge = "train", the failed train run that names this pull request its culprit (#1856), even once main has moved

@@ -4,6 +4,7 @@ import * as gh from 'twilight-gh';
 import type { SystemState } from 'twilight-system-machine';
 import type { commitStatuses } from '../commit-statuses.js';
 import { failedJobsSection } from '../failed-jobs.js';
+import { syncSocket } from '../loop-socket.js';
 import type { Action, GitHub } from './action.js';
 
 export interface SystemContext {
@@ -23,6 +24,8 @@ export interface SystemContext {
   listed?: () => Promise<void>;
   // tf's store of main's commit statuses, where the GO and the fixer read tf's marks (#3396).
   statuses: ReturnType<typeof commitStatuses>;
+  // The open fixer issues in the store, so FIX files at most one (#2464).
+  openFixers: () => Promise<number[]>;
   // Milliseconds an action may take before it fails, so a request that never answers can't hold the machine (#1680).
   deadline?: number;
 }
@@ -32,22 +35,23 @@ const DEADLINE = 120_000;
 // The fixer's issue names the full commit, which its agent's worktree starts from (#2464).
 const fixerTitle = (run: gh.Run) => `main fails at ${run.headSha.slice(0, 7)}`;
 
-// GitHub's issue lists lag a new issue by seconds, so the open list and the commit's mark in tf's store are read again right before filing.
-const fileFixer = async ({ cwd, github, repo, failed: run, statuses }: SystemContext) => {
+// The store lags a new issue until the sync reads it, so the commit's mark in tf's store, written as the issue is filed, is read too.
+const fileFixer = async ({ cwd, github, repo, failed: run, statuses, openFixers }: SystemContext) => {
   if (!run) {
     return;
   }
-  const open = await gh.openRedIssueBodies(github, repo);
+  const open = await openFixers();
   if (open.length > 0 || (await statuses.fixerFiled(run.headSha).catch(() => false))) {
     return;
   }
-  const failedJobs = await failedJobsSection(cwd, github, repo, run.id);
+  const failedJobs = await failedJobsSection(cwd, run.id);
   const body = [`${gh.WORKFLOW} run ${run.id} on main failed at ${run.headSha}: ${run.url}`, `Conclusion: ${run.conclusion}`, ...failedJobs].join('\n\n');
   const issue = await gh.createIssue(github, repo, { title: fixerTitle(run), body, labels: [gh.RED_LABEL, 'claim'] });
   await gh
     .markRedIssue(github, repo, run.headSha, run.id, issue)
     .then(status => statuses.put(run.headSha, [status]))
     .catch(() => undefined);
+  void gh.askSync(syncSocket(repo), [issue.number]);
 };
 
 const actions = (context: SystemContext): Implementor<SystemState, Action> => ({
