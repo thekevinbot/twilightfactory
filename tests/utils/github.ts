@@ -214,7 +214,8 @@ export const idleGitHub = async (
         stub(
           1,
           'POST',
-          `${base}/issues`,
+          // An issue tf files, or a comment it posts.
+          `${base}/issues(/[0-9]+/comments)?`,
           {
             number: 900,
             id: 900,
