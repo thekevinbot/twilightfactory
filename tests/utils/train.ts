@@ -156,6 +156,7 @@ export const startTrain = async (
     output: loop.output,
     errors: loop.errors,
     pullWrites,
+    stop: loop.stop,
   };
 };
 
