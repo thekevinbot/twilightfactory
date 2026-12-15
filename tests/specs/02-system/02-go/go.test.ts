@@ -108,10 +108,12 @@ describe('One run at a time', () => {
 
   /** A tf/tests mark made moments ago means a dispatch is on its way to GitHub's run list (#1486). */
   test('A fresh tf does not dispatch tests on a head that already carries a recent tf/tests status', async () => {
-    const { until } = await loop(head =>
+    const { until, output } = await loop(head =>
       statuses(head, new Date().toISOString()),
     );
-    expect(await until(dispatched, 300)).toEqual([]);
+    await until(() => /^main: /m.test(output()), 900);
+    expect(output()).toMatch(/^main: /m);
+    expect(await until(dispatched, 100)).toEqual([]);
   });
 
   /** The skipped GO prints why, so a loop that does not dispatch doesn't look stuck (#1486). */

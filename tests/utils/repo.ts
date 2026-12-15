@@ -26,3 +26,22 @@ export const checkout = async (repo: string) => {
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   return { cwd, sha: git('rev-parse', 'HEAD') };
 };
+
+// A second commit in `cwd` with the same tree as main's head, as a fix branch whose code main now has.
+export const sameTree = (cwd: string) =>
+  execFileSync(
+    'git',
+    [
+      '-c',
+      'user.name=tf',
+      '-c',
+      'user.email=tf@example.com',
+      'commit-tree',
+      'HEAD^{tree}',
+      '-p',
+      'HEAD',
+      '-m',
+      'fix',
+    ],
+    { cwd, encoding: 'utf8' },
+  ).trim();
