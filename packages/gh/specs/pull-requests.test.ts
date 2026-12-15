@@ -118,4 +118,45 @@ describe('pull requests', () => {
     await sync.cycle();
     expect((await gh.file('merge-states.json'))?.pullRequests).toEqual([{ number: 10, head: 'h10', mergeable: 'mergeable', mergeStateStatus: 'CLEAN' }]);
   });
+
+  /**
+   * A pull request GitHub blocks with auto-merge on and its required checks passing is stuck after a while (#1274). The
+   * sync says since when, so tf reads no GitHub to tell (#3396).
+   */
+  test('It writes since when a blocked pull request with auto-merge on has passed its required checks', async () => {
+    gh = await github();
+    await gh.openPulls([
+      {
+        number: 10,
+        headRefOid: 'h10',
+        mergeable: 'MERGEABLE',
+        mergeStateStatus: 'BLOCKED',
+        isDraft: false,
+        autoMergeRequest: { enabledAt: '2026-12-14T03:00:00Z' },
+      },
+      { number: 12, headRefOid: 'h12', mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED', isDraft: false, autoMergeRequest: null },
+    ]);
+    await gh.blocked(10, {
+      isDraft: false,
+      mergeStateStatus: 'BLOCKED',
+      autoMergeRequest: { enabledAt: '2026-12-14T03:00:00Z' },
+      commits: {
+        nodes: [
+          {
+            commit: {
+              committedDate: '2026-12-14T02:00:00Z',
+              statusCheckRollup: {
+                contexts: { nodes: [{ __typename: 'CheckRun', conclusion: 'SUCCESS', completedAt: '2026-12-14T04:00:00Z', isRequired: true }] },
+              },
+            },
+          },
+        ],
+      },
+    });
+    await gh.start().cycle();
+    expect((await gh.file('merge-states.json'))?.pullRequests).toEqual([
+      { number: 10, head: 'h10', mergeable: 'mergeable', mergeStateStatus: 'BLOCKED', blockedSince: '2026-12-14T04:00:00Z' },
+      { number: 12, head: 'h12', mergeable: 'mergeable', mergeStateStatus: 'BLOCKED' },
+    ]);
+  });
 });

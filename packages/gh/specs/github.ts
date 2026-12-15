@@ -116,6 +116,7 @@ export const github = async () => {
   const token = `ghp_${randomUUID().replaceAll('-', '')}`;
   const dir = await mkdtemp(path.join(tmpdir(), 'gh-sync-'));
   const items = new Map<number, unknown>();
+  const blocks = new Map<number, unknown>();
   let open: unknown[] = [];
   let main = { name: 'main', target: { oid: 'main1' } };
 
@@ -155,6 +156,9 @@ export const github = async () => {
     const repository: Record<string, unknown> = { defaultBranchRef: main, open: { nodes: open } };
     for (const [number, node] of items) {
       repository[`n${number}`] = node;
+    }
+    for (const [number, node] of blocks) {
+      repository[`b${number}`] = node;
     }
     return answerGraphql({ data: { repository } });
   };
@@ -201,6 +205,11 @@ export const github = async () => {
       for (const node of nodes) {
         items.set(node.number, node);
       }
+      await graphql();
+    },
+    // What GraphQL answers for a blocked pull request's checks.
+    blocked: async (number: number, node: unknown) => {
+      blocks.set(number, node);
       await graphql();
     },
     // A raw GraphQL answer, such as an error.
