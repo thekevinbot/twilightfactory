@@ -87,7 +87,7 @@ export const trainCheckout = async (
 // Long ago, so tf's own rebuild on the same main never shares a train's sha.
 const PAST = new Date('2026-01-01T00:00:00Z');
 
-// A train already built and pushed to `name` on origin, as tf builds one: `base` with each head merged in, --no-ff.
+// A train or fix train already built and pushed to `name` on origin, as tf builds one: `base` with each head merged in, --no-ff.
 export const pushTrain = (
   cwd: string,
   base: string,
@@ -103,7 +103,9 @@ export const pushTrain = (
       '-q',
       '--no-ff',
       '-m',
-      `Train: pull request #${pull} from issue-${pull}`,
+      name === 'train'
+        ? `Train: pull request #${pull} from issue-${pull}`
+        : `Fix train: pull request #${pull}`,
       head,
     );
   }
