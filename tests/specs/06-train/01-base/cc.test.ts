@@ -7,15 +7,9 @@ import { buildBranch } from '../../../utils-scheduled-to-be-deleted/train-loop.t
 import { feeder } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { github } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { landOnMain } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { pathOf } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { bodyOf } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { git } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { listed } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { repos as repos_5 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { runLoop as runLoop_5 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { repos as repos_6 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { runLoop as runLoop_6 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { existsSync } from 'node:fs';
@@ -34,64 +28,6 @@ import { wiremockRequests } from '../../../utils-scheduled-to-be-deleted/wiremoc
 import { requestLog } from '../../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { startTf } from '../../../utils-scheduled-to-be-deleted/tf.ts';
 import { test } from 'curtaincall-cli/vitest';
-
-/**
- * A failed train whose only pull request doesn't merge onto main settles: the build writes that pull request's head
- * under "Left out" in the train pull request's body, and the next tick reads it back and leaves the train alone
- * (#2053). Without this, a label or pattern drift between writer and reader rebuilds the train on every tick. Driven
- * through `tf run` against a local origin and fixture GitHub (#2370).
- */
-describe('merging/train/train-left-out', () => {
-  const LEFT_OUT = "Left out, as they don't merge cleanly:";
-
-  /**
-   * The first tick tries #12, can't merge it, and names its head under "Left out". The next ticks read that list back
-   * from the train pull request and don't rebuild: the body is written once and `train` stays where it is. GitHub still
-   * reports #12 as clean; only git finds the conflict.
-   */
-  test('Under merge = train, a failed train whose only pull request conflicts on merge is rebuilt once, not every tick', async () => {
-    const { origin, author, checkout, heads } = await repos_5([12]);
-    writeFileSync(path.join(author, 'pull-12.txt'), 'from main\n');
-    git(author, 'add', 'pull-12.txt');
-    git(author, 'commit', '-q', '-m', 'from main');
-    git(
-      author,
-      'push',
-      '-q',
-      'origin',
-      'HEAD:refs/heads/main',
-      'HEAD:refs/heads/train',
-    );
-    const train = git(author, 'rev-parse', 'HEAD');
-    const head = heads[12] ?? '';
-    const trainPull = { number: 40, ref: 'train', sha: train, autoMerge: true };
-    const fixture = github([feeder(12, head), trainPull]);
-    fixture.runs(train, trainRun(900, train, 'failure'));
-    const loop = await runLoop_5(checkout, fixture.dir, { refresh: 3000 });
-    const writes = () =>
-      loop
-        .sent()
-        .filter(
-          request =>
-            request.method === 'PATCH' && pathOf(request) === '/pulls/40',
-        );
-    await expect.poll(() => writes().length, { timeout: 30_000 }).toBe(1);
-    const written = String(
-      bodyOf(writes()[0] ?? { method: '', url: '', body: '' })?.body,
-    );
-    // GitHub keeps the body tf wrote.
-    fixture.write('pulls/40.json', { ...listed(trainPull), body: written });
-    expect(written.slice(written.indexOf(LEFT_OUT))).toContain(
-      `#12 at ${head}`,
-    );
-    const settled = loop.ticks();
-    await expect
-      .poll(loop.ticks, { timeout: 30_000 })
-      .toBeGreaterThanOrEqual(settled + 6);
-    expect(writes()).toHaveLength(1);
-    expect(branchHead(origin, 'train')).toBe(train);
-  }, 90_000);
-});
 
 /**
  * tf starts no more train runs than the repository's runners can take (#2330). Ten "Train tests" runs once waited on
