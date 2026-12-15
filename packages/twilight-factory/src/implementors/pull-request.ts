@@ -4,6 +4,7 @@ import type { Implementor } from 'twilight-state-machine';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { agentWorktree } from '../agent-worktree.js';
+import { database } from '../dirsql.js';
 import { type Action, type GitHub, git, nothing, push, pushed } from './action.js';
 import { type AgentTarget, agentWorking } from './agent.js';
 import { pullRequestBody } from './pull-request-body.js';
@@ -50,6 +51,12 @@ export interface PullRequestContext {
 }
 
 // Only an issue's PR has a body tf wrote, so only that one follows its branch (#1188).
+// The sync's copy, which may lag a merge: then the next tick's stop delivers the commits instead (#3388).
+const mergedInStore = async (cwd: string, number: number) => {
+  const [row] = await database(cwd).query('SELECT state FROM pull_requests WHERE number = ?', [number]);
+  return row?.state === 'merged';
+};
+
 const ISSUE_BRANCH = /^issue-(?<issue>\d+)$/;
 
 // A push to a merged PR's branch leaves the PR merged at its old head, so nobody would read those commits (#1806). They
@@ -121,7 +128,7 @@ export const pullRequestAgent = ({ github, repo, cwd, pr, launch }: PullRequestA
     stateFile: PULL_REQUEST_STATE_FILE,
     launch,
     deliver: async dir => {
-      if (await gh.pullRequestMerged(github, repo, pr.number)) {
+      if (await mergedInStore(cwd, pr.number)) {
         await deliverAfterMerge(github, repo, dir, pr, issue);
         return;
       }
