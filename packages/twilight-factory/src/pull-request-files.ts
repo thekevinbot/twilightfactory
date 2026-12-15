@@ -84,3 +84,21 @@ export const storedComments = async (cwd: string, number: number): Promise<{ id:
   }[];
   return rows.map(({ id, body, created_at: createdAt }) => ({ id, body, createdAt }));
 };
+
+// A pull request's agent thread from the sync's copy: where it is, and its comments not from a bot, oldest first.
+export const storedPullThread = async (cwd: string, number: number) => {
+  const db = database(cwd);
+  await db.ready;
+  const [row] = await db.query('SELECT url, head, base FROM pull_requests WHERE number = ?', [number]);
+  if (!row) {
+    throw Object.assign(new Error(`no pull request #${number}`), { status: 404 });
+  }
+  const comments = (await storedComments(cwd, number)).toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  return {
+    number,
+    url: String(row.url),
+    head: String(row.head),
+    base: String(row.base),
+    comments: comments.map(({ body, createdAt }) => ({ body, createdAt })),
+  };
+};

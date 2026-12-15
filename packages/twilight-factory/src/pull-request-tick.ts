@@ -25,7 +25,6 @@ import { baseDate, keepHeads, type PullRequestFacts } from './pull-request-facts
 import { knownComments, latest, newComments } from './pull-request-comments.js';
 import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
 
-export { addComment, comments } from './pull-request-comments.js';
 export type { TrainView } from './pull-request-train.js';
 export { stopAgentEndWatches } from './agent-end-watches.js';
 export { addHead, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
@@ -54,9 +53,6 @@ export interface PullRequestTick {
   onAgentEnd?: (number: number) => void;
   // Hears that the pull request's agent end is watched, so a spec can end its agent knowing tf will see it (#3681).
   onEndWatched?: (number: number) => void;
-  // Each pull request's comments, read once and then kept up by `addComment` from gh's events (#1387). Without it,
-  // each tick reads them.
-  comments?: Map<number, Comment[]>;
   // Each pull request's commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
   facts?: PullRequestFacts;
   config?: () => Promise<Config>;
@@ -104,7 +100,7 @@ const stuckIn =
 
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
 export const pullRequestInput = async (
-  tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'comments' | 'facts' | 'config' | 'trainView'>,
+  tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'facts' | 'config' | 'trainView'>,
   pr: OpenPullRequest,
   conflicted: Conflicted,
   blocked: Stuck,
@@ -134,8 +130,6 @@ export const pullRequestInput = async (
   return { ...none, agentWorking: false, stuck: autoMerge && (await blocked()) };
 };
 
-const baseLastCommit = (github: GitHub, repo: string, pr: OpenPullRequest, facts?: PullRequestFacts) => baseDate(github, repo, pr.base, facts);
-
 // A finished agent's merge can fail, as when a hook refused its commit, while main stands still for hours. So while the
 // PR conflicts, the backoff ending after its agent finished with nothing counts as a change too, doubling with each try
 // so a PR that can't be resolved isn't commented on every half hour (#1865).
@@ -161,7 +155,7 @@ const retryDue = async (cwd: string, pr: OpenPullRequest) => {
 // One step of the agent machine with the PR's parameters. While the PR conflicts, its base moving counts as a change,
 // or a finished agent that changed nothing never runs again (#850).
 const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: conflicting, culprit }: PullRequestInput): Action => {
-  const { github, repo, cwd, requests, comments: known } = tick;
+  const { github, repo, cwd, requests } = tick;
   if (!requests) {
     return nothing;
   }
@@ -171,17 +165,13 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: confl
     const named = culprit && tick.trainView ? (await culpritRun(tick, pr, await tick.trainView()))?.updatedAt : undefined;
     const changes = [
       targetLastChange(all),
-      conflicting ? await baseLastCommit(github, repo, pr, tick.facts) : undefined,
+      conflicting ? await baseDate(cwd, pr.base) : undefined,
       conflicting ? await retryDue(cwd, pr) : undefined,
       named,
     ].filter(at => at !== undefined);
     const launch = requestAgent(requests, { kind: 'pr', number: pr.number });
     const target = pullRequestAgent({ github, repo, cwd, pr, launch });
-    const state = await agentStep(target, { lastChange: latest(changes) });
-    // tf's own comment counts as acting before its event arrives, so the next tick reads the comments again.
-    if (state === 'COMMENT') {
-      known?.delete(pr.number);
-    }
+    await agentStep(target, { lastChange: latest(changes) });
   };
 };
 
@@ -223,12 +213,6 @@ export const tickPullRequestNumber = async (tick: PullRequestTick, number: numbe
 export const tickPullRequests = async (given: PullRequestTick, onError: (number: number, error: unknown) => void) => {
   const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
   const open = await openPullRequests(tick.cwd);
-  const known = tick.comments ?? new Map<number, Comment[]>();
-  for (const number of known.keys()) {
-    if (open.every(pr => pr.number !== number)) {
-      known.delete(number);
-    }
-  }
   if (tick.facts) {
     keepHeads(
       tick.facts,

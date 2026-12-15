@@ -1,0 +1,14 @@
+target = "file"
+commit = "fdc744304"
+file = "packages/twilight-factory/src/pull-request-comments.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: tf reads a pull request's comments from its local copy of GitHub, and commit dates from git, instead of asking GitHub.
+Why: Only the sync reads GitHub now (#3396).
+Risk: tf's own comment counts only once the sync copies it, so for a moment after commenting tf may see the old thread. A head not yet fetched is fetched once to date it.
+Check: That a pull request tf just commented on doesn't get a second agent start.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-15T23:02:52Z

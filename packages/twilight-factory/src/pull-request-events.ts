@@ -1,4 +1,3 @@
-import type * as gh from 'twilight-gh';
 import { type ConflictReactions, conflictPass } from './conflicts.js';
 import { entity, listen } from './entity.js';
 import { addHead, type PullRequestFacts } from './pull-request-facts.js';
@@ -50,8 +49,6 @@ export const pullRequestEvents = async (
   closed: ClosedReactions,
   // Runs the machine of the pull request an event names at once; with no number, every open one's.
   onPullRequest: (number?: number) => void,
-  // A new comment on an issue or pull request, which the pull request machine keeps instead of reading again (#1387).
-  onComment: (comment: gh.IssueComment) => void = () => undefined,
   // Kept up from the events of each pull request's head; without it nothing listens to them (#1402).
   facts?: PullRequestFacts,
 ) => {
@@ -70,10 +67,7 @@ export const pullRequestEvents = async (
         events.on('pull_request.opened', machine),
         events.on('pull_request.edited', machine),
         events.on('pull_request.closed', machine),
-        events.on('issue_comment.created', ({ data }) => {
-          onComment(data);
-          onPullRequest(data.issue);
-        }),
+        events.on('issue_comment.created', ({ data }) => onPullRequest(data.issue)),
       );
       // Every open pull request's machine reads the merge states, so a change runs them all once dirsql has it.
       stops.push(onMergeStates(cwd, () => onPullRequest()));

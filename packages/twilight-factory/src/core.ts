@@ -9,7 +9,7 @@ import { runsInFlight } from './core-in-flight.js';
 import { issueRuns } from './core-issues.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
 import { pullRequestEvents } from './pull-request-events.js';
-import { addComment, stopAgentEndWatches } from './pull-request-tick.js';
+import { stopAgentEndWatches } from './pull-request-tick.js';
 import { pausedLine, unlessRateLimit } from './rate-limit.js';
 import { tickScheduledAgents } from './scheduled-agents.js';
 import { testWatch } from './test-run.js';
@@ -83,11 +83,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   });
   const { blockers, trainRun } = issueRun;
 
-  const {
-    pullRequest,
-    comments: pullRequestComments,
-    facts,
-  } = pullRequestRuns({
+  const { pullRequest, facts } = pullRequestRuns({
     cwd,
     config,
     requests: agentRequests,
@@ -182,15 +178,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           }
           issueRun.stop();
         };
-        return pullRequestEvents(
-          cwd,
-          onError,
-          conflicts,
-          closed,
-          number => void pullRequest(number),
-          comment => addComment(pullRequestComments, comment),
-          facts,
-        );
+        return pullRequestEvents(cwd, onError, conflicts, closed, number => void pullRequest(number), facts);
       })
       .then(source => {
         if (source === undefined || stopListening === undefined) {

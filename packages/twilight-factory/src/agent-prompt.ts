@@ -11,6 +11,7 @@ import { storedJobLogs } from './job-logs.js';
 import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
 import { issueAgentPrompt } from './issue-agent-prompt.js';
 import { pullRequestAgentPrompt } from './pull-request-agent.js';
+import { storedPullThread } from './pull-request-files.js';
 import { scheduledAgentPrompt } from './scheduled-agents.js';
 import { trainCulprits } from './train.js';
 
@@ -47,10 +48,10 @@ const culpritRun = async (number: number, cwd: string | undefined): Promise<gh.R
   return (await trainCulprits({ cwd }, { onOldMain: true })).get(number);
 };
 
-const pullRequestPrompt = async (github: GitHub, repo: string, number: number, cwd?: string) => {
-  const { comments, ...pr } = await gh.pullRequestThread(github, repo, number);
+const pullRequestPrompt = async (github: GitHub, repo: string, number: number, cwd = process.cwd()) => {
+  const { comments, ...pr } = await storedPullThread(cwd, number);
   const run = await culpritRun(number, cwd);
-  const failed = run && cwd !== undefined ? await failedRunText(cwd, github, repo, run, await agentWorktree(cwd, pr.head)) : undefined;
+  const failed = run ? await failedRunText(cwd, github, repo, run, await agentWorktree(cwd, pr.head)) : undefined;
   return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed) };
 };
 

@@ -26,16 +26,12 @@ export const trainViewOf = (tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd
 };
 
 // The failed train run that named it the culprit, when that run ended after tf last acted on it.
-export const culpritRun = async (
-  tick: Pick<PullRequestTick, 'github' | 'repo' | 'comments' | 'facts'>,
-  pr: OpenPullRequest,
-  view: TrainView,
-): Promise<gh.Run | undefined> => {
+export const culpritRun = async (tick: Pick<PullRequestTick, 'cwd' | 'facts'>, pr: OpenPullRequest, view: TrainView): Promise<gh.Run | undefined> => {
   const run = view.culprits.get(pr.number);
   if (run?.updatedAt === undefined) {
     return;
   }
   const all = await knownComments(tick, pr.number);
-  const acted = latest([tfCommented(all), await headPushed(tick.github, tick.repo, pr, tick.facts)].filter(at => at !== undefined));
+  const acted = latest([tfCommented(all), await headPushed(tick.cwd, pr, tick.facts)].filter(at => at !== undefined));
   return acted === undefined || Date.parse(run.updatedAt) > Date.parse(acted) ? run : undefined;
 };

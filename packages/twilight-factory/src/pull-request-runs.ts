@@ -3,7 +3,7 @@ import type { AgentRequests } from './agent-requests.js';
 import type { Config } from './config.js';
 import { entity } from './entity.js';
 import { pullRequestFacts } from './pull-request-facts.js';
-import { type Comment, tickPullRequestNumber, tickPullRequests } from './pull-request-tick.js';
+import { tickPullRequestNumber, tickPullRequests } from './pull-request-tick.js';
 import { unlessRateLimit } from './rate-limit.js';
 
 interface PullRequestRuns {
@@ -33,7 +33,6 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
   const eventPullRequests = new Set<number>();
   let everyPullRequest = false;
   // Each open pull request's comments, from one read and then gh's events.
-  const pullRequestComments = new Map<number, Comment[]>();
   // Each open pull request's commit dates, from one read and then gh's events (#1402).
   const facts = pullRequestFacts();
   const runPullRequests = entity(
@@ -45,7 +44,6 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
         requests,
         onAgentEnd: (number: number) => void pullRequest(number),
         ...(endWatched ? { onEndWatched: endWatched } : {}),
-        comments: pullRequestComments,
         facts,
         config,
       };
@@ -71,5 +69,5 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
     }
     return runPullRequests();
   };
-  return { pullRequest, comments: pullRequestComments, facts };
+  return { pullRequest, facts };
 };
