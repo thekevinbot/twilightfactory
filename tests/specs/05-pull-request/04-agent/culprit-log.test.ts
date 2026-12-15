@@ -12,6 +12,7 @@ import {
   startTrain,
   trainRun,
   trainStore,
+  trainTicks,
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 
@@ -58,15 +59,7 @@ describe("A culprit's failed run log", () => {
       }),
       'job-logs/501.log': LOG,
     });
-    const deadline = Date.now() + 800;
-    while (
-      loop.starts().every(({ number }) => number !== 12) &&
-      Date.now() < deadline
-    ) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
+    await trainTicks(loop.output, 1, 800);
     const { stdout } = await promisify(execFile)('tf', ['prompt', 'pr', '12'], {
       cwd: checkout.cwd,
       env: { ...process.env, ...loop.env },
