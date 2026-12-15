@@ -86,7 +86,7 @@ const commentMarks = (marks: IssueMarks, comments: Row[]) => {
 
 const isSub = (row: Row) => row.parent !== null && row.parent !== undefined;
 
-const tree = (issues: Row[], withRow: (listed: IssueStatus) => IssueStatus) => {
+const tree = <T extends IssueStatus>(issues: Row[], withRow: (listed: IssueStatus) => T) => {
   const children = new Map<number, Row[]>();
   for (const row of issues) {
     if (!isSub(row)) {
@@ -102,7 +102,7 @@ const tree = (issues: Row[], withRow: (listed: IssueStatus) => IssueStatus) => {
     ...(row.state_reason ? { stateReason: text(row.state_reason) } : {}),
     ...(Number(row.blocked_by) > 0 ? { blocked: true as const } : {}),
   });
-  const nest = (row: Row): IssueStatus => {
+  const nest = (row: Row): T => {
     const subs = children.get(Number(row.number)) ?? [];
     return withRow(subs.length > 0 ? { ...status(row), subIssues: subs.map(nest) } : status(row));
   };

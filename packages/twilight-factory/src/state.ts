@@ -1,25 +1,13 @@
 import * as gh from 'twilight-gh';
-import { askedKevin } from './agent-owner.js';
-import { processAlive } from './agent-requests.js';
-import { agentTable } from './agent-table.js';
-import { agentIssues, branchIssue, commitsAhead } from './agent-worktree.js';
 import { loadConfig } from './config.js';
-import { storedProgress } from './check-run-files.js';
-import { type Input, type MainState, readState } from './current-state.js';
-import { mainLabel, warnings } from './main-label.js';
+import { type Input, readState } from './current-state.js';
 import { isNotFound } from './missing.js';
 import { githubRepo } from './github-repo.js';
-import { type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
-import { pausedLine } from './rate-limit.js';
 import { isDue, releaseTag } from './release.js';
 import { latestReleaseTag } from './release-files.js';
 import { appConfigFile, githubToken } from './token.js';
-import { behindOrigin } from './worktrees.js';
-import { type Blockers, type IssueStatus, listedIssue, openIssues, type TfNote, tfNotes } from './pane-issues.js';
-import { type Refusal, refusalsOf } from './refusals.js';
+import { type Blockers, listedIssue } from './pane-issues.js';
 export type { Refusal } from './refusals.js';
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const signIn = () =>
   githubToken(({ userCode, verificationUri }) => {
@@ -45,145 +33,6 @@ export interface SignedIn {
   main?: Input;
   blockers?: Blockers;
 }
-
-const asked = (github: GitHub, repo: string, number: number) => gh.issueComments(github, repo, number).then(askedKevin, () => false);
-
-// The marks tf's own pane gets from its loop, read from GitHub and the agents' worktrees. tf asks Kevin in a comment
-// on a stopped agent's issue, so those read the same as in tf (#580).
-// Also each issue's open pull requests, for its note.
-const issueMarks = async (github: GitHub, repo: string, cwd: string) => {
-  const marks: IssueMarks = noMarks();
-  const closers = new Map<number, number[]>();
-  const [open, stateFiles, worktrees] = await Promise.all([
-    gh.openPullRequests(github, repo).catch(() => []),
-    agentTable(cwd)
-      .then(({ rows }) => rows())
-      .catch(() => []),
-    agentIssues(cwd).catch(() => []),
-  ]);
-  // A worktree whose agent never wrote a state file still has an issue tf may have asked about.
-  const agents = new Map(stateFiles.filter(({ kind }) => kind === 'agent').map(row => [branchIssue(row.worktree), row]));
-  const refusals = refusalsOf(stateFiles);
-  // Who closes what comes from a read of its own: the details query is keyed by the open list, so a held client finds
-  // none once that list changes past the loop's last build (#1640).
-  for (const pr of open) {
-    for (const issue of pr.closes) {
-      marks.inReview.add(issue);
-      closers.set(issue, [...(closers.get(issue) ?? []), pr.number]);
-    }
-  }
-  const drafts = new Set(open.filter(({ draft }) => draft).map(({ number }) => number));
-  const details = await gh
-    .pullRequestDetails(
-      github,
-      repo,
-      open.map(({ number }) => number),
-    )
-    .catch(() => []);
-  for (const pr of details) {
-    for (const issue of pr.closes) {
-      // A draft's conflicts are never shown.
-      if (pr.conflicted && !drafts.has(pr.number)) {
-        marks.conflicted.add(issue);
-      }
-      if (gh.isStuck(pr)) {
-        marks.stuck.add(issue);
-      }
-    }
-  }
-  await Promise.all(
-    worktrees.map(async ({ issue: number, dir }) => {
-      const row = agents.get(number);
-      // The mod keeps the pid only while the subagent runs (#906).
-      if (row?.state === 'working' && processAlive(row.pid ?? undefined)) {
-        marks.working.add(number);
-      } else if (row?.state === 'complete' && !marks.inReview.has(number) && (await commitsAhead(dir)) > 0) {
-        marks.delivering.add(number);
-      } else if (await asked(github, repo, number)) {
-        marks.asking.add(number);
-      }
-    }),
-  );
-  return { marks, closers, refusals };
-};
-
-// From the loop's copy of the run's check runs, which gh keeps current (#3395); a failed query leaves the state without
-// progress.
-const withProgress = async (cwd: string, run: gh.Run | null, main: MainState): Promise<MainState> => {
-  if (!run || run.status === 'completed') {
-    return main;
-  }
-  const progress = await storedProgress(cwd, run.headSha).catch(() => undefined);
-  return progress ? { ...main, progress } : main;
-};
-
-// tf's pane notes what its loop did as it happens and keeps that in memory. A screen that isn't tf's own reads the
-// same from tf's newest marked comment on the issue or on an open pull request that closes it.
-const latestNote = (notes: TfNote[], shown: number, closers: number[]) =>
-  notes
-    .filter(({ number }) => number === shown || closers.includes(number))
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    .map(({ number, text }) => (number === shown ? text : `#${number} ${text}`))
-    .at(0);
-
-// The release button's question names what a release would cut; a failed check leaves it quiet, as tf's own pane does.
-const release = async (cwd: string, github: GitHub, repo: string, main: Input | undefined, trains: boolean) => {
-  const candidate = await gh
-    .releaseCandidate(github, repo, () => latestReleaseTag(cwd), main && (() => main('main.completed_run')), main && (() => main('main.head')), trains)
-    .catch(() => null);
-  if (!isDue(candidate)) {
-    return { due: false };
-  }
-  const since = candidate.since === null ? 'first release' : `${candidate.since.commits} commits since ${candidate.since.tag}`;
-  return { due: true, sha: candidate.sha, tag: releaseTag(candidate.sha), since };
-};
-
-// What tf derives on a refresh, read once and changed by nothing: for a screen that isn't tf's own.
-// A rate limit shows as tf's own pause line in place of main's state.
-export const snapshot = async (cwd: string, { github, repo, main, blockers }: SignedIn) => {
-  const config = await loadConfig(cwd);
-  const { warning } = config;
-  const trains = config.merge === 'train';
-  try {
-    const [state, lists, { marks, closers, refusals }, due, notes, behind] = await Promise.all([
-      readState(github, repo, main).then(({ run, ...read }) => withProgress(cwd, run, read)),
-      openIssues(github, repo, cwd, blockers).catch((error: unknown) => ({ error: message(error) })),
-      issueMarks(github, repo, cwd),
-      release(cwd, github, repo, main, trains),
-      tfNotes(github, repo).catch(() => []),
-      behindOrigin(cwd),
-    ]);
-    const shared = {
-      repo,
-      main: { ...state, ...mainLabel(state) },
-      warning,
-      behind,
-      warnings: warnings(behind, warning),
-      release: due,
-    };
-    if ('error' in lists) {
-      return { ...shared, issues: [], issuesError: lists.error };
-    }
-    const note = (shown: number) => latestNote(notes, shown, closers.get(shown) ?? []);
-    // The open pull requests that close each issue, so the mod offers no agent where tf's pull-request machine starts them (#938).
-    const row = (listed: IssueStatus): IssueStatus & { pullRequests: number[]; status: string; asking?: true; refusal?: Refusal } =>
-      Object.assign(listed, {
-        pullRequests: closers.get(listed.number) ?? [],
-        icon: stateIcon(listed, marks),
-        status: issueState(listed, marks),
-        note: note(listed.number),
-        ...(refusals.has(listed.number) ? { refusal: refusals.get(listed.number) } : {}),
-        ...(listed.state === 'open' && marks.asking.has(listed.number) ? { asking: true as const } : {}),
-        ...(listed.subIssues ? { subIssues: listed.subIssues.map(row) } : {}),
-      });
-    return { ...shared, issues: lists.issues.map(row), iceboxed: lists.iceboxed.map(row) };
-  } catch (error) {
-    if (gh.isRateLimit(error)) {
-      return { repo, warning, warnings: warnings(undefined, warning), issues: [], error: pausedLine(error) };
-    }
-    throw error;
-  }
-};
 
 // Dispatched like tf's own runs, so the state machine sees an ordinary run.
 export const dispatch = async (cwd: string, kind: gh.Kind) => {

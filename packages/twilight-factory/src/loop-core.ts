@@ -4,7 +4,6 @@ import { agentIssues } from './agent-worktree.js';
 import { watchCode } from './code-version.js';
 import { agentPrompt } from './agent-prompt.js';
 import { journalRequests } from './agent-requests.js';
-import { timing } from './config.js';
 import { tfCore } from './core.js';
 import { pauseControl } from './loop-pause.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
@@ -12,8 +11,8 @@ import { orMissing } from './missing.js';
 import { queueReader } from './queue.js';
 import { storeTimedOut } from './run-annotations.js';
 import { PAUSED } from './rate-limit.js';
-import { cutRelease, dispatch, report, snapshot } from './state.js';
-import { closedIssues } from './pane-issues.js';
+import { cutRelease, dispatch, report } from './state.js';
+import { database, onRowChange } from './dirsql.js';
 import { tickLines } from './tick-lines.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
@@ -34,37 +33,21 @@ const logCalls = (when: string, onError: (error: unknown) => void) =>
     }
   }, onError);
 
-// Each `changed:` line makes the mod read all of GitHub again in a new process, with no ETags to make it free. So a
-// burst of changes prints one line at once and one when the burst ends, a dozen watches apart at most (#1139).
-const FOLD_WATCHES = 12;
+// The tables the pane's state reads (store-snapshot.ts). A burst of row events, such as the first fill, prints one line.
+const PANE_TABLES = new Set(['issues', 'issue_comments', 'pull_requests', 'pull_request_fixes', 'runs', 'agents']);
+const COALESCE_MS = 10;
 
-const folded = (cwd: string, write: () => void) => {
-  let every = 0;
-  timing(cwd).then(
-    ({ watch }) => {
-      every = watch * FOLD_WATCHES;
-    },
-    () => undefined,
-  );
+const onPaneRows = (cwd: string, write: () => void) => {
   let waiting: NodeJS.Timeout | undefined;
-  let pending = false;
-  const fire = () => {
-    write();
-    waiting = setTimeout(() => {
-      waiting = undefined;
-      if (pending) {
-        pending = false;
-        fire();
-      }
-    }, every);
-  };
-  return () => {
-    if (waiting) {
-      pending = true;
+  return onRowChange(database(cwd), ({ table }) => {
+    if (waiting || !PANE_TABLES.has(table ?? '')) {
       return;
     }
-    fire();
-  };
+    waiting = setTimeout(() => {
+      waiting = undefined;
+      write();
+    }, COALESCE_MS);
+  });
 };
 
 // The loop's machines and the reads that go through its GitHub client. run.ts loads this once its socket listens (#3659).
@@ -82,7 +65,7 @@ export const loopCore = (
       process.stdout.write(`${kind}: ${text}\n`);
     }
   };
-  const changedIssues = folded(cwd, () => process.stdout.write('changed: issues\n'));
+  onPaneRows(cwd, () => process.stdout.write('changed: issues\n'));
   const newCore = () =>
     tfCore({
       cwd,
@@ -90,7 +73,6 @@ export const loopCore = (
       ...tickLines(ticks),
       // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
       releasesChanged: () => process.stdout.write('changed: releases\n'),
-      readState: signedIn => Promise.all([snapshot(cwd, signedIn), closedIssues(signedIn.github, signedIn.repo).catch(() => [])]),
       screen: {
         signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
         state: (text, running) => {
@@ -100,12 +82,6 @@ export const loopCore = (
           print('main', running ? `${text} (${running} run in progress)` : text);
         },
         warn: warning => print('warning', warning),
-        // The pane machine reruns only when GitHub's open issue list changes; the Claude Code mod refreshes on this line (#670).
-        issues: issues => {
-          print('issues', `${issues.length} open`);
-          changedIssues();
-        },
-        fail: text => print('issues', text),
         notify: text => process.stdout.write(`${text}\n`),
       },
       agents: {
@@ -165,13 +141,13 @@ export const loopCore = (
       return { kind };
     },
     system: async () => {
-      const [{ github, repo, main, trainRun }, signedIn] = await Promise.all([core.heldGitHub('first'), core.heldGitHub()]);
-      // Open issues by the status tf's pane shows them in, from the same held read (#2534).
+      const { github, repo, main, trainRun } = await core.heldGitHub('first');
+      // Open issues by the status tf's pane shows them in, from the same store read (#2534).
       const issues = async () => {
-        const { issues: listed } = await snapshot(cwd, signedIn);
+        const { issues: listed } = await (await import('./store-snapshot.js')).storeSnapshot(cwd, repo);
         return listed.filter(({ state }) => state === 'open').map(({ status }) => status);
       };
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, signedIn.github, trainRun, issues);
+      return (await import('./system-view.js')).systemView(cwd, github, repo, main, github, trainRun, issues);
     },
     failing: async (since: string) => {
       const [{ github, repo }, { dayStart, failingSpells }] = await Promise.all([core.gitHub(), import('./failing.js')]);

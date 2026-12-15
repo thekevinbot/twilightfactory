@@ -261,7 +261,8 @@
         "!packages/twilight-factory/src/ruleset-files.ts",
         "!packages/twilight-factory/src/check-run-files.ts",
         "!packages/twilight-factory/src/closed-pull-requests.ts",
-        "!packages/twilight-factory/src/store-snapshot.ts"
+        "!packages/twilight-factory/src/store-snapshot.ts",
+        "!packages/twilight-factory/src/loop-core.ts"
       ],
       "linter": {
         "rules": {

@@ -22,7 +22,6 @@ export interface IssueStatus {
   iceboxed?: true;
 }
 
-const CLOSED_SHOWN = 5;
 // GitHub can't sort by close time, and the issues endpoint returns pull requests too, so read a wide margin and sort those.
 const CLOSED_SCANNED = 100;
 
@@ -103,19 +102,6 @@ export const openIssues = async (github: Octokit, repo: string, cwd: string, blo
   const nested = new Set([...listed, ...parked].flatMap(issue => issue.subIssues ?? []).map(sub => sub.number));
   const top = (issues: IssueStatus[]) => issues.filter(issue => !nested.has(issue.number));
   return { issues: top(listed), iceboxed: top(parked) };
-};
-
-export const paneIssues = async (github: Octokit, repo: string, cwd: string, blockers: Blockers = () => undefined): Promise<IssueStatus[]> =>
-  (await openIssues(github, repo, cwd, blockers)).issues;
-
-// Not shown in the pane; kept for an old-issues view (#275), and read by the loop so `tf issue` finds an issue that just closed (#1391).
-export const closedIssues = async (github: Octokit, repo: string): Promise<IssueStatus[]> => {
-  const closed = await closedList(github, repo);
-  return closed
-    .filter(issue => shown(issue) && issue.closed_at !== null)
-    .sort((a, b) => Date.parse(b.closed_at!) - Date.parse(a.closed_at!))
-    .slice(0, CLOSED_SHOWN)
-    .map(issueStatus);
 };
 
 export interface TfNote {

@@ -5,7 +5,6 @@ import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
 import { entities, listen } from './entity.js';
 import { githubRepo } from './github-repo.js';
-import { onStoredSubIssues } from './issue-files.js';
 import { runsInFlight } from './core-in-flight.js';
 import { issueRuns } from './core-issues.js';
 import { boundedTick, boundedTrainTick } from './main-tick-bound.js';
@@ -17,7 +16,6 @@ import { testWatch } from './test-run.js';
 import { trainTick } from './train.js';
 import { guardLate, unlessLate } from './train-tick-scope.js';
 import { githubToken, NoClientIdError, type Verification } from './token.js';
-import { paneIssues } from './pane-issues.js';
 import type { Host, Reactions } from './core-host.js';
 import { loopClients } from './loop-clients.js';
 import { mainSources } from './main-sources.js';
@@ -26,18 +24,7 @@ import { stopCopyingRulesets } from './ruleset-files.js';
 import { releaseCopy } from './release-files.js';
 import { changesOnly, message } from './messages.js';
 
-export const tfCore = ({
-  cwd,
-  config = () => loadConfig(cwd),
-  screen,
-  agents,
-  afterState,
-  agentRequests,
-  readState,
-  ticked,
-  endWatched,
-  releasesChanged,
-}: Host) => {
+export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, ticked, endWatched, releasesChanged }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
   const github = async () => clientFor(await githubToken(() => undefined));
@@ -49,11 +36,10 @@ export const tfCore = ({
   };
   const { track, tracked, whenSignedIn, settled } = runsInFlight(() => stopped, signedIn);
   // A held read waits for the loop's first state read, so it finds that read's answers (#1391).
-  const stateRead = Promise.withResolvers<void>();
 
   const mainSource = mainSources(cwd, clientFor, {
     stopped: () => stopped,
-    changed: () => void Promise.all([machines.main(), machines.state(), events?.pull()]),
+    changed: () => void Promise.all([machines.main(), events?.pull()]),
   });
   const { inputsFor, inputFor } = mainSource;
 
@@ -97,7 +83,6 @@ export const tfCore = ({
     stopped: () => stopped,
     track,
     notify: screen.notify,
-    blockersChanged: () => void Promise.all([machines.pane(), machines.state()]),
   });
   const { blockers, trainRun } = issueRun;
 
@@ -122,12 +107,6 @@ export const tfCore = ({
     ...entities(
       {
         main: boundedTick(tracked(runMain), seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
-        pane: whenSignedIn((token, repo) =>
-          paneIssues(clientFor(token), repo, cwd, blockers).then(
-            screen.issues,
-            unlessRateLimit(error => screen.fail(message(error))),
-          ),
-        ),
         agents: whenSignedIn((token, repo) => agents.tend(token, repo)),
         // The scheduled machine, once per agent in agents/ (#1125).
         scheduled: whenSignedIn(async (token, repo) => {
@@ -156,17 +135,6 @@ export const tfCore = ({
           seconds => screen.notify(`tf: train: tick did not finish in ${seconds}s`),
           () => screen.notify('tf: train: late tick ended'),
         ),
-        // What a screen's state shows, read here so a screen's read sends nothing (#1391).
-        state: whenSignedIn(async (token, repo) => {
-          // Main's tick shows why its inputs failed. Left unhandled, a pause's "tf stopped" here ended the loop (#3669).
-          const main = await inputsFor(token, repo).catch(() => undefined);
-          if (!main) {
-            return;
-          }
-          await readState?.({ github: socketClient(token), repo, main: main.first, blockers })
-            .catch(unlessRateLimit(error => screen.notify(`tf: state: ${message(error)}`)))
-            .finally(stateRead.resolve);
-        }),
       },
       ticked,
     ),
@@ -181,7 +149,7 @@ export const tfCore = ({
     clientFor,
     () => stopped,
     () => {
-      void Promise.all([machines.main(), machines.state()]);
+      void machines.main();
       releasesChanged?.();
     },
   );
@@ -195,12 +163,10 @@ export const tfCore = ({
           return;
         }
         const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
-        const { main, pane: issues, pullRequests, agents: tendAgents, scheduled, train, state } = machines;
+        const { main, pullRequests, agents: tendAgents, scheduled, train } = machines;
         const stops = [
           // Main's own GH reruns it when its runs, head or red issues change; `refresh` stands for the clock.
           listen(hub, { watch: every, timer: refresh }, () => void main()),
-          // The open issue list holds open PRs too, so a new or updated issue or PR shows within seconds (#441).
-          listen(hub, { endpoints: [gh.openIssuesEndpoint], watch: every }, () => void issues()),
           // The timer stands for the pull request agents' processes and worktrees.
           listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void pullRequests()),
           // Agents are processes in worktrees. No listener reaches them, so a timer does.
@@ -209,10 +175,6 @@ export const tfCore = ({
           listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void train()),
           // A cron and the agents' state files: the clock stands for both.
           listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
-          // Only gh events, no timer (#1391). Main's GH reruns it on main's changes.
-          listen(hub, { endpoints: [gh.openIssuesEndpoint, gh.openPullsEndpoint, gh.recentCommentsEndpoint], watch: every }, () => void state()),
-          // Epics' sub-issues come from tf's copy of the issues, which fills after the open list (#3399).
-          onStoredSubIssues(cwd, () => void Promise.all([issues(), state()])),
         ];
         void issueRun.run(every, refresh, poll);
         void releases.start();
@@ -276,7 +238,6 @@ export const tfCore = ({
     // Sends nothing: answers from what the loop's own reads hold (#1391). With "first", sends only what they don't (#1403).
     heldGitHub: async (mode: true | 'first' = true) => {
       const { token, repo } = await signedIn();
-      await stateRead.promise;
       return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers, trainRun };
     },
     testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).poll),
