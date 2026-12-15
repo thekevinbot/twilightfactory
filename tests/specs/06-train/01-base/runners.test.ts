@@ -7,7 +7,11 @@ import {
   trainStore,
   trainTicks,
 } from '../../../utils/train.ts';
-import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import {
+  pushCommit,
+  pushTrain,
+  trainCheckout,
+} from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
 const TRAIN_PR = 40;
@@ -100,5 +104,38 @@ describe('A train run waiting for a runner', () => {
     expect(checkout.otherTrains()).toEqual([]);
     expect(checkout.branch('train')).toBe(train);
     expect(await pullWrites()).toEqual([]);
+  });
+
+  /** A fix train that conflicts with main would be rebuilt, starting its run again (#2462); while another run queues, it waits. */
+  test('It does not rebuild a fix train that conflicts with main while another train run is queued', async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
+    const { cwd, main, heads } = checkout;
+    const only = (pull: number) => new Map([[pull, heads.get(pull) ?? '']]);
+    const behind = pushTrain(cwd, main, only(12), 'split-40-a');
+    const queued = pushTrain(cwd, main, only(15), 'split-40-b');
+    const moved = {
+      ...checkout,
+      main: await pushCommit(cwd, main, 'refs/heads/main', 'later.txt'),
+    };
+    const { output } = await startTrain(moved, {
+      ...trainStore(moved, [
+        feeder(checkout, 12),
+        feeder(checkout, 15),
+        {
+          number: 41,
+          head: 'split-40-a',
+          sha: behind,
+          mergeable: 'CONFLICTING',
+        },
+        { number: 42, head: 'split-40-b', sha: queued },
+      ]),
+      'runs/9.json': trainRun(repo, 9, 'split-40-a', behind),
+      'runs/10.json': trainRun(repo, 10, 'split-40-b', queued, {
+        status: 'queued',
+        conclusion: null,
+      }),
+    });
+    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(checkout.branch('split-40-a')).toBe(behind);
   });
 });
