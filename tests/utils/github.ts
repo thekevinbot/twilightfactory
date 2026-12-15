@@ -176,6 +176,7 @@ export const idleGitHub = async (
             : undefined,
           refuseDispatch ? 422 : 204,
         ),
+        stub(1, 'POST', `${base}/actions/runs/[0-9]+/cancel`, {}, 202),
         // No created_at, so tf takes its mark as made just now.
         stub(
           1,
