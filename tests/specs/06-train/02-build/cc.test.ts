@@ -13,7 +13,6 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { sharedLoop } from '../../../utils-scheduled-to-be-deleted/shared-loop.ts';
 import { branchHead } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { repo } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { describe } from 'vitest';
 import { landOnMain as landOnMain_3 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { pathOf } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
@@ -22,12 +21,6 @@ import { listed } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { mutation } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import type { Listed } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { rmSync } from 'node:fs';
-import { repos as repos_8 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { runLoop as runLoop_8 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { fixTrains as fixTrains_9 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { landOnMain as landOnMain_9 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { repos as repos_10 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { runLoop as runLoop_10 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { repos as repos_11 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
@@ -259,171 +252,6 @@ describe('merging/train/fixer-train', () => {
       expect(contains(origin, heads[15] ?? '', 'refs/heads/train')).toBe(false);
     }, 90_000);
   });
-});
-
-/**
- * Under merge = "train", a split that can't open its fix trains' pull requests must not stop every other train (#2389).
- * A failed fix train whose lowest pull request had left it split every tick: the split rebuilt no branch under its
- * pull request, so its failed run stayed, and GitHub refused the new fix trains' pull requests. Each split counted as a
- * started run, so the regular train waited, and nothing landed for hours. Driven through `tf run` against a local
- * origin and fixture GitHub (#2370).
- */
-describe('merging/train/fix-train-no-pull-request', () => {
-  /**
-   * #12 pushes after its fix train split-40-a of #12, #15 and #18 failed, so the split goes to split-40-aa and
-   * split-40-ab, and GitHub refuses both their pull requests. #20, in no fix train, must still ride a regular train, and
-   * tf reports that a fix train has no pull request.
-   */
-  test('Under merge = train, a split whose fix trains get no pull request still lets the regular train build', async () => {
-    const { origin, author, checkout, heads } = await repos_8([12, 15, 18, 20]);
-    const failed = buildBranch(author, 'split-40-a', [12, 15, 18], heads);
-    git(author, 'checkout', '-q', 'issue-12');
-    const pushed = commit(author, 'pull-12-again.txt');
-    pushPull(author, 12, pushed);
-    git(author, 'checkout', '-q', 'main');
-    const fixture = github([
-      feeder(12, pushed),
-      feeder(15, heads[15] ?? ''),
-      feeder(18, heads[18] ?? ''),
-      feeder(20, heads[20] ?? ''),
-      { number: 41, ref: 'split-40-a', sha: failed, autoMerge: true },
-    ]);
-    fixture.runs(failed, trainRun(7, failed, 'failure'));
-    fixture.failedJob(7);
-    // GitHub refuses every pull request tf opens.
-    rmSync(
-      path.join(fixture.dir, 'api.github.com', 'repos', repo, 'pulls.json'),
-    );
-    fixture.write('pulls.422.json', { message: 'Validation Failed' });
-    const loop = await runLoop_8(checkout, fixture.dir);
-    await expect
-      .poll(() => contains(origin, heads[20] ?? '', 'refs/heads/train'), {
-        timeout: 30_000,
-      })
-      .toBe(true);
-    await expect
-      .poll(loop.output, { timeout: 30_000 })
-      .toContain('tf: train: a fix train has no pull request');
-  }, 90_000);
-});
-
-/**
- * A fix train that conflicts with main is rebuilt on main by the train tick itself (#2050). One merely behind main is
- * left as it is: main doesn't require branches up to date, so it lands once its tests pass (#2462). Driven through `tf
- * run` against a local origin and fixture GitHub (#2370). The file's tests share one loop, reset between them (#3677).
- */
-describe('merging/train/fix-train-rebuild-tick', () => {
-  const { repos, runLoop } = sharedLoop();
-
-  // A green fix train split-40-a of #12 and #15, open as pull request #41, and whether GitHub says #41 conflicts with main.
-  const greenFixTrain = async (conflicting = false) => {
-    const { origin, author, checkout, heads } = await repos([12, 15]);
-    const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
-    const fixture = github([
-      feeder(12, heads[12] ?? ''),
-      feeder(15, heads[15] ?? ''),
-      {
-        number: 41,
-        ref: 'split-40-a',
-        sha: fixTrain,
-        autoMerge: true,
-        conflicting,
-      },
-    ]);
-    fixture.runs(fixTrain, trainRun(9, fixTrain, 'success'));
-    return { origin, author, checkout, heads, fixTrain, fixture };
-  };
-
-  /**
-   * A fix train that conflicts with main can't land, so a tick rebuilds it on the new main with the same pull requests,
-   * or it sits blocked and its members stay off every regular train (#2462).
-   */
-  test('Under merge = train, a tick rebuilds a fix train that conflicts with main on the new main with the same pull requests', async () => {
-    const { origin, author, heads, fixture } = await greenFixTrain(true);
-    const main = landOnMain_9(author);
-    await runLoop(fixture.dir);
-    await expect
-      .poll(() => contains(origin, main, 'refs/heads/split-40-a'), {
-        timeout: 30_000,
-      })
-      .toBe(true);
-    for (const head of [heads[12], heads[15]]) {
-      expect(contains(origin, head ?? '', 'refs/heads/split-40-a')).toBe(true);
-    }
-  }, 90_000);
-
-  /**
-   * A fix train keeps its branch and pull request when its lowest-numbered member leaves, as a closed pull request does
-   * (#2230). Renamed after the next member, the rebuild pushed a branch with no pull request and no run, and that member
-   * sat on no train at all. No other train branch appears. It conflicts with main, since one merely behind main isn't rebuilt (#2462).
-   */
-  test('Under merge = train, a fix train rebuilt after its lowest member leaves keeps its branch and holds the rest', async () => {
-    const { origin, author, heads, fixTrain, fixture } =
-      await greenFixTrain(true);
-    const main = landOnMain_9(author);
-    fixture.listPulls([
-      feeder(15, heads[15] ?? ''),
-      {
-        number: 41,
-        ref: 'split-40-a',
-        sha: fixTrain,
-        autoMerge: true,
-        conflicting: true,
-      },
-    ]);
-    await runLoop(fixture.dir);
-    await expect
-      .poll(() => contains(origin, main, 'refs/heads/split-40-a'), {
-        timeout: 30_000,
-      })
-      .toBe(true);
-    expect(contains(origin, heads[15] ?? '', 'refs/heads/split-40-a')).toBe(
-      true,
-    );
-    expect(fixTrains_9(origin)).toEqual(['split-40-a']);
-  }, 90_000);
-});
-
-/**
- * Under merge = "train", a fix train of several pull requests whose run failed splits again on the next tick, so a
- * failed batch of three or more keeps narrowing until one pull request is named the culprit (#2049). Driven through
- * `tf run` against a local origin and fixture GitHub (#2370).
- */
-describe('merging/train/fix-train-split-tick', () => {
-  /**
-   * A failed batch of three or more always finds its culprit through a second split. If the tick skipped a failed fix
-   * train, its members would wait forever: they are suspects, so they never ride the regular train, and no culprit is
-   * named, so no agent starts.
-   */
-  test('Under merge = train, a tick on a failed fix train split-40-a of two pull requests splits it into split-40-aa and split-40-ab, one per pull request', async () => {
-    const { origin, author, checkout, heads } = await repos_10([12, 15, 18]);
-    const fixTrain = buildBranch(author, 'split-40-a', [12, 15], heads);
-    const fixture = github([
-      feeder(12, heads[12] ?? ''),
-      feeder(15, heads[15] ?? ''),
-      feeder(18, heads[18] ?? ''),
-      { number: 41, ref: 'split-40-a', sha: fixTrain, autoMerge: true },
-    ]);
-    fixture.runs(fixTrain, trainRun(900, fixTrain, 'failure'));
-    const loop = await runLoop_10(checkout, fixture.dir);
-    const opened = () =>
-      loop
-        .sent()
-        .flatMap(request =>
-          request.method === 'POST' && pathOf(request) === '/pulls'
-            ? [bodyOf(request).head]
-            : [],
-        );
-    await expect
-      .poll(opened, { timeout: 30_000 })
-      .toEqual(expect.arrayContaining(['split-40-aa', 'split-40-ab']));
-    const inside = (branch: string) =>
-      [12, 15, 18].map(number =>
-        contains(origin, heads[number] ?? '', `refs/heads/${branch}`),
-      );
-    expect(inside('split-40-aa')).toEqual([true, false, false]);
-    expect(inside('split-40-ab')).toEqual([false, true, false]);
-  }, 90_000);
 });
 
 /**

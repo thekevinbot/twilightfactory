@@ -196,11 +196,14 @@ export type GitHub = ReturnType<typeof gh.client>;
 
 // A branch that already has an open pull request keeps it; the force-push updates its head, and its body is rewritten
 // to name the new members (#2233). Returns its number, if it has one.
-// GitHub refused a second one, so one is open: until the sync's copy shows it, this throws rather than let the caller
-// delete the branch under it.
-const relistFixTrain = async (cwd: string, github: GitHub, repo: string, branch: string, body: string) => {
+// When GitHub said one exists, until the sync's copy shows it this throws rather than let the caller delete the branch
+// under it. Any other refusal leaves the branch with none (#2389).
+const relistFixTrain = async (cwd: string, github: GitHub, repo: string, branch: string, body: string, exists: boolean) => {
   const open = (await storedBranchPulls(cwd, branch)).filter(({ closed }) => !closed);
   if (open.length === 0) {
+    if (!exists) {
+      return;
+    }
     throw new Error(`the pull request of ${branch} is not in the sync's copy yet`);
   }
   for (const { number } of open) {
@@ -229,14 +232,18 @@ export const relistRebuilt = async (github: GitHub, repo: string, number: number
 // the number of its open pull request, if any.
 export const openFixTrain = async (cwd: string, github: GitHub, repo: string, branch: string, members: number[]) => {
   const body = fixTrainBody(branch, members);
-  const opened = await gh.openPullRequest(github, repo, { head: branch, base: 'main', title: trainTitle(branch), body }).catch((error: { status?: number }) => {
-    if (error.status === 422) {
-      return null;
-    }
-    throw error;
-  });
+  let exists = false;
+  const opened = await gh
+    .openPullRequest(github, repo, { head: branch, base: 'main', title: trainTitle(branch), body })
+    .catch((error: { status?: number; message?: string }) => {
+      if (error.status === 422) {
+        exists = /already exists/i.test(error.message ?? '');
+        return null;
+      }
+      throw error;
+    });
   if (!opened) {
-    return relistFixTrain(cwd, github, repo, branch, body);
+    return relistFixTrain(cwd, github, repo, branch, body, exists);
   }
   await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
   return opened.number;

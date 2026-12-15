@@ -1,0 +1,14 @@
+target = "file"
+commit = "296bfa2a"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 236
+column = 1
+level = 1
+comment = """
+Changed: When GitHub refuses a fix train's pull request, tf deletes the branch and moves on, unless GitHub said one already exists; then it keeps the branch and waits for the sync to show that pull request.
+Why: Reading from the sync's copy made every refusal wait forever, which stalled the regular train as in #2389.
+Risk: It tells the two refusals apart by GitHub's message text. If GitHub rewords "already exists", tf deletes a branch whose pull request is open, which closes it.
+Check: That no fix train's pull request closes right after it opens.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-15T22:39:22Z
