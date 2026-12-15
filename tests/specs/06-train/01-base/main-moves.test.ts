@@ -9,6 +9,7 @@ import {
   trainTicks,
 } from '../../../utils/train.ts';
 import {
+  git,
   land,
   pullAt,
   pushCommit,
@@ -18,6 +19,32 @@ import {
 
 const repo = 'acme/widgets';
 const TRAIN_PR = 40;
+const running = { status: 'in_progress', conclusion: null };
+
+const contains = (origin: string, sha: string, ref: string) => {
+  try {
+    git(origin, 'merge-base', '--is-ancestor', sha, ref);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Origin's `name` once tf has pushed it away from `from`, or `from` after `ms`.
+const movedFrom = async (
+  branch: (name: string) => string,
+  name: string,
+  from: string,
+  ms: number,
+) => {
+  const deadline = Date.now() + ms;
+  while (branch(name) === from && Date.now() < deadline) {
+    await new Promise(resolve => {
+      setTimeout(resolve, 25);
+    });
+  }
+  return branch(name);
+};
 
 /** What tf does to trains when main moves under them, and to pull requests waiting behind a train in flight (#2379). */
 describe('Trains when main moves', () => {
@@ -162,5 +189,98 @@ describe('Trains when main moves', () => {
       [],
     ]);
     expect(await pullWrites()).toEqual([]);
+  });
+
+  /**
+   * A train behind main that GitHub marks as conflicting can't land, but rebuilding it mid-run would still cancel its
+   * run. tf leaves it until the run ends, then rebuilds it on the new main with its riders (#2379, #2462).
+   */
+  test('It leaves a conflicting regular train alone while its run is in progress, then rebuilds it on the new main once the run fails', async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
+    const train = pushTrain(checkout.cwd, checkout.main, checkout.heads);
+    const main = await pushCommit(
+      checkout.cwd,
+      checkout.main,
+      'refs/heads/main',
+      'main.txt',
+    );
+    const moved = { ...checkout, main };
+    const { output } = await startTrain(moved, {
+      ...trainStore(moved, [
+        feeder(checkout, 12),
+        feeder(checkout, 15),
+        {
+          number: TRAIN_PR,
+          head: 'train',
+          sha: train,
+          mergeable: 'CONFLICTING',
+        },
+      ]),
+      'runs/2.json': trainRun(repo, 2, 'train', train, running),
+    });
+    await trainTicks(output, 1, 400);
+    expect(checkout.branch('train')).toBe(train);
+    await seedStore(checkout.cwd, {
+      'runs/2.json': trainRun(repo, 2, 'train', train, {
+        status: 'completed',
+        conclusion: 'failure',
+      }),
+    });
+    const rebuilt = await movedFrom(checkout.branch, 'train', train, 800);
+    expect(
+      [main, ...checkout.heads.values()].map(sha =>
+        contains(checkout.origin, sha, rebuilt),
+      ),
+    ).toEqual([true, true, true]);
+  });
+
+  /**
+   * When one fix train lands, every other fix train falls behind main, here `train-2`. Rebuilding one mid-run would
+   * cancel its run, so tf leaves it until the run ends; one GitHub marks as conflicting is then rebuilt on the new main
+   * (#2379, #2320, #2462).
+   */
+  test('It leaves a conflicting fix train alone while its run is in progress, then rebuilds it on the new main once the run ends', async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
+    const fixTrain = pushTrain(
+      checkout.cwd,
+      checkout.main,
+      checkout.heads,
+      'train-2',
+    );
+    const main = await pushCommit(
+      checkout.cwd,
+      checkout.main,
+      'refs/heads/main',
+      'main.txt',
+    );
+    const moved = { ...checkout, main };
+    const { output } = await startTrain(moved, {
+      ...trainStore(moved, [
+        feeder(checkout, 12),
+        feeder(checkout, 15),
+        {
+          number: 50,
+          head: 'train-2',
+          sha: fixTrain,
+          mergeable: 'CONFLICTING',
+        },
+      ]),
+      'runs/2.json': trainRun(repo, 2, 'train-2', fixTrain, running),
+    });
+    await trainTicks(output, 1, 400);
+    expect(checkout.branch('train-2')).toBe(fixTrain);
+    await seedStore(checkout.cwd, {
+      'runs/2.json': trainRun(repo, 2, 'train-2', fixTrain, {
+        status: 'completed',
+        conclusion: 'success',
+      }),
+    });
+    const rebuilt = await movedFrom(checkout.branch, 'train-2', fixTrain, 800);
+    expect(
+      [main, ...checkout.heads.values()].map(sha =>
+        contains(checkout.origin, sha, rebuilt),
+      ),
+    ).toEqual([true, true, true]);
+    expect(checkout.branch('train')).toBe('');
   });
 });

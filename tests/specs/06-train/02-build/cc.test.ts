@@ -65,11 +65,6 @@ import { fixture as fixture_25 } from '../../../utils-scheduled-to-be-deleted/tr
 import { opened as opened_25 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { otherTrains } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { pushed as pushed_25 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { branch as branch_27 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { contains as contains_27 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { env as env_27 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { fixture as fixture_27 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { pushed as pushed_27 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { execFileSync } from 'node:child_process';
 import { contains as contains_28 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { env as env_28 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
@@ -1161,127 +1156,6 @@ describe('merging/trains/feeders', () => {
         ),
       ).toEqual([true, true, false, false, false]);
       expect(otherTrains(origin)).toEqual(['split-40-a', 'split-40-b']);
-    }, 45_000);
-  });
-});
-
-/**
- * Main moving under trains, from outside (#2379). Main moves whenever a train or fix train lands, often while other
- * trains are still testing. These specs check that tf never cuts a run short when that happens, that main moving alone
- * rebuilds nothing, that a train GitHub marks as conflicting is rebuilt once its run has ended (#2462), and that pull requests waiting behind a train in flight start a train
- * of their own once one has waited over 30 minutes (#2217, #2618). They watch only what tf pushes to the origin and sends GitHub (#2367).
- */
-describe('merging/trains/main-moves', () => {
-  // How many times tf has asked GitHub for the run on `sha`: once per train tick for each open train at that head.
-  const asked = (log: string, sha: string) =>
-    requestLog(log).filter(({ url }) => url.includes(`head_sha=${sha}`)).length;
-
-  // Resolves once tf has run a few more ticks that read the run on `sha`.
-  const ticked = async (log: string, sha: string, more = 3) => {
-    const from = asked(log, sha);
-    await vi.waitFor(
-      () => {
-        if (asked(log, sha) < from + more) {
-          throw new Error(`tf has not ticked ${more} more times on ${sha}`);
-        }
-      },
-      { timeout: 15_000, interval: 100 },
-    );
-  };
-
-  const running: RunOn = { status: 'in_progress', at: '2099-01-01T01:00:00Z' };
-  const ended = (conclusion: 'success' | 'failure'): RunOn => ({
-    status: 'completed',
-    conclusion,
-    at: '2099-01-01T01:30:00Z',
-  });
-
-  /** What tf does to trains when main moves under them, and to pull requests waiting behind a train in flight (#2379). */
-  describe('Trains when main moves', () => {
-    /**
-     * A train behind main that GitHub marks as conflicting can't land, but rebuilding it mid-run would still cancel its
-     * run. tf leaves it until the run ends, then rebuilds it on the new main with its riders (#2379, #2462).
-     */
-    test('It leaves a conflicting regular train alone while its run is in progress, then rebuilds it on the new main once the run fails', async () => {
-      const { cwd, origin, main, heads } = await trainRepo([12, 15]);
-      const train = pushTrain(cwd, main, heads);
-      const newMain = moveMain(cwd);
-      const requests = await wiremockRequests();
-      const conflicting = [TRAIN_PR];
-      await runTf({
-        fixture: fixture_27(heads, {
-          train,
-          conflicting,
-          runs: { [train]: running },
-        }),
-        log: requests.log,
-        cwd,
-        env: env_27,
-      });
-
-      await ticked(requests.log, train);
-      expect(branch_27(origin, 'train')).toBe(train);
-
-      wiremockEnv(
-        fixture_27(heads, {
-          train,
-          conflicting,
-          runs: { [train]: ended('failure') },
-        }),
-        requests.log,
-      );
-      const rebuilt = await pushed_27(origin, 'train', head => head !== train);
-      expect([
-        contains_27(origin, newMain, rebuilt),
-        ...[...heads.values()].map(head => contains_27(origin, head, rebuilt)),
-      ]).toEqual([true, true, true]);
-    }, 45_000);
-
-    /**
-     * When one fix train lands, every other fix train falls behind main, here `train-2`. Rebuilding one whose run is in
-     * progress would cancel that run, so each landing would throw away the others' runs. tf leaves it until its run ends.
-     * Behind main alone it then lands as it is; one GitHub marks as conflicting is rebuilt on the new main (#2379, #2320,
-     * #2462).
-     */
-    test('It leaves a conflicting fix train alone while its run is in progress, then rebuilds it on the new main once the run ends', async () => {
-      const { cwd, origin, main, heads } = await trainRepo([12, 15]);
-      const fixTrain = pushTrain(cwd, main, heads, 'train-2');
-      const newMain = moveMain(cwd);
-      const fixTrains = [{ number: 50, branch: 'train-2', sha: fixTrain }];
-      const conflicting = [50];
-      const requests = await wiremockRequests();
-      await runTf({
-        fixture: fixture_27(heads, {
-          fixTrains,
-          conflicting,
-          runs: { [fixTrain]: { ...running, branch: 'train-2' } },
-        }),
-        log: requests.log,
-        cwd,
-        env: env_27,
-      });
-
-      await ticked(requests.log, fixTrain);
-      expect(branch_27(origin, 'train-2')).toBe(fixTrain);
-
-      wiremockEnv(
-        fixture_27(heads, {
-          fixTrains,
-          conflicting,
-          runs: { [fixTrain]: { ...ended('success'), branch: 'train-2' } },
-        }),
-        requests.log,
-      );
-      const rebuilt = await pushed_27(
-        origin,
-        'train-2',
-        head => head !== fixTrain,
-      );
-      expect([
-        contains_27(origin, newMain, rebuilt),
-        ...[...heads.values()].map(head => contains_27(origin, head, rebuilt)),
-      ]).toEqual([true, true, true]);
-      expect(branch_27(origin, 'train')).toBe('');
     }, 45_000);
   });
 });
