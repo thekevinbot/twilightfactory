@@ -1,0 +1,133 @@
+/** When tf starts tests on main, read from the sync's copy of GitHub, and the writes it makes to start them (#2463, #3396). */
+import { setTimeout as sleep } from 'node:timers/promises';
+import { describe, expect, onTestFinished, test } from 'vitest';
+import { idleGitHub } from '../../../utils/github.ts';
+import { runLoop, tfStatus } from '../../../utils/loop.ts';
+import { checkout } from '../../../utils/repo.ts';
+import { mainRun, seedStore } from '../../../utils/store.ts';
+
+const repo = 'acme/widgets';
+const OLDER = 'a'.repeat(40);
+
+// The head's statuses as the sync lists them; `marks` are tf/tests marks made at those times.
+const statuses = (head: string, ...marks: string[]) => ({
+  [`statuses/${head}.json`]: {
+    sha: head,
+    statuses: marks.map((createdAt, id) => ({
+      id,
+      context: 'tf/tests',
+      state: 'pending',
+      createdAt,
+    })),
+  },
+});
+
+// tf's loop on a checkout whose store holds `files` beside main's head, with GitHub answering only its writes.
+const loop = async (
+  files: (head: string) => Record<string, unknown>,
+  options: Parameters<typeof idleGitHub>[2] = {},
+) => {
+  const { cwd, sha } = await checkout(repo);
+  const github = await idleGitHub(repo, sha, options);
+  await seedStore(cwd, { 'main.json': { branch: 'main', sha }, ...files(sha) });
+  const running = await runLoop(cwd, github.env);
+  onTestFinished(async () => {
+    running.stop();
+    await github.stop();
+  });
+  const writes = async () =>
+    (await github.writes()).map(write =>
+      write.replace(/^(?<method>\w+) https?:\/\/[^/]+/, '$<method> '),
+    );
+  const until = async (done: (seen: string[]) => boolean, ms = 850) => {
+    const deadline = Date.now() + ms;
+    let seen = await writes();
+    while (!done(seen) && Date.now() < deadline) {
+      await sleep(25);
+      seen = await writes();
+    }
+    return seen;
+  };
+  return { sha, github, until, status: () => tfStatus(cwd, running.env) };
+};
+
+const DISPATCH = `POST /repos/${repo}/actions/workflows/tests.yml/dispatches`;
+const mark = (head: string) => `POST /repos/${repo}/statuses/${head}`;
+const dispatched = (seen: string[]) => seen.includes(DISPATCH);
+
+/** tf dispatches tests.yml on main when main's head has no run, and marks the head so it knows it did (#1486). */
+describe('A head with no run', () => {
+  /** A repository whose main has never run its tests. */
+  test('tf dispatches the first tests run on a repo whose main has none, and marks the head', async () => {
+    const { sha, until } = await loop(head => statuses(head));
+    expect(await until(seen => seen.includes(mark(sha)))).toEqual([
+      DISPATCH,
+      mark(sha),
+    ]);
+  });
+
+  /** Main moved past the commit its last run tested, so its new head is due. */
+  test('tf dispatches tests on a head newer than the last run on main', async () => {
+    const { until } = await loop(head => ({
+      'runs/9.json': mainRun(9, OLDER),
+      ...statuses(head),
+    }));
+    expect(dispatched(await until(dispatched))).toBe(true);
+  });
+
+  /** A cancelled run is not a verdict on the head, so tf runs its tests again. */
+  test('tf dispatches tests again when the last run on the head was cancelled', async () => {
+    const { until } = await loop(head => ({
+      'runs/9.json': mainRun(9, head, { conclusion: 'cancelled' }),
+      ...statuses(head),
+    }));
+    expect(dispatched(await until(dispatched))).toBe(true);
+  });
+});
+
+/** Main runs one tests run at a time, with its newest head next (#2463). */
+describe('One run at a time', () => {
+  /** A run on an older commit is still in progress, so the newer head waits for it. */
+  test('tf starts no run beside one in progress on main', async () => {
+    const { until, status } = await loop(head => ({
+      'runs/9.json': mainRun(9, OLDER, {
+        status: 'in_progress',
+        conclusion: null,
+      }),
+      ...statuses(head),
+    }));
+    expect(await status()).toContain('plain run in progress');
+    expect(await until(dispatched, 200)).toEqual([]);
+  });
+
+  /** A tf/tests mark made moments ago means a dispatch is on its way to GitHub's run list (#1486). */
+  test('A fresh tf does not dispatch tests on a head that already carries a recent tf/tests status', async () => {
+    const { until } = await loop(head =>
+      statuses(head, new Date().toISOString()),
+    );
+    expect(await until(dispatched, 300)).toEqual([]);
+  });
+
+  /** A mark from long ago with no run after it means the dispatch was lost, so tf tries again. */
+  test("tf dispatches again when the head's tf/tests status is old and no run came of it", async () => {
+    const { until } = await loop(head =>
+      statuses(head, '2026-01-01T00:00:00Z'),
+    );
+    expect(dispatched(await until(dispatched))).toBe(true);
+  });
+});
+
+/** A dispatch GitHub refuses shows on the head as an error mark (#1343). */
+describe('A refused dispatch', () => {
+  /** tf marks the head's tf/tests status as an error, so the refusal is seen. */
+  test("When GitHub refuses tf's dispatch of tests on main, tf marks the head's tf/tests status as an error", async () => {
+    const { sha, github, until } = await loop(head => statuses(head), {
+      refuseDispatch: true,
+    });
+    await until(seen => seen.includes(mark(sha)));
+    const states = (await github.requests())
+      .filter(({ absoluteUrl }) => absoluteUrl.endsWith(`/statuses/${sha}`))
+      .map(({ body }) => JSON.parse(body).state);
+    expect(states).toEqual(['error']);
+  });
+});

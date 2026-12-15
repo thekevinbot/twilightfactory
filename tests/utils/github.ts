@@ -22,6 +22,7 @@ interface Logged {
     headers: Record<string, string>;
   };
   response: { status: number };
+  wasMatched: boolean;
 }
 
 interface Issue {
@@ -34,7 +35,10 @@ interface Issue {
 export const idleGitHub = async (
   repo: string,
   sha: string,
-  { issues = [] }: { issues?: Issue[] } = {},
+  {
+    issues = [],
+    refuseDispatch = false,
+  }: { issues?: Issue[]; refuseDispatch?: boolean } = {},
 ) => {
   const token = `ghp_${randomUUID().replaceAll('-', '')}`;
   const run = {
@@ -59,6 +63,7 @@ export const idleGitHub = async (
     method: string,
     urlPathPattern: string,
     jsonBody: unknown,
+    status = 200,
   ) => ({
     priority,
     metadata: { token },
@@ -68,7 +73,7 @@ export const idleGitHub = async (
       headers: { Authorization: { contains: token } },
     },
     response: {
-      status: 200,
+      status,
       jsonBody,
       headers: { 'content-type': 'application/json' },
     },
@@ -111,6 +116,34 @@ export const idleGitHub = async (
             },
           },
         }),
+        stub(
+          1,
+          'POST',
+          `${base}/actions/workflows/[^/]+/dispatches`,
+          refuseDispatch
+            ? { message: 'Workflow does not have workflow_dispatch trigger' }
+            : undefined,
+          refuseDispatch ? 422 : 204,
+        ),
+        // No created_at, so tf takes its mark as made just now.
+        stub(
+          1,
+          'POST',
+          `${base}/statuses/[^/]+`,
+          { id: 1, context: 'tf/tests', state: 'pending' },
+          201,
+        ),
+        stub(
+          1,
+          'POST',
+          `${base}/issues`,
+          {
+            number: 900,
+            id: 900,
+            html_url: `https://github.com/${repo}/issues/900`,
+          },
+          201,
+        ),
         stub(2, 'GET', `${base}/.*`, []),
       ],
     }),
@@ -127,10 +160,12 @@ export const idleGitHub = async (
     const { requests: logged } = (await admin('requests?limit=1000')) as {
       requests: Logged[];
     };
+    // WireMock lists the newest first.
     return logged
+      .toReversed()
       .filter(({ request }) => request.headers.Authorization?.includes(token))
-      .map(({ request, response }) =>
-        Object.assign(request, { status: response.status }),
+      .map(({ request, response, wasMatched }) =>
+        Object.assign(request, { status: response.status, wasMatched }),
       );
   };
   // A write is anything but a GET or a GraphQL query.
@@ -145,13 +180,20 @@ export const idleGitHub = async (
           ),
       )
       .map(({ method, absoluteUrl }) => `${method} ${absoluteUrl}`);
-  // Requests none of the idle repo's answers matched, which WireMock fails with a 502.
+  // Requests none of the idle repo's answers matched.
   const unanswered = async () =>
     (await requests())
-      .filter(({ status }) => status !== 200)
+      .filter(({ wasMatched }) => !wasMatched)
       .map(
         ({ method, absoluteUrl, status }) =>
           `${status} ${method} ${absoluteUrl}`,
       );
-  return { env: { GH_TOKEN: token }, requests, writes, unanswered, stop };
+  // WireMock needs no second between writes, as GitHub does (#2748).
+  return {
+    env: { GH_TOKEN: token, TF_GITHUB_LINE_MS: '1' },
+    requests,
+    writes,
+    unanswered,
+    stop,
+  };
 };
