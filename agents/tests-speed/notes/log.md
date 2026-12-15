@@ -61,3 +61,17 @@ Runs read: 48977826369, 48978489874 (failed in budgets: every-command writes), 4
 - Setup-tests action now uses docker load (11 s) instead of buildx; pre-vitest setup about 55-70 s.
 - Branches touching setup.ts exist (split into modules, global-setup deletion). Check whether they landed next pass.
 - Once tests are unskipped, re-read dispatch, worktrees, tf-mod and the start-up budget.
+
+## 2026-12-14
+
+Runs read (Train tests): 49279566917 (train, green), 49291037619 (fork-3799, green, fast runner), 49301666742 (fork-3803, failed in budgets on files-tab). 48979407462 and 49064651581 are the old all-skipped runs.
+
+- Tests run again: 1265-1271 passed. Vitest 1168 s on the fast runner, 1573-1622 s on the others, about 1.4x apart on the same suite. Compare per-test times across runners: a test whose time doesn't move with the runner is a fixed wait.
+- Vitest's summary no longer lists setup (was 12-14%): the setup.ts finding seems to have landed. Isolate: ~114-186 ms startup per file, 606 files.
+- Vitest prints per-test times for slow files in the log, so per-test numbers exist for the slow tail. Parse `✓ <name> <N>ms` lines under each file line.
+- Budgets step 177-268 s. memory 18-20 s (was 45 s). files-tab 17-80 s, failed once (already filed). every-api-route 46 s, every-command 22-27 s (filed 12-12, not landed).
+- Start-up: first status 751-1462, ready 963-1811. The 12-12 ratchet proposal (1500/1800) would have failed 49301666742. Filed a correction.
+- Filed: refused agent starts take ~7 s more than floating-toast starts (bar toast, `REFUSED_TOAST`), 4 specs at 10.7-12.3 s on every runner.
+- Filed: tf-mod "starts no spec reviewer" waits three 5 s default watches, 19.0-19.7 s.
+- Slowest files now: dispatch 81-124 s, worktrees 75-105 s, tf-mod 78-91 s, status-menu 38-61 s, breakage 45-58 s, run-states 38-55 s. Retries seen: tf-mod "starts a unit ..." retried in 2 of 3 runs; no-footer 29 s with a retry.
+- Leads not filed yet: tf-mod-quiet-agent 11.6-13 s and tf-mod-agent-start-once 13.4-14.9 s are near-constant too; read them next. train-names "tf fork 15" 12.0-12.7 s constant.
