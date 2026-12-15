@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, vi } from 'vitest';
-import { cli, runtimeDir } from '../../../utils/tf.ts';
-import { wiremockRequests, wiremockReset } from '../../../utils/wiremock.ts';
+import { cli, runtimeDir } from './tf.ts';
+import { wiremockRequests, wiremockReset } from './wiremock.ts';
 import { github, loopEnv, loopView, repos, spawnLoop } from './train-loop.ts';
 
 const tfIn = (cwd: string, env: NodeJS.ProcessEnv, command: string) => promisify(execFile)(cli[0], [...cli.slice(1), command], { cwd, env });

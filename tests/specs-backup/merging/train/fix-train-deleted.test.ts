@@ -5,7 +5,7 @@
  * GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { branchHead, buildBranch, commit, contains, feeder, git, github, pushPull, repos, runLoop } from './train-loop.ts';
+import { branchHead, buildBranch, commit, contains, feeder, git, github, pushPull, repos, runLoop } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * One tick deletes the emptied fix train and puts the culprit's pushed head on the regular train. If the deletion broke,

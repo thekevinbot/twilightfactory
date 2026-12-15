@@ -5,7 +5,7 @@
  * against a bare origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { BRANCH, change, delivery, git, ISSUE_STATE, issueEntry, poll, remoteHead, runLoop, worktree, writeState } from './delivery-loop.ts';
+import { BRANCH, change, delivery, git, ISSUE_STATE, issueEntry, poll, remoteHead, runLoop, worktree, writeState } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 
 interface Sent {
   method: string;

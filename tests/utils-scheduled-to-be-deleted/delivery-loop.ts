@@ -1,10 +1,10 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { vi } from 'vitest';
-import { sharedLoop } from '../train/shared-loop.ts';
-import { bodyOf, git, github, type Listed, listed, repo, repos, type Sent } from '../train/train-loop.ts';
+import { sharedLoop } from './shared-loop.ts';
+import { bodyOf, git, github, type Listed, listed, repo, repos, type Sent } from './train-loop.ts';
 
-export { git, repo, runLoop } from '../train/train-loop.ts';
+export { git, repo, runLoop } from './train-loop.ts';
 
 // Specs of delivery drive `tf run` on issue 12, its branch issue-12 and pull request #40, against a bare origin on disk
 // and a fixture GitHub (#2370).

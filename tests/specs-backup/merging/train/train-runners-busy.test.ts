@@ -5,7 +5,7 @@
  * `tf run` against a local origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { branchHead, buildBranch, feeder, github, landOnMain, repos, runLoop, trainRun } from './train-loop.ts';
+import { branchHead, buildBranch, feeder, github, landOnMain, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * A fix train that conflicts with main would be rebuilt, which starts its run again (#2462). While another train's run

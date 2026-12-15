@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { pushingCheckout } from './review-repos.ts';
+import { pushingCheckout } from '../../../utils-scheduled-to-be-deleted/review-repos.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { startLoop, cli, loopLog } from '../../../utils/tf.ts';
 

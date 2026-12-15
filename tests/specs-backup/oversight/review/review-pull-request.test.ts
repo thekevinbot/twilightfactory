@@ -6,7 +6,7 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
-import { storePullRequest } from './pull-request-store.ts';
+import { storePullRequest } from '../../../utils-scheduled-to-be-deleted/pull-request-store.ts';
 import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, startLoop } from '../../../utils/tf.ts';

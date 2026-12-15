@@ -10,7 +10,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { branch, closedPulls, contains, env, fixture, git, listed, opened, pushed, pushTrain, type RunOn, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { branch, closedPulls, contains, env, fixture, git, listed, opened, pushed, pushTrain, type RunOn, repo, TRAIN_PR, trainRepo } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { runTf } from '../../../utils/tf.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 

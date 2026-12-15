@@ -7,7 +7,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { bodyOf, buildBranch, contains, feeder, github, listed, mutation, pathOf, repos, type Sent, trainRun } from './train-loop.ts';
+import { bodyOf, buildBranch, contains, feeder, github, listed, mutation, pathOf, repos, type Sent, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 

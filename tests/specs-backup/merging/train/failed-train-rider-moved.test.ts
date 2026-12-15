@@ -5,7 +5,7 @@
  * through `tf run` against a local origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { buildBranch, commit, contains, feeder, fixTrains, git, github, pushPull, repos, runLoop, trainRun } from './train-loop.ts';
+import { buildBranch, commit, contains, feeder, fixTrains, git, github, pushPull, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * Train 5, pull request #41 on `train-5`, rode #12 and #15, and its run failed. #12 then pushed, so its new head is on

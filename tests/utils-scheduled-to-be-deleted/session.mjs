@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const tf = fileURLToPath(new URL('../../../../packages/twilight-factory/', import.meta.url));
+const tf = fileURLToPath(new URL('../../packages/twilight-factory', import.meta.url));
 // Both packages export only `import`, so they are found by path; pi-ai is a dependency of Pi, not of tf.
 const piDir = realpathSync(path.join(tf, 'node_modules/@earendil-works/pi-coding-agent'));
 const pi = await import(pathToFileURL(path.join(piDir, 'dist/index.js')).href);
-const { createFauxCore, fauxAssistantMessage, fauxToolCall } = await import(pathToFileURL(path.join(piDir, '../pi-ai/dist/index.js')).href);
+const { createFauxCore, fauxAssistantMessage, fauxToolCall } = await import(pathToFileURL(path.join(piDir, '../specs-backup/agent-briefs/pi-ai/dist/index.js')).href);
 const { default: tfExtension } = await import(pathToFileURL(path.join(tf, 'dist/extension.js')).href);
 
 const cwd = process.cwd();

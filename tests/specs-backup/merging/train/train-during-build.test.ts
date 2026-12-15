@@ -6,7 +6,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { contains, feeder, github, landOnMain, repos, runLoop } from './train-loop.ts';
+import { contains, feeder, github, landOnMain, repos, runLoop } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const BUILD_SECONDS = 40;
 

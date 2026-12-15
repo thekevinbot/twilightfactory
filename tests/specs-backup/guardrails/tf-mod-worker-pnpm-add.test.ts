@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { guardSession } from './worker-guard-session.ts';
+import { guardSession } from '../../utils-scheduled-to-be-deleted/worker-guard-session.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 const packageDir = (dir: string, name: string) => {

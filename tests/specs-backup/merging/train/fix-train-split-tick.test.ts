@@ -4,7 +4,7 @@
  * `tf run` against a local origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { bodyOf, buildBranch, contains, feeder, github, pathOf, repos, runLoop, trainRun } from './train-loop.ts';
+import { bodyOf, buildBranch, contains, feeder, github, pathOf, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * A failed batch of three or more always finds its culprit through a second split. If the tick skipped a failed fix

@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { vi } from 'vitest';
-import { startClaude } from '../../utils/claude-code.ts';
-import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
-import { gitRepo } from '../../utils/repos.ts';
+import { startClaude } from './claude-code.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from './wiremock.ts';
+import { gitRepo } from './repos.ts';
 
-const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));
-const github = fileURLToPath(new URL('../../fixtures/tf-mod/worker-guard', import.meta.url));
+const mod = fileURLToPath(new URL('../../packages/twilight-factory/mod', import.meta.url));
+const github = fileURLToPath(new URL('../fixtures/tf-mod/worker-guard', import.meta.url));
 
 // Every refusal of the mod's worker guard starts with this.
 export const REFUSED = 'tf-worker:';

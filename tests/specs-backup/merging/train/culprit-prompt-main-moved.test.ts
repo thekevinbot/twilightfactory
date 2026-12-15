@@ -5,7 +5,7 @@
  * and fixture GitHub, with the spec answering agent starts as the mod would (#2370).
  */
 import { expect, test } from 'vitest';
-import { buildBranch, feeder, github, landOnMain, repo, repos, runLoop, trainRun } from './train-loop.ts';
+import { buildBranch, feeder, github, landOnMain, repo, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * The tick names the pull request the culprit and asks for its agent. Main moves before the agent's task is read, as

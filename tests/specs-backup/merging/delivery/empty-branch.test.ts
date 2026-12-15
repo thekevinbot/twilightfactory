@@ -4,7 +4,7 @@
  * (#2370). The file's tests share one loop, reset between them (#3677).
  */
 import { expect, test } from 'vitest';
-import type { Sent } from '../train/train-loop.ts';
+import type { Sent } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import {
   BRANCH,
   change,
@@ -20,7 +20,7 @@ import {
   sharedDelivery,
   worktree,
   writeState,
-} from './delivery-loop.ts';
+} from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 
 const { delivery, runLoop } = sharedDelivery();
 

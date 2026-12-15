@@ -4,7 +4,7 @@
  * against a local origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { branchHead, commit, contains, feeder, git, github, repos, runLoop } from './train-loop.ts';
+import { branchHead, commit, contains, feeder, git, github, repos, runLoop } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 // The heads merged into the train, by each merge's second parent.
 const riders = (origin: string, train: string) =>

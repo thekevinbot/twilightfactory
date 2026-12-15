@@ -9,7 +9,7 @@ import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Browser, chromium, type Locator, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { bodyOf, buildBranch, contains, feeder, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from '../../merging/train/train-loop.ts';
+import { bodyOf, buildBranch, contains, feeder, github, listed, pathOf, repos, runLoop, type Sent, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { cli } from '../../../utils/tf.ts';
 
 const WAIT_MS = 30_000;

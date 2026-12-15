@@ -5,7 +5,7 @@
  */
 import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { guardSession, MAIN, ranElsewhere, verdict } from './worker-guard-session.ts';
+import { guardSession, MAIN, ranElsewhere, verdict } from '../../utils-scheduled-to-be-deleted/worker-guard-session.ts';
 
 const skips = [
   'git commit --no-verify -m "done"',

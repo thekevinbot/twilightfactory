@@ -4,7 +4,7 @@
  * `merge = "train"` and watches only what it pushes to the repo's origin and what it sends GitHub (#2376, #2367).
  */
 import { describe, expect, test, vi } from 'vitest';
-import { branch, commitOn, contains, env, fixture, moveMain, opened, otherTrains, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { branch, commitOn, contains, env, fixture, moveMain, opened, otherTrains, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 

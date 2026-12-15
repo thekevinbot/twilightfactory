@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { onTestFinished } from 'vitest';
-import { listedRecords, RECORDS_OPERATION } from '../../../utils/pull-request-records.ts';
+import { listedRecords, RECORDS_OPERATION } from './pull-request-records.ts';
 import { commit, git, gitIn, repo } from './train-loop-repos.ts';
-import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
-import { cli, runtimeDir } from '../../../utils/tf.ts';
+import { wiremockEnv, wiremockRequests, requestLog } from './wiremock.ts';
+import { cli, runtimeDir } from './tf.ts';
 
 export { commit, git, gitIn, pushPull, repo, repos } from './train-loop-repos.ts';
 
@@ -130,7 +130,7 @@ export const github = (pulls: Listed[]) => {
   const listPulls = (open: Listed[]) => {
     write('pulls?state=open.json', open.map(listed));
     write(`../../../${RECORDS_OPERATION}.json`, listedRecords(dir, repo, open));
-    write('../../../graphql#Conflicts.json', { data: { repository: { pullRequests: { nodes: open.map(mergeState) } } } });
+    write('../graphql#Conflicts.json', { data: { repository: { pullRequests: { nodes: open.map(mergeState) } } } });
     for (const pull of open) {
       write(`pulls/${pull.number}.json`, listed(pull));
       write(`commits/${pull.sha}.json`, { sha: pull.sha, commit: { message: pull.ref, committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });
@@ -139,7 +139,7 @@ export const github = (pulls: Listed[]) => {
   };
   write('rulesets.json', [{ id: RULESET_IN_PLACE.id, name: RULESET_IN_PLACE.name }]);
   write(`rulesets/${RULESET_IN_PLACE.id}.json`, RULESET_IN_PLACE);
-  write('../twilightfactory.json', {});
+  write('../specs-backup/merging/twilightfactory.json', {});
   write('pulls?state=all.json', []);
   write('pulls.json', listed({ number: 50, ref: 'train', sha: '' }));
   write('actions/workflows/train-tests.yml/runs.json', { total_count: 0, workflow_runs: [] });
@@ -153,7 +153,7 @@ export const github = (pulls: Listed[]) => {
   };
   write('commits/HEAD.json', { sha: 'HEAD', commit: { message: 'main', committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });
   write('commits/main.json', { sha: 'main', commit: { message: 'main', committer: { date: PUSHED_AT }, author: { date: PUSHED_AT } } });
-  write('../../../graphql.json', { data: {} });
+  write('../graphql.json', { data: {} });
   listPulls(pulls);
   return {
     dir,

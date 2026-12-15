@@ -13,7 +13,7 @@ import { describe, expect, test } from 'vitest';
 import { gitRepo } from '../../utils/repos.ts';
 import { cli, runtimeDir, startLoop } from '../../utils/tf.ts';
 import { wiremockEnv } from '../../utils/wiremock.ts';
-import { buildBranch, feeder, github, listed, repos, trainRun } from '../merging/train/train-loop.ts';
+import { buildBranch, feeder, github, listed, repos, trainRun } from '../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const BUDGET_MS = 100;
 

@@ -9,8 +9,8 @@ import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 import { requestLog, wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
-import { sharedLoop } from './shared-loop.ts';
-import { bodyOf, buildBranch, contains, feeder, git, github, listed, pathOf, type Sent, trainRun } from './train-loop.ts';
+import { sharedLoop } from '../../../utils-scheduled-to-be-deleted/shared-loop.ts';
+import { bodyOf, buildBranch, contains, feeder, git, github, listed, pathOf, type Sent, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const { repos, runLoop } = sharedLoop();
 

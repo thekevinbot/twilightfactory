@@ -7,7 +7,7 @@ import { test } from 'curtaincall-cli/vitest';
 import { chromium } from 'playwright-core';
 import { expect, onTestFinished } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { repo } from './review/review-repos.ts';
+import { repo } from '../../utils-scheduled-to-be-deleted/review-repos.ts';
 import { wiremockEnv, wiremockRequests } from '../../utils/wiremock.ts';
 
 const mod = fileURLToPath(new URL('../../../packages/twilight-factory/mod', import.meta.url));

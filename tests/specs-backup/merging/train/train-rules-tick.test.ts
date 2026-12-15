@@ -5,7 +5,7 @@
  * through `tf run` against fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { bodyOf, github, pathOf, repos, runLoop, type Sent } from './train-loop.ts';
+import { bodyOf, github, pathOf, repos, runLoop, type Sent } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 // main's ruleset before tf, requiring only the old "Main is green" check, with branches up to date.
 const RULESET = {
   id: 16_159_010,

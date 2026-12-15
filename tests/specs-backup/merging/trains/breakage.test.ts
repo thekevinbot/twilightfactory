@@ -8,7 +8,7 @@ import path from 'node:path';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
 import { describe, expect, vi } from 'vitest';
-import { branch, contains, env, fixture, git, listed, moveMain, opened, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { branch, contains, env, fixture, git, listed, moveMain, opened, pushed, pushTrain, repo, TRAIN_PR, trainRepo } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { startTf } from '../../../utils/tf.ts';
 

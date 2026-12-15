@@ -11,7 +11,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
-import { buildBranch, feeder, fixTrains, git, github, repo, repos, runLoop, trainRun } from '../../merging/train/train-loop.ts';
+import { buildBranch, feeder, fixTrains, git, github, repo, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 // `tf <command>` in the checkout, with the loop's env so it finds the loop's socket. Resolves to its exit code.
 const tf = async (cwd: string, env: NodeJS.ProcessEnv, command: string) => {

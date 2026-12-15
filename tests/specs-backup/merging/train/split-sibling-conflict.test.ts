@@ -8,7 +8,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { buildBranch, contains, feeder, git, github, repos, runLoop, trainRun } from './train-loop.ts';
+import { buildBranch, contains, feeder, git, github, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * Train #40 failed with #12, #13 and #14. Its half split-40-a was asked for #12 and #13, but both write shared.txt, so

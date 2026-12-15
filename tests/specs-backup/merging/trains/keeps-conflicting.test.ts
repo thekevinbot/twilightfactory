@@ -6,7 +6,7 @@
  */
 import { test } from 'curtaincall-cli/vitest';
 import { describe, expect, vi } from 'vitest';
-import { commitOn, contains, env, fixture, git, moveMain, opened, pushed, trainRepo } from './train-harness.ts';
+import { commitOn, contains, env, fixture, git, moveMain, opened, pushed, trainRepo } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { startTf } from '../../../utils/tf.ts';
 

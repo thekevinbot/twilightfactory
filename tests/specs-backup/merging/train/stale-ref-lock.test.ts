@@ -6,7 +6,7 @@
 import { utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { buildBranch, feeder, git, github, landOnMain, repos, runLoop } from './train-loop.ts';
+import { buildBranch, feeder, git, github, landOnMain, repos, runLoop } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * An hour-old lock on the remote-tracking ref of a fix train that moved on origin sits in tf's checkout. The loop

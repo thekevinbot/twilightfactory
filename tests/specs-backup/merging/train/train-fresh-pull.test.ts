@@ -4,7 +4,7 @@
  * batch riding next. Driven through `tf run` against a local origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { bodyOf, buildBranch, feeder, github, pathOf, repos, runLoop, type Sent, trainRun } from './train-loop.ts';
+import { bodyOf, buildBranch, feeder, github, pathOf, repos, runLoop, type Sent, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const closedTrain = (sent: Sent[]) => sent.some(request => request.method === 'PATCH' && pathOf(request) === '/pulls/40' && bodyOf(request).state === 'closed');
 

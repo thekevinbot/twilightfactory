@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { env, fixture, git, listed, pushed, pushTrain, repo, trainRepo } from './train-harness.ts';
+import { env, fixture, git, listed, pushed, pushTrain, repo, trainRepo } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { runTf } from '../../../utils/tf.ts';
 import { wiremockRequests } from '../../../utils/wiremock.ts';
 

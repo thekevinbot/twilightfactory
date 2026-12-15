@@ -3,7 +3,7 @@
  * watched only through what it pushes there and what it sends GitHub. No spec here imports tf's code, as #2367 asks.
  */
 import { describe, expect, test, vi } from 'vitest';
-import { contains, env, fixture, git, opened, pushed, pushTrain, trainRepo } from './train-harness.ts';
+import { contains, env, fixture, git, opened, pushed, pushTrain, trainRepo } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 

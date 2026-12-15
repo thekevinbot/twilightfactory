@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, onTestFinished, test } from 'vitest';
 import { cli } from '../../../utils/tf.ts';
-import { sharedLoop } from './shared-loop.ts';
-import { branchHead, buildBranch, feeder, git, github, trainRun } from './train-loop.ts';
+import { sharedLoop } from '../../../utils-scheduled-to-be-deleted/shared-loop.ts';
+import { branchHead, buildBranch, feeder, git, github, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const { repos, runLoop } = sharedLoop();
 

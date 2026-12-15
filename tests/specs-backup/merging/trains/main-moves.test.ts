@@ -20,7 +20,7 @@ import {
   type RunOn,
   TRAIN_PR,
   trainRepo,
-} from './train-harness.ts';
+} from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 

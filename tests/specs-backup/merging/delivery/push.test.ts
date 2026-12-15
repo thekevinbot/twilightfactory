@@ -7,7 +7,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { BRANCH, change, git, moreTicks, poll, PR_STATE, readState, remoteHead, sentTo, sharedDelivery, worktree, writeState } from './delivery-loop.ts';
+import { BRANCH, change, git, moreTicks, poll, PR_STATE, readState, remoteHead, sentTo, sharedDelivery, worktree, writeState } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 
 const { delivery, runLoop } = sharedDelivery();
 

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
 import { expect } from 'vitest';
 import { test } from 'curtaincall-cli/vitest';
-import { startIssueAgent } from './start-issue-agent.ts';
+import { startIssueAgent } from '../../../utils-scheduled-to-be-deleted/start-issue-agent.ts';
 import { startTf } from '../../../utils/tf.ts';
 
 const agentDir = () => {

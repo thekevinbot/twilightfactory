@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { startIssueAgent } from './start-issue-agent.ts';
+import { startIssueAgent } from '../../../utils-scheduled-to-be-deleted/start-issue-agent.ts';
 import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 import { cli, type startTf } from '../../../utils/tf.ts';

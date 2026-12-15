@@ -5,7 +5,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { describe, expect, test, vi } from 'vitest';
-import { branch, closedPulls, contains, env, fixture, git, opened, otherTrains, pushed, TRAIN_PR, trainRepo } from './train-harness.ts';
+import { branch, closedPulls, contains, env, fixture, git, opened, otherTrains, pushed, TRAIN_PR, trainRepo } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 

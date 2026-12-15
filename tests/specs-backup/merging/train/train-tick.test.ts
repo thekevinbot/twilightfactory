@@ -4,8 +4,8 @@
  * reset between them (#3677).
  */
 import { expect, test } from 'vitest';
-import { sharedLoop } from './shared-loop.ts';
-import { bodyOf, branchHead, contains, feeder, git, github, mutation, pathOf } from './train-loop.ts';
+import { sharedLoop } from '../../../utils-scheduled-to-be-deleted/shared-loop.ts';
+import { bodyOf, branchHead, contains, feeder, git, github, mutation, pathOf } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const { repos, runLoop } = sharedLoop();
 

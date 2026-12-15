@@ -8,7 +8,7 @@
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { buildBranch, commit, contains, feeder, git, github, pushPull, repo, repos, runLoop, trainRun } from './train-loop.ts';
+import { buildBranch, commit, contains, feeder, git, github, pushPull, repo, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * #12 pushes after its fix train split-40-a of #12, #15 and #18 failed, so the split goes to split-40-aa and

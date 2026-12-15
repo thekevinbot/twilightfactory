@@ -4,7 +4,7 @@
  */
 import { type Browser, chromium } from 'playwright-core';
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest';
-import { lane, run, serve, setUp, WAIT_MS, write } from './system-fixture.ts';
+import { lane, run, serve, setUp, WAIT_MS, write } from '../../../utils-scheduled-to-be-deleted/system-fixture.ts';
 import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { startLoop } from '../../../utils/tf.ts';
 

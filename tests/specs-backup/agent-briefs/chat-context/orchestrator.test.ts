@@ -9,7 +9,7 @@ import { expect } from 'vitest';
 import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 
-const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
+const session = fileURLToPath(new URL('../../../utils-scheduled-to-be-deleted/session.mjs', import.meta.url));
 
 const chat = async (
   terminal: TerminalFactory,

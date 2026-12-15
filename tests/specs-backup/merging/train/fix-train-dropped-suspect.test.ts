@@ -7,8 +7,8 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { sharedLoop } from './shared-loop.ts';
-import { bodyOf, buildBranch, commit, contains, feeder, git, github, type Listed, pathOf, pushPull, trainRun } from './train-loop.ts';
+import { sharedLoop } from '../../../utils-scheduled-to-be-deleted/shared-loop.ts';
+import { bodyOf, buildBranch, commit, contains, feeder, git, github, type Listed, pathOf, pushPull, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const { repos, runLoop } = sharedLoop();
 

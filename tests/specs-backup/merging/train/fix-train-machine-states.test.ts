@@ -8,7 +8,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
-import { buildBranch, feeder, github, repos, runLoop, trainRun } from './train-loop.ts';
+import { buildBranch, feeder, github, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { cli } from '../../../utils/tf.ts';
 
 interface Machine {

@@ -4,7 +4,7 @@
  * origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { branchHead, feeder, git, github, pathOf, repos, runLoop } from './train-loop.ts';
+import { branchHead, feeder, git, github, pathOf, repos, runLoop } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * A merge that fails for a reason other than a conflict, here a signer that can't sign, as a loop without the bot's key

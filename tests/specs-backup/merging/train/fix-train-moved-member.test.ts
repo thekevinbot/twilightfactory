@@ -4,7 +4,7 @@
  * `tf run` against a local origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { buildBranch, commit, contains, feeder, git, github, pushPull, repos, runLoop, trainRun } from './train-loop.ts';
+import { buildBranch, commit, contains, feeder, git, github, pushPull, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 // `train-2`, pull request #40, built from main with #12 and #15; its run 900 failed. Then #15's agent pushed a new head.
 const movedAfterFailure = async () => {

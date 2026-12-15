@@ -4,8 +4,8 @@
  * them (#3677).
  */
 import { expect, test } from 'vitest';
-import { sharedLoop } from './shared-loop.ts';
-import { buildBranch, feeder, fixTrains, github, pathOf, trainRun } from './train-loop.ts';
+import { sharedLoop } from '../../../utils-scheduled-to-be-deleted/shared-loop.ts';
+import { buildBranch, feeder, fixTrains, github, pathOf, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const { repos, runLoop } = sharedLoop({ refresh: 500 });
 

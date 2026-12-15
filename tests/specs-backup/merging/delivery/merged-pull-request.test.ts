@@ -19,7 +19,7 @@ import {
   storePull,
   worktree,
   writeState,
-} from './delivery-loop.ts';
+} from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 
 const { delivery, runLoop } = sharedDelivery();
 

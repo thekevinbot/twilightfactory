@@ -4,7 +4,7 @@
  * through `tf run` against a local origin and fixture GitHub (#2370).
  */
 import { describe, expect, test } from 'vitest';
-import { bodyOf, buildBranch, contains, feeder, git, github, pathOf, repos, runLoop, type Sent, trainRun } from './train-loop.ts';
+import { bodyOf, buildBranch, contains, feeder, git, github, pathOf, repos, runLoop, type Sent, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 // The head of each pull request tf opened.
 const opened = (sent: Sent[]) => sent.flatMap(request => (request.method === 'POST' && pathOf(request) === '/pulls' ? [String(bodyOf(request).head)] : []));

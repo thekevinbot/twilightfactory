@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
-import { guardSession, MAIN, ranElsewhere, verdict } from './worker-guard-session.ts';
+import { guardSession, MAIN, ranElsewhere, verdict } from '../../utils-scheduled-to-be-deleted/worker-guard-session.ts';
 import { gitRepo } from '../../utils/repos.ts';
 
 // A clone of the sample repo inside the session's checkout of tf. https is off, so a push that gets through fails at once.

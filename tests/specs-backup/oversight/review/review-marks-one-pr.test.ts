@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
-import { pushingCheckout } from './review-repos.ts';
+import { pushingCheckout } from '../../../utils-scheduled-to-be-deleted/review-repos.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { startLoop, loopLog } from '../../../utils/tf.ts';
 

@@ -5,7 +5,7 @@ import { test, type TerminalFactory } from 'curtaincall-cli/vitest';
 import { wiremockEnv } from '../../../utils/wiremock.ts';
 import { gitRepo } from '../../../utils/repos.ts';
 
-const session = fileURLToPath(new URL('./session.mjs', import.meta.url));
+const session = fileURLToPath(new URL('../../../utils-scheduled-to-be-deleted/session.mjs', import.meta.url));
 
 // In a repo whose origin is the one the fixture answers for, not this checkout's.
 const chatIn = (terminal: TerminalFactory, cwd: string, ...tools: string[]) =>

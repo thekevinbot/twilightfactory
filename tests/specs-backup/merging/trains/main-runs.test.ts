@@ -4,7 +4,7 @@
  * dispatches tf sends GitHub (#2367).
  */
 import { describe, expect, test, vi } from 'vitest';
-import { env, fixture, repo, trainRepo } from './train-harness.ts';
+import { env, fixture, repo, trainRepo } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 

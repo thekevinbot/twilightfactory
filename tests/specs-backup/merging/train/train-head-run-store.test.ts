@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { buildBranch, feeder, fixTrains, github, pathOf, repo, repos, runLoop, type Sent } from './train-loop.ts';
+import { buildBranch, feeder, fixTrains, github, pathOf, repo, repos, runLoop, type Sent } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 // gh's own polls name the event path in the header the proxy logs (#1396).
 const onEventPath = (request: Sent) => (request as Sent & { headers?: Record<string, string> }).headers?.['x-tf-path'] === 'event';

@@ -4,7 +4,7 @@
  */
 import { spawn } from 'node:child_process';
 import { expect, onTestFinished, test } from 'vitest';
-import { feeder, github, repos } from './train-loop.ts';
+import { feeder, github, repos } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { wiremockEnv, wiremockRequests } from '../../../utils/wiremock.ts';
 import { cli, runtimeDir } from '../../../utils/tf.ts';
 

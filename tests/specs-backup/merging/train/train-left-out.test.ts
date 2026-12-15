@@ -7,7 +7,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { bodyOf, branchHead, feeder, git, github, listed, pathOf, repos, runLoop, trainRun } from './train-loop.ts';
+import { bodyOf, branchHead, feeder, git, github, listed, pathOf, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const LEFT_OUT = "Left out, as they don't merge cleanly:";
 

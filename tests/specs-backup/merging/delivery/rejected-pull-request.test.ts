@@ -5,7 +5,7 @@
  * tests share one loop, reset between them (#3677).
  */
 import { expect, test } from 'vitest';
-import { BRANCH, change, created, git, ISSUE_STATE, issueEntry, poll, readState, remoteHead, sharedDelivery, worktree, writeState } from './delivery-loop.ts';
+import { BRANCH, change, created, git, ISSUE_STATE, issueEntry, poll, readState, remoteHead, sharedDelivery, worktree, writeState } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 
 const { delivery, runLoop } = sharedDelivery();
 

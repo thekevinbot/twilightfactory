@@ -5,7 +5,7 @@
  */
 import { test } from 'curtaincall-cli/vitest';
 import { describe, expect } from 'vitest';
-import { guardSession, MAIN, type Outcome, ranElsewhere, verdict } from './worker-guard-session.ts';
+import { guardSession, MAIN, type Outcome, ranElsewhere, verdict } from '../../utils-scheduled-to-be-deleted/worker-guard-session.ts';
 
 const ghAndPush = ['gh pr list', 'git push origin issue-91'];
 

@@ -5,7 +5,7 @@
  * origin and fixture GitHub (#2370).
  */
 import { expect, test } from 'vitest';
-import { buildBranch, feeder, git, github, landOnMain, repos, runLoop } from './train-loop.ts';
+import { buildBranch, feeder, git, github, landOnMain, repos, runLoop } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * Main and a fix train move, several rounds over, while the loop ticks the train every few hundred milliseconds and

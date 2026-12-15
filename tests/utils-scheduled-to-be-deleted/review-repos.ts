@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { gitRepo } from '../../../utils/repos.ts';
+import { gitRepo } from './repos.ts';
 
 const OLD_SPEC = `import { expect, test } from 'vitest';
 

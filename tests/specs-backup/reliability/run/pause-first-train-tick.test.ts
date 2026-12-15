@@ -9,7 +9,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
 import { cli } from '../../../utils/tf.ts';
-import { github, pathOf, RULESET_IN_PLACE, repo, repos, runLoop } from '../../merging/train/train-loop.ts';
+import { github, pathOf, RULESET_IN_PLACE, repo, repos, runLoop } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const RULESET_READ_MS = 5000;
 

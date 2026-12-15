@@ -4,7 +4,7 @@
  * the agent's start as the Claude Code mod would (#2370).
  */
 import { expect, test } from 'vitest';
-import { BRANCH, change, delivery, git, PR_STATE, poll, readState, remoteHead, runLoop, worktree, writeState } from './delivery-loop.ts';
+import { BRANCH, change, delivery, git, PR_STATE, poll, readState, remoteHead, runLoop, worktree, writeState } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 
 /** Marking the state file complete is enough for the commit to reach origin within seconds, so a fix doesn't sit for a minute. */
 test('A pull request agent that finishes with commits is pushed without waiting for the next tick', async () => {

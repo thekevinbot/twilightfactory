@@ -5,7 +5,7 @@
  * through `tf run` against a local origin and fixture GitHub, with the spec answering agent starts as the mod would.
  */
 import { expect, test } from 'vitest';
-import { buildBranch, feeder, github, repos, runLoop, trainRun } from './train-loop.ts';
+import { buildBranch, feeder, github, repos, runLoop, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 /**
  * A lone pull request's fix train fails, which names it the culprit. Its agent's task carries the run, and says that a

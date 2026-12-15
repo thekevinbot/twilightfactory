@@ -7,7 +7,7 @@ import { expect as expectTerminal } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
 import { expect } from 'vitest';
 import { startClaude } from '../../utils/claude-code.ts';
-import { repo } from './review/review-repos.ts';
+import { repo } from '../../utils-scheduled-to-be-deleted/review-repos.ts';
 import { backToList, opens } from '../../utils/pane.ts';
 import { wiremockEnv, wiremockRequests, requestLog } from '../../utils/wiremock.ts';
 import { gitRepo } from '../../utils/repos.ts';

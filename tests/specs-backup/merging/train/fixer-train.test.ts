@@ -5,8 +5,8 @@
  * and fixture GitHub (#2370). The file's tests share one loop, reset between them (#3677).
  */
 import { describe, expect, test } from 'vitest';
-import { sharedLoop } from './shared-loop.ts';
-import { bodyOf, branchHead, buildBranch, contains, feeder, github, listed, mutation, pathOf, trainRun } from './train-loop.ts';
+import { sharedLoop } from '../../../utils-scheduled-to-be-deleted/shared-loop.ts';
+import { bodyOf, branchHead, buildBranch, contains, feeder, github, listed, mutation, pathOf, trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 
 const { repos, runLoop } = sharedLoop();
 

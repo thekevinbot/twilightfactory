@@ -5,8 +5,8 @@
  * the culprit. No spec here imports tf's code, as #2367 asks.
  */
 import { describe, expect, test, vi } from 'vitest';
-import { branchHead, contains, env, fixture, git, listed, members, opened, pushed, pushFixTrain, pushTrain, repo, trainRepo } from './train-repos.ts';
-import { moveMain } from './train-harness.ts';
+import { branchHead, contains, env, fixture, git, listed, members, opened, pushed, pushFixTrain, pushTrain, repo, trainRepo } from '../../../utils-scheduled-to-be-deleted/train-repos.ts';
+import { moveMain } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { wiremockRequests } from '../../../utils/wiremock.ts';
 import { runTf } from '../../../utils/tf.ts';
 
