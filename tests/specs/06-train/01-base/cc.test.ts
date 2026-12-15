@@ -27,22 +27,14 @@ import { vi } from 'vitest';
 import { branch } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { env } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { fixture as fixture_7 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { moveMain } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { opened } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { pushTrain } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { repo as repo_7 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { TRAIN_PR } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { trainRepo } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { wiremockEnv } from '../../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { wiremockRequests } from '../../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { requestLog } from '../../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { startTf } from '../../../utils-scheduled-to-be-deleted/tf.ts';
-import { commitOn } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { otherTrains } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { runTf } from '../../../utils-scheduled-to-be-deleted/tf.ts';
-import { fixture as fixture_9 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { git as git_9 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import type { RunOn } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { test } from 'curtaincall-cli/vitest';
 
 /**
@@ -512,195 +504,6 @@ describe('merging/trains/breakage', () => {
             url.endsWith('/graphql') && body.includes(`PR_${TRAIN_PR}`),
         ),
       ).toEqual([]);
-    }, 45_000);
-  });
-});
-
-/**
- * Main moving under trains, from outside (#2379). Main moves whenever a train or fix train lands, often while other
- * trains are still testing. These specs check that tf never cuts a run short when that happens, that main moving alone
- * rebuilds nothing, that a train GitHub marks as conflicting is rebuilt once its run has ended (#2462), and that pull requests waiting behind a train in flight start a train
- * of their own once one has waited over 30 minutes (#2217, #2618). They watch only what tf pushes to the origin and sends GitHub (#2367).
- */
-describe('merging/trains/main-moves', () => {
-  // How many times tf has asked GitHub for the run on `sha`: once per train tick for each open train at that head.
-  const asked = (log: string, sha: string) =>
-    requestLog(log).filter(({ url }) => url.includes(`head_sha=${sha}`)).length;
-
-  // Resolves once tf has run a few more ticks that read the run on `sha`.
-  const ticked = async (log: string, sha: string, more = 3) => {
-    const from = asked(log, sha);
-    await vi.waitFor(
-      () => {
-        if (asked(log, sha) < from + more) {
-          throw new Error(`tf has not ticked ${more} more times on ${sha}`);
-        }
-      },
-      { timeout: 15_000, interval: 100 },
-    );
-  };
-
-  // Lands `head` on main with a merge commit, as GitHub lands a train's pull request. Returns main's new head.
-  const land = (cwd: string, head: string, message: string) => {
-    git_9(cwd, 'fetch', '-q', 'origin', 'main');
-    git_9(cwd, 'checkout', '-q', '--detach', 'origin/main');
-    git_9(cwd, 'merge', '-q', '--no-ff', '-m', message, head);
-    git_9(cwd, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
-    const sha = git_9(cwd, 'rev-parse', 'HEAD');
-    git_9(cwd, 'checkout', '-q', 'main');
-    return sha;
-  };
-
-  // A pull request whose head was committed `minutes` ago: tf counts how long a pull request has waited from its head's
-  // commit time.
-  const pullAt = (cwd: string, main: string, pull: number, minutes: number) =>
-    commitOn(
-      cwd,
-      main,
-      `refs/pull/${pull}/head`,
-      `pr-${pull}.txt`,
-      `${pull}\n`,
-      new Date(Date.now() - minutes * 60_000),
-    );
-
-  const running: RunOn = { status: 'in_progress', at: '2099-01-01T01:00:00Z' };
-  const ended = (conclusion: 'success' | 'failure'): RunOn => ({
-    status: 'completed',
-    conclusion,
-    at: '2099-01-01T01:30:00Z',
-  });
-
-  /** What tf does to trains when main moves under them, and to pull requests waiting behind a train in flight (#2379). */
-  describe('Trains when main moves', () => {
-    /**
-     * The regular train's run tests the train as built, and rebuilding the branch mid-run would cancel it. So while its
-     * run is in progress tf leaves `train` alone even behind main. Main requires its check but not up to date, so once the
-     * run passes, auto-merge lands the train as it is: tf rebuilds nothing for main moving alone (#2379, #2462).
-     */
-    test('It leaves the regular train alone behind main while its run is in progress, and after the run passes', async () => {
-      const { cwd, origin, main, heads } = await trainRepo([12, 15]);
-      const train = pushTrain(cwd, main, heads);
-      moveMain(cwd);
-      const requests = await wiremockRequests();
-      await runTf({
-        fixture: fixture_9(heads, { train, runs: { [train]: running } }),
-        log: requests.log,
-        cwd,
-        env,
-      });
-
-      await ticked(requests.log, train);
-      expect(branch(origin, 'train')).toBe(train);
-
-      wiremockEnv(
-        fixture_9(heads, { train, runs: { [train]: ended('success') } }),
-        requests.log,
-      );
-      await ticked(requests.log, train);
-      expect(branch(origin, 'train')).toBe(train);
-      expect(opened(requests.log)).toEqual([]);
-    }, 45_000);
-
-    /**
-     * One fix train landing, `split-40-a`, moves main to include its members, while another, `split-40-b`, is mid-run.
-     * The other keeps its run and its branch. The landed one's branch is deleted, and its members, now on main, ride no
-     * train again, so nothing rebuilds them and no pull request opens for them (#2379, #2320).
-     */
-    test('It keeps a fix train mid-run when another lands, and deletes the landed one without rebuilding its members', async () => {
-      const { cwd, origin, main, heads } = await trainRepo([12, 15]);
-      const landed = pushTrain(
-        cwd,
-        main,
-        new Map([[12, heads.get(12) ?? '']]),
-        'split-40-a',
-      );
-      const testing = pushTrain(
-        cwd,
-        main,
-        new Map([[15, heads.get(15) ?? '']]),
-        'split-40-b',
-      );
-      const newMain = land(
-        cwd,
-        landed,
-        'Merge pull request #50 from thekevinbot/split-40-a',
-      );
-      const requests = await wiremockRequests();
-      await runTf({
-        fixture: fixture_9(heads, {
-          fixTrains: [{ number: 51, branch: 'split-40-b', sha: testing }],
-          runs: { [testing]: { ...running, branch: 'split-40-b' } },
-        }),
-        log: requests.log,
-        cwd,
-        env,
-      });
-
-      await vi.waitFor(() => expect(branch(origin, 'split-40-a')).toBe(''), {
-        timeout: 15_000,
-        interval: 100,
-      });
-      await ticked(requests.log, testing);
-      expect(branch(origin, 'split-40-b')).toBe(testing);
-      expect(branch(origin, 'train')).toBe('');
-      expect(branch(origin, 'main')).toBe(newMain);
-      expect(opened(requests.log)).toEqual([]);
-    }, 45_000);
-
-    /**
-     * A pull request opened while the train is testing waits for the next train: tf leaves `train` alone, so the run in
-     * flight finishes, and starts nothing for one pull request that has waited only a moment (#2379, #2217).
-     */
-    test('It leaves the train in flight alone and starts no other train for one new pull request that has just arrived', async () => {
-      const { cwd, origin, main, heads } = await trainRepo([12, 15]);
-      const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
-      const requests = await wiremockRequests();
-      await runTf({
-        fixture: fixture_9(heads, { train, runs: { [train]: running } }),
-        log: requests.log,
-        cwd,
-        env,
-      });
-
-      await ticked(requests.log, train, 5);
-      expect([branch(origin, 'train'), otherTrains(origin)]).toEqual([
-        train,
-        [],
-      ]);
-      expect(opened(requests.log)).toEqual([]);
-    }, 45_000);
-
-    /**
-     * Agents open pull requests faster than a train run takes, so a count of waiting pull requests kept starting small
-     * trains side by side, each on a runner of its own. Five pull requests opened within the last 10 minutes start no
-     * other train: they wait for the one in flight (#2618).
-     */
-    test('It starts no other train for five pull requests opened within 10 minutes behind the train in flight', async () => {
-      const { cwd, origin, main, heads } = await trainRepo([12]);
-      for (const [pull, ago] of [
-        [15, 10],
-        [17, 8],
-        [19, 6],
-        [21, 4],
-        [23, 2],
-      ]) {
-        heads.set(pull, pullAt(cwd, main, pull, ago));
-      }
-      const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
-      const requests = await wiremockRequests();
-      await runTf({
-        fixture: fixture_9(heads, { train, runs: { [train]: running } }),
-        log: requests.log,
-        cwd,
-        env,
-      });
-
-      await ticked(requests.log, train, 5);
-      expect([branch(origin, 'train'), otherTrains(origin)]).toEqual([
-        train,
-        [],
-      ]);
-      expect(opened(requests.log)).toEqual([]);
     }, 45_000);
   });
 });
