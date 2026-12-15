@@ -3,7 +3,10 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const git = (cwd: string, ...args: string[]) =>
+const git = (cwd: string, ...args: string[]) => dated(cwd, undefined, ...args);
+
+// `git` with its commits dated `at`, when given.
+const dated = (cwd: string, at: Date | undefined, ...args: string[]) =>
   execFileSync(
     'git',
     [
@@ -15,15 +18,27 @@ const git = (cwd: string, ...args: string[]) =>
       'commit.gpgsign=false',
       ...args,
     ],
-    { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      env: at
+        ? {
+            ...process.env,
+            GIT_AUTHOR_DATE: at.toISOString(),
+            GIT_COMMITTER_DATE: at.toISOString(),
+          }
+        : process.env,
+    },
   ).trim();
 
 // A checkout of `repo` under merge = "train", pushing to a bare origin on disk, with one commit per pull request in
-// `pulls` on refs/pull/<n>/head. Pull requests in `clash` all edit one file, so any two of them conflict.
+// `pulls` on refs/pull/<n>/head. Pull requests in `clash` all edit one file, so any two of them conflict. `committed`
+// dates their commits, as when they have waited a while.
 export const trainCheckout = async (
   repo: string,
   pulls: number[],
-  { clash = [] }: { clash?: number[] } = {},
+  { clash = [], committed }: { clash?: number[]; committed?: Date } = {},
 ) => {
   const root = await mkdtemp(path.join(tmpdir(), 'tf-train-'));
   const origin = path.join(root, 'github.com', `${repo}.git`);
@@ -43,7 +58,7 @@ export const trainCheckout = async (
     git(cwd, 'checkout', '-q', '--detach', main);
     await writeFile(path.join(cwd, file), `${pull}\n`);
     git(cwd, 'add', file);
-    git(cwd, 'commit', '-q', '-m', `pull request ${pull}`);
+    dated(cwd, committed, 'commit', '-q', '-m', `pull request ${pull}`);
     git(cwd, 'push', '-q', 'origin', `HEAD:refs/pull/${pull}/head`);
     heads.set(pull, git(cwd, 'rev-parse', 'HEAD'));
   }
@@ -55,7 +70,17 @@ export const trainCheckout = async (
       return '';
     }
   };
-  return { cwd, origin, main, heads, branch };
+  // The trains on origin other than `train`: fix trains and next trains.
+  const otherTrains = () =>
+    git(
+      origin,
+      'for-each-ref',
+      '--format=%(refname:lstrip=2)',
+      'refs/heads/train-*',
+    )
+      .split('\n')
+      .filter(Boolean);
+  return { cwd, origin, main, heads, branch, otherTrains };
 };
 
 // One open pull request as the sync writes pull-requests/<n>.json.
@@ -113,6 +138,9 @@ export const trainRules = {
   ],
 };
 
+// Long ago, so tf's own rebuild on the same main never shares a train's sha.
+const PAST = new Date('2026-01-01T00:00:00Z');
+
 // A train already built and pushed to `name` on origin, as tf builds one: `base` with each head merged in, --no-ff.
 export const pushTrain = (
   cwd: string,
@@ -122,8 +150,9 @@ export const pushTrain = (
 ) => {
   git(cwd, 'checkout', '-q', '--detach', base);
   for (const [pull, head] of heads) {
-    git(
+    dated(
       cwd,
+      PAST,
       'merge',
       '-q',
       '--no-ff',
