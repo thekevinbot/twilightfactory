@@ -15,7 +15,10 @@ export const seedStore = async (
   await Promise.all(
     Object.entries(all).map(async ([file, content]) => {
       await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
-      await writeFile(path.join(dir, file), JSON.stringify(content));
+      await writeFile(
+        path.join(dir, file),
+        typeof content === 'string' ? content : JSON.stringify(content),
+      );
     }),
   );
 };
