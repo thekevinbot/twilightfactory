@@ -29,7 +29,6 @@ import { env } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { fixture as fixture_7 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { moveMain } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { opened } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { pushed } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { pushTrain } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { repo as repo_7 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { TRAIN_PR } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
@@ -39,9 +38,7 @@ import { wiremockRequests } from '../../../utils-scheduled-to-be-deleted/wiremoc
 import { requestLog } from '../../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { startTf } from '../../../utils-scheduled-to-be-deleted/tf.ts';
 import { commitOn } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { fixture as fixture_8 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { otherTrains } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
-import { repo as repo_8 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { runTf } from '../../../utils-scheduled-to-be-deleted/tf.ts';
 import { fixture as fixture_9 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { git as git_9 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
@@ -522,154 +519,6 @@ describe('merging/trains/breakage', () => {
 });
 
 /**
- * Feeders that go wrong, from outside (#2379): a pull request GitHub marks as conflicting, two pull requests that
- * conflict with each other, and a pull request pushed or closed while its train is out. Each spec starts tf with
- * `merge = "train"` and watches only what it pushes to the repo's origin and what it sends GitHub (#2376, #2367).
- */
-describe('merging/trains/feeders', () => {
-  type Logged = ReturnType<typeof requestLog>[number];
-
-  const isConflictsRead = ({ url, body }: Logged) =>
-    url.endsWith('/graphql') && body.includes('query Conflicts');
-
-  const isRunsRead =
-    (sha: string) =>
-    ({ url }: Logged) => {
-      const { pathname, searchParams } = new URL(url);
-      return (
-        pathname.endsWith('/actions/workflows/train-tests.yml/runs') &&
-        searchParams.get('head_sha') === sha
-      );
-    };
-
-  const isTrainBodyWrite = ({ method, url }: Logged) =>
-    method === 'PATCH' &&
-    new URL(url).pathname === `/repos/${repo_8}/pulls/${TRAIN_PR}`;
-
-  // Resolves once tf has sent `count` more requests matching `read` after the log's first `from`, so that many ticks passed.
-  const ticks = (
-    log: string,
-    read: (request: Logged) => boolean,
-    count: number,
-    from = 0,
-  ) =>
-    vi.waitFor(
-      () => {
-        const seen = requestLog(log).slice(from).filter(read).length;
-        if (seen < count) {
-          throw new Error(`${seen} of ${count} ticks so far`);
-        }
-      },
-      { timeout: 15_000, interval: 100 },
-    );
-
-  const headOf = (heads: Map<number, string>, pull: number) =>
-    heads.get(pull) ?? '';
-
-  /**
-   * A feeder GitHub marks as conflicting with main is not a candidate: its own agent resolves the conflict first, so the
-   * train goes without it (#1799).
-   */
-  describe('A feeder that conflicts with main', () => {
-    /** With only the conflicting feeder open there is nothing to ride, so tf pushes no train and opens no pull request (#2379, #1799). */
-    test('It opens no train when the only feeder conflicts with main', async () => {
-      const { cwd, origin, heads } = await trainRepo([12]);
-      const requests = await wiremockRequests();
-      await runTf({
-        fixture: fixture_8(heads, { conflicting: [12] }),
-        log: requests.log,
-        cwd,
-        env,
-      });
-
-      await ticks(requests.log, isConflictsRead, 5);
-      expect(branch(origin, 'train')).toBe('');
-      expect(opened(requests.log)).toEqual([]);
-    }, 45_000);
-  });
-
-  /**
-   * Two feeders that each merge onto main but not onto each other: the build merges the first, aborts the second and
-   * lists it as left out in the train pull request's body, so the next tick knows not to rebuild for it (#2053).
-   */
-  describe('A feeder that conflicts with another feeder', () => {
-    /**
-     * A failed train with no riders whose body lists the one feeder as left out is left alone: tf reads the body back,
-     * sees nothing new, and neither moves `train` nor rewrites the body on later ticks (#2379, #2053). Without this, a
-     * drift between the body tf writes and the one it reads rebuilds the train every tick.
-     */
-    test('It does not rebuild a failed train for a feeder its last build left out', async () => {
-      const { cwd, origin, heads } = await trainRepo([15], { clash: [15] });
-      const main = moveMain(cwd, 'clash.txt');
-      const requests = await wiremockRequests();
-      await runTf({ fixture: fixture_8(heads), log: requests.log, cwd, env });
-
-      const first = await requests.next(
-        ({ method, url }) =>
-          method === 'POST' &&
-          new URL(url).pathname === `/repos/${repo_8}/pulls`,
-      );
-      const trainBody = (JSON.parse(first.body) as { body: string }).body;
-      expect(trainBody).toContain(`#15 at ${headOf(heads, 15)}`);
-      expect(await pushed(origin, 'train')).toBe(main);
-
-      const from = requestLog(requests.log).length;
-      wiremockEnv(
-        fixture_8(heads, {
-          train: main,
-          failed: '2099-01-01T01:00:00Z',
-          trainBody,
-        }),
-        requests.log,
-      );
-      await ticks(requests.log, isRunsRead(main), 5, from);
-      expect(
-        requestLog(requests.log).slice(from).filter(isTrainBodyWrite),
-      ).toEqual([]);
-      expect(branch(origin, 'train')).toBe(main);
-    }, 45_000);
-  });
-
-  /**
-   * A rider that gets a new commit while its train is out. While the train's run is in flight, `train` is not touched
-   * (#1799). Once a train of several riders has failed, the push doesn't rebuild it: the other riders still split, and
-   * the train is rebuilt once every rider has left (#1975).
-   */
-  describe('A feeder pushed mid-train', () => {
-    /** A rider's new head waits for the next train: `train` stays where it is while its run is in progress (#2379, #1799). */
-    test('It leaves the train alone while its run is in progress when a rider pushes', async () => {
-      const { cwd, origin, main, heads } = await trainRepo([12, 15]);
-      const train = pushTrain(cwd, main, heads);
-      const pushedHeads = new Map(heads).set(
-        15,
-        commitOn(
-          cwd,
-          headOf(heads, 15),
-          'refs/pull/15/head',
-          'pr-15.txt',
-          '15 again\n',
-        ),
-      );
-      const requests = await wiremockRequests();
-      await runTf({
-        fixture: fixture_8(pushedHeads, {
-          train,
-          runs: { [train]: { status: 'in_progress' } },
-        }),
-        log: requests.log,
-        cwd,
-        env,
-      });
-
-      await ticks(requests.log, isRunsRead(train), 5);
-      expect(branch(origin, 'train')).toBe(train);
-      expect(requestLog(requests.log).filter(isTrainBodyWrite)).toEqual([]);
-      expect(opened(requests.log)).toEqual([]);
-    }, 45_000);
-  });
-});
-
-/**
  * Main moving under trains, from outside (#2379). Main moves whenever a train or fix train lands, often while other
  * trains are still testing. These specs check that tf never cuts a run short when that happens, that main moving alone
  * rebuilds nothing, that a train GitHub marks as conflicting is rebuilt once its run has ended (#2462), and that pull requests waiting behind a train in flight start a train
@@ -1020,29 +869,6 @@ describe('merging/trains/run-states', () => {
       await ticks(loop);
       expect(otherTrains(origin)).toEqual([]);
       expect(branch(origin, 'train')).toBe(train);
-      expect(opened(requests.log)).toEqual([]);
-    }, 45_000);
-  });
-
-  /**
-   * A train left with nothing to carry is closed (#2065, #2379). Whether GitHub closes a pull request whose head equals
-   * its base is unconfirmed. Left open, an empty train pull request would have nothing to test and hold back the next
-   * train, so tf closes it, and the next pull request opens a new one.
-   */
-  describe('An empty train', () => {
-    /** With no train and only a pull request GitHub marks as conflicting, there is nothing to build a train with. */
-    test('It builds and opens no train when no pull request can ride one', async () => {
-      const { cwd, origin, heads } = await trainRepo([12]);
-      const requests = await wiremockRequests();
-      const loop = await runTf({
-        fixture: fixture_10(heads, { conflicting: [12] }),
-        log: requests.log,
-        cwd,
-        env,
-      });
-
-      await ticks(loop);
-      expect(branch(origin, 'train')).toBe('');
       expect(opened(requests.log)).toEqual([]);
     }, 45_000);
   });

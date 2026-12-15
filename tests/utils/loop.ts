@@ -19,12 +19,17 @@ export const runLoop = async (cwd: string, env: Record<string, string>) => {
   loop.stdout.on('data', chunk => {
     output += chunk;
   });
+  let errors = '';
+  loop.stderr.on('data', chunk => {
+    errors += chunk;
+  });
   const stop = () => {
     loop.kill('SIGKILL');
   };
   return {
     env: runtime,
     output: () => output,
+    errors: () => errors,
     stop,
     term: () => loop.kill('SIGTERM'),
   };

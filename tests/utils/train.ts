@@ -112,3 +112,90 @@ export const trainRules = {
     },
   ],
 };
+
+// A train already built and pushed to `name` on origin, as tf builds one: `base` with each head merged in, --no-ff.
+export const pushTrain = (
+  cwd: string,
+  base: string,
+  heads: Map<number, string>,
+  name = 'train',
+) => {
+  git(cwd, 'checkout', '-q', '--detach', base);
+  for (const [pull, head] of heads) {
+    git(
+      cwd,
+      'merge',
+      '-q',
+      '--no-ff',
+      '-m',
+      `Train: pull request #${pull} from issue-${pull}`,
+      head,
+    );
+  }
+  git(cwd, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${name}`);
+  const sha = git(cwd, 'rev-parse', 'HEAD');
+  git(cwd, 'checkout', '-q', 'main');
+  return sha;
+};
+
+// A new commit on top of `base`, pushed to `ref` on origin: a rider's push, or main moving when `ref` is refs/heads/main.
+export const pushCommit = async (
+  cwd: string,
+  base: string,
+  ref: string,
+  file: string,
+) => {
+  git(cwd, 'checkout', '-q', '--detach', base);
+  await writeFile(path.join(cwd, file), `${ref} ${Date.now()}\n`);
+  git(cwd, 'add', file);
+  git(cwd, 'commit', '-q', '-m', `edit ${file} for ${ref}`);
+  git(cwd, 'push', '-q', '--force', 'origin', `HEAD:${ref}`);
+  const sha = git(cwd, 'rev-parse', 'HEAD');
+  git(cwd, 'checkout', '-q', 'main');
+  git(cwd, 'fetch', '-q', 'origin');
+  return sha;
+};
+
+// One train-tests.yml run on `branch` at `sha`, as the sync writes runs/<id>.json.
+export const trainRun = (
+  repo: string,
+  id: number,
+  branch: string,
+  sha: string,
+  fields: Record<string, unknown> = {},
+) => ({
+  id,
+  workflow: 'train-tests.yml',
+  name: 'Train tests',
+  title: 'Train tests',
+  event: 'pull_request',
+  branch,
+  sha,
+  status: 'completed',
+  conclusion: 'success',
+  attempt: 1,
+  pullRequests: [],
+  createdAt: '2026-12-14T00:00:00Z',
+  startedAt: '2026-12-14T00:00:00Z',
+  updatedAt: '2026-12-14T00:05:00Z',
+  url: `https://github.com/${repo}/actions/runs/${id}`,
+  ...fields,
+});
+
+// Resolves once the loop has printed `count` train ticks, or after `ms`.
+export const trainTicks = async (
+  output: () => string,
+  count: number,
+  ms: number,
+) => {
+  const deadline = Date.now() + ms;
+  while (
+    (output().match(/^tick: train \d+$/gm) ?? []).length < count &&
+    Date.now() < deadline
+  ) {
+    await new Promise(resolve => {
+      setTimeout(resolve, 25);
+    });
+  }
+  return (output().match(/^tick: train \d+$/gm) ?? []).length;
+};
