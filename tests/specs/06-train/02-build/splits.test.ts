@@ -143,4 +143,35 @@ describe('A failed train splits', () => {
     expect(git(origin, 'rev-parse', 'split-40-a^1')).toBe(main);
     expect(git(origin, 'rev-parse', 'split-40-b^1')).toBe(main);
   });
+
+  /** A fix train's halves sit on the fix train's own base too, so each tests what it tested (#2273). */
+  test("It builds a failed fix train's halves on its own base, once main has moved", async () => {
+    const { checkout } = await failedTrain(
+      [12, 15],
+      ['split-40-aa', 'split-40-ab'],
+      { name: 'split-40-a', number: 41, moved: true },
+    );
+    const { origin, main } = checkout;
+    expect(git(origin, 'rev-parse', 'split-40-aa^1')).toBe(main);
+    expect(git(origin, 'rev-parse', 'split-40-ab^1')).toBe(main);
+  });
+
+  /** A failed train's lone pull request is held at the head that failed on `culprit-<N>`, with no pull request (#1961). */
+  test('It holds a failed train of one pull request #12 on culprit-12 and opens no pull request', async () => {
+    const now = await trainCheckout(repo, [12]);
+    const sha = pushTrain(now.cwd, now.main, now.heads);
+    const { github } = await startTrain(now, {
+      ...trainStore(now, [
+        feeder(now, 12),
+        { number: TRAIN_PR, head: 'train', sha },
+      ]),
+      'runs/9.json': trainRun(repo, 9, 'train', sha, failed),
+    });
+    expect(await now.pushed('culprit-12', 800)).toBe(sha);
+    expect(
+      (await github.writes()).filter(
+        write => write.startsWith('POST') && write.endsWith('/pulls'),
+      ),
+    ).toEqual([]);
+  });
 });
