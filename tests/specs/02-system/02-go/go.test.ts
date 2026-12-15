@@ -131,3 +131,42 @@ describe('A refused dispatch', () => {
     expect(states).toEqual(['error']);
   });
 });
+
+/** Who tf acts as when it starts runs: a configured GitHub App, or the user's token (#101, #1570). */
+describe('The dispatcher', () => {
+  const dispatches = async (github: Awaited<ReturnType<typeof idleGitHub>>) =>
+    (await github.requests())
+      .filter(
+        ({ method, absoluteUrl }) =>
+          method === 'POST' && absoluteUrl.endsWith('/tests.yml/dispatches'),
+      )
+      .map(({ headers }) => headers.Authorization);
+
+  /** The dispatch carries the app's installation token, so runs show the app as their actor. */
+  test('It starts runs as the GitHub App when one is configured', async () => {
+    const { github, until } = await loop(head => statuses(head), {
+      app: 'allowed',
+    });
+    await until(dispatched);
+    expect(await dispatches(github)).toEqual([`token ${github.appToken}`]);
+  });
+
+  /** With no app config, the dispatch uses the user's token, so tf works out of the box. */
+  test('It starts runs with the user token when no app is configured', async () => {
+    const { github, until } = await loop(head => statuses(head));
+    await until(dispatched);
+    expect(await dispatches(github)).toEqual([`token ${github.token}`]);
+  });
+
+  /** GitHub denies the app's dispatch, and the same dispatch follows with the user's token, so main's run still starts. */
+  test("It starts the run with the user token when GitHub denies the app's dispatch", async () => {
+    const { github, until } = await loop(head => statuses(head), {
+      app: 'denied',
+    });
+    await until(seen => seen.filter(write => write === DISPATCH).length === 2);
+    expect(await dispatches(github)).toEqual([
+      `token ${github.appToken}`,
+      `token ${github.token}`,
+    ]);
+  });
+});
