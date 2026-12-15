@@ -14,6 +14,7 @@ import {
 } from '../../../utils/train.ts';
 import {
   git,
+  land,
   pushCommit,
   pushTrain,
   trainCheckout,
@@ -228,5 +229,49 @@ describe('An empty train', () => {
         }
       }, 800),
     ).toBe(true);
+  });
+
+  /** The open train's only rider closed, so its rebuild merges nothing and leaves nothing out (#2379). */
+  test('It closes the open train pull request once its only rider closed, and opens none', async () => {
+    const checkout = await trainCheckout(repo, [12]);
+    const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
+    const { github, output } = await startTrain(checkout, {
+      ...trainStore(checkout, [{ number: 40, head: 'train', sha }]),
+      'runs/7.json': trainRun(repo, 7, 'train', sha, failed),
+    });
+    expect(
+      await until(async () => closed(await github.requests(), 40), 800),
+    ).toBe(true);
+    expect(checkout.branch('train')).toBe(checkout.main);
+    await trainTicks(output, (await trainTicks(output, 0, 0)) + 1, 300);
+    expect(opened(await github.requests(), 'train')).toBeUndefined();
+  });
+
+  /** The only rider is already in main, as when another train landed it, and the run was cancelled (#2232, #2462). */
+  test('It closes the open train pull request once its only rider merged into main, and opens none', async () => {
+    const checkout = await trainCheckout(repo, [12]);
+    const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
+    const main = land(
+      checkout.cwd,
+      checkout.heads.get(12) ?? '',
+      'Merge pull request #12',
+    );
+    const moved = { ...checkout, main };
+    const { github, output } = await startTrain(moved, {
+      ...trainStore(moved, [
+        feeder(moved, 12),
+        { number: 40, head: 'train', sha },
+      ]),
+      'runs/7.json': trainRun(repo, 7, 'train', sha, {
+        status: 'completed',
+        conclusion: 'cancelled',
+      }),
+    });
+    expect(
+      await until(async () => closed(await github.requests(), 40), 800),
+    ).toBe(true);
+    expect(checkout.branch('train')).toBe(main);
+    await trainTicks(output, (await trainTicks(output, 0, 0)) + 1, 300);
+    expect(opened(await github.requests(), 'train')).toBeUndefined();
   });
 });
