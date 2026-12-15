@@ -9,7 +9,7 @@ import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
 import type { Input } from './current-state.js';
 import { decided } from './machine-states.js';
-import { writeMergedBrief } from './merged-brief.js';
+import { type Threads, writeMergedBrief } from './merged-brief.js';
 import { dispatchAction, dispatchInput, dispatchInputs } from './scheduled-dispatch.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
 import { writeScheduledRuns } from './scheduled-runs.js';
@@ -121,6 +121,16 @@ const running = async (context: ScheduledContext, dir: string, branch: string, s
   return pulls.length === 0 || pulls.some(pr => !pr.closed);
 };
 
+const storedThreads =
+  (cwd: string): Threads =>
+  async (table, numbers) => {
+    if (numbers.length === 0) {
+      return new Map();
+    }
+    const rows = await database(cwd).query(`SELECT number, title, body FROM ${table} WHERE number IN (${numbers.map(() => '?').join(', ')})`, numbers);
+    return new Map(rows.map(row => [Number(row.number), { title: String(row.title ?? ''), body: String(row.body ?? '') }]));
+  };
+
 const DAY_AND_AN_HOUR_MS = 25 * 60 * 60_000;
 
 // `last` is the fire the previous run answered; with none, the brief covers the day before this fire.
@@ -137,7 +147,7 @@ const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: str
     await writeScheduledRuns(context.cwd, dir, agent.runs, agent.workflow, agent.trains === true);
   }
   if (agent.merged) {
-    await writeMergedBrief(context.github, context.repo, dir, last ?? new Date(Date.parse(due) - DAY_AND_AN_HOUR_MS).toISOString());
+    await writeMergedBrief(storedThreads(context.cwd), dir, last ?? new Date(Date.parse(due) - DAY_AND_AN_HOUR_MS).toISOString());
   }
   await writeFile(path.join(dir, SCHEDULED_STATE_FILE), `${JSON.stringify({ state: 'not-started', tries: 0, due, run })}\n`);
 };

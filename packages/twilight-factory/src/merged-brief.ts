@@ -1,8 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'smol-toml';
-import * as gh from 'twilight-gh';
-import { type GitHub, git } from './implementors/action.js';
+import { git } from './implementors/action.js';
 import { runFile } from './run-file.js';
 
 // What merged into main since an agent's last run, for an agent whose agent.json sets `merged` (#1925).
@@ -50,7 +49,7 @@ interface Entry extends Landed {
   docsOnly: boolean;
 }
 
-interface Thread {
+export interface Thread {
   title: string;
   body: string;
 }
@@ -167,7 +166,7 @@ const issueLines = (body: string, issues: Map<number, Thread>) => {
   return Array.from(numbers, number => {
     const issue = issues.get(number);
     const heading = issue ? `### Issue #${number}: ${issue.title}` : `### Issue #${number}`;
-    return ['', heading, '', issue?.body.trim() || '(not in the recently closed issues tf read)'];
+    return ['', heading, '', issue?.body.trim() || "(not in tf's copy of the issues)"];
   }).flat();
 };
 
@@ -195,8 +194,14 @@ const section = (entry: Entry, pull: Thread | undefined, issues: Map<number, Thr
   return lines.join('\n');
 };
 
-// Writes brief.md, ranked, and one <number>.diff per pull request. GitHub is read twice per run, not per pull request.
-export const writeMergedBrief = async (github: GitHub, repo: string, dir: string, since: string) => {
+// The pull requests or issues with these numbers, from the sync's copy of GitHub (#3396).
+export type Threads = (table: 'pull_requests' | 'issues', numbers: number[]) => Promise<Map<number, Thread>>;
+
+const closedBy = (bodies: Map<number, Thread>) =>
+  Array.from(new Set(Array.from(bodies.values()).flatMap(({ body }) => Array.from(body.matchAll(CLOSES), match => Number(match.groups?.number)))));
+
+// Writes brief.md, ranked, and one <number>.diff per pull request.
+export const writeMergedBrief = async (threads: Threads, dir: string, since: string) => {
   const root = path.join(dir, MERGED_DIR);
   await rm(root, { recursive: true, force: true });
   await mkdir(root, { recursive: true });
@@ -204,9 +209,11 @@ export const writeMergedBrief = async (github: GitHub, repo: string, dir: string
   const entries = await Promise.all(landings.map(landing => entryOf(dir, landing)));
   await Promise.all(entries.map(async entry => writeFile(path.join(root, `${entry.key}.diff`), await diff(dir, entry.base, entry.sha))));
   entries.sort((a, b) => tier(a) - tier(b) || b.size - a.size);
-  const [pulls, closed] = entries.length > 0 ? await Promise.all([gh.recentPullRequests(github, repo), gh.closedIssueList(github, repo, 100)]) : [[], []];
-  const pullBodies = new Map(pulls.map(pull => [pull.number, { title: pull.title, body: pull.body ?? '' }]));
-  const issues = new Map(closed.filter(issue => !issue.pull_request).map(issue => [issue.number, { title: issue.title, body: issue.body ?? '' }]));
+  const pullBodies = await threads(
+    'pull_requests',
+    entries.flatMap(({ number }) => (number === undefined ? [] : [number])),
+  );
+  const issues = await threads('issues', closedBy(pullBodies));
   const order =
     entries.length === 0
       ? 'Nothing merged.'
