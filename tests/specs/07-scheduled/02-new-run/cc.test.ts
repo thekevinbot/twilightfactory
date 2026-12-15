@@ -9,8 +9,6 @@ import { expect } from 'vitest';
 import { wiremockEnv } from '../../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { wiremockRequests } from '../../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { gitRepo } from '../../../utils-scheduled-to-be-deleted/repos.ts';
-import { cli } from '../../../utils-scheduled-to-be-deleted/tf.ts';
-import { startLoop } from '../../../utils-scheduled-to-be-deleted/tf.ts';
 import { cpSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect as expectTerminal } from 'curtaincall-cli';
@@ -20,66 +18,6 @@ import { loopUnit } from '../../../utils-scheduled-to-be-deleted/systemd.ts';
 import { modTicks } from '../../../utils-scheduled-to-be-deleted/systemd.ts';
 import { describe } from 'vitest';
 import { test } from 'curtaincall-cli/vitest';
-
-/**
- * `tf run-agent <name> --json` asks tf's loop to run a scheduled agent now, through the same route the review site's pane
- * uses (#2108). The mod's robot popover runs it, so the mod and the browser share one copy of run-now (#2118).
- */
-describe('agent-lifecycle/run-agent-command', () => {
-  const STATE_FILE = '.worktrees/agent-nightly/.state/scheduled/agent.json';
-
-  // A checkout with one scheduled agent that ran already and is due again next year.
-  const setUp = async () => {
-    const cwd = await gitRepo();
-    mkdirSync(path.join(cwd, 'agents', 'nightly'), { recursive: true });
-    writeFileSync(
-      path.join(cwd, 'agents', 'nightly', 'agent.json'),
-      JSON.stringify({ name: 'nightly', cron: '0 3 * * *' }),
-    );
-    mkdirSync(path.dirname(path.join(cwd, STATE_FILE)), { recursive: true });
-    writeFileSync(
-      path.join(cwd, STATE_FILE),
-      JSON.stringify({
-        state: 'complete',
-        tries: 1,
-        due: '2027-12-01T03:00:00.000Z',
-      }),
-    );
-    return cwd;
-  };
-
-  /**
-   * The loop clears the agent's `due`, so its scheduled machine starts the run on the next tick, and the command prints the
-   * loop's answer for the mod's toast. A name with no agent changes nothing and says so.
-   */
-  test("tf run-agent asks the loop to run a scheduled agent on its next tick and prints the loop's answer", async () => {
-    const cwd = await setUp();
-    const { log } = await wiremockRequests();
-    const env = startLoop(cwd, {
-      ...process.env,
-      ...wiremockEnv('review/review-files', log, 'gho_run_agent'),
-    });
-    const ask = (name: string) =>
-      JSON.parse(
-        execFileSync(cli[0], [...cli.slice(1), 'run-agent', name, '--json'], {
-          cwd,
-          env,
-          encoding: 'utf8',
-        }),
-      );
-    expect(ask('nightly')).toEqual({
-      queued: true,
-      message: "nightly runs on tf's next tick",
-    });
-    expect(
-      JSON.parse(readFileSync(path.join(cwd, STATE_FILE), 'utf8')),
-    ).toEqual({ state: 'complete', tries: 1 });
-    expect(ask('ghost')).toEqual({
-      queued: false,
-      message: 'ghost is not a scheduled agent',
-    });
-  }, 60_000);
-});
 
 /**
  * A robot button in the status row lists the scheduled agents in `agents/<name>/agent.json` with their next run, and runs one

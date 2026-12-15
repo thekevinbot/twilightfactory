@@ -69,6 +69,22 @@ const stateOf = (cwd: string, name: string) => {
 const started = (loop: { starts: () => object[] }, name: string) =>
   loop.starts().some(request => (request as { name?: string }).name === name);
 
+// `tf run-agent <name> --json`'s answer, or undefined while the loop's socket isn't listening yet.
+const askToRun = (cwd: string, env: Record<string, string>, name: string) => {
+  try {
+    return JSON.parse(
+      execFileSync('tf', ['run-agent', name, '--json'], {
+        cwd,
+        env: { ...process.env, ...env },
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }),
+    );
+  } catch {
+    // The loop's socket isn't listening yet.
+  }
+};
+
 // What an earlier run left behind: its worktree on agent-<name> from main, and its state file.
 const ranBefore = (cwd: string, name: string, state: object) => {
   const dir = worktree(cwd, name);
@@ -191,20 +207,7 @@ describe('A scheduled agent’s new run', () => {
     const checkout = await repoWith({ qa: { cron: YEARLY, active: false } });
     const loop = await startTrain(checkout, trainStore(checkout, []));
     const { cwd } = checkout;
-    const runAgent = () => {
-      try {
-        return JSON.parse(
-          execFileSync('tf', ['run-agent', 'qa', '--json'], {
-            cwd,
-            env: { ...process.env, ...loop.env },
-            encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'ignore'],
-          }),
-        );
-      } catch {
-        // The loop's socket isn't listening yet.
-      }
-    };
+    const runAgent = () => askToRun(cwd, loop.env, 'qa');
     expect(await waitFor(runAgent, answer => answer !== undefined)).toEqual({
       queued: true,
       message: "qa runs on tf's next tick",
@@ -216,5 +219,32 @@ describe('A scheduled agent’s new run', () => {
       ),
     ).toMatchObject({ due: DUE });
     expect(await waitFor(() => started(loop, 'qa'), Boolean)).toBe(true);
+  });
+
+  /**
+   * The loop clears the agent's `due` and its scheduled machine starts the run, and the command prints the loop's answer
+   * for the mod's toast. A name with no agent changes nothing and says so.
+   */
+  test("tf run-agent runs an agent that already ran, and prints the loop's answer", async () => {
+    const checkout = await repoWith({ nightly: { cron: '0 3 * * *' } });
+    const { cwd } = checkout;
+    const NEXT = `${YEAR + 1}-12-01T03:00:00.000Z`;
+    ranBefore(cwd, 'nightly', { state: 'complete', tries: 1, due: NEXT });
+    const loop = await startTrain(checkout, trainStore(checkout, []));
+    expect(
+      await waitFor(
+        () => askToRun(cwd, loop.env, 'nightly'),
+        answer => answer !== undefined,
+      ),
+    ).toEqual({
+      queued: true,
+      message: "nightly runs on tf's next tick",
+    });
+    expect(await waitFor(() => started(loop, 'nightly'), Boolean)).toBe(true);
+    expect(stateOf(cwd, 'nightly')?.due).not.toBe(NEXT);
+    expect(askToRun(cwd, loop.env, 'ghost')).toEqual({
+      queued: false,
+      message: 'ghost is not a scheduled agent',
+    });
   });
 });
