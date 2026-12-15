@@ -56,7 +56,8 @@ export interface PullRequestDetail {
 
 export const STUCK_AFTER_MS = 10 * 60_000;
 
-export const isStuck = ({ blockedSince: since }: PullRequestDetail, now = Date.now()) => since !== undefined && now - Date.parse(since) >= STUCK_AFTER_MS;
+export const isStuck = ({ blockedSince: since }: Pick<PullRequestDetail, 'blockedSince'>, now = Date.now()) =>
+  since !== undefined && now - Date.parse(since) >= STUCK_AFTER_MS;
 
 // One query for every pull request, aliased by number, rather than a round trip each.
 export const pullRequestDetails = async (github: Octokit, repo: string, numbers: number[]): Promise<PullRequestDetail[]> => {

@@ -1,0 +1,14 @@
+target = "file"
+commit = "0f9dc5f9b"
+file = "packages/gh/src/sync/blocked-times.ts"
+line = 1
+column = 1
+level = 0
+comment = """
+Changed: gh's sync now records, in merge-states.json, since when each blocked pull request with auto-merge on has passed its checks, and tf marks it stuck from that, with no read of GitHub of its own.
+Why: tf reads only the sync's copy of GitHub (#3396); stuck was its last per-tick GitHub read in the pull-request machine.
+Risk: It adds stored data and changes where the pull-request machine's stuck input comes from. The sync spends one more GraphQL read per cycle while any pull request is blocked, and the open-list read must happen again for a mark to update.
+Check: That a pull request held by a ruleset still shows stuck in the pane after 10 minutes.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-15T23:08:53Z

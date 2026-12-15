@@ -105,10 +105,11 @@ export const SETTINGS: Table[] = [
   },
   // Every open pull request's merge state from gh's last poll, .twilightfactory/merge-states.json (#3400). The pull-request
   // and train machines read it: `mergeable` is CONFLICTING for a conflict, `merge_state_status` BLOCKED for a blocked one,
-  // each only while `head` is still the pull request's head (#3572).
+  // each only while `head` is still the pull request's head (#3572). `blocked_since` is set once a blocked one with auto-merge
+  // on has passed its required checks (#1274).
   {
     name: 'merge_states',
-    ddl: 'CREATE TABLE merge_states (number INTEGER PRIMARY KEY, head TEXT, mergeable TEXT, merge_state_status TEXT)',
+    ddl: 'CREATE TABLE merge_states (number INTEGER PRIMARY KEY, head TEXT, mergeable TEXT, merge_state_status TEXT, blocked_since TEXT)',
     glob: '.twilightfactory/merge-states.json',
     onFile: file => {
       const rows: Row[] = [];
@@ -123,7 +124,13 @@ export const SETTINGS: Table[] = [
         if (!Number.isInteger(pr?.number)) {
           continue;
         }
-        rows.push({ number: pr.number, head: text(pr.head), mergeable: text(pr.mergeable), merge_state_status: text(pr.mergeStateStatus) });
+        rows.push({
+          number: pr.number,
+          head: text(pr.head),
+          mergeable: text(pr.mergeable),
+          merge_state_status: text(pr.mergeStateStatus),
+          blocked_since: text(pr.blockedSince),
+        });
       }
       return rows;
     },

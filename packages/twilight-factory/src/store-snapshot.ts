@@ -38,7 +38,7 @@ const mainState = (runs: Row[], fixing: number[]): MainState => {
 const QUERIES = [
   "SELECT number, title, url, state, state_reason, labels, parent, blocked_by FROM issues WHERE state = 'open' ORDER BY number DESC",
   "SELECT fixes.pull_request, fixes.issue FROM pull_request_fixes AS fixes JOIN pull_requests ON pull_requests.number = fixes.pull_request WHERE pull_requests.state = 'open'",
-  "SELECT number, draft, mergeable FROM pull_requests WHERE state = 'open'",
+  "SELECT pull_requests.number, draft, pull_requests.mergeable, auto_merge, merge_state_status, blocked_since FROM pull_requests LEFT JOIN merge_states ON merge_states.number = pull_requests.number AND merge_states.head = pull_requests.head_sha WHERE state = 'open'",
   "SELECT worktree, state, pid FROM agents WHERE kind = 'agent'",
   "SELECT id, status, conclusion, started FROM runs WHERE workflow = 'tests.yml' AND branch = 'main' ORDER BY id DESC LIMIT 1",
   "SELECT issue, body, created_at FROM issue_comments WHERE body LIKE '%<!-- tf:%' ORDER BY created_at DESC",
@@ -47,11 +47,21 @@ const QUERIES = [
 const reviewMarks = (marks: IssueMarks, fixes: Row[], pulls: Row[]) => {
   const closers = new Map<number, number[]>();
   const conflicted = new Set(pulls.filter(pr => pr.mergeable === 'conflicting' && pr.draft !== 1).map(pr => Number(pr.number)));
+  const stuck = new Set(
+    pulls
+      .filter(
+        pr => pr.auto_merge === 1 && pr.draft !== 1 && pr.merge_state_status === 'BLOCKED' && gh.isStuck({ blockedSince: text(pr.blocked_since) || undefined }),
+      )
+      .map(pr => Number(pr.number)),
+  );
   for (const { pull_request: pr, issue } of fixes) {
     marks.inReview.add(Number(issue));
     closers.set(Number(issue), [...(closers.get(Number(issue)) ?? []), Number(pr)]);
     if (conflicted.has(Number(pr))) {
       marks.conflicted.add(Number(issue));
+    }
+    if (stuck.has(Number(pr))) {
+      marks.stuck.add(Number(issue));
     }
   }
   return closers;
