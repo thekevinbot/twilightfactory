@@ -17,6 +17,7 @@ import { closedIssues } from './pane-issues.js';
 import { tickLines } from './tick-lines.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
+import { githubRepo } from './github-repo.js';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -128,7 +129,7 @@ export const loopCore = (
   };
   const readQueue = queueReader(async () => core.gitHub());
   const reads = {
-    state: async () => snapshot(cwd, await core.heldGitHub()),
+    state: async () => (await import('./store-snapshot.js')).storeSnapshot(cwd, await githubRepo(cwd)),
     status: async () => report(await core.gitHub()),
     issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first'), cwd).show(number)),
     issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first'), cwd).list(query) }),

@@ -1,4 +1,3 @@
-import * as gh from 'twilight-gh';
 import { machineRunning, onRan } from './entity.js';
 
 // Under `tf run --ticks`, a line each time the loop goes quiet: every GH watch has answered its first poll, no request
@@ -9,6 +8,8 @@ export const settles = (print: (stateReads: number) => void) => {
   let stateReads = 0;
   let endedSincePrint = false;
   let checking = false;
+  // GitHub's client loads with the machines, after the socket listens, so `--ticks` doesn't hold the socket back.
+  let reading = () => false;
   const check = () => {
     endedSincePrint = true;
     if (checking) {
@@ -18,13 +19,16 @@ export const settles = (print: (stateReads: number) => void) => {
     // After the microtasks an end sets off, so work it starts counts as busy.
     setImmediate(() => {
       checking = false;
-      if (endedSincePrint && serving === 0 && !machineRunning() && !gh.readingGitHub()) {
+      if (endedSincePrint && serving === 0 && !machineRunning() && !reading()) {
         endedSincePrint = false;
         print(stateReads);
       }
     });
   };
-  gh.onReadEnd(check);
+  void import('twilight-gh').then(gh => {
+    reading = gh.readingGitHub;
+    gh.onReadEnd(check);
+  });
   onRan(check);
   return (pathname: string) => {
     serving += 1;
