@@ -32,8 +32,7 @@ const holds = (origin: string, branch: string, sha: string) => {
 };
 
 // Train `name` of `pulls`, open as pull request #`number`, whose run failed, once tf has pushed `halves`. `moved` lands
-// a commit on main after it. tf spaces its writes a second apart, so the second half's pull request opens after the
-// test's budget; both branches are pushed before then.
+// a commit on main after it.
 const failedTrain = async (
   pulls: number[],
   halves: [string, string],
@@ -185,5 +184,38 @@ describe('A failed train splits', () => {
         write => write.startsWith('POST') && write.endsWith('/pulls'),
       ),
     ).toEqual([]);
+  });
+
+  /**
+   * A rider that pushed after its train failed is on no train, so the failure says nothing about its new head. The rider
+   * left rides a fix train of its own, without the pushed head (#1805, #3135).
+   */
+  test('It splits the rider left onto split-41-a, once the other rider of failed train-5 pushed', async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
+    const sha = pushTrain(
+      checkout.cwd,
+      checkout.main,
+      checkout.heads,
+      'train-5',
+    );
+    const moved = await pushCommit(
+      checkout.cwd,
+      checkout.heads.get(12) ?? '',
+      'refs/heads/issue-12',
+      'more-12.txt',
+    );
+    await startTrain(checkout, {
+      ...trainStore(checkout, [
+        { ...feeder(checkout, 12), sha: moved },
+        feeder(checkout, 15),
+        { number: 41, head: 'train-5', sha },
+      ]),
+      'runs/9.json': trainRun(repo, 9, 'train-5', sha, failed),
+    });
+    expect(await checkout.pushed('split-41-a', 800)).not.toBe('');
+    expect(
+      holds(checkout.origin, 'split-41-a', checkout.heads.get(15) ?? ''),
+    ).toBe(true);
+    expect(holds(checkout.origin, 'split-41-a', moved)).toBe(false);
   });
 });

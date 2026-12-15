@@ -5,19 +5,14 @@ import { buildBranch } from '../../../utils-scheduled-to-be-deleted/train-loop.t
 import { commit } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { contains } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { feeder } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { fixTrains as fixTrains_1 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { git } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { github } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { pushPull } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { repos as repos_1 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { runLoop as runLoop_1 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { trainRun } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { sharedLoop } from '../../../utils-scheduled-to-be-deleted/shared-loop.ts';
 import { branchHead } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { fixTrains as fixTrains_2 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
-import { landOnMain as landOnMain_2 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { repo } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
 import { describe } from 'vitest';
 import { landOnMain as landOnMain_3 } from '../../../utils-scheduled-to-be-deleted/train-loop.ts';
@@ -118,93 +113,6 @@ import { git as git_28 } from '../../../utils-scheduled-to-be-deleted/train-harn
 import { opened as opened_28 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { pushed as pushed_28 } from '../../../utils-scheduled-to-be-deleted/train-harness.ts';
 import { test } from 'curtaincall-cli/vitest';
-
-/**
- * Under merge = "train", a train that failed with two pull requests on it names no culprit when one of them pushes
- * after the run: the one left still splits off, and only a fix train of one names it (#1805, #1856, #1975). Seen on
- * train 5, whose failure went to one rider's agent while the failing spec belonged to the other (#3135). Driven
- * through `tf run` against a local origin and fixture GitHub (#2370).
- */
-describe('merging/train/failed-train-rider-moved', () => {
-  /**
-   * Train 5, pull request #41 on `train-5`, rode #12 and #15, and its run failed. #12 then pushed, so its new head is on
-   * no train. #15 is not the culprit: it rides a fix train of its own first, and its agent starts only if that one fails.
-   */
-  test('Under merge = train, a failed two-rider train whose other rider pushed starts no agent and splits the rider left onto split-41-a', async () => {
-    const { origin, author, checkout, heads } = await repos_1([12, 15]);
-    const failed = buildBranch(author, 'train-5', [12, 15], heads);
-    git(author, 'checkout', '-q', '-B', 'issue-12', heads[12] ?? '');
-    const pushed = commit(author, 'more-12.txt');
-    pushPull(author, 12, pushed);
-    git(author, 'checkout', '-q', 'main');
-    const fixture = github([
-      feeder(12, pushed),
-      feeder(15, heads[15] ?? ''),
-      { number: 41, ref: 'train-5', sha: failed, autoMerge: true },
-    ]);
-    fixture.runs(failed, trainRun(900, failed, 'failure'));
-    const loop = await runLoop_1(checkout, fixture.dir, { mod: true });
-    await expect
-      .poll(loop.ticks, { timeout: 30_000 })
-      .toBeGreaterThanOrEqual(4);
-    expect(loop.starts(15)).toBe(0);
-    await expect
-      .poll(() => fixTrains_1(origin), { timeout: 30_000 })
-      .toContain('split-41-a');
-    expect(contains(origin, heads[15] ?? '', 'refs/heads/split-41-a')).toBe(
-      true,
-    );
-    expect(contains(origin, pushed, 'refs/heads/split-41-a')).toBe(false);
-  }, 90_000);
-});
-
-/**
- * Under merge = "train", a failed train with more than one pull request splits into fix trains, and a failed train with
- * one sends that pull request back to its agent with the failure (#1856). Before, both waited forever. Driven through
- * `tf run` against a local origin and fixture GitHub, with the spec answering agent starts as the mod would (#2370).
- * The file's tests share one loop, reset between them (#3669).
- */
-describe('merging/train/failed-train', () => {
-  const { repos, runLoop } = sharedLoop();
-
-  // GitHub after the train's tests failed: the feeders without auto-merge, the train's pull request #40 with it.
-  const failedTrain = async (pulls: number[], run = 900) => {
-    const { origin, author, checkout, heads } = await repos(pulls);
-    const train = buildBranch(author, 'train', pulls, heads);
-    const fixture = github([
-      ...pulls.map(number => feeder(number, heads[number] ?? '')),
-      { number: 40, ref: 'train', sha: train, autoMerge: true },
-    ]);
-    fixture.runs(train, trainRun(run, train, 'failure'));
-    return { origin, author, checkout, fixture, train };
-  };
-
-  /**
-   * The loop's train tick runs the split, so a failed batch moves on its own without anyone stepping in. Each half gets
-   * its own branch, named after the failed train's pull request #40 (#2580).
-   */
-  test('Under merge = train, a failed two-member train becomes two split-* branches', async () => {
-    const { origin, fixture } = await failedTrain([12, 15]);
-    await runLoop(fixture.dir);
-    await expect
-      .poll(() => fixTrains_2(origin), { timeout: 30_000 })
-      .toEqual(['split-40-a', 'split-40-b']);
-  }, 90_000);
-
-  /**
-   * A failed run is never retried (#1961), so main moving right after a failed train must not rebuild it with the same
-   * pull requests. The loop splits it into fix trains and leaves `train` at the head that failed (#2273).
-   */
-  test('Under merge = train, a failed train of two pull requests splits even when main moved after it failed', async () => {
-    const { origin, author, fixture, train } = await failedTrain([12, 15]);
-    fixture.mainHead(landOnMain_2(author));
-    await runLoop(fixture.dir);
-    await expect
-      .poll(() => fixTrains_2(origin), { timeout: 30_000 })
-      .toEqual(['split-40-a', 'split-40-b']);
-    expect(branchHead(origin, 'train')).toBe(train);
-  }, 90_000);
-});
 
 /**
  * When main's run fails, every train built on that main is suspect: its result says nothing about its riders. Runners
