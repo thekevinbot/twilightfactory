@@ -1,6 +1,5 @@
 import type { Octokit } from '@octokit/rest';
 import { type Kind, RED_LABEL, type Run, WORKFLOW } from './runs.js';
-import { type BlockFields, blockedSince, blockFields } from './blocked.js';
 
 const split = (repo: string) => {
   const [owner = '', name = ''] = repo.split('/');
@@ -42,66 +41,11 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
   return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
 };
 
-export interface PullRequestDetail {
-  number: number;
-  title: string;
-  body: string;
-  closes: number[];
-  headSha: string;
-  labels: string[];
-  conflicted: boolean;
-  // Since when GitHub has blocked it with auto-merge on and its required checks passing; unset when it isn't (#1274).
-  blockedSince?: string;
-}
-
 export const STUCK_AFTER_MS = 10 * 60_000;
 
-export const isStuck = ({ blockedSince: since }: Pick<PullRequestDetail, 'blockedSince'>, now = Date.now()) =>
+// Since when GitHub has blocked it with auto-merge on and its required checks passing; unset when it isn't (#1274).
+export const isStuck = ({ blockedSince: since }: { blockedSince?: string }, now = Date.now()) =>
   since !== undefined && now - Date.parse(since) >= STUCK_AFTER_MS;
-
-// One query for every pull request, aliased by number, rather than a round trip each.
-export const pullRequestDetails = async (github: Octokit, repo: string, numbers: number[]): Promise<PullRequestDetail[]> => {
-  if (numbers.length === 0) {
-    return [];
-  }
-  const fields = numbers.map(
-    number =>
-      `pr${number}: pullRequest(number: ${number}) { number title body headRefOid mergeable ${blockFields(number)} labels(first: 20) { nodes { name } } closingIssuesReferences(first: 50) { nodes { number } } }`,
-  );
-  type Node =
-    | (BlockFields & {
-        number: number;
-        title: string;
-        body: string;
-        headRefOid?: string;
-        mergeable?: string;
-        labels?: { nodes: { name: string }[] };
-        closingIssuesReferences: { nodes: { number: number }[] };
-      })
-    | null;
-  const result = await github.graphql<{ repository: Record<string, Node> }>(
-    `query PullRequestDetails($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(' ')} } }`,
-    split(repo),
-  );
-  return Object.values(result.repository)
-    .filter((node): node is NonNullable<Node> => node !== null)
-    .map(node => {
-      const detail: PullRequestDetail = {
-        number: node.number,
-        title: node.title,
-        body: node.body,
-        closes: node.closingIssuesReferences.nodes.map(issue => issue.number),
-        headSha: node.headRefOid ?? '',
-        labels: node.labels?.nodes.map(({ name }) => name) ?? [],
-        conflicted: node.mergeable === 'CONFLICTING',
-      };
-      const since = blockedSince(node);
-      if (since !== undefined) {
-        detail.blockedSince = since;
-      }
-      return detail;
-    });
-};
 
 export const startRun = async (github: Octokit, repo: string, kind: Kind, ref = 'main'): Promise<void> => {
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: WORKFLOW, ref, inputs: { kind } });

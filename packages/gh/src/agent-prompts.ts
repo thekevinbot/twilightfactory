@@ -17,7 +17,7 @@ export interface ThreadComment {
 
 // A held answer for the thread can predate the comment that started the agent, which the loop saw in the repository's
 // recent comments; those are held too, so the thread takes its comments from both (#1797).
-const threadComments = async (github: Octokit, repo: string, number: number, { bots = true } = {}): Promise<ThreadComment[]> => {
+const threadComments = async (github: Octokit, repo: string, number: number): Promise<ThreadComment[]> => {
   const [own, recent] = await Promise.all([
     github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 }).then(({ data }) => data),
     recentRepoComments(github, repo).then(
@@ -27,13 +27,9 @@ const threadComments = async (github: Octokit, repo: string, number: number, { b
   ]);
   const held = new Set(own.map(({ id }) => id));
   return [...own, ...recent.filter(({ id }) => !held.has(id))]
-    .filter(({ user }) => bots || user?.type !== 'Bot')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map(({ body, created_at }) => ({ body: body ?? '', createdAt: created_at }));
 };
-
-// The comments people left on an issue or pull request, without bots'.
-export const humanComments = (github: Octokit, repo: string, number: number) => threadComments(github, repo, number, { bots: false });
 
 export interface IssueThread {
   title: string;
@@ -54,17 +50,4 @@ export const issueThread = async (github: Octokit, repo: string, issue: number):
   const rejected = await Promise.all(closed.map(async pr => ({ url: pr.url, comments: await threadComments(github, repo, pr.number) })));
   const red = (data.labels ?? []).some(label => (typeof label === 'string' ? label : label.name) === RED_LABEL);
   return { title: data.title, body: data.body ?? '', comments, red, rejected };
-};
-
-export interface PullRequestThread {
-  number: number;
-  url: string;
-  head: string;
-  base: string;
-  comments: ThreadComment[];
-}
-
-export const pullRequestThread = async (github: Octokit, repo: string, number: number): Promise<PullRequestThread> => {
-  const [{ data }, comments] = await Promise.all([github.rest.pulls.get({ ...split(repo), pull_number: number }), humanComments(github, repo, number)]);
-  return { number, url: data.html_url, head: data.head.ref, base: data.base.ref, comments };
 };

@@ -80,24 +80,6 @@ export const pullRequestsUpdatedSince = async (github: Octokit, repo: string, si
 export const pullRequestMerged = async (github: Octokit, repo: string, number: number): Promise<boolean> =>
   Boolean((await github.rest.pulls.get({ ...split(repo), pull_number: number })).data.merged_at);
 
-export interface PullComment {
-  id: number;
-  body: string;
-  createdAt: string;
-  bot: boolean;
-}
-
-export const pullRequestComments = async (github: Octokit, repo: string, number: number): Promise<PullComment[]> =>
-  (await github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 })).data.map(({ id, body, created_at, user }) => ({
-    id,
-    body: body ?? '',
-    createdAt: created_at,
-    bot: user?.type === 'Bot',
-  }));
-
-export const commitDate = async (github: Octokit, repo: string, ref: string): Promise<string | undefined> =>
-  (await github.rest.repos.getCommit({ ...split(repo), ref })).data.commit.committer?.date;
-
 export interface HeadRun {
   status: string | null;
   conclusion: string | null;
