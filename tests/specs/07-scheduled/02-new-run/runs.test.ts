@@ -1,11 +1,12 @@
 /**
- * A scheduled agent that asks for runs gets the last train runs, their jobs and job logs in its worktree, so the speed
- * agent reads timings without touching GitHub (#1564, #2539). They come from the sync's copy of GitHub (#3393, #3396):
- * tf reads no runs, jobs or logs itself.
+ * A scheduled agent that asks for runs gets them in its worktree under `.state/runs/`, with their jobs and job logs, so
+ * an agent with no `gh` can read timings and failures (#1564, #2370). They come from the sync's copy of GitHub (#3393,
+ * #3396): tf reads no runs, jobs or logs itself.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { mainRun } from '../../../utils/store.ts';
 import { startTrain, trainRun, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 
@@ -29,60 +30,84 @@ const job = (id: number, name: string) => ({
   completedAt: '2026-12-14T00:04:00Z',
 });
 
-/** tests-speed asks for the last two train runs; the store holds three, one of them on a feeder's branch. */
-describe('A new run of an agent that asks for train runs', () => {
-  /** runs.json lists the newest trains' runs, with a jobs.json and a log per job beside each. */
+// tf's loop with one agent, `name`, in agents/ on origin/main, and `files` in its store. Resolves once the agent's run
+// has started, with a reader of its worktree's `.state/`.
+const agentRun = async (
+  name: string,
+  config: object,
+  files: Record<string, unknown>,
+) => {
+  const checkout = await trainCheckout(repo, []);
+  const folder = path.join(checkout.cwd, 'agents', name);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    path.join(folder, 'agent.json'),
+    JSON.stringify({ name, label: name, cron: '0 0 1 1 *', ...config }),
+  );
+  writeFileSync(path.join(folder, 'system.md'), `The ${name} agent.\n`);
+  git(checkout.cwd, 'add', 'agents');
+  git(checkout.cwd, 'commit', '-q', '-m', 'agents');
+  git(checkout.cwd, 'push', '-q', 'origin', 'HEAD:main');
+  git(checkout.cwd, 'fetch', '-q', 'origin');
+  await startTrain(checkout, { ...trainStore(checkout, []), ...files });
+  const state = path.join(
+    checkout.cwd,
+    '.worktrees',
+    `agent-${name}`,
+    '.state',
+  );
+  await waitFor(
+    () => existsSync(path.join(state, 'scheduled', 'agent.json')),
+    800,
+  );
+  return {
+    started: existsSync(path.join(state, 'scheduled', 'agent.json')),
+    has: (file: string) => existsSync(path.join(state, 'runs', file)),
+    read: (file: string) =>
+      readFileSync(path.join(state, 'runs', file), 'utf8'),
+  };
+};
+
+/** Under trains main gets few runs, so an agent can ask for the Train tests runs of train and the other trains (#2087, #2539). */
+describe('An agent that asks for train runs', () => {
+  /**
+   * runs.json lists the newest finished, tested runs of the trains, each with its branch, and a jobs.json and a log per
+   * job beside each. A train still testing, a feeder's run and a skipped one are left out.
+   */
   test('It gets the newest train runs, their jobs and logs from the store', async () => {
-    const checkout = await trainCheckout(repo, []);
-    mkdirSync(path.join(checkout.cwd, 'agents', 'tests-speed'), {
-      recursive: true,
-    });
-    writeFileSync(
-      path.join(checkout.cwd, 'agents', 'tests-speed', 'agent.json'),
-      JSON.stringify({
-        name: 'tests-speed',
-        label: 'speed',
-        cron: '0 0 1 1 *',
-        runs: 2,
-        trains: true,
-      }),
+    const run = await agentRun(
+      'tests-speed',
+      { runs: 2, trains: true },
+      {
+        'runs/4.json': trainRun(repo, 4, 'train', 'a4', {
+          conclusion: 'failure',
+          jobs: [job(40, 'tests')],
+        }),
+        'runs/5.json': trainRun(repo, 5, 'train', 'a5', {
+          jobs: [job(50, 'tests')],
+        }),
+        'runs/6.json': trainRun(repo, 6, 'fix-widget', 'a6', {
+          jobs: [job(60, 'tests')],
+        }),
+        'runs/7.json': trainRun(repo, 7, 'split-3-a', 'a7', {
+          jobs: [job(70, 'tests')],
+        }),
+        'runs/8.json': trainRun(repo, 8, 'train', 'a8', {
+          conclusion: 'skipped',
+        }),
+        'runs/9.json': trainRun(repo, 9, 'train', 'a9', {
+          status: 'in_progress',
+          conclusion: null,
+        }),
+        'job-logs/50.log': 'train 5 log',
+        'job-logs/70.log': 'tf start-up in ms: first status 300',
+      },
     );
-    writeFileSync(
-      path.join(checkout.cwd, 'agents', 'tests-speed', 'system.md'),
-      'The speed agent.\n',
-    );
-    git(checkout.cwd, 'add', 'agents');
-    git(checkout.cwd, 'commit', '-q', '-m', 'agents');
-    git(checkout.cwd, 'push', '-q', 'origin', 'HEAD:main');
-    git(checkout.cwd, 'fetch', '-q', 'origin');
-    await startTrain(checkout, {
-      ...trainStore(checkout, []),
-      'runs/5.json': trainRun(repo, 5, 'train', 'a5', {
-        jobs: [job(50, 'tests')],
-      }),
-      'runs/6.json': trainRun(repo, 6, 'fix-widget', 'a6', {
-        jobs: [job(60, 'tests')],
-      }),
-      'runs/7.json': trainRun(repo, 7, 'split-3-a', 'a7', {
-        jobs: [job(70, 'tests')],
-      }),
-      'job-logs/50.log': 'train 5 log',
-      'job-logs/70.log': 'tf start-up in ms: first status 300',
-    });
-    const runs = path.join(
-      checkout.cwd,
-      '.worktrees',
-      'agent-tests-speed',
-      '.state',
-      'runs',
-    );
-    await waitFor(() => existsSync(path.join(runs, 'runs.json')), 800);
-    const read = (file: string) => readFileSync(path.join(runs, file), 'utf8');
-    expect(JSON.parse(read('runs.json'))).toMatchObject([
+    expect(JSON.parse(run.read('runs.json'))).toMatchObject([
       { id: 7, headSha: 'a7', headBranch: 'split-3-a', conclusion: 'success' },
       { id: 5, headSha: 'a5', headBranch: 'train' },
     ]);
-    expect(JSON.parse(read('7/jobs.json'))).toMatchObject([
+    expect(JSON.parse(run.read('7/jobs.json'))).toMatchObject([
       {
         id: 70,
         name: 'tests',
@@ -90,7 +115,70 @@ describe('A new run of an agent that asks for train runs', () => {
         completedAt: '2026-12-14T00:04:00Z',
       },
     ]);
-    expect(read('7/70.log')).toContain('tf start-up in ms:');
-    expect(read('5/50.log')).toBe('train 5 log');
+    expect(run.read('7/70.log')).toContain('tf start-up in ms:');
+    expect(run.read('5/50.log')).toBe('train 5 log');
+  });
+});
+
+/** By default an agent that asks for runs reads main's tests.yml runs (#1564). */
+describe('An agent that asks for runs', () => {
+  /** It gets main's newest runs of tests.yml, newest first, and none of other workflows or branches. */
+  test('It gets main’s newest tests runs', async () => {
+    const run = await agentRun(
+      'tests-speed',
+      { runs: 2 },
+      {
+        'runs/1.json': mainRun(1, 'b1', { jobs: [job(10, 'tests')] }),
+        'runs/2.json': mainRun(2, 'b2', {
+          conclusion: 'failure',
+          jobs: [job(20, 'tests')],
+        }),
+        'runs/3.json': mainRun(3, 'b3', { branch: 'fix-widget' }),
+        'runs/4.json': mainRun(4, 'b4', { workflow: 'flaky.yml' }),
+        'runs/5.json': mainRun(5, 'b5', { jobs: [job(50, 'budget')] }),
+        'job-logs/50.log': 'budget log',
+      },
+    );
+    expect(
+      JSON.parse(run.read('runs.json')).map(({ id }: { id: number }) => id),
+    ).toEqual([5, 2]);
+    expect(run.read('5/50.log')).toBe('budget log');
+    expect(run.read('2/20.log')).toBe('');
+  });
+
+  /** With no train runs in the store, runs.json is an empty list and the run still starts: an empty history is not an error. */
+  test('It starts with an empty list when there are no runs', async () => {
+    const run = await agentRun('tests-speed', { runs: 2, trains: true }, {});
+    expect(run.started).toBe(true);
+    expect(JSON.parse(run.read('runs.json'))).toEqual([]);
+  });
+
+  /** With `workflow` set, it gets that workflow's runs, so the tests-flaky agent can read flaky.yml (#1682). */
+  test('It gets the runs of the workflow it names', async () => {
+    const run = await agentRun(
+      'tests-flaky',
+      { runs: 1, workflow: 'flaky.yml' },
+      {
+        'runs/8.json': mainRun(8, 'b8'),
+        'runs/9.json': mainRun(9, 'b9', {
+          workflow: 'flaky.yml',
+          title: 'Flaky (10)',
+          conclusion: 'failure',
+        }),
+      },
+    );
+    expect(JSON.parse(run.read('runs.json'))).toMatchObject([
+      { id: 9, displayTitle: 'Flaky (10)' },
+    ]);
+  });
+});
+
+/** An agent that asks for no runs gets no `.state/runs/` folder. */
+describe('An agent that asks for no runs', () => {
+  /** Its run starts with no runs copied in. */
+  test('It gets no runs folder', async () => {
+    const run = await agentRun('qa', {}, { 'runs/1.json': mainRun(1, 'b1') });
+    expect(run.started).toBe(true);
+    expect(run.has('')).toBe(false);
   });
 });
