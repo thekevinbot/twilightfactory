@@ -80,6 +80,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     close: later('close'),
     release: later('release'),
     startTrain: later('startTrain'),
+    fork: later('fork'),
     dispatch: later('dispatch'),
     notices: listener => {
       noticeListeners.add(listener);

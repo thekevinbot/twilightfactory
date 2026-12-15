@@ -137,6 +137,11 @@ export const loopCore = (
       void core.machines.train();
       return { asked: true };
     },
+    fork: async (number: number) => {
+      const [{ forkTrain }, { github, repo }] = await Promise.all([import('./train.js'), core.gitHub()]);
+      await forkTrain({ cwd, github, repo }, number);
+      return { number };
+    },
     dispatch: async (kind: 'plain') => {
       await dispatch(cwd, kind);
       return { kind };

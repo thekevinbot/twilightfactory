@@ -1,0 +1,14 @@
+target = "file"
+commit = "041a15f6"
+file = "packages/twilight-factory/src/main.ts"
+line = 94
+column = 1
+level = 2
+comment = """
+Changed: `tf fork <N>` now asks the running loop to fork, and fails with "start it with `tf run`" when no loop runs.
+Why: Forking reads the checkout's store, which only the loop may open (#1474); run on its own, `tf fork` forked and then crashed on exit.
+Risk: A guess made without Kevin. `tf fork` used to work with no loop running; now it needs one.
+Check: That `tf fork` from the mod or a shell works while tf runs.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-15T22:42:37Z

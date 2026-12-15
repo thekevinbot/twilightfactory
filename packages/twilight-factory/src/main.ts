@@ -94,9 +94,14 @@ program
   .command('fork <pullRequest>')
   .description('start a fix train with only this pull request, built on main, and take it off the regular train')
   .action(async (pullRequest: string) => {
-    const [{ signedIn }, { forkTrain }] = await Promise.all([import('./state.js'), import('./train.js')]);
+    const [{ askLoop }, { githubRepo }] = await Promise.all([import('./loop-socket.js'), import('./github-repo.js')]);
     try {
-      await forkTrain({ cwd: process.cwd(), ...(await signedIn(process.cwd())) }, Number(pullRequest));
+      const answer = await askLoop(await githubRepo(process.cwd()), 'POST', `/fork?${new URLSearchParams({ number: pullRequest })}`).catch(() => {
+        throw new Error("tf's loop did not answer: start it with `tf run`");
+      });
+      if (answer.status !== 200) {
+        throw new Error(String(answer.body.error));
+      }
     } catch (error) {
       process.stderr.write(`tf: couldn't fork #${pullRequest}: ${error instanceof Error ? error.message : String(error)}\n`);
       process.exitCode = 1;

@@ -269,6 +269,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   if (agents) {
     readsAt.set('/agents', async () => ({ agents: await agents() }));
   }
+  const fork = reads?.fork;
+  if (fork) {
+    postsAt.set('/fork', url => fork(Number(param(url, 'number'))));
+  }
   const runAgent = reads?.runAgent;
   if (runAgent) {
     postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
