@@ -239,6 +239,7 @@
         "!packages/twilight-factory/src/dirsql.ts",
         "!packages/twilight-factory/src/settings.ts",
         "!packages/twilight-factory/src/scheduled-agents.ts",
+        "!packages/twilight-factory/src/scheduled-runs.ts",
         "!packages/twilight-factory/src/agent-table.ts",
         "!packages/twilight-factory/src/review-files.ts",
         "!packages/twilight-factory/src/pi-database.ts",

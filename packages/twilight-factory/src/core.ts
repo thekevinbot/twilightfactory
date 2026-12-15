@@ -168,7 +168,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           // A cron and the agents' state files: the clock stands for both.
           listen(cwd, { timer: refresh }, () => void scheduled()),
         ];
-        void issueRun.run(refresh);
+        // The scheduled machine reads the issue run's pull requests, so it goes again once they are there.
+        void issueRun.run(refresh).then(() => void scheduled());
         releases.start();
         stopListening = () => {
           releases.stop();

@@ -1,19 +1,18 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { latestFire, nextFire, type ScheduledState, type ScheduledStateFile, scheduledState } from 'twilight-scheduled-machine';
 import type { Launch } from './agent-requests.js';
 import { agentWorktree, ensureWorktree, scheduledBranch } from './agent-worktree.js';
 import { database } from './dirsql.js';
-import { storeTimedOut } from './run-annotations.js';
 import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
-import { storedJobLogs } from './job-logs.js';
 import type { Input } from './current-state.js';
 import { decided } from './machine-states.js';
 import { writeMergedBrief } from './merged-brief.js';
 import { dispatchAction, dispatchInput, dispatchInputs } from './scheduled-dispatch.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
+import { writeScheduledRuns } from './scheduled-runs.js';
 
 // An agent in agents/<name>/ that tf starts on its cron (packages/state-machines/scheduled/README.md).
 export interface ScheduledAgent {
@@ -122,25 +121,6 @@ const running = async (context: ScheduledContext, dir: string, branch: string, s
   return pulls.length === 0 || pulls.some(pr => !pr.closed);
 };
 
-// runs.json lists the runs, newest first; <id>/jobs.json each run's jobs, and <id>/<job id>.log each job's log.
-const fetchRuns = async ({ github, repo, cwd }: ScheduledContext, dir: string, { runs: count = 0, workflow, trains }: ScheduledAgent) => {
-  const log = storedJobLogs(cwd, github, repo);
-  const root = path.join(dir, RUNS_DIR);
-  await rm(root, { recursive: true, force: true });
-  await mkdir(root, { recursive: true });
-  const timedOut = storeTimedOut(cwd);
-  const runs = trains ? await gh.trainRuns(github, repo, count, workflow, timedOut) : await gh.recentRuns(github, repo, count, workflow, timedOut);
-  for (const run of runs) {
-    const jobs = await gh.runJobs(github, repo, run.id);
-    await mkdir(path.join(root, String(run.id)), { recursive: true });
-    await writeFile(path.join(root, String(run.id), 'jobs.json'), `${JSON.stringify(jobs, null, 2)}\n`);
-    for (const job of jobs) {
-      await writeFile(path.join(root, String(run.id), `${job.id}.log`), await log(job.id).catch(() => ''));
-    }
-  }
-  await writeFile(path.join(root, 'runs.json'), `${JSON.stringify(runs, null, 2)}\n`);
-};
-
 const DAY_AND_AN_HOUR_MS = 25 * 60 * 60_000;
 
 // `last` is the fire the previous run answered; with none, the brief covers the day before this fire.
@@ -154,7 +134,7 @@ const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: str
   await writeFile(path.join(dir, '.state', '.gitignore'), '*\n');
   // Before the state file, so a failed fetch leaves it as it was and the next tick tries the new run again.
   if (agent.runs) {
-    await fetchRuns(context, dir, agent);
+    await writeScheduledRuns(context.cwd, dir, agent.runs, agent.workflow, agent.trains === true);
   }
   if (agent.merged) {
     await writeMergedBrief(context.github, context.repo, dir, last ?? new Date(Date.parse(due) - DAY_AND_AN_HOUR_MS).toISOString());
