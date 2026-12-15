@@ -103,7 +103,7 @@ export interface TrainActivity {
 }
 
 // What each running train run is doing, as gh's train watch last read it (#2595).
-export const trainActivity = (events: GH, onChange: () => void = () => undefined): TrainActivity => {
+export const trainActivity = (events: Pick<GH, 'on'>, onChange: () => void = () => undefined): TrainActivity => {
   const known = new Map<number, TrainRun>();
   const stop = events.on('train_run.activity', ({ data }) => {
     if (data.run.status === 'completed') {

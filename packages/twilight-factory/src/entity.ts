@@ -1,14 +1,13 @@
-import type * as gh from 'twilight-gh';
+import { database, onRowChange } from './dirsql.js';
 
-// What an entity's machine reruns on (#448). A GitHub endpoint is polled by `packages/gh`, one poll per endpoint however
-// many entities watch it, and a webhook ping resets it. The timer stands for inputs no listener reaches: the clock (main's
-// `interval_ms`), running processes and git.
+// What an entity's machine reruns on (#448): a change to one of the sync's tables, read through dirsql, or the timer,
+// which stands for inputs no table holds: the clock (main's `interval_ms`), running processes and git.
 export interface Inputs {
-  endpoints?: gh.Endpoint[];
-  // How often the endpoints are polled.
-  watch: number;
+  tables?: string[];
   timer?: number;
 }
+
+const COALESCE_MS = 10;
 
 // Every listener hears each machine's run end, so `/api/machines` reads the system tab's view again (#2536, #2701).
 const ranListeners = new Set<() => void>();
@@ -76,13 +75,25 @@ export const entities = <T extends Record<string, () => Promise<void>>>(runs: T,
   ) as { [K in keyof T]: () => Promise<void> };
 
 // Starts the entity's listeners; returns what stops them.
-export const listen = (hub: gh.Subscriptions, { endpoints = [], watch, timer }: Inputs, rerun: () => void) => {
-  const unsubscribe = endpoints.map(endpoint => hub.subscribe(endpoint, watch, rerun));
+export const listen = (cwd: string, { tables = [], timer }: Inputs, rerun: () => void) => {
+  const watched = new Set(tables);
+  let waiting: NodeJS.Timeout | undefined;
+  const unsubscribe =
+    watched.size === 0
+      ? () => undefined
+      : onRowChange(database(cwd), ({ table }) => {
+          if (waiting || !watched.has(table ?? '')) {
+            return;
+          }
+          waiting = setTimeout(() => {
+            waiting = undefined;
+            rerun();
+          }, COALESCE_MS);
+        });
   const interval = timer === undefined ? undefined : setInterval(rerun, timer);
   return () => {
-    for (const stop of unsubscribe) {
-      stop();
-    }
+    unsubscribe();
+    clearTimeout(waiting);
     clearInterval(interval);
   };
 };

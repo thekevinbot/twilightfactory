@@ -1,7 +1,4 @@
 import type * as gh from 'twilight-gh';
-import { syncRuns } from './actions-runs.js';
-import { checkRunFiles } from './check-run-files.js';
-import { ran } from './entity.js';
 import { fileFlakyBugs } from './flaky-bugs.js';
 import type { GitHub } from './implementors/action.js';
 import { backfillRun, backfillTrains } from './train-backfill.js';
@@ -11,13 +8,11 @@ import { yieldRuns } from './yield-runs.js';
 export const watchRuns = (runs: Pick<gh.GH, 'on'>, github: GitHub, repo: string, cwd: string, onError: (error: unknown) => void) => {
   void backfillTrains(cwd).catch(() => undefined);
   return [
-    // Each new run, as every synced run did at start, gives lineage to a train build tf has no record of (#2739).
-    syncRuns(runs, github, repo, cwd, run => backfillRun(cwd, run), ran),
-    // A running tests run's progress, which the state read takes from the copy (#3395).
-    checkRunFiles(runs, cwd, onError),
-    // Low-priority runs give way to normal ones on the same runs reads (#2816).
+    // Each new run gives lineage to a train build tf has no record of (#2739).
+    runs.on('runs.run', ({ data }) => void backfillRun(cwd, data)),
+    // Low-priority runs give way to normal ones (#2816).
     yieldRuns(runs, github, repo, cwd, onError),
     // A test a train passed only on a retry gets a bug (#3541).
-    fileFlakyBugs(runs, github, repo, onError),
+    fileFlakyBugs(runs, github, repo, cwd, onError),
   ];
 };

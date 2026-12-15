@@ -1,18 +1,16 @@
 import * as gh from 'twilight-gh';
 import { type AgentRequests, requestAgent } from './agent-requests.js';
 import type { Config } from './config.js';
-import { issueFiles } from './issue-files.js';
 import { issueMachines } from './issue-machines.js';
 import { message } from './messages.js';
 import { unlessRateLimit } from './rate-limit.js';
-import type { testWatch } from './test-run.js';
+import { storedLinkedPullRequests, storeEvents } from './store-events.js';
 import { whileWatched } from './while-watched.js';
 
 interface IssueRunOptions {
   cwd: string;
   config: () => Promise<Config>;
   agentRequests: AgentRequests | undefined;
-  tests: ReturnType<typeof testWatch>;
   clientFor: (token: string) => ReturnType<typeof gh.client>;
   signedIn: () => Promise<{ token: string; repo: string }>;
   stopped: () => boolean;
@@ -21,7 +19,7 @@ interface IssueRunOptions {
 }
 
 // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
-export const issueRuns = ({ cwd, config, agentRequests, tests, clientFor, signedIn, stopped, track, notify }: IssueRunOptions) => {
+export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, stopped, track, notify }: IssueRunOptions) => {
   let stopIssues: (() => void) | undefined;
   // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
   const pullRequestMap = whileWatched<gh.IssuePullRequestMap>();
@@ -29,28 +27,23 @@ export const issueRuns = ({ cwd, config, agentRequests, tests, clientFor, signed
   // train run is doing, which the system tab shows (#2595).
   const blockerMap = whileWatched<gh.IssueBlockers>();
   const trainRuns = whileWatched<gh.TrainActivity>();
-  const run = async (every: number, refresh: number, poll: number): Promise<void> => {
+  const run = async (refresh: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
     if (stopped()) {
       return;
     }
     if (!found) {
-      const retry = setTimeout(() => void run(every, refresh, poll), refresh);
+      const retry = setTimeout(() => void run(refresh), refresh);
       stopIssues = () => clearTimeout(retry);
       return;
     }
     const { token, repo } = found;
     const failed = unlessRateLimit(error => notify(`tf: issues: ${message(error)}`));
     const client = clientFor(token);
-    const trainRunMs = Number(process.env.TF_TRAIN_RUN_MS);
-    const events = new gh.GH({ github: client, repo, interval: every, onError: failed, ...(trainRunMs ? { intervals: { train_run: trainRunMs } } : {}) });
-    // With no agents, no issue machine runs, but the pane still reads epics' sub-issues from the copy (#3399).
+    const events = storeEvents(cwd);
+    // With no agents, no issue machine runs; the pane reads epics' sub-issues from the sync's copy (#3399).
     if (!agentRequests) {
-      const stopFiles = issueFiles(events, cwd, failed, { github: client, repo });
-      stopIssues = () => {
-        stopFiles();
-        void events.stop();
-      };
+      stopIssues = () => void events.stop();
       return;
     }
     const stopBlockers = blockerMap.keep(gh.issueBlockers(events));
@@ -58,7 +51,7 @@ export const issueRuns = ({ cwd, config, agentRequests, tests, clientFor, signed
     const issues = issueMachines({
       events,
       github: client,
-      runs: tests.events({ github: client, repo }, poll),
+      runs: events,
       repo,
       cwd,
       launch: issue => requestAgent(agentRequests, { kind: 'issue', number: issue }),
@@ -66,7 +59,7 @@ export const issueRuns = ({ cwd, config, agentRequests, tests, clientFor, signed
       onError: failed,
       config,
     });
-    const stopPullRequestMap = pullRequestMap.keep(gh.issuePullRequestMap(events, client, repo));
+    const stopPullRequestMap = pullRequestMap.keep(gh.linkedPullRequestMap(events, () => storedLinkedPullRequests(cwd)));
     const timer = setInterval(() => void track(issues.tick()), refresh);
     stopIssues = () => {
       clearInterval(timer);

@@ -1,6 +1,5 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import type { RecentPullRequest } from 'twilight-gh';
 import { hungMs, idle, issueBranch, SCHEDULED_BRANCH_PREFIX } from './agent-worktree.js';
 import { loadConfig } from './config.js';
 import { clearStaleRefLocks } from './ref-locks.js';
@@ -70,6 +69,13 @@ export interface ClosedPullRequest {
 }
 
 // The newest pull request per branch, from the 100 most recently updated; older ones fall back to git.
+export interface RecentPullRequest {
+  number: number;
+  head: { ref: string };
+  closed_at: string | null;
+  merged_at: string | null;
+}
+
 export const closedBranches = (recent: RecentPullRequest[]) => {
   const seen = new Set<string>();
   const closed = new Map<string, ClosedPullRequest>();

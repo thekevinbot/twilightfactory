@@ -27,7 +27,6 @@ import { changesOnly, message } from './messages.js';
 export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, ticked, endWatched, releasesChanged }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
-  const github = async () => clientFor(await githubToken(() => undefined));
   const signedIn = async () => {
     const token = await githubToken(signIn);
     const repo = await githubRepo(cwd);
@@ -43,7 +42,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   });
   const { inputsFor, inputFor } = mainSource;
 
-  const tests = testWatch(unlessRateLimit(error => screen.notify(`tf: tests: ${message(error)}`)));
+  const tests = testWatch(cwd);
   // Each reason once, as a skip repeats on every tick of its grace.
   const notifySkip = changesOnly(screen.notify);
   const skipped = (reason: string) => notifySkip(`tf: main: GO did not dispatch: ${reason}`);
@@ -77,7 +76,6 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     cwd,
     config,
     agentRequests,
-    tests,
     clientFor,
     signedIn,
     stopped: () => stopped,
@@ -157,26 +155,25 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
 
   const start = ({ conflicts, closed, onError }: Reactions) =>
     timing(cwd)
-      .then(({ poll, refresh, watch: every }) => {
+      .then(({ refresh }) => {
         // Stopped while the config loaded.
         if (stopped) {
           return;
         }
-        const hub = gh.subscriptions({ github, repo: () => githubRepo(cwd) });
         const { main, pullRequests, agents: tendAgents, scheduled, train } = machines;
         const stops = [
           // Main's own GH reruns it when its runs, head or red issues change; `refresh` stands for the clock.
-          listen(hub, { watch: every, timer: refresh }, () => void main()),
+          listen(cwd, { timer: refresh }, () => void main()),
           // The timer stands for the pull request agents' processes and worktrees.
-          listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void pullRequests()),
+          listen(cwd, { tables: ['pull_requests', 'merge_states', 'pull_request_comments'], timer: refresh }, () => void pullRequests()),
           // Agents are processes in worktrees. No listener reaches them, so a timer does.
-          listen(hub, { watch: every, timer: refresh }, () => void tendAgents()),
+          listen(cwd, { timer: refresh }, () => void tendAgents()),
           // The timer stands for git: main's head and the train branch.
-          listen(hub, { endpoints: [gh.openPullsEndpoint], watch: every, timer: refresh }, () => void train()),
+          listen(cwd, { tables: ['pull_requests', 'runs', 'main'], timer: refresh }, () => void train()),
           // A cron and the agents' state files: the clock stands for both.
-          listen(hub, { watch: every, timer: refresh }, () => void scheduled()),
+          listen(cwd, { timer: refresh }, () => void scheduled()),
         ];
-        void issueRun.run(every, refresh, poll);
+        void issueRun.run(refresh);
         void releases.start();
         stopListening = () => {
           releases.stop();
@@ -184,34 +181,17 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           for (const stop of stops) {
             stop();
           }
-          hub.stop();
           issueRun.stop();
           stopCopyingRulesets(cwd);
         };
-        return githubToken(signIn).then(token =>
-          pullRequestEvents(
-            cwd,
-            signIn,
-            onError,
-            conflicts,
-            closed,
-            {
-              hub,
-              watch: every,
-              poll,
-              refresh,
-              github: clientFor(token),
-              // The machines that read the open pull requests rerun once the copy holds what GitHub's list changed to.
-              // A closed one reruns them all, folded into one run (#3403).
-              onRecord: record => {
-                void pullRequest(record.state === 'open' ? record.number : undefined);
-                void train();
-              },
-            },
-            number => void pullRequest(number),
-            comment => addComment(pullRequestComments, comment),
-            facts,
-          ),
+        return pullRequestEvents(
+          cwd,
+          onError,
+          conflicts,
+          closed,
+          number => void pullRequest(number),
+          comment => addComment(pullRequestComments, comment),
+          facts,
         );
       })
       .then(source => {
@@ -240,7 +220,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
       const { token, repo } = await signedIn();
       return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers, trainRun };
     },
-    testEvents: async () => tests.events(await signedIn().then(({ token, repo }) => ({ github: clientFor(token), repo })), (await timing(cwd)).poll),
+    testEvents: async () => tests.events(),
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,

@@ -17,18 +17,14 @@ export const flakyBugTitle = (test: string) => `Flaky test: ${test}`;
 const occurrence = ({ message, runUrl, jobUrl }: FlakyTest) => [`Run: ${runUrl}`, `Job: ${jobUrl}`, '', '```', message, '```'].join('\n');
 
 // One open bug per test: a later flake adds to it (#3541). The job's link says whether this run is on it already, so
-// a restarted tf that sees the run again adds nothing.
-export const fileFlakyTest = async (github: Octokit, repo: string, flaky: FlakyTest): Promise<void> => {
-  const title = flakyBugTitle(flaky.test);
-  const open = await github.paginate(github.rest.issues.listForRepo, { ...split(repo), state: 'open', per_page: 100 });
-  const bug = open.find(issue => !issue.pull_request && issue.title === title);
+// a restarted tf that sees the run again adds nothing. `bug` is the open bug and the texts on it, as the caller read them.
+export const fileFlakyTest = async (github: Octokit, repo: string, flaky: FlakyTest, bug?: { number: number; texts: string[] }): Promise<void> => {
   if (!bug) {
     const body = [`\`${flaky.test}\` failed and then passed on a retry in a train.`, '', occurrence(flaky)].join('\n');
-    await github.rest.issues.create({ ...split(repo), title, body });
+    await github.rest.issues.create({ ...split(repo), title: flakyBugTitle(flaky.test), body });
     return;
   }
-  const comments = await github.paginate(github.rest.issues.listComments, { ...split(repo), issue_number: bug.number, per_page: 100 });
-  if ([bug.body ?? '', ...comments.map(({ body }) => body ?? '')].some(text => text.includes(flaky.jobUrl))) {
+  if (bug.texts.some(text => text.includes(flaky.jobUrl))) {
     return;
   }
   await github.rest.issues.createComment({

@@ -1,47 +1,37 @@
-import * as gh from 'twilight-gh';
-import { pullRequestDetails } from 'twilight-gh';
-
-type GitHub = ReturnType<typeof gh.client>;
+import { database } from './dirsql.js';
 
 export interface ConflictReactions {
   show: (conflicted: number[], inReview: number[]) => void;
 }
 
-const sorted = (numbers: number[]) => numbers.toSorted((a, b) => a - b).join(',');
-
-// The issues closed by the conflicting pull requests, and those closed by any open one, draft or not.
-// Polls report every time; GitHub is asked again only when a set changes.
-export const conflictedIssues = (github: GitHub, repo: string, onIssues: ConflictReactions['show'], onError: (error: unknown) => void) => {
-  let shown: string | undefined;
-  return (conflicting: number[], open: number[] = [], drafts: number[] = []) => {
-    const key = `${sorted(conflicting)}|${sorted(open)}|${sorted(drafts)}`;
-    if (key === shown) {
+// For the screen only: the pull request machine starts the agent on a conflict (#782). Each pass reads which open pull
+// requests conflict now from the sync's copy, so a conflict that arose while tf was down counts too. One GitHub has not
+// computed yet keeps the mark it last showed.
+export const conflictPass = (cwd: string, { show }: ConflictReactions) => {
+  let shown = new Set<number>();
+  let last: string | undefined;
+  return async () => {
+    const db = database(cwd);
+    await db.ready;
+    const [open, states, fixes] = await Promise.all([
+      db.query("SELECT number FROM pull_requests WHERE state = 'open'"),
+      db.query('SELECT number, mergeable FROM merge_states'),
+      db.query('SELECT pull_request, issue FROM pull_request_fixes'),
+    ]);
+    const numbers = new Set(open.map(row => Number(row.number)));
+    const mergeable = new Map(states.map(row => [Number(row.number), String(row.mergeable ?? 'UNKNOWN')]));
+    const conflicted = [...numbers].filter(number => mergeable.get(number) === 'CONFLICTING');
+    const unknown = [...numbers].filter(number => (mergeable.get(number) ?? 'UNKNOWN') === 'UNKNOWN');
+    shown = new Set([...conflicted, ...unknown.filter(number => shown.has(number))]);
+    const closes = (pulls: Iterable<number>) => {
+      const own = new Set(pulls);
+      return fixes.filter(fix => own.has(Number(fix.pull_request))).map(fix => Number(fix.issue));
+    };
+    const key = JSON.stringify([[...shown].toSorted(), [...numbers].toSorted()]);
+    if (key === last) {
       return;
     }
-    shown = key;
-    const pulls = [...new Set([...conflicting, ...open, ...drafts])];
-    pullRequestDetails(github, repo, pulls).then(details => {
-      if (key !== shown) {
-        return;
-      }
-      const conflicted = details.filter(pr => conflicting.includes(pr.number)).flatMap(pr => pr.closes);
-      onIssues(
-        conflicted,
-        details.flatMap(pr => pr.closes),
-      );
-    }, onError);
-  };
-};
-
-// For the screen only: the pull request machine starts the agent on a conflict (#782).
-// Each pass reads which open pull requests conflict now, so a conflict that arose while tf was down counts too.
-export const conflictPass = (github: GitHub, repo: string, { show }: ConflictReactions, onError: (error: unknown) => void) => {
-  const showIssues = conflictedIssues(github, repo, show, onError);
-  // Screen-only: a pull request GitHub has not computed yet keeps the mark it last showed.
-  let shown = new Set<number>();
-  return async () => {
-    const { conflicted, unknown, open, drafts } = await gh.openMergeability(github, repo);
-    shown = new Set([...conflicted.map(pr => pr.number), ...unknown.filter(number => shown.has(number))]);
-    showIssues([...shown], open, drafts);
+    last = key;
+    show(closes(shown), closes(numbers));
   };
 };

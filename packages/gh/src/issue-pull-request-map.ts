@@ -28,11 +28,11 @@ const query = `query IssuePullRequestMap($owner: String!, $repo: String!) {
   }
 }`;
 
-interface Linked extends IssuePullRequest {
+export interface LinkedPullRequest extends IssuePullRequest {
   closes: number[];
 }
 
-const linked = (node: Node): Linked => ({
+const linked = (node: Node): LinkedPullRequest => ({
   number: node.number,
   branch: node.headRefName,
   headSha: node.headRefOid,
@@ -43,9 +43,9 @@ const linked = (node: Node): Linked => ({
   closes: node.closingIssuesReferences.nodes.map(({ number }) => number),
 });
 
-const read = async (github: Octokit, repo: string): Promise<Map<number, Linked>> => {
+const read = async (github: Octokit, repo: string): Promise<Map<number, LinkedPullRequest>> => {
   const result = await github.graphql<{ repository: { open: { nodes: Node[] }; recent: { nodes: Node[] } } }>(query, split(repo));
-  const pulls = new Map<number, Linked>();
+  const pulls = new Map<number, LinkedPullRequest>();
   for (const node of [...result.repository.recent.nodes, ...result.repository.open.nodes]) {
     pulls.set(node.number, linked(node));
   }
@@ -68,9 +68,13 @@ export interface IssuePullRequestMap {
 }
 
 // Which pull requests close which issues, from one query that reruns only after a pull request event (#1389).
-export const issuePullRequestMap = (events: GH, github: Octokit, repo: string): IssuePullRequestMap => {
+export const issuePullRequestMap = (events: Pick<GH, 'on'>, github: Octokit, repo: string): IssuePullRequestMap =>
+  linkedPullRequestMap(events, () => read(github, repo));
+
+// The same map over any read of the pull requests, such as the sync's copy.
+export const linkedPullRequestMap = (events: Pick<GH, 'on'>, readAll: () => Promise<Map<number, LinkedPullRequest>>): IssuePullRequestMap => {
   let version = 0;
-  let last: { version: number; pulls: Promise<Map<number, Linked>> } | undefined;
+  let last: { version: number; pulls: Promise<Map<number, LinkedPullRequest>> } | undefined;
   const stale = () => {
     version += 1;
   };
@@ -79,7 +83,7 @@ export const issuePullRequestMap = (events: GH, github: Octokit, repo: string): 
   const pulls = () => {
     stops ??= CHANGES.map(type => events.on(type, stale));
     if (last?.version !== version) {
-      const pending = read(github, repo);
+      const pending = readAll();
       const entry = { version, pulls: pending };
       last = entry;
       // A failed read is not kept, so the next ask tries again.

@@ -1,26 +1,24 @@
 import { randomBytes } from 'node:crypto';
 import * as gh from 'twilight-gh';
 import { runFile } from './run-file.js';
+import { syncSocket } from './loop-socket.js';
+import { type StoreEvents, storeEvents } from './store-events.js';
 
 // A pr-tests.yml run takes minutes; one that never ends must not hold its ref and its command forever.
 const WAIT_MS = 30 * 60 * 1000;
 
 const git = (cwd: string, ...args: string[]) => runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
 
-// The runs list's GH, on tf's slow poll: the runs sync and every waiting `tf test` share its one read (#2932). A new
-// sign-in gets a new one.
-export const testWatch = (onError: (error: unknown) => void) => {
-  let source: { github: ReturnType<typeof gh.client>; repo: string; events: gh.GH } | undefined;
+// The runs' changes from the sync's copy, which the runs watchers and every waiting `tf test` share (#2932).
+export const testWatch = (cwd: string) => {
+  let source: StoreEvents | undefined;
   return {
-    events: ({ github, repo }: { github: ReturnType<typeof gh.client>; repo: string }, interval: number) => {
-      if (source?.github !== github || source.repo !== repo) {
-        void source?.events.stop();
-        source = { github, repo, events: new gh.GH({ github, repo, interval, onError }) };
-      }
-      return source.events;
+    events: () => {
+      source ??= storeEvents(cwd);
+      return source;
     },
     stop: () => {
-      void source?.events.stop();
+      void source?.stop();
       source = undefined;
     },
   };
@@ -36,7 +34,7 @@ interface Remote {
   cwd: string;
   github: ReturnType<typeof gh.client>;
   repo: string;
-  events: gh.GH;
+  events: Pick<gh.GH, 'on'>;
 }
 
 // `tf test`: pushes `sha` to a throwaway ref, runs pr-tests.yml there with the vitest `args`, hears its end from the
@@ -47,6 +45,7 @@ export const testRemotely = async ({ cwd, github, repo, events }: Remote, sha: s
   let stop: () => void = () => undefined;
   try {
     const id = await gh.dispatchTests(github, repo, ref, args);
+    void gh.askSync(syncSocket(repo), []);
     // After the dispatch: the watch's first poll comes at once, and the run must already be listed for it.
     const run = await new Promise<gh.TestRun | undefined>(resolve => {
       const timer = setTimeout(() => resolve(undefined), waitMs);

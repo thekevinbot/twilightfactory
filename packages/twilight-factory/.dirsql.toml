@@ -404,7 +404,7 @@ for (const file of process.argv.slice(1)) {
 # Each test a passed run's jobs retried before it passed, which tf files as flaky.
 [[table]]
 name = "run_flaky"
-ddl = "CREATE TABLE run_flaky (run INTEGER, job INTEGER, test TEXT)"
+ddl = "CREATE TABLE run_flaky (run INTEGER, job INTEGER, test TEXT, message TEXT)"
 glob = "runs/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -413,7 +413,8 @@ for (const file of process.argv.slice(1)) {
   if (!Number.isInteger(run?.id) || !Array.isArray(run.jobs)) { continue; }
   for (const job of run.jobs) {
     for (const test of Array.isArray(job.flaky) ? job.flaky : []) {
-      if (typeof test === 'string') { console.log(JSON.stringify({ run: run.id, job: job.id, test })); }
+      const name = typeof test === 'string' ? test : test?.test;
+      if (typeof name === 'string') { console.log(JSON.stringify({ run: run.id, job: job.id, test: name, message: typeof test?.message === 'string' ? test.message : null })); }
     }
   }
 }"'''
