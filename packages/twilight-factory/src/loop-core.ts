@@ -142,13 +142,13 @@ export const loopCore = (
       return { kind };
     },
     system: async () => {
-      const { github, repo, main, trainRun } = await core.heldGitHub('first');
+      const { repo, main, trainRun } = await core.heldGitHub('first');
       // Open issues by the status tf's pane shows them in, from the same store read (#2534).
       const issues = async () => {
         const { issues: listed } = await (await import('./store-snapshot.js')).storeSnapshot(cwd, repo);
         return listed.filter(({ state }) => state === 'open').map(({ status }) => status);
       };
-      return (await import('./system-view.js')).systemView(cwd, github, repo, main, github, trainRun, issues);
+      return (await import('./system-view.js')).systemView(cwd, main, trainRun, issues);
     },
     failing: async (since: string) => {
       const [{ github, repo }, { dayStart, failingSpells }] = await Promise.all([core.gitHub(), import('./failing.js')]);

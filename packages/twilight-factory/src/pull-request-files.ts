@@ -72,3 +72,15 @@ export const storedBranchPulls = async (cwd: string, branch: string): Promise<{ 
   const rows = await db.query('SELECT number, state FROM pull_requests WHERE head = ? ORDER BY number DESC', [branch]);
   return rows.map(row => ({ number: Number(row.number), closed: row.state !== 'open' }));
 };
+
+// A pull request's comments not from a bot, from the sync's copy of GitHub.
+export const storedComments = async (cwd: string, number: number): Promise<{ id: number; body: string; createdAt: string }[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const rows = (await db.query('SELECT id, body, created_at FROM pull_request_comments WHERE pull_request = ? AND bot = 0', [number])) as {
+    id: number;
+    body: string;
+    created_at: string;
+  }[];
+  return rows.map(({ id, body, created_at: createdAt }) => ({ id, body, createdAt }));
+};

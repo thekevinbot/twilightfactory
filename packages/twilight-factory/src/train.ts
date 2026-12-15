@@ -179,7 +179,7 @@ const tickFixTrain = async (
     await git(cwd, 'push', '-q', 'origin', '--delete', open.head);
     return false;
   }
-  const { input } = await fixTrainInput(cwd, github, repo, ref, pulls, open.headSha, headRun, conflicting.has(open.number));
+  const { input } = await fixTrainInput(cwd, ref, pulls, open.headSha, headRun, conflicting.has(open.number));
   const state = fixTrainState({ ...input, runnersFull });
   decided('fix-train', open.head, state, { pullRequest: open.number, ...input, runnersFull });
   if (state !== 'REBUILD' && state !== 'SPLIT') {
@@ -234,7 +234,7 @@ const headRuns = async (context: Context, trains: gh.OpenPull[]) =>
 
 // The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
 // The agent's task reads it again when the agent starts, after main may have moved on, so it takes `onOldMain` (#2211).
-export const trainCulprits = async ({ cwd, github, repo }: Context, { onOldMain = false } = {}): Promise<Map<number, gh.Run>> => {
+export const trainCulprits = async ({ cwd }: Pick<Context, 'cwd'>, { onOldMain = false } = {}): Promise<Map<number, gh.Run>> => {
   const pulls = await storedOpenPulls(cwd);
   const trains = pulls.filter(isTrain);
   const culprits = new Map<number, gh.Run>();
@@ -254,7 +254,7 @@ export const trainCulprits = async ({ cwd, github, repo }: Context, { onOldMain 
     if (members.length !== 1 || only === undefined) {
       continue;
     }
-    const { input, run } = await fixTrainInput(cwd, github, repo, ref, members, open.headSha);
+    const { input, run } = await fixTrainInput(cwd, ref, members, open.headSha);
     if (run && fixTrainState(onOldMain ? { ...input, current: true } : input) === 'CULPRIT') {
       culprits.set(only, run);
     }

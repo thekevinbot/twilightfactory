@@ -5,7 +5,6 @@ import { laneAgent, type SystemAgent, unwatchAgentsBut } from './system-agent.js
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { type TrainBreaks, trainBreaks } from './train-breaks.js';
-import { comments } from './pull-request-comments.js';
 import { storedOpenIssues, storedPulls } from './system-store.js';
 import { mainState, type SystemMain } from './system-main.js';
 import { leftOutHeads } from './train.js';
@@ -22,8 +21,6 @@ import { pullSize, type SystemPullSize } from './system-pull-size.js';
 // The review site's system tab (#1926): each open train pull request as a lane of its riders, and every other open
 // pull request apart with why. Pull requests and issues come from tf's local store (#3390), runs from the loop's held
 // client, and git's refs as the train tick last fetched them.
-
-type GitHub = ReturnType<typeof gh.client>;
 
 const STATES = { none: 'not started', running: 'testing', passed: 'passed', failed: 'failed', cancelled: 'cancelled' } as const;
 
@@ -117,10 +114,7 @@ const laneOrder = ({ head, number }: gh.OpenPull) => (head === TRAIN_BRANCH ? -1
 
 export const systemView = async (
   cwd: string,
-  github: GitHub,
-  repo: string,
   main?: Input,
-  held: GitHub = github,
   trainRun: (runId: number) => gh.TrainRun | undefined = () => undefined,
   issueStates: () => Promise<string[]> = async () => [],
 ): Promise<{
@@ -174,9 +168,7 @@ export const systemView = async (
     if (closingSplit(pull, members)) {
       return;
     }
-    // Comments only as the train tick last read them, so a poll sends none (#2634).
-    const answers = (_: GitHub, at: string, number: number) => comments(held, at, number).catch(() => []);
-    const { input, run: found } = await fixTrainInput(cwd, github, repo, ref, members, pull.headSha, undefined, false, answers).catch(() => ({
+    const { input, run: found } = await fixTrainInput(cwd, ref, members, pull.headSha).catch(() => ({
       input: { pulls: members, current: true, run: 'none' as const, answered: false },
       run: null,
     }));

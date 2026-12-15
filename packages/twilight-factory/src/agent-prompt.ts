@@ -40,16 +40,16 @@ const failedRunText = async (cwd: string, github: GitHub, repo: string, run: gh.
 
 // Under merge = "train", the failed train run that names this pull request its culprit (#1856), even once main has moved
 // on since the tick that named it (#2211).
-const culpritRun = async (github: GitHub, repo: string, number: number, cwd: string | undefined): Promise<gh.Run | undefined> => {
+const culpritRun = async (number: number, cwd: string | undefined): Promise<gh.Run | undefined> => {
   if (cwd === undefined || (await loadConfig(cwd).catch(() => undefined))?.merge !== 'train') {
     return;
   }
-  return (await trainCulprits({ cwd, github, repo }, { onOldMain: true })).get(number);
+  return (await trainCulprits({ cwd }, { onOldMain: true })).get(number);
 };
 
 const pullRequestPrompt = async (github: GitHub, repo: string, number: number, cwd?: string) => {
   const { comments, ...pr } = await gh.pullRequestThread(github, repo, number);
-  const run = await culpritRun(github, repo, number, cwd);
+  const run = await culpritRun(number, cwd);
   const failed = run && cwd !== undefined ? await failedRunText(cwd, github, repo, run, await agentWorktree(cwd, pr.head)) : undefined;
   return { head: pr.head, prompt: pullRequestAgentPrompt(pr, comments, failed) };
 };
