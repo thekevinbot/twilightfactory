@@ -218,4 +218,49 @@ describe('A failed train splits', () => {
     ).toBe(true);
     expect(holds(checkout.origin, 'split-41-a', moved)).toBe(false);
   });
+
+  /**
+   * Train #40 failed with #12 and #15, which ride split-40-a and split-40-b. It was rebuilt with #18 and #21 and failed
+   * again. The second split starts halves of its own and leaves the first split's halves and members alone (#2722).
+   */
+  test('It splits a second failure of train #40 onto new branches and keeps split-40-a and split-40-b as they were', async () => {
+    const checkout = await trainCheckout(repo, [12, 15, 18, 21]);
+    const { cwd, main, heads } = checkout;
+    const only = (...pulls: number[]) =>
+      new Map(pulls.map(pull => [pull, heads.get(pull) ?? '']));
+    const halfA = pushTrain(cwd, main, only(12), 'split-40-a');
+    const halfB = pushTrain(cwd, main, only(15), 'split-40-b');
+    const sha = pushTrain(cwd, main, only(18, 21));
+    const { github } = await startTrain(checkout, {
+      ...trainStore(checkout, [
+        ...[12, 15, 18, 21].map(pull => feeder(checkout, pull)),
+        { number: TRAIN_PR, head: 'train', sha },
+        { number: 41, head: 'split-40-a', sha: halfA },
+        { number: 42, head: 'split-40-b', sha: halfB },
+      ]),
+      'runs/9.json': trainRun(repo, 9, 'train', sha, failed),
+    });
+    const opened = async () =>
+      (await github.requests())
+        .filter(
+          ({ method, absoluteUrl }) =>
+            method === 'POST' && absoluteUrl.endsWith('/pulls'),
+        )
+        .map(({ body }) => String(JSON.parse(body).head));
+    await expect.poll(opened, { timeout: 800, interval: 25 }).toHaveLength(2);
+    const second = await opened();
+    expect(
+      second.map(head => [
+        holds(checkout.origin, head, heads.get(18) ?? ''),
+        holds(checkout.origin, head, heads.get(21) ?? ''),
+      ]),
+    ).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    expect([
+      checkout.branch('split-40-a'),
+      checkout.branch('split-40-b'),
+    ]).toEqual([halfA, halfB]);
+  });
 });
