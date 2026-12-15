@@ -225,7 +225,7 @@ for (const file of process.argv.slice(1)) {
 # `draft` and `auto_merge` are 1 or 0; `labels` is a JSON array of names (#3403).
 [[table]]
 name = "pull_requests"
-ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, draft INTEGER, mergeable TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT, node_id TEXT, auto_merge INTEGER, labels TEXT)"
+ddl = "CREATE TABLE pull_requests (number INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT, author TEXT, head TEXT, base TEXT, head_sha TEXT, state TEXT, draft INTEGER, mergeable TEXT, created_at TEXT, updated_at TEXT, merged_at TEXT, merge_commit TEXT, node_id TEXT, auto_merge INTEGER, labels TEXT, owner TEXT, auto_merge_at TEXT, closed_at TEXT)"
 glob = "pull-requests/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -252,6 +252,9 @@ for (const file of process.argv.slice(1)) {
     node_id: text(pr.nodeId),
     auto_merge: pr.autoMerge === true ? 1 : 0,
     labels: JSON.stringify(Array.isArray(pr.labels) ? pr.labels : []),
+    owner: text(pr.owner),
+    auto_merge_at: text(pr.autoMergeAt),
+    closed_at: text(pr.closedAt),
   }));
 }"'''
 
@@ -273,7 +276,7 @@ for (const file of process.argv.slice(1)) {
 # Their comments, one row each. `kind` is comment for the conversation, review for a review comment, which has a `path`.
 [[table]]
 name = "pull_request_comments"
-ddl = "CREATE TABLE pull_request_comments (id INTEGER, kind TEXT, pull_request INTEGER, author TEXT, body TEXT, url TEXT, created_at TEXT, path TEXT, PRIMARY KEY (kind, id))"
+ddl = "CREATE TABLE pull_request_comments (id INTEGER, kind TEXT, pull_request INTEGER, author TEXT, body TEXT, url TEXT, created_at TEXT, path TEXT, bot INTEGER, PRIMARY KEY (kind, id))"
 glob = "pull-requests/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -292,6 +295,7 @@ for (const file of process.argv.slice(1)) {
       url: text(comment.url),
       created_at: text(comment.createdAt),
       path: text(comment.path),
+      bot: comment.bot === true ? 1 : 0,
     }));
   }
 }"'''
@@ -397,6 +401,35 @@ for (const file of process.argv.slice(1)) {
   }
 }"'''
 
+# Each test a passed run's jobs retried before it passed, which tf files as flaky.
+[[table]]
+name = "run_flaky"
+ddl = "CREATE TABLE run_flaky (run INTEGER, job INTEGER, test TEXT)"
+glob = "runs/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let run;
+  try { run = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (!Number.isInteger(run?.id) || !Array.isArray(run.jobs)) { continue; }
+  for (const job of run.jobs) {
+    for (const test of Array.isArray(job.flaky) ? job.flaky : []) {
+      if (typeof test === 'string') { console.log(JSON.stringify({ run: run.id, job: job.id, test })); }
+    }
+  }
+}"'''
+
+# main's head, as the sync last read it.
+[[table]]
+name = "main"
+ddl = "CREATE TABLE main (branch TEXT, sha TEXT)"
+glob = "main.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let main;
+  try { main = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof main?.sha === 'string') { console.log(JSON.stringify({ branch: typeof main.branch === 'string' ? main.branch : null, sha: main.sha })); }
+}"'''
+
 # A copy of every issue in the repository, open and closed, .twilightfactory/issues/<number>.json (#2659). tf fills it
 # from GitHub's issue and comment lists, then from what is newer than its newest item and from gh's events (#2693).
 # No machine reads it; the pane reads each epic's sub-issues by `parent` (#3399). `labels` is a JSON array. A file with
@@ -411,7 +444,7 @@ for (const file of process.argv.slice(1)) {
 #     FROM './.twilightfactory/issues/*.json' WHERE content ->> 'title' IS NOT NULL ORDER BY distance LIMIT 5"
 [[table]]
 name = "issues"
-ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT, created_at TEXT, closed_at TEXT, parent INTEGER, blocked_by INTEGER, state_reason TEXT)"
+ddl = "CREATE TABLE issues (number INTEGER PRIMARY KEY, title TEXT, body TEXT, state TEXT, labels TEXT, author TEXT, url TEXT, created_at TEXT, closed_at TEXT, parent INTEGER, blocked_by INTEGER, state_reason TEXT, id INTEGER, blockers TEXT)"
 glob = "issues/*.json"
 on-file = '''node -e "
 for (const file of process.argv.slice(1)) {
@@ -432,6 +465,8 @@ for (const file of process.argv.slice(1)) {
     parent: Number.isInteger(issue.parent) ? issue.parent : null,
     blocked_by: Number.isInteger(issue.blockedBy) ? issue.blockedBy : null,
     state_reason: text(issue.stateReason),
+    id: Number.isInteger(issue.id) ? issue.id : null,
+    blockers: JSON.stringify(Array.isArray(issue.blockers) ? issue.blockers : []),
   }));
 }"'''
 
