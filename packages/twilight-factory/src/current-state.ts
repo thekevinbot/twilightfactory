@@ -2,11 +2,12 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import * as gh from 'twilight-gh';
 import { systemState } from 'twilight-system-machine';
 import { commitStatuses } from './commit-statuses.js';
+import { type MainType, type MainValues, mainStore } from './main-store.js';
 import { systemImplementor } from './implementors/system.js';
 import { decided } from './machine-states.js';
 import { appConfigFile } from './token.js';
 
-// One tick of the system machine: reads its inputs from GH's main events, decides, and runs the implementor's action (packages/state-machines/system/README.md).
+// One tick of the system machine: reads its inputs from the sync's copy of GitHub, decides, and runs the implementor's action (packages/state-machines/system/README.md).
 type GitHub = ReturnType<typeof gh.client>;
 
 export interface MainState {
@@ -30,41 +31,7 @@ const warningsFor = async (first: Input, state: string, head: string) => {
   return refused ? { dispatchFailed: true as const } : {};
 };
 
-type MainType =
-  | 'main.run'
-  | 'main.green_run'
-  | 'main.completed_run'
-  | 'main.head'
-  | 'main.red_issues'
-  | 'main.fixer_filed'
-  | 'main.fix_passed'
-  | 'main.dispatch_failed'
-  | 'runs.newest'
-  | 'runs.ci';
-export type Input = <K extends MainType>(type: K) => Promise<gh.GHEvents[K]>;
-
-// Each input is the first event of its type. A failed read rejects, so the status shows the error.
-const oneShot = (github: GitHub, repo: string) => {
-  let failed: (error: unknown) => void = () => undefined;
-  const failure = new Promise<never>((_, reject) => {
-    failed = reject;
-  });
-  failure.catch(() => undefined);
-  const source = new gh.GH({ github, repo, onError: error => failed(error) });
-  const first: Input = async type => {
-    const values = gh.stream(source, type);
-    try {
-      const { done, value } = await Promise.race([values.next(), failure]);
-      if (done) {
-        throw new Error(`no ${type} event`);
-      }
-      return value;
-    } finally {
-      void values.return?.();
-    }
-  };
-  return { first, stop: () => source.stop() };
-};
+export type Input = <K extends MainType>(type: K) => Promise<MainValues[K]>;
 
 // GitHub lists a dispatched run seconds later; past this the GO gives up waiting and the tf/tests mark guards the head.
 // Specs whose GitHub never lists it set it short (#3680).
@@ -72,15 +39,17 @@ const listedWait = () => Number(process.env.TF_LISTED_WAIT_MS) || 30_000;
 
 const inputWait = () => Number(process.env.TF_INPUT_WAIT_MS) || 60_000;
 
-// The loop's main machine reads from one GH that outlives its ticks (#1390), so a tick costs no read of its own.
-// A failed poll rejects only until the first value; after it a tick reads the last value heard.
-// Its calls, the red issue it files included, go ahead of the agents' in the token's pool (#1848).
-export const mainInputs = (shared: GitHub, repo: string, interval: number, changed: () => void, cwd: string) => {
+// A burst of file writes from one sync cycle reruns main once.
+const SETTLE_MS = 50;
+
+// Main's inputs, read from the sync's copy of GitHub (#3396). A tick waits only for the sync's first full read; then each
+// input is a query, and a change to what a tick read reruns main. Writes still go to GitHub through `github`.
+export const mainInputs = (shared: GitHub, repo: string, changed: () => void, cwd: string) => {
   const github = gh.urgentClient(shared);
+  const store = mainStore(cwd);
   const statuses = commitStatuses(cwd);
-  let statusesHeard = false;
-  const heard = new Map<MainType, unknown>();
-  let failure: unknown;
+  let stopped = false;
+  const live = () => !stopped;
   let waiting: (() => void)[] = [];
   const wake = () => {
     const woken = waiting;
@@ -93,91 +62,55 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
     new Promise<void>(resolve => {
       waiting.push(resolve);
     });
-  const source = new gh.GH({
-    github,
-    repo,
-    interval,
-    onError: error => {
-      failure = error;
-      wake();
-    },
-  });
-  // Watched from a tick's first ask, so a read no tick has needed can't fail or stall the ones it does (#1326, #1486).
-  const offs = new Map<MainType, () => void>();
-  const watch = (type: MainType) => {
-    if (offs.has(type)) {
-      return;
-    }
-    // A type's first value answers the read that asked for it, so only a later one is a change to rerun on.
-    offs.set(
-      type,
-      source.on(type, ({ data }) => {
-        const known = heard.has(type);
-        heard.set(type, data);
-        failure = undefined;
-        wake();
-        if (known) {
-          changed();
-        }
-      }),
-    );
-  };
-  // Main's commit statuses go into tf's store, which the GO and the fixer read instead of GitHub (#3396). Watched from
-  // the first tick that acts, so an idle tf never reads them (#1377). Each commit maps to whether its last list was read.
-  const statusesRead = new Map<string, boolean>();
-  let offStatuses: (() => void) | undefined;
-  const watchStatuses = () => {
-    offStatuses ??= source.on('main.statuses', ({ data }) => {
-      for (const { sha, statuses: listed } of data) {
-        if (listed === null) {
-          statusesRead.set(sha, statusesRead.get(sha) ?? false);
-          continue;
-        }
-        statusesRead.set(sha, true);
-        void statuses.put(sha, listed).catch(() => undefined);
+  // Until `ready` holds, a row changes, or the input wait passes.
+  const until = async (ready: () => Promise<boolean>, ms = inputWait()) => {
+    const deadline = Date.now() + ms;
+    while (live() && Date.now() < deadline) {
+      if (await ready()) {
+        return true;
       }
-      statusesHeard = true;
-      wake();
-    });
-  };
-  // Once the first statuses read is in the store, or the input wait passes, so a restart's GO sees its earlier mark.
-  // With `sha`, GitHub must have listed that commit's statuses: a GO that can't see its earlier mark must not dispatch.
-  const statusesStored = async (sha?: string) => {
-    watchStatuses();
-    const deadline = Date.now() + inputWait();
-    const unheard = () => (sha === undefined ? !statusesHeard : !statusesRead.has(sha)) && failure === undefined && Date.now() < deadline;
-    while (unheard()) {
       await Promise.race([news(), sleep(deadline - Date.now(), undefined, { ref: false })]);
     }
-    if (sha !== undefined && statusesRead.get(sha) !== true) {
-      throw failure ?? new Error(`could not read the statuses of ${sha.slice(0, 7)}`);
-    }
-    await statuses.settled();
+    return false;
   };
-  // A tick that never hears its input would hold the machine, and every tick after it, with nothing logged (#1486).
+  const read = new Set<MainType>();
+  const snapshot = async () => JSON.stringify(await Promise.all([...read].sort().map(type => store.read(type))));
+  let last: string | undefined;
+  let settling: NodeJS.Timeout | undefined;
+  const off = store.changes(() => {
+    wake();
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      void snapshot().then(
+        now => {
+          if (last !== undefined && now !== last) {
+            changed();
+          }
+          last = now;
+        },
+        () => undefined,
+      );
+    }, SETTLE_MS);
+  });
   const first: Input = async type => {
-    watch(type);
-    const wait = inputWait();
-    const deadline = Date.now() + wait;
-    while (!heard.has(type)) {
-      if (failure !== undefined) {
-        throw failure;
-      }
-      const left = deadline - Date.now();
-      if (left <= 0) {
-        throw new Error(`no answer from GitHub for ${type} in ${wait / 1000}s`);
-      }
-      await Promise.race([news(), sleep(left, undefined, { ref: false })]);
+    read.add(type);
+    if (!(await until(store.synced))) {
+      throw new Error(`no read of GitHub for ${type} in ${inputWait() / 1000}s`);
     }
-    return heard.get(type) as gh.GHEvents[typeof type];
+    const value = await store.read(type);
+    last ??= await snapshot();
+    return value;
   };
   // Until main's run input names a run other than `before`, or `ms` pass.
   const runListed = async (before: number | undefined, ms: number) => {
-    watch('main.run');
-    const deadline = Date.now() + ms;
-    while ((heard.get('main.run') as gh.Run | null | undefined)?.id === before && Date.now() < deadline) {
-      await Promise.race([news(), sleep(deadline - Date.now(), undefined, { ref: false })]);
+    await until(async () => (await store.read('main.run'))?.id !== before, ms);
+  };
+  // With `sha`, GitHub must have listed that commit's statuses: a GO that can't see its earlier mark must not dispatch.
+  const statusesStored = async (sha?: string) => {
+    if (sha !== undefined && !(await until(() => store.listedStatuses(sha)))) {
+      throw new Error(`could not read the statuses of ${sha.slice(0, 7)}`);
     }
+    await statuses.settled();
   };
   return {
     github,
@@ -187,13 +120,10 @@ export const mainInputs = (shared: GitHub, repo: string, interval: number, chang
     statuses,
     statusesStored,
     stop: async () => {
-      offStatuses?.();
-      for (const off of offs.values()) {
-        off();
-      }
-      failure = new Error("main's inputs stopped");
+      stopped = true;
+      clearTimeout(settling);
+      off();
       wake();
-      await source.stop();
     },
   };
 };
@@ -252,18 +182,13 @@ const decide = async (first: Input) => {
 };
 
 // With the loop's own main inputs, main's state reads what its main machine heard, so a screen's read lists nothing (#1390).
-export const readState = async (github: GitHub, repo: string, main?: Input): Promise<MainState & { run: gh.Run | null }> => {
-  if (main) {
-    const { shown, run } = await decide(main);
-    return { ...shown, run };
+// Only the loop reads the store (#1474), so a read with no loop's inputs has no state to show.
+export const readState = async (main?: Input): Promise<MainState & { run: gh.Run | null }> => {
+  if (!main) {
+    throw new Error('no loop to read main from');
   }
-  const source = oneShot(github, repo);
-  try {
-    const { shown, run } = await decide(source.first);
-    return { ...shown, run };
-  } finally {
-    await source.stop();
-  }
+  const { shown, run } = await decide(main);
+  return { ...shown, run };
 };
 
 export const currentState = async (

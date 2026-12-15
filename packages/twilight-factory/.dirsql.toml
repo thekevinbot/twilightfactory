@@ -430,6 +430,19 @@ for (const file of process.argv.slice(1)) {
   if (typeof main?.sha === 'string') { console.log(JSON.stringify({ branch: typeof main.branch === 'string' ? main.branch : null, sha: main.sha })); }
 }"'''
 
+# The sync's progress: `synced_at` is when its first full read ended, null until then.
+[[table]]
+name = "sync"
+ddl = "CREATE TABLE sync (cursor TEXT, synced_at TEXT)"
+glob = "sync.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let sync;
+  try { sync = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  const text = value => (typeof value === 'string' ? value : null);
+  if (sync && typeof sync === 'object') { console.log(JSON.stringify({ cursor: text(sync.cursor), synced_at: text(sync.syncedAt) })); }
+}"'''
+
 # A copy of every issue in the repository, open and closed, .twilightfactory/issues/<number>.json (#2659). tf fills it
 # from GitHub's issue and comment lists, then from what is newer than its newest item and from gh's events (#2693).
 # No machine reads it; the pane reads each epic's sub-issues by `parent` (#3399). `labels` is a JSON array. A file with
@@ -520,6 +533,18 @@ for (const file of process.argv.slice(1)) {
       created_at: text(status.createdAt),
     }));
   }
+}"'''
+
+# One row per commit whose statuses GitHub has listed, so a commit with none is told apart from one not yet read.
+[[table]]
+name = "status_lists"
+ddl = "CREATE TABLE status_lists (sha TEXT PRIMARY KEY)"
+glob = "statuses/*.json"
+on-file = '''node -e "
+for (const file of process.argv.slice(1)) {
+  let commit;
+  try { commit = JSON.parse(require('node:fs').readFileSync(file, 'utf8')); } catch { continue; }
+  if (typeof commit?.sha === 'string' && Array.isArray(commit.statuses)) { console.log(JSON.stringify({ sha: commit.sha })); }
 }"'''
 
 # The check runs on each running CI run's head commit, .twilightfactory/check-runs/<sha>.json (#3395). The state read

@@ -1,5 +1,4 @@
 import type * as gh from 'twilight-gh';
-import { timing } from './config.js';
 import { type Input, type MainInputs, mainInputs } from './current-state.js';
 
 interface Hooks {
@@ -7,7 +6,7 @@ interface Hooks {
   changed: () => void;
 }
 
-// Main's one GH, which reruns main and the state read on each change (#1390); a new sign-in or repo gets a new one.
+// Main's one store reader, which reruns main and the state read on each change (#1390); a new sign-in or repo gets a new one.
 export const mainSources = (cwd: string, clientFor: (token: string) => ReturnType<typeof gh.client>, { stopped, changed }: Hooks) => {
   let mainSource: { client: ReturnType<typeof gh.client>; repo: string; inputs: Promise<MainInputs> } | undefined;
   const inputsFor = (token: string, repo: string) => {
@@ -19,12 +18,7 @@ export const mainSources = (cwd: string, clientFor: (token: string) => ReturnTyp
       old => old.stop(),
       () => undefined,
     );
-    const inputs = timing(cwd).then(({ watch }) => {
-      if (stopped()) {
-        throw new Error('tf stopped');
-      }
-      return mainInputs(client, repo, watch, changed, cwd);
-    });
+    const inputs = stopped() ? Promise.reject(new Error('tf stopped')) : Promise.resolve(mainInputs(client, repo, changed, cwd));
     inputs.catch(() => {
       if (mainSource?.inputs === inputs) {
         mainSource = undefined;

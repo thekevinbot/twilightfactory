@@ -133,7 +133,7 @@ export const systemView = async (
   counts: Counts;
   breaks?: TrainBreaks;
 }> => {
-  const health = mainState(github, repo, main);
+  const health = mainState(main);
   const issues = (async () => {
     const agents = await agentIssues(cwd);
     return { agents, open: agents.length > 0 ? await storedOpenIssues(cwd) : [] };
