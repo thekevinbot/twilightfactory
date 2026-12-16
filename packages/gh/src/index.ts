@@ -21,12 +21,6 @@ export const authoredIssueComments = async (github: Octokit, repo: string, numbe
     body: comment.body ?? '',
   }));
 
-export const datedIssueComments = async (github: Octokit, repo: string, number: number): Promise<{ body: string; createdAt: string }[]> =>
-  (await github.paginate(github.rest.issues.listComments, { ...split(repo), issue_number: number, per_page: 100 })).map(comment => ({
-    body: comment.body ?? '',
-    createdAt: comment.created_at,
-  }));
-
 const closingIssuesQuery = `query ClosingIssues($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) { closingIssuesReferences(first: 50) { nodes { number } } }

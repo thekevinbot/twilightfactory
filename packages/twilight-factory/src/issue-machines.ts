@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { setImmediate as settle } from 'node:timers/promises';
-import * as gh from 'twilight-gh';
+import type * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueState } from 'twilight-issue-machine';
 import { machine } from 'twilight-state-machine';
 import type { Launch } from './agent-requests.js';
@@ -14,6 +14,7 @@ import { type GitHub, nothing } from './implementors/action.js';
 import { targetLastChange } from './implementors/agent.js';
 import { agentStateOf, ISSUE_STATE_FILE, issueAgent, issueImplementor, stepThrough } from './implementors/issue.js';
 import { pullRequestAgentWorking } from './implementors/pull-request.js';
+import { storedIssueComments } from './issue-thread.js';
 import { readSetting } from './settings.js';
 import { channel } from './channel.js';
 import { watchRuns } from './run-watchers.js';
@@ -81,7 +82,7 @@ export const issueMachines = ({
       return;
     }
     if (!entry.commentsRead) {
-      entry.comments = [...(await gh.datedIssueComments(github, repo, number)), ...entry.comments];
+      entry.comments = [...(await storedIssueComments(cwd, number)), ...entry.comments];
       entry.commentsRead = true;
     }
     const { title, labels, body } = entry.issue;

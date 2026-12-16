@@ -1,0 +1,14 @@
+target = "file"
+commit = "1cfc9edc9"
+file = "packages/twilight-factory/src/implementors/issue.ts"
+line = 157
+column = 1
+level = 2
+comment = """
+Changed: tf opens an issue's or a scheduled agent's pull request with one REST call and turns on auto-merge from its answer, instead of two GraphQL calls and a read of the new pull request. It reads an issue's comments from the sync's copy instead of GitHub.
+Why: Only the sync reads GitHub (#3396), and the old path read GitHub twice per pull request opened.
+Risk: The REST create leaves draft to GitHub's default, which is ready. If that default ever changes, pull requests would open as drafts.
+Check: That new agent pull requests still open ready, with auto-merge on outside trains.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-16T08:33:15Z

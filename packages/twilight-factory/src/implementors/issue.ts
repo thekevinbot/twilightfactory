@@ -154,10 +154,9 @@ const deliver = (context: IssueAgentContext, branch: string) => async (dir: stri
     await gh.updatePullRequestBody(github, repo, open.number, body);
     return;
   }
-  const url = await gh.createPullRequest(github, repo, { head: branch, base: 'main', title: issue.title, body });
-  const number = Number(url.split('/').at(-1));
+  const opened = await gh.openPullRequest(github, repo, { head: branch, base: 'main', title: issue.title, body });
   if (context.merge !== 'train') {
-    await gh.autoMerge(github, repo, number);
+    await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
   }
 };
 

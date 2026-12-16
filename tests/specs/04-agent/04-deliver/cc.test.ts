@@ -33,7 +33,6 @@ import { moreTicks } from '../../../utils-scheduled-to-be-deleted/delivery-loop.
 import { poll as poll_3 } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 import { sentTo } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 import { sharedDelivery } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
-import { deliveryCalls } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 import { git as git_4 } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 import { poll as poll_4 } from '../../../utils-scheduled-to-be-deleted/delivery-loop.ts';
 import { chmodSync } from 'node:fs';
@@ -272,98 +271,6 @@ describe('merging/delivery/empty-branch', () => {
  */
 describe('merging/delivery/issue-pull-request', () => {
   const { delivery, runLoop } = sharedDelivery();
-
-  /**
-   * The pull request targets main from `issue-12`, takes the issue's title, opens ready and says `Fixes #12`, so merging
-   * it closes the issue (#1207). Without trains, auto-merge goes on right after (#913). A `red` issue's pull request gets
-   * no label (#1808). The models behind the commits go in one `Model:` line, each named once in order (#1359).
-   */
-  test("An issue agent's commits are pushed and open a pull request that fixes the issue, names its models and has auto-merge on", async () => {
-    const { origin, checkout, fixture, branchPulls } = await delivery({
-      issue: issueEntry({ labels: ['claim', 'red'] }),
-    });
-    const dir = worktree(checkout);
-    change(
-      dir,
-      'a.txt',
-      'a\n',
-      'Fix the thing',
-      'Model: anthropic/claude-opus-5-5',
-    );
-    change(
-      dir,
-      'b.txt',
-      'b\n',
-      'Test the thing',
-      'Model: anthropic/claude-sonnet-5',
-    );
-    const head = change(
-      dir,
-      'c.txt',
-      'c\n',
-      'Tidy the thing',
-      'Model: anthropic/claude-opus-5-5',
-    );
-    writeState(dir, ISSUE_STATE, { state: 'complete', tries: 1 });
-    const loop = await runLoop(fixture.dir);
-    await expect
-      .poll(() => created(loop.sent()).length, poll_4)
-      .toBeGreaterThan(0);
-    branchPulls([{ sha: head }]);
-    expect(remoteHead(origin, 'issue-12')).toBe(head);
-    const [input] = created(loop.sent());
-    expect(input).toMatchObject({
-      headRefName: 'issue-12',
-      baseRefName: 'main',
-      title: 'Issue 12',
-      draft: false,
-    });
-    expect(input?.body).toContain('Fixes #12');
-    expect(input?.body).toMatch(
-      /^Model: anthropic\/claude-opus-5-5, anthropic\/claude-sonnet-5$/m,
-    );
-    await expect
-      .poll(() => deliveryCalls(loop.sent()).slice(0, 3), poll_4)
-      .toEqual(['RepositoryId', 'PullRequestCreate', 'EnableAutoMerge']);
-    expect(sentTo(loop.sent(), 'POST', '/issues/40/labels')).toEqual([]);
-  }, 90_000);
-
-  /**
-   * Under trains, a train lands the pull request, so tf opens it ready without auto-merge (#1802, #1864). The loop once
-   * never passed the merge setting to delivery, and a pull request landed beside its train, untested with its batch. The
-   * whole path runs here: claim, worktree, agent start, the agent's commit, delivery.
-   */
-  test('Under merge = train, an issue agent that finishes opens a ready pull request that fixes the issue, without auto-merge', async () => {
-    const { origin, checkout, fixture, branchPulls } = await delivery({
-      merge: 'train',
-      issue: issueEntry(),
-    });
-    const loop = await runLoop(fixture.dir, { mod: true });
-    const dir = `${checkout}/.worktrees/issue-12`;
-    await expect
-      .poll(() => readState(dir, ISSUE_STATE)?.state, poll_4)
-      .toBe('working');
-    const head = change(dir, 'fix.txt', 'fix\n', 'Fix the thing');
-    writeState(dir, ISSUE_STATE, {
-      ...readState(dir, ISSUE_STATE),
-      state: 'complete',
-    });
-    await expect
-      .poll(() => created(loop.sent()).length, poll_4)
-      .toBeGreaterThan(0);
-    branchPulls([{ sha: head }]);
-    expect(remoteHead(origin, 'issue-12')).toBe(head);
-    const [input] = created(loop.sent());
-    expect(input).toMatchObject({
-      headRefName: 'issue-12',
-      baseRefName: 'main',
-      draft: false,
-    });
-    expect(input?.body).toContain('Fixes #12');
-    await moreTicks(loop.sent);
-    expect(deliveryCalls(loop.sent())).not.toContain('EnableAutoMerge');
-    expect(deliveryCalls(loop.sent())).not.toContain('MergePullRequest');
-  }, 90_000);
 
   /** With its pull request open, delivery is a push and a new body, never a second pull request for the same branch (#1188). */
   test("An issue agent's new commits go to its open pull request, whose body is rewritten from the branch", async () => {

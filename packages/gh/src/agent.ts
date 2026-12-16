@@ -2,7 +2,6 @@ import { stripVTControlCharacters } from 'node:util';
 import type { Octokit } from '@octokit/rest';
 import { PR_WORKFLOW } from './index.js';
 import type { JobLogReader } from './jobs.js';
-import { enableAutoMerge } from './pull-requests.js';
 
 // What tf's subagents ask of GitHub, so their calls go through tf's pooled client rather than the gh CLI.
 
@@ -62,25 +61,12 @@ export const pullRequestDiff = async (github: Octokit, repo: string, number: num
   return String(data);
 };
 
-const repositoryIdQuery = 'query RepositoryId($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { id } }';
-
-const createMutation = `mutation PullRequestCreate($input: CreatePullRequestInput!) {
-  createPullRequest(input: $input) { pullRequest { url } }
-}`;
-
 export interface NewPullRequest {
   head: string;
   base: string;
   title: string;
   body: string;
 }
-
-export const createPullRequest = async (github: Octokit, repo: string, pr: NewPullRequest): Promise<string> => {
-  const { repository } = await github.graphql<{ repository: { id: string } }>(repositoryIdQuery, split(repo));
-  const input = { repositoryId: repository.id, headRefName: pr.head, baseRefName: pr.base, title: pr.title, body: pr.body, draft: false };
-  const { createPullRequest: created } = await github.graphql<{ createPullRequest: { pullRequest: { url: string } } }>(createMutation, { input });
-  return created.pullRequest.url;
-};
 
 export const openPullRequest = async (github: Octokit, repo: string, pr: NewPullRequest): Promise<{ number: number; url: string; nodeId: string }> => {
   const { data } = await github.rest.pulls.create({ ...split(repo), ...pr });
@@ -89,11 +75,6 @@ export const openPullRequest = async (github: Octokit, repo: string, pr: NewPull
 
 export const updatePullRequestBody = async (github: Octokit, repo: string, number: number, body: string) => {
   await github.rest.pulls.update({ ...split(repo), pull_number: number, body });
-};
-
-export const autoMerge = async (github: Octokit, repo: string, number: number) => {
-  const { data } = await github.rest.pulls.get({ ...split(repo), pull_number: number });
-  return enableAutoMerge(github, { nodeId: data.node_id, draft: data.draft ?? false });
 };
 
 // Agents check their branches with pr-tests; only tf dispatches runs on main.

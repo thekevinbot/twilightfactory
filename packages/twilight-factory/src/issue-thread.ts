@@ -7,6 +7,10 @@ type Thread = { body: string; createdAt: string }[];
 const oldestFirst = (rows: Record<string, unknown>[]): Thread =>
   rows.map(row => ({ body: text(row.body), createdAt: text(row.created_at) })).toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 
+// An issue's comments in the sync's copy, oldest first.
+export const storedIssueComments = async (cwd: string, issue: number): Promise<Thread> =>
+  oldestFirst(await database(cwd).query('SELECT body, created_at FROM issue_comments WHERE issue = ?', [issue]));
+
 // An issue's agent thread from the sync's copy: the issue, its comments, and the pull requests for it closed unmerged.
 export const storedIssueThread = async (cwd: string, issue: number): Promise<gh.IssueThread> => {
   const db = database(cwd);
