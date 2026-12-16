@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -17,10 +17,14 @@ export const serveWebPane = async ({
   if (!cwd) {
     await promisify(execFile)('git', ['init', '-q'], { cwd: dir });
   }
-  await writeFile(
-    path.join(dir, '.twilightfactory.toml'),
-    '[review.server]\nport = 0\n',
-  );
+  const settings = path.join(dir, '.twilightfactory.toml');
+  if (
+    !(await readFile(settings, 'utf8').catch(() => '')).includes(
+      '[review.server]',
+    )
+  ) {
+    await appendFile(settings, '\n[review.server]\nport = 0\n');
+  }
   return served(
     spawn('tf', ['review-server'], {
       cwd: dir,

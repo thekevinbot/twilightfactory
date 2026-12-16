@@ -10,7 +10,9 @@ import { promisify } from 'node:util';
 export const runLoop = async (cwd: string, env: Record<string, string>) => {
   const runtime = {
     ...env,
-    XDG_RUNTIME_DIR: await mkdtemp(path.join(tmpdir(), 'tf-runtime-')),
+    XDG_RUNTIME_DIR:
+      env.XDG_RUNTIME_DIR ??
+      (await mkdtemp(path.join(tmpdir(), 'tf-runtime-'))),
   };
   const loop = spawn('tf', ['run', '--ticks'], {
     cwd,
