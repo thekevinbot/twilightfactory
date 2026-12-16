@@ -22,9 +22,6 @@ export interface IssueStatus {
   iceboxed?: true;
 }
 
-// GitHub can't sort by close time, and the issues endpoint returns pull requests too, so read a wide margin and sort those.
-const CLOSED_SCANNED = 100;
-
 type ApiIssue = gh.ListedIssue;
 
 // GitHub's summary counts only open blockers.
@@ -76,13 +73,6 @@ const FILL_POLL_MS = 200;
 const unfilled = ({ progress, subIssues = [] }: IssueStatus) => progress !== undefined && subIssues.length < progress.total;
 
 const openList = (github: Octokit, repo: string) => gh.openIssueList(github, repo);
-const closedList = (github: Octokit, repo: string) => gh.closedIssueList(github, repo, CLOSED_SCANNED);
-
-// One issue's row in the open or the recently closed list.
-export const listedIssue = async (github: Octokit, repo: string, number: number): Promise<ApiIssue | undefined> => {
-  const lists = await Promise.all([openList, closedList].map(list => list(github, repo).catch(() => [])));
-  return lists.flat().find(issue => issue.number === number);
-};
 
 // The pane's open issues and, apart, the iceboxed ones the issue board shows (#2689). One read of the open list
 // carries each epic's sub-issue counts; the sub-issues come from tf's copy of the issues (#3399). A sub-issue shows only under its epic.

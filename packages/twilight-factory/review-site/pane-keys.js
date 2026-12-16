@@ -9,7 +9,7 @@ import { issueSlot } from '/pane-issue.js';
 import { mountSearch } from '/pane-search.js';
 import { mountToasts } from '/pane-toasts.js';
 import { releaseButton } from '/pane-release.js';
-import { fadeColor, fadeGone, readPane, spinDots, ticker } from '/pane-motion.js';
+import { fadeColor, fadeGone, oneAtATime, readOnPush, readPane, spinDots, ticker } from '/pane-motion.js';
 
 const KEEPS_ESCAPE = 'input, textarea, select, .pane-popover';
 // Polls tf's snapshot into `section`, and its status row into `statusCell`, the page's top row (#2181). The section gets the mod pane's keys (#2104): Up
@@ -294,7 +294,6 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
     }
     await shown.refresh();
   };
-  const poll = () => load().finally(() => setTimeout(poll, pollMs));
   draw();
-  poll();
+  readOnPush(oneAtATime(load), pollMs);
 };

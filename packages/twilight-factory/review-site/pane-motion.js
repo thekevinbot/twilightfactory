@@ -1,5 +1,6 @@
 // The mod's spin and fade, from its own module so the two can't drift (#2155).
 import { FADE_MS as DEFAULT_FADE_MS, HOLD_MS as DEFAULT_HOLD_MS, envMs, fadeColor as color, SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
+import { onMachines } from '/system-stream.js';
 
 export { SPIN_MS, spinFrame } from '../mod/hooks/fade.ts';
 
@@ -64,4 +65,32 @@ export const readPane = async (snapshot, fading) => {
   }
   const closed = await closedSince(snapshot.error ? [] : (snapshot.issues ?? []), state.issues ?? [], fading);
   return { snapshot: state, closed, body };
+};
+
+// `read` one call at a time; calls during a read fold into one more read after it.
+export const oneAtATime = read => {
+  let reading;
+  let again = false;
+  return () => {
+    if (reading) {
+      again = true;
+      return reading;
+    }
+    reading = (async () => {
+      do {
+        again = false;
+        await read();
+      } while (again);
+    })().finally(() => {
+      reading = undefined;
+    });
+    return reading;
+  };
+};
+
+// The loop pushes after each machine run, so a change shows at once; the poll covers a dropped stream (#2701).
+export const readOnPush = (read, pollMs) => {
+  const poll = () => read().finally(() => setTimeout(poll, pollMs));
+  onMachines(() => void read());
+  poll();
 };

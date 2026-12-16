@@ -12,17 +12,41 @@ export const readSystem = async () => {
   return body;
 };
 
-export const followSystem = onChange => {
-  const changes = new EventSource('/api/machines');
-  changes.addEventListener('message', event => {
-    const { system } = JSON.parse(event.data);
+// One `/api/machines` stream for the page, shared by every listener: a browser holds six connections to a host, and
+// each EventSource keeps one.
+const listeners = new Set();
+let source;
+let last;
+const connect = () => {
+  source = new EventSource('/api/machines');
+  source.addEventListener('message', event => {
+    const body = JSON.parse(event.data);
+    last = body;
+    for (const listener of listeners) {
+      listener(body);
+    }
+  });
+  source.addEventListener('error', () => {
+    if (source.readyState === EventSource.CLOSED) {
+      setTimeout(connect, RETRY_MS);
+    }
+  });
+};
+
+// Calls `listener` with the stream's last message, then each next one, until the returned stop is called.
+export const onMachines = listener => {
+  listeners.add(listener);
+  if (!source) {
+    connect();
+  } else if (last) {
+    listener(last);
+  }
+  return () => listeners.delete(listener);
+};
+
+export const followSystem = onChange =>
+  onMachines(({ system }) => {
     if (system) {
       onChange(system);
     }
   });
-  changes.addEventListener('error', () => {
-    if (changes.readyState === EventSource.CLOSED) {
-      setTimeout(() => followSystem(onChange), RETRY_MS);
-    }
-  });
-};

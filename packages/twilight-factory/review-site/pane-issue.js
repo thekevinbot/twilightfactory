@@ -2,15 +2,13 @@ import { FAILED } from '../mod/hooks/pane-look.ts';
 import { escapeHtml } from '/html.js';
 import { issueView } from '/issue.js';
 import { recordTransitions } from '/machine-transitions.js';
+import { onMachines } from '/system-stream.js';
 
 const LOADING = 'Loading…';
 // The mod's label for a failed read; the loop's own words never reach the page (#835).
 const READ_FAILED = 'tf crashed';
 // The mod's toast for a refused agent, with its fixed label for the kind; crashed when the loop names none (#835).
 const startFailed = (number, kind) => `tf: no agent on #${number}: ${Object.hasOwn(FAILED, kind) ? FAILED[kind] : FAILED.crashed}`;
-
-// A browser shuts an EventSource for good on the 503 the review server answers while tf's loop restarts (#2265).
-const RETRY_MS = 3000;
 
 // A machine's last decision on the loop's stream wins over the read that drew its diagram (#3074).
 const decidedOver = (view, entry) => (view && entry ? { ...view, state: entry.state, inputs: entry.input } : view);
@@ -88,22 +86,10 @@ export const issueSlot = ({ changed }) => {
     if (stream || opened === undefined) {
       return;
     }
-    const source = new EventSource('/api/machines');
-    stream = source;
-    source.addEventListener('message', event => {
-      if (stream === source) {
-        decide(JSON.parse(event.data).machines ?? []);
-      }
-    });
-    source.addEventListener('error', () => {
-      if (source.readyState === EventSource.CLOSED && stream === source) {
-        stream = undefined;
-        setTimeout(follow, RETRY_MS);
-      }
-    });
+    stream = onMachines(body => decide(body.machines ?? []));
   };
   const unfollow = () => {
-    stream?.close();
+    stream?.();
     stream = undefined;
     decisions = new Map();
   };

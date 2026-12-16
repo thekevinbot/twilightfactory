@@ -1,12 +1,11 @@
 import * as gh from 'twilight-gh';
 import { loadConfig } from './config.js';
 import { type Input, readState } from './current-state.js';
-import { isNotFound } from './missing.js';
 import { githubRepo } from './github-repo.js';
 import { isDue, releaseTag } from './release.js';
 import { latestReleaseTag } from './release-files.js';
 import { appConfigFile, githubToken } from './token.js';
-import { type Blockers, listedIssue } from './pane-issues.js';
+import type { Blockers } from './pane-issues.js';
 export type { Refusal } from './refusals.js';
 
 const signIn = () =>
@@ -39,38 +38,6 @@ export const dispatch = async (cwd: string, kind: gh.Kind) => {
   const token = await signIn();
   const app = await gh.readAppConfig(appConfigFile());
   await gh.startRun(gh.dispatchClient(token, app), await githubRepo(cwd), kind);
-};
-
-// Without its own read held, the issue's row in a list the loop read stands in, with the comments the loop read.
-const listedDetail = async (github: GitHub, repo: string, number: number): Promise<gh.IssueDetail> => {
-  const [listed, comments] = await Promise.all([listedIssue(github, repo, number), gh.authoredIssueComments(github, repo, number).catch(() => [])]);
-  if (!listed) {
-    throw new Error(`#${number} is not in what tf's loop has read`);
-  }
-  return {
-    number,
-    title: listed.title,
-    url: listed.html_url,
-    state: listed.state === 'closed' ? 'closed' : 'open',
-    stateReason: listed.state_reason ?? undefined,
-    author: listed.user?.login ?? '',
-    labels: listed.labels.map(label => (typeof label === 'string' ? label : (label.name ?? ''))).filter(Boolean),
-    body: listed.body ?? '',
-    comments,
-  };
-};
-
-// One issue with its body, its comments and the pull request its tabs draw, for a screen that isn't tf's own
-// to drill into. The loop answers it from what its reads hold (#1391).
-export const drillIssue = async ({ github, repo }: SignedIn, number: number, cwd: string) => {
-  const [detail, pullRequest] = await Promise.all([
-    gh.issueDetail(github, repo, number).catch((error: unknown) => (isNotFound(error) ? Promise.reject(error) : listedDetail(github, repo, number))),
-    gh
-      .issuePullRequest(github, repo, number)
-      .then(async found => found && { ...found, ...(await (await import('./pull-request-files.js')).storedDiff(cwd, found.number)) })
-      .catch(() => undefined),
-  ]);
-  return { ...detail, pullRequest };
 };
 
 export const trainsOn = (cwd: string) =>
