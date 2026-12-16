@@ -149,18 +149,19 @@ export const serially = <T>(task: () => Promise<T>): Promise<T> => {
 // `closed` maps a branch to its newest pull request, when that one is closed. Branches with an open one are absent.
 export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullRequest>): Promise<string[]> =>
   serially(async () => {
-    const [main, ...rest] = await worktrees(cwd);
+    const [main, ...all] = await worktrees(cwd);
     const root = path.join(main!.path, '.worktrees');
-    // Brings in merges, so `git branch -d` sees a branch as merged into its upstream.
+    // A scheduled agent's worktree holds the state file that dates its last run, so it stays between runs.
+    const rest = all.filter(({ branch, path: dir }) => branch && inside(root, dir) && !branch.startsWith(SCHEDULED_BRANCH_PREFIX));
     await clearStaleRefLocks(main!.path);
+    if (rest.length === 0) {
+      return [];
+    }
+    // Brings in merges, so `git branch -d` sees a branch as merged into its upstream.
     await git(main!.path, 'fetch', 'origin').catch(() => undefined);
     const lines: string[] = [];
     for (const worktree of rest) {
-      const { branch } = worktree;
-      // A scheduled agent's worktree holds the state file that dates its last run, so it stays between runs.
-      if (!(branch && inside(root, worktree.path)) || branch.startsWith(SCHEDULED_BRANCH_PREFIX)) {
-        continue;
-      }
+      const branch = worktree.branch!;
       const parent = parentBranch(branch);
       const why = await done(main!.path, branch, closed.get(branch) ?? (parent ? closed.get(parent) : undefined));
       // Merged into its parent's branch, not main, so `git branch -d` would refuse it; reasonToKeep has checked it is pushed.
