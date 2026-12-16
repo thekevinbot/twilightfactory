@@ -1,0 +1,14 @@
+target = "file"
+commit = "6c6924ba"
+file = "packages/twilight-factory/src/implementors/issue.ts"
+line = 64
+column = 1
+level = 1
+comment = """
+Changed: tf now decides whether an issue's branch was delivered or rejected from the sync's copy of its pull requests, never a read of GitHub.
+Why: Only the sync reads GitHub (#3396); the old per-issue read made the rejected-branch spec need live GitHub answers.
+Risk: Right after tf opens a pull request, the copy lags until the sync's next pass. A tick inside that gap could see no pull request and open a second one. A fork's branch of the same name is also no longer told apart.
+Check: That no issue gets two pull requests.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-15T00:00:00Z

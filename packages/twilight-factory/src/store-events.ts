@@ -136,6 +136,22 @@ export const storedLinkedPullRequests = async (cwd: string): Promise<Map<number,
   );
 };
 
+// The pull requests from `branch`, open or closed, newest first, from the sync's copy.
+export const storedBranchPullRequests = async (cwd: string, branch: string): Promise<gh.IssuePullRequest[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const rows = await db.query('SELECT number, url, head, head_sha, state, merged_at, draft FROM pull_requests WHERE head = ? ORDER BY number DESC', [branch]);
+  return rows.map(row => ({
+    number: Number(row.number),
+    branch: text(row.head),
+    headSha: text(row.head_sha),
+    merged: Boolean(row.merged_at),
+    draft: Boolean(row.draft),
+    url: text(row.url),
+    closed: row.state !== 'open',
+  }));
+};
+
 // The 100 most recently updated pull requests, open or closed, from the sync's copy.
 export const storedRecentPullRequests = async (cwd: string) => {
   const db = database(cwd);

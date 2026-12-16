@@ -11,8 +11,8 @@ import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
 import { entity } from './entity.js';
 import { decided, forget } from './machine-states.js';
 import { type GitHub, nothing } from './implementors/action.js';
-import { agentStep, targetLastChange } from './implementors/agent.js';
-import { agentStateOf, ISSUE_STATE_FILE, issueAgent, issueImplementor } from './implementors/issue.js';
+import { targetLastChange } from './implementors/agent.js';
+import { agentStateOf, ISSUE_STATE_FILE, issueAgent, issueImplementor, stepThrough } from './implementors/issue.js';
 import { pullRequestAgentWorking } from './implementors/pull-request.js';
 import { readSetting } from './settings.js';
 import { channel } from './channel.js';
@@ -99,10 +99,7 @@ export const issueMachines = ({
     });
     const input = { labels, lastChange: targetLastChange(entry.comments) };
     // The issue's state stays AGENT, so nothing but the minute's tick would step it again to start the agent (#1333).
-    let state = await agentStep(target, input);
-    if (state === 'CREATE_WORKTREE') {
-      state = await agentStep(target, input);
-    }
+    const state = await stepThrough(target, input);
     // A blocked agent's COMMENT linked what blocks the issue. Until GitHub's next poll reports the link, the issue counts
     // as blocked, or the next tick would start the agent at once.
     if (state === 'COMMENT' && existsSync(path.join(await agentWorktree(cwd, issueBranch(number)), path.dirname(ISSUE_STATE_FILE), 'blocked-by.md'))) {

@@ -7,8 +7,9 @@ import type { IssueState } from 'twilight-issue-machine';
 import type { Implementor } from 'twilight-state-machine';
 import { agentWorktree, dropWorktree, issueBranch } from '../agent-worktree.js';
 import { type Action, type GitHub, git, nothing, push, pushed } from './action.js';
-import type { AgentTarget } from './agent.js';
+import { type AgentTarget, agentStep, type TargetInput } from './agent.js';
 import { pullRequestBody } from './pull-request-body.js';
+import { storedBranchPullRequests } from '../store-events.js';
 
 export const ISSUE_STATE_FILE = '.state/agent/agent.json';
 
@@ -60,7 +61,7 @@ export interface IssueAgentContext {
   merge?: 'main' | 'train';
 }
 
-const branchPullRequests = ({ github, repo }: IssueAgentContext, branch: string) => gh.branchPullRequests(github, repo, branch);
+const branchPullRequests = ({ cwd }: IssueAgentContext, branch: string) => storedBranchPullRequests(cwd, branch);
 
 const isOpen = (pr: gh.IssuePullRequest) => !(pr.merged || pr.closed);
 
@@ -179,14 +180,9 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     launch: context.launch,
     held: context.held,
     deliver: deliver(context, branch),
-    // Asked on every tick of an issue waiting on its pull request, so the open list answers first. A rejected pull
-    // request is closed, so only a branch with none open reads its own list (#2956).
     delivered: async dir => {
       if (!(await pushed(dir, branch))) {
         return false;
-      }
-      if ((await gh.openBranchPullRequests(context.github, context.repo, branch)).length > 0) {
-        return true;
       }
       const pulls = await branchPullRequests(context, branch);
       return !(await rejected(dir, pulls)) && pulls.some(isOpen);
@@ -194,4 +190,18 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     keepStateFile: true,
     restarts: true,
   };
+};
+
+// Steps on past a fresh worktree, and past a rejected branch's reset, whose new try starts now rather than a refresh
+// later (#1115).
+export const stepThrough = async (target: AgentTarget, input: TargetInput) => {
+  let state = await agentStep(target, input);
+  if (state === 'CREATE_WORKTREE') {
+    state = await agentStep(target, input);
+  }
+  const stateFile = path.join(await agentWorktree(target.cwd, target.branch), ISSUE_STATE_FILE);
+  if (state === 'DELIVER' && (await agentStateOf(stateFile)) === 'not-started') {
+    state = await agentStep(target, input);
+  }
+  return state;
 };

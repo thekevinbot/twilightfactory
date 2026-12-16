@@ -1,0 +1,14 @@
+target = "file"
+commit = "6c6924ba"
+file = "packages/twilight-factory/src/implementors/issue.ts"
+line = 105
+column = 1
+level = 2
+comment = """
+Changed: When tf resets a branch whose pull request Kevin closed unmerged, the issue's new agent starts on that same tick instead of a minute later.
+Why: The fresh try waited a full refresh (#1115).
+Risk: It steps the agent a second time in one tick, but only after a reset, so no delivery can run twice.
+Check: nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-15T00:00:00Z
