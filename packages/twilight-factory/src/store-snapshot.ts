@@ -2,6 +2,7 @@ import * as gh from 'twilight-gh';
 import { ASKED } from './agent-owner.js';
 import { processAlive } from './agent-requests.js';
 import type { AgentRow } from './agent-table.js';
+import { agentWorktree, commitsAhead } from './agent-worktree.js';
 import { database } from './dirsql.js';
 import { type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
 import type { MainState } from './current-state.js';
@@ -69,16 +70,21 @@ const reviewMarks = (marks: IssueMarks, fixes: Row[], pulls: Row[]) => {
   return closers;
 };
 
-const workingMarks = (marks: IssueMarks, agents: Row[]) => {
-  for (const agent of agents) {
-    if (agent.kind !== 'agent') {
-      continue;
-    }
-    const number = Number(/^issue-(?<number>\d+)$/.exec(text(agent.worktree))?.groups?.number);
-    if (number && agent.state === 'working' && processAlive(agent.pid === null ? undefined : Number(agent.pid))) {
-      marks.working.add(number);
-    }
-  }
+// An issue agent that works, or that finished with commits no pull request carries yet (#1316).
+const agentMarks = async (cwd: string, marks: IssueMarks, agents: Row[]) => {
+  await Promise.all(
+    agents.map(async agent => {
+      const number = Number(/^issue-(?<number>\d+)$/.exec(text(agent.worktree))?.groups?.number);
+      if (agent.kind !== 'agent' || !number) {
+        return;
+      }
+      if (agent.state === 'working' && processAlive(agent.pid === null ? undefined : Number(agent.pid))) {
+        marks.working.add(number);
+      } else if (agent.state === 'complete' && !marks.inReview.has(number) && (await commitsAhead(await agentWorktree(cwd, text(agent.worktree)))) > 0) {
+        marks.delivering.add(number);
+      }
+    }),
+  );
 };
 
 // The newest tf comment's first line on each issue, and the issues tf asked Kevin about.
@@ -133,7 +139,7 @@ export const storeSnapshot = async (cwd: string, repo: string) => {
   const [issues, fixes, pulls, agents, runs, comments] = (await Promise.all(QUERIES.map(sql => db.query(sql)))) as Row[][];
   const marks: IssueMarks = noMarks();
   const closers = reviewMarks(marks, fixes ?? [], pulls ?? []);
-  workingMarks(marks, agents ?? []);
+  await agentMarks(cwd, marks, agents ?? []);
   const refusals = refusalsOf((agents ?? []) as unknown as AgentRow[]);
   const notes = commentMarks(marks, comments ?? []);
   const withRow = (listed: IssueStatus) =>
