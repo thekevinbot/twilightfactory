@@ -18,14 +18,11 @@ export const admin = async (route: string, init?: RequestInit) => {
 };
 
 interface Logged {
-  request: {
-    method: string;
-    absoluteUrl: string;
-    body: string;
-    headers: Record<string, string>;
-  };
-  response: { status: number };
-  wasMatched: boolean;
+  method: string;
+  absoluteUrl: string;
+  body: string;
+  headers: Record<string, string>;
+  loggedDate: number;
 }
 
 interface Issue {
@@ -236,18 +233,16 @@ export const idleGitHub = async (
         matchesJsonPath: { expression: '$.token', equalTo: token },
       }),
     }).catch(() => undefined);
+  // Filtered by WireMock, as the journal holds every spec running at once.
   const requests = async () => {
-    // biome-ignore lint/security/noSecrets: a WireMock admin route, not a secret.
-    const { requests: logged } = (await admin('requests?limit=1000')) as {
-      requests: Logged[];
-    };
-    // WireMock lists the newest first.
-    return logged
-      .toReversed()
-      .filter(({ request }) => request.headers.Authorization?.includes(token))
-      .map(({ request, response, wasMatched }) =>
-        Object.assign(request, { status: response.status, wasMatched }),
-      );
+    const { requests: logged } = (await admin('requests/find', {
+      method: 'POST',
+      body: JSON.stringify({
+        method: 'ANY',
+        headers: { Authorization: { contains: token } },
+      }),
+    })) as { requests: Logged[] };
+    return logged.toSorted((a, b) => a.loggedDate - b.loggedDate);
   };
   // A write is anything but a GET or a GraphQL query.
   const writes = async () =>
@@ -261,14 +256,12 @@ export const idleGitHub = async (
           ),
       )
       .map(({ method, absoluteUrl }) => `${method} ${absoluteUrl}`);
-  // Requests none of the idle repo's answers matched.
+  // Requests none of the idle repo's answers matched, which WireMock answers 404.
   const unanswered = async () =>
-    (await requests())
-      .filter(({ wasMatched }) => !wasMatched)
-      .map(
-        ({ method, absoluteUrl, status }) =>
-          `${status} ${method} ${absoluteUrl}`,
-      );
+    ((await admin('requests/unmatched')) as { requests: Logged[] }).requests
+      .filter(({ headers }) => headers.Authorization?.includes(token))
+      .toSorted((a, b) => a.loggedDate - b.loggedDate)
+      .map(({ method, absoluteUrl }) => `404 ${method} ${absoluteUrl}`);
   // tf's config folder, holding the app's id and a throwaway key when there is an app; WireMock never checks the key.
   const config = await mkdtemp(path.join(tmpdir(), 'tf-config-'));
   if (app) {
