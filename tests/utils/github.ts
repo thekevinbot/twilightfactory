@@ -224,6 +224,7 @@ export const idleGitHub = async (
           201,
         ),
         stub(1, 'POST', `${base}/issues/[0-9]+/labels`, []),
+        stub(1, 'PATCH', `${base}/issues/[0-9]+`, {}),
         stub(2, 'GET', `${base}/.*`, []),
       ],
     }),
