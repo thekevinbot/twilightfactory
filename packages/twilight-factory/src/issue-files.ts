@@ -89,3 +89,10 @@ export const storedRedCommits = async (cwd: string): Promise<{ number: number; s
   );
   return rows.map(row => ({ number: Number(row.number), sha: / on main failed at (?<sha>[0-9a-f]{40})/.exec(String(row.body ?? ''))?.groups?.sha }));
 };
+
+// The open issues' titles, so a scheduled agent's report never files a duplicate (#1120).
+export const storedOpenTitles = async (cwd: string): Promise<Set<string>> => {
+  const db = database(cwd);
+  await db.ready;
+  return new Set((await db.query("SELECT title FROM issues WHERE state = 'open'")).map(row => String(row.title).trim()));
+};

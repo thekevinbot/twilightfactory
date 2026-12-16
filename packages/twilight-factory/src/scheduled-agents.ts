@@ -186,7 +186,7 @@ export const scheduledTarget = (context: ScheduledContext, agent: ScheduledAgent
     deliver: deliver(context, agent, branch, due),
     delivered: async dir => (await pushed(dir, branch)) && (await runPulls(context, dir, branch)).length > 0,
     keepStateFile: true,
-    comment: dir => fileReportedIssues(context.github, context.repo, dir, { label: agent.label, run: reportedRun(agent, due) }),
+    comment: dir => fileReportedIssues(context.github, context.repo, context.cwd, dir, { label: agent.label, run: reportedRun(agent, due) }),
   };
 };
 
