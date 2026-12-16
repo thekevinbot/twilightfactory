@@ -1,0 +1,151 @@
+/**
+ * A held culprit: a failed train of one pull request names it the culprit and holds it on `culprit-<N>` while its agent
+ * works. The pull requests behind it move on without it, and it rides again once its agent pushes or main moves (#1961,
+ * #1992, #2052, #2580). Read from the sync's copy of GitHub (#3396).
+ */
+import { describe, expect, test } from 'vitest';
+import { until } from '../../../utils/delivery.ts';
+import { seedStore } from '../../../utils/store.ts';
+import {
+  feeder,
+  startTrain,
+  trainRun,
+  trainStore,
+  trainTicks,
+} from '../../../utils/train.ts';
+import {
+  git,
+  pushCommit,
+  pushTrain,
+  trainCheckout,
+} from '../../../utils/train-git.ts';
+
+const repo = 'acme/widgets';
+const WAIT_MS = 800;
+
+const holds = (origin: string, branch: string, sha: string) => {
+  try {
+    git(origin, 'merge-base', '--is-ancestor', sha, `refs/heads/${branch}`);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Train #40 holds only #12, and its run 9 failed just now. The other pull requests wait behind it.
+const held = async (pulls: number[]) => {
+  const checkout = await trainCheckout(repo, pulls);
+  const sha = pushTrain(
+    checkout.cwd,
+    checkout.main,
+    new Map([[12, checkout.heads.get(12) ?? '']]),
+  );
+  // The store with each pull request in `moved` at its new head.
+  const files = (moved = new Map<number, string>()) => ({
+    ...trainStore(checkout, [
+      ...pulls.map(pull => ({
+        ...feeder(checkout, pull),
+        sha: moved.get(pull) ?? checkout.heads.get(pull) ?? '',
+      })),
+      { number: 40, head: 'train', sha },
+    ]),
+    'runs/9.json': trainRun(repo, 9, 'train', sha, {
+      status: 'completed',
+      conclusion: 'failure',
+      updatedAt: new Date().toISOString(),
+    }),
+  });
+  const loop = await startTrain(checkout, files());
+  return { checkout, sha, loop, files };
+};
+
+/** While its agent works, the culprit stays off train and the pull requests behind it move on. */
+describe('A held culprit', () => {
+  /** The next train is built from the waiting pull requests, and the culprit is left off it. */
+  test('It rebuilds train with the waiting #15 and without culprit #12', async () => {
+    const { checkout, sha } = await held([12, 15]);
+    const { origin, heads } = checkout;
+    await until(() => holds(origin, 'train', heads.get(15) ?? ''), WAIT_MS);
+    expect(checkout.branch('train')).not.toBe(sha);
+    expect(holds(origin, 'train', heads.get(12) ?? '')).toBe(false);
+  });
+
+  /**
+   * The culprit gets no fix train pull request on any tick and its hold stays put, so its failed head isn't tested again
+   * (#1961, #2580). With #12 held, the failed train has nothing left on it, so its pull request closes. Its agent's
+   * start is in 05-pull-request/04-agent/culprit-task.test.ts.
+   */
+  test('It holds culprit #12 at the head that failed with no pull request of its own, and closes the emptied train #40', async () => {
+    const { checkout, sha, loop } = await held([12]);
+    expect(await checkout.pushed('culprit-12', WAIT_MS)).toBe(sha);
+    const settled = await trainTicks(loop.output, 0, 0);
+    expect(
+      await trainTicks(loop.output, settled + 1, 450),
+    ).toBeGreaterThanOrEqual(settled + 1);
+    const closed = (sent: string[]) =>
+      sent.includes(`PATCH https://api.github.com/repos/${repo}/pulls/40`);
+    let writes = await loop.pullWrites();
+    const deadline = Date.now() + 300;
+    while (!closed(writes) && Date.now() < deadline) {
+      await new Promise(resolve => {
+        setTimeout(resolve, 25);
+      });
+      writes = await loop.pullWrites();
+    }
+    expect(writes.filter(write => write.startsWith('POST'))).toEqual([]);
+    expect(closed(writes)).toBe(true);
+    expect(checkout.branch('culprit-12')).toBe(sha);
+  });
+});
+
+/** What puts a held culprit back on a train. */
+describe('Releasing a held culprit', () => {
+  /**
+   * A culprit that failed only on flaky specs gets no commit from its agent. Main moving on releases it, to be tested
+   * with the new main rather than at the head that failed (#1992).
+   */
+  test('It releases culprit #12 onto a train built on main once main gains a commit', async () => {
+    const { checkout, files } = await held([12]);
+    expect(await checkout.pushed('culprit-12', WAIT_MS)).not.toBe('');
+    const later = await pushCommit(
+      checkout.cwd,
+      checkout.main,
+      'refs/heads/main',
+      'later.txt',
+    );
+    await seedStore(checkout.cwd, {
+      ...files(),
+      'main.json': { branch: 'main', sha: later },
+      [`statuses/${later}.json`]: { sha: later, statuses: [] },
+    });
+    await until(
+      () =>
+        holds(checkout.origin, 'train', later) &&
+        holds(checkout.origin, 'train', checkout.heads.get(12) ?? ''),
+      WAIT_MS,
+    );
+    expect(checkout.branch('culprit-12')).toBe('');
+    expect(holds(checkout.origin, 'train', later)).toBe(true);
+    expect(holds(checkout.origin, 'train', checkout.heads.get(12) ?? '')).toBe(
+      true,
+    );
+  });
+
+  /**
+   * The usual way out: its agent pushes a fix. That push alone frees it, so the fix rides the next train even on a quiet
+   * repo where main never moves (#2052).
+   */
+  test('It puts culprit #12 back on train once its agent pushes a fix', async () => {
+    const { checkout, files } = await held([12]);
+    expect(await checkout.pushed('culprit-12', WAIT_MS)).not.toBe('');
+    const fixed = await pushCommit(
+      checkout.cwd,
+      checkout.heads.get(12) ?? '',
+      'refs/heads/issue-12',
+      'fix-12.txt',
+    );
+    await seedStore(checkout.cwd, files(new Map([[12, fixed]])));
+    await until(() => holds(checkout.origin, 'train', fixed), WAIT_MS);
+    expect(holds(checkout.origin, 'train', fixed)).toBe(true);
+  });
+});
