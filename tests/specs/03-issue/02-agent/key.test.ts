@@ -53,13 +53,19 @@ const world = async (state?: object) => {
 
 let fresh: Awaited<ReturnType<typeof world>>;
 let finished: Awaited<ReturnType<typeof world>>;
+let opened: Awaited<ReturnType<typeof world>>;
 beforeAll(async () => {
-  [fresh, finished] = await Promise.all([
+  [fresh, finished, opened] = await Promise.all([
     world(),
     world({ state: 'complete', tries: 1 }),
+    world(),
   ]);
   return async () => {
-    await Promise.all([fresh.github.stop(), finished.github.stop()]);
+    await Promise.all([
+      fresh.github.stop(),
+      finished.github.stop(),
+      opened.github.stop(),
+    ]);
   };
 });
 
@@ -133,5 +139,27 @@ describe('Starting an agent from the pane', () => {
     await waitFor(async () => (await claims()).length > 0, 400);
     expect(await claims()).toHaveLength(1);
     expect(await writesTo(github, /\/comments$/)()).toEqual([]);
+  });
+
+  /** In the issue's own view, its start agent button claims #91 and starts its agent in a worktree of its own (#543). */
+  test('a in the open issue view starts its agent from the start agent button', async ({
+    terminal,
+  }) => {
+    const { cwd, github } = opened;
+    const term = await startClaude(terminal, FULL_WIDTH, {
+      cwd,
+      env: github.env,
+    });
+    await shown(term.getByText(/#91 /));
+    term.write('\x18');
+    term.write('\t');
+    await shown(term.getByText('a start an agent'));
+    term.write('\r');
+    await shown(term.getByText('start agent'));
+    term.write('a');
+    const claims = writesTo(github, /^POST .*\/issues\/91\/labels$/);
+    await waitFor(async () => (await claims()).length > 0, 400);
+    expect(await claims()).toHaveLength(1);
+    expect(existsSync(path.join(cwd, '.worktrees/issue-91'))).toBe(true);
   });
 });
