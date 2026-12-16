@@ -17,7 +17,7 @@ export async function claudeProcess($: EngineInterface) {
 export async function* loopOutput($: EngineInterface, cli: string, checkout: string) {
   let code: number | null = 0;
   while (code === 0) {
-    ({ code } = yield* spawn($, { argv: ['node', cli, 'run'], cwd: checkout }));
+    ({ code } = yield* spawn($, { argv: ['node', cli, 'run', '--pane'], cwd: checkout }));
   }
 }
 

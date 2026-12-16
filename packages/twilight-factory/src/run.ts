@@ -20,7 +20,7 @@ type CoreReads = ReturnType<typeof loopCore>;
 
 // tf's loop with no screen: it prints what a screen would show, each line once until it changes.
 // The Claude Code mod runs the issue agents from the `agent:` lines START_AGENT and STOP_AGENT print (#805).
-export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) => {
+export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: boolean; pane?: boolean } = {}) => {
   const onError = (error: unknown) => process.stderr.write(`tf: ${message(error)}\n`);
   // The review site's open toast streams; only while a page listens (#2109).
   const noticeListeners = new Set<(line: string) => void>();
@@ -127,9 +127,11 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
         listened.resolve();
       },
     });
-    // Loading the machines blocks the event loop, so it waits for the pane's first read, or a moment when no pane reads.
     await listened.promise;
-    await Promise.race([firstRead.promise, sleep(FIRST_READ_MS)]);
+    // Loading the machines blocks the event loop, so under the mod it waits for the pane's first read, or a moment.
+    if (pane) {
+      await Promise.race([firstRead.promise, sleep(FIRST_READ_MS)]);
+    }
   }, onError);
   // A failed load rejects unhandled, so cli.ts's crash handler rebuilds and exits, as a failed static import did (#1176).
   void serving.then(() => import('./loop-core.js')).then(core => loaded.resolve(core.loopCore(cwd, { ticks, onError, printNotice })));
