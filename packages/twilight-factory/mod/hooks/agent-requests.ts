@@ -222,7 +222,7 @@ async function ask($: EngineInterface, agentId: string, description: string, las
 
 // `running` names a subagent still live here, which is stopped first.
 async function silent($: EngineInterface, agentId: string, running: string | undefined, hungMs: number) {
-  const known = heard.get(agentId);
+  const known = heard.get(agentId) ?? begun.get(agentId);
   if (running !== undefined) {
     const { deny } = await $.tool.call({ tool: 'TaskStop', task_id: agentId });
     $.ui.toast(
