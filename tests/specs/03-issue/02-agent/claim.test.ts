@@ -1,0 +1,89 @@
+/**
+ * Re-claiming an issue whose agent finished must start a new agent. Only a change on the target does that, and a comment
+ * is one (#1164). With no complete label, the agent's state file says it finished (#1463). An agent the pane's `a` key
+ * already started needs no comment: a "Claimed again" there started a second agent once the first finished (#1250).
+ * Driven through `tf claim`, which asks the running loop (#1474, #2370).
+ */
+import { execFile } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { describe, expect, test } from 'vitest';
+import { idleGitHub } from '../../../utils/github.ts';
+import { runLoop } from '../../../utils/loop.ts';
+import { checkout } from '../../../utils/repo.ts';
+
+const repo = 'acme/widgets';
+
+// `tf claim 12 ...flags` in a checkout whose issue-12 agent left `state`. Every write tf made to GitHub, by path.
+const claimWith = async (state: object | undefined, ...flags: string[]) => {
+  const { cwd, sha } = await checkout(repo);
+  if (state) {
+    const file = path.join(
+      cwd,
+      '.worktrees',
+      'issue-12',
+      '.state',
+      'agent',
+      'agent.json',
+    );
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(state));
+  }
+  const github = await idleGitHub(repo, sha);
+  const loop = await runLoop(cwd, github.env);
+  // A loop just started answers once its socket is up.
+  const claim = async (ms: number): Promise<void> => {
+    try {
+      await promisify(execFile)('tf', ['claim', '12', ...flags], {
+        cwd,
+        env: { ...process.env, ...github.env, ...loop.env },
+      });
+    } catch (error) {
+      if (ms <= 0) {
+        throw error;
+      }
+      await new Promise(resolve => {
+        setTimeout(resolve, 25);
+      });
+      return claim(ms - 25);
+    }
+  };
+  try {
+    await claim(600);
+    return (await github.writes()).map(write =>
+      write.replace(/^(?<method>\S+) https?:\/\/[^/]+/, '$<method> '),
+    );
+  } finally {
+    loop.stop();
+    await github.stop();
+  }
+};
+
+const LABEL = `POST /repos/${repo}/issues/12/labels`;
+
+/** `tf claim` on issue #12, as a person or the pane runs it. */
+describe('Claiming an issue', () => {
+  /** With no state file, or an agent still working, nothing needs restarting, so claiming only adds the label. */
+  test('Claiming an issue no agent finished adds claim and posts no comment', async () => {
+    expect(await claimWith(undefined)).toEqual([LABEL]);
+    expect(await claimWith({ state: 'working', tries: 1 })).toEqual([LABEL]);
+  });
+
+  /** A finished agent on the issue gets a comment there, the change that starts a new one (#1164). */
+  test('Claiming an issue whose agent finished comments on the issue', async () => {
+    expect(
+      await claimWith({ state: 'complete', tries: 1, finished: true }),
+    ).toEqual([LABEL, `POST /repos/${repo}/issues/12/comments`]);
+  });
+
+  /** With the agent already started by the pane, claiming only adds the `claim` label (#1250, #1463). */
+  test('Claiming an issue whose agent the pane already started posts no comment and touches no label but claim', async () => {
+    expect(
+      await claimWith(
+        { state: 'complete', tries: 1, finished: true },
+        '--started',
+      ),
+    ).toEqual([LABEL]);
+  });
+});
