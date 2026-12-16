@@ -1,11 +1,13 @@
 import * as gh from 'twilight-gh';
 import { ASKED } from './agent-owner.js';
 import { processAlive } from './agent-requests.js';
+import type { AgentRow } from './agent-table.js';
 import { database } from './dirsql.js';
 import { type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
 import type { MainState } from './current-state.js';
 import { mainLabel, warnings } from './main-label.js';
 import type { IssueStatus } from './pane-issues.js';
+import { refusalsOf } from './refusals.js';
 
 // The pane's snapshot from tf's local copy of GitHub alone (#3273): no read of GitHub on the pane's path.
 
@@ -39,7 +41,7 @@ const QUERIES = [
   "SELECT number, title, url, state, state_reason, labels, parent, blocked_by FROM issues WHERE state = 'open' ORDER BY number DESC",
   "SELECT fixes.pull_request, fixes.issue FROM pull_request_fixes AS fixes JOIN pull_requests ON pull_requests.number = fixes.pull_request WHERE pull_requests.state = 'open'",
   "SELECT pull_requests.number, draft, pull_requests.mergeable, auto_merge, merge_state_status, blocked_since FROM pull_requests LEFT JOIN merge_states ON merge_states.number = pull_requests.number AND merge_states.head = pull_requests.head_sha WHERE state = 'open'",
-  "SELECT worktree, state, pid FROM agents WHERE kind = 'agent'",
+  'SELECT worktree, kind, state, pid, refusal, starting FROM agents',
   "SELECT id, status, conclusion, started FROM runs WHERE workflow = 'tests.yml' AND branch = 'main' ORDER BY id DESC LIMIT 1",
   "SELECT issue, body, created_at FROM issue_comments WHERE body LIKE '%<!-- tf:%' ORDER BY created_at DESC",
 ];
@@ -69,6 +71,9 @@ const reviewMarks = (marks: IssueMarks, fixes: Row[], pulls: Row[]) => {
 
 const workingMarks = (marks: IssueMarks, agents: Row[]) => {
   for (const agent of agents) {
+    if (agent.kind !== 'agent') {
+      continue;
+    }
     const number = Number(/^issue-(?<number>\d+)$/.exec(text(agent.worktree))?.groups?.number);
     if (number && agent.state === 'working' && processAlive(agent.pid === null ? undefined : Number(agent.pid))) {
       marks.working.add(number);
@@ -129,6 +134,7 @@ export const storeSnapshot = async (cwd: string, repo: string) => {
   const marks: IssueMarks = noMarks();
   const closers = reviewMarks(marks, fixes ?? [], pulls ?? []);
   workingMarks(marks, agents ?? []);
+  const refusals = refusalsOf((agents ?? []) as unknown as AgentRow[]);
   const notes = commentMarks(marks, comments ?? []);
   const withRow = (listed: IssueStatus) =>
     Object.assign(listed, {
@@ -137,6 +143,7 @@ export const storeSnapshot = async (cwd: string, repo: string) => {
       status: issueState(listed, marks),
       note: notes.get(listed.number),
       ...(marks.asking.has(listed.number) ? { asking: true as const } : {}),
+      ...(refusals.has(listed.number) ? { refusal: refusals.get(listed.number) } : {}),
     });
   const fixing = (issues ?? []).filter(row => labelsOf(row).includes(gh.RED_LABEL)).map(row => Number(row.number));
   const main = mainState(runs ?? [], fixing);

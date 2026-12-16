@@ -132,6 +132,7 @@ describe('A refused agent start', () => {
       ({ number }: { number: number }) => number === 91,
     );
     expect(issue?.refusal).toMatchObject({
+      kind: expect.any(String),
       text: expect.stringContaining('no agents here'),
     });
   });
