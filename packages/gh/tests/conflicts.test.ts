@@ -1,10 +1,10 @@
 /**
  * gh checks open pull requests for merge conflicts when a webhook says something moved, and fires `pull_request.conflicted` for each one that conflicts (#127).
  */
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import * as gh from '../src/index.js';
 import { expect, test, vi } from 'vitest';
-import { requestLog, wiremockEnv, wiremockToken } from '../../../tests/utils-scheduled-to-be-deleted/wiremock.js';
+import { replay } from './replay.js';
 
 const repo = 'thekevinscott/twilightfactory';
 const secret = 'shh';
@@ -13,8 +13,7 @@ const detail = (number: number) => `https://api.github.com/repos/${repo}/pulls/$
 // 51 conflicts, 52 merges cleanly, 53 is a conflicted draft.
 // `unknown` makes the first N reads of a pull request say GitHub has not computed mergeability yet.
 const setup = ({ unknown = {} as Record<number, number>, interval = 60_000 } = {}) => {
-  const log = randomUUID();
-  wiremockEnv('gh/conflicts', log, 'gho_gh');
+  const { requests: log } = replay('gh/conflicts');
   const counts = new Map<number, number>();
   const fetch = async (url: string, init: RequestInit) => {
     const response = await globalThis.fetch(url, init);
@@ -27,11 +26,11 @@ const setup = ({ unknown = {} as Record<number, number>, interval = 60_000 } = {
     const body = { ...(await response.json()), mergeable: null, mergeable_state: 'unknown' };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   };
-  const events = new gh.GH({ github: gh.client(wiremockToken(log, 'gho_gh'), { request: { fetch } }), repo, secret, interval, delay: 10 });
+  const events = new gh.GH({ github: gh.client('gho_gh', { request: { fetch } }), repo, secret, interval, delay: 10 });
   const seen: gh.GitHubEvent[] = [];
   events.on('pull_request.conflicted', event => void seen.push(event));
-  const read = (number: number) => requestLog(log).filter(({ url }) => url === detail(number)).length;
-  return { events, seen, reads: read, requests: () => requestLog(log) };
+  const read = (number: number) => log.filter(({ url }) => url === detail(number)).length;
+  return { events, seen, reads: read, requests: () => log };
 };
 
 const deliver = (events: gh.GH, name: string, body: object) => {
@@ -134,7 +133,7 @@ test('A check that never gets past unknown fires nothing', async () => {
 /** The poll and the webhook can both see one conflict; the event key dedupes them, so tf starts one agent. The first poll runs at once (#949), so it wins. */
 test('A conflict seen by poll and then by webhook fires once', async () => {
   // The first poll runs at once (#949), so it sees the conflict before the webhook does.
-  const { events, seen, requests } = setup({ interval: 300 });
+  const { events, seen, requests } = setup({ interval: 150 });
   const lists = () => requests().filter(({ url }) => url.endsWith('/pulls?state=open&per_page=100')).length;
   await vi.waitFor(() => expect(lists()).toBe(1));
   await events.idle();

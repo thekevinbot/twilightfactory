@@ -1,10 +1,10 @@
 /**
- * The twilight-gh client's reads and writes, each replayed through WireMock against a recorded GitHub fixture (#53).
+ * The twilight-gh client's reads and writes, each answered from a recorded GitHub fixture (#53).
  */
 import { randomUUID } from 'node:crypto';
 import * as gh from '../src/index.js';
 import { expect, test } from 'vitest';
-import { requestLog, wiremockEnv, wiremockToken } from '../../../tests/utils-scheduled-to-be-deleted/wiremock.js';
+import { replay } from './replay.js';
 
 const repo = 'thekevinscott/twilightfactory';
 const api = `https://api.github.com/repos/${repo}`;
@@ -16,17 +16,16 @@ const call = async <A extends unknown[], T>(
   fixture: string,
   fn: (github: ReturnType<typeof gh.client>, repo: string, ...args: A) => Promise<T>,
   args = [] as unknown[] as A,
-  { token = 'gho_gh', options = {} as Options } = {},
+  { token = `gho_${randomUUID()}`, options = {} as Options } = {},
 ) => {
-  const log = randomUUID();
-  wiremockEnv(`gh/${fixture}`, log, token);
-  const requests = () => requestLog(log).map(({ body, ...entry }) => Object.assign(entry, { body: body ? JSON.parse(body) : undefined }));
+  const { requests: log } = replay(`gh/${fixture}`);
+  const requests = () => log.map(({ body, ...entry }) => Object.assign(entry, { body: body ? JSON.parse(body) : undefined }));
   try {
-    const value = await fn(gh.client(wiremockToken(log, token), options), repo, ...args);
-    return { log, value: value ?? null, error: undefined, requests: requests() };
+    const value = await fn(gh.client(token, options), repo, ...args);
+    return { value: value ?? null, error: undefined, requests: requests() };
   } catch (error) {
     const { status, message } = error as { status?: number; message: string };
-    return { log, value: undefined, error: { status: status ?? null, message }, requests: requests() };
+    return { value: undefined, error: { status: status ?? null, message }, requests: requests() };
   }
 };
 
@@ -63,8 +62,8 @@ const run = (id: number, displayTitle: string, extra: Record<string, string> = {
 
 /** Every request must carry the token, or GitHub answers as an anonymous caller with a far lower rate limit. */
 test('It sends the token in the authorization header', async () => {
-  const { log, requests } = await call('runs', lastRun, [], { token: 'gho_sent' });
-  expect(requests.map(request => request.authorization)).toEqual([`token ${wiremockToken(log, 'gho_sent')}`]);
+  const { requests } = await call('runs', lastRun, [], { token: 'gho_sent' });
+  expect(requests.map(request => request.authorization)).toEqual(['token gho_sent']);
 });
 
 /** Options such as a GitHub Enterprise base URL must reach Octokit, not be dropped by the wrapper. */
