@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'curtaincall-cli/vitest';
-import { describe, expect, vi } from 'vitest';
+import { beforeAll, describe, expect, vi } from 'vitest';
 import { FULL_WIDTH } from '../../../config.ts';
 import { startClaude } from '../../../utils/claude-code.ts';
 import { idleGitHub } from '../../../utils/github.ts';
@@ -27,30 +27,44 @@ const issue = (labels: string[]) => ({
   createdAt: '2026-12-14T00:00:00Z',
 });
 
+let cwd: string;
+let github: Awaited<ReturnType<typeof idleGitHub>>;
+beforeAll(async () => {
+  const made = await checkout(repo);
+  ({ cwd } = made);
+  const { sha } = made;
+  github = await idleGitHub(repo, sha);
+  await seedStore(cwd, {
+    'main.json': { branch: 'main', sha },
+    'runs/1.json': mainRun(1, sha),
+    [`statuses/${sha}.json`]: { sha, statuses: [] },
+    'issues/91.json': issue(['claim']),
+  });
+  git(
+    cwd,
+    'worktree',
+    'add',
+    '-q',
+    path.join(cwd, '.worktrees/issue-91'),
+    '-b',
+    'issue-91',
+  );
+  return () => github.stop();
+});
+
 /** Issue #91 is claimed, so its subagent starts, then it is iceboxed. */
 describe("Stopping an issue's subagent", () => {
-  /** The subagent's pid is in the state file while it works and gone once tf stops it, before the model ever answers (#2068). */
-  test('A stopped subagent drops its pid from the state file', async ({
+  /**
+   * The subagent's pid is in the state file while it works and gone once tf stops it, before the model ever answers
+   * (#2068), and the row drops its robot with it (#1334).
+   */
+  test('A stopped subagent drops its pid from the state file and its robot from the row', async ({
     terminal,
   }) => {
-    const { cwd, sha } = await checkout(repo);
-    const github = await idleGitHub(repo, sha);
-    await seedStore(cwd, {
-      'main.json': { branch: 'main', sha },
-      'runs/1.json': mainRun(1, sha),
-      [`statuses/${sha}.json`]: { sha, statuses: [] },
-      'issues/91.json': issue(['claim']),
-    });
-    git(
+    const term = await startClaude(terminal, FULL_WIDTH, {
       cwd,
-      'worktree',
-      'add',
-      '-q',
-      path.join(cwd, '.worktrees/issue-91'),
-      '-b',
-      'issue-91',
-    );
-    await startClaude(terminal, FULL_WIDTH, { cwd, env: github.env });
+      env: github.env,
+    });
     const stateFile = path.join(
       cwd,
       '.worktrees/issue-91/.state/agent/agent.json',
@@ -73,10 +87,12 @@ describe("Stopping an issue's subagent", () => {
         if (pid() !== undefined) {
           throw new Error('pid kept');
         }
+        if (term.getByText(/🤖 +[◐◓◑◒] #91 /).isVisible()) {
+          throw new Error('robot kept');
+        }
       },
       { timeout: 900, interval: 10 },
     );
     expect(pid()).toBeUndefined();
-    await github.stop();
   });
 });
