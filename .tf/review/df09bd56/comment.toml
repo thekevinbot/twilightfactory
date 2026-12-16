@@ -1,0 +1,14 @@
+target = "commit"
+commit = "a9614c751"
+file = "packages/twilight-factory/review-site/pane-motion.js"
+line = 92
+column = 1
+level = 3
+comment = """
+Changed: The review site's pane redraws as soon as tf's loop reports a change, instead of on its own three-second poll, and each page shares one live connection for it.
+Why: Pane specs had to fit in one second, and the poll alone took three (#3396).
+Risk: A shortcut on the page's side. If the shared connection drops, the pane falls back to the three-second poll, and a page opened before the loop answers still waits three seconds to retry.
+Check: That the pane on the review site keeps up with tf, and whether the retry should start faster.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-16T09:00:55Z

@@ -1,0 +1,12 @@
+target = "commit"
+commit = "1b20ddf41"
+file = "tests/specs/04-agent/03-start-agent/lifecycle.test.ts"
+level = 2
+comment = """
+Changed: Five agent lifecycle specs now fail on purpose: taking over a subagent, deciding an agent is alive, a on a finished agent, one start for repeated asks, and starts while tf state hangs.
+Why: They needed a fake model answering Claude Code's subagents, or the loop's journal, which lived in the harness being cut (#3396).
+Risk: Until a harness exists, a regression in any of these goes unseen.
+Check: Which of the five to bring back first, given a fake model in the seeded-store harness.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-16T09:00:55Z

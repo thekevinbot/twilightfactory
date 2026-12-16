@@ -1,0 +1,12 @@
+target = "commit"
+commit = "7d23b3504"
+file = "tests/specs/04-agent/03-start-agent/hung.test.ts"
+level = 2
+comment = """
+Changed: The spec for a quiet agent no longer checks the toast that asks it whether it still works; that test now fails on purpose with the reason.
+Why: The toast shows after the one-second test cap, and the old spec ran on the harness being cut (#3396).
+Risk: A spec was changed to fit the cap. If the ask stops showing, nothing catches it.
+Check: Whether the ask before a stop is worth a slower test, or should go.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-16T09:00:55Z

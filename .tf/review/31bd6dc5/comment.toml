@@ -1,0 +1,12 @@
+target = "commit"
+commit = "dcd31bbea"
+file = "tests/specs/07-scheduled/02-new-run/run-now.test.ts"
+level = 2
+comment = """
+Changed: The spec that runs a scheduled agent from the robot button's list now only walks to the agent; the Run dialog part fails on purpose with the reason.
+Why: Claude Code's own question dialog takes about 1.4 seconds to draw and drops the first Enter, past the one-second test cap (#3396, #3465).
+Risk: A spec was changed to fit the cap. Running an agent now from the pane is checked only through tf run-agent, not through the dialog.
+Check: Whether the Run dialog spec should get a longer budget, or the dialog should be replaced.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-16T09:00:55Z
