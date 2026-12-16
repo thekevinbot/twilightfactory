@@ -1,0 +1,14 @@
+target = "file"
+commit = "088ba12f"
+file = "packages/twilight-factory/src/run.ts"
+line = 50
+column = 1
+level = 2
+comment = """
+Changed: Turning a setting such as auto-pickup on with tf set now starts the issue agents it allows at once, rather than at the next one-minute refresh.
+Why: The pickup spec had to wait a full refresh to see agents start (#2377).
+Risk: Every tf set now reruns the issue machines, even for settings they don't read. That costs one extra tick per set and nothing else.
+Check: nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-15T00:00:00Z

@@ -48,6 +48,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       list: async () => (await settingsModule()).listSettings(cwd),
       set: async (key: string, value: unknown) => {
         await (await settingsModule()).writeSetting(cwd, key, value);
+        void loaded.promise.then(core => core.settingChanged());
         return {};
       },
     },

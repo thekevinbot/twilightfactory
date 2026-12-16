@@ -21,6 +21,7 @@ interface IssueRunOptions {
 // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
 export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, stopped, track, notify }: IssueRunOptions) => {
   let stopIssues: (() => void) | undefined;
+  let tickIssues: (() => void) | undefined;
   // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
   const pullRequestMap = whileWatched<gh.IssuePullRequestMap>();
   // From the same GH: each open issue's open blockers, which the pane nests it under (#2183), and what each running
@@ -67,9 +68,11 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, sto
         void track(issues.tick());
       }
     });
-    const timer = setInterval(() => void track(issues.tick()), refresh);
+    tickIssues = () => void track(issues.tick());
+    const timer = setInterval(tickIssues, refresh);
     stopIssues = () => {
       issuesStopped = true;
+      tickIssues = undefined;
       clearInterval(timer);
       issues.stop();
       stopBlockers();
@@ -81,6 +84,7 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, sto
   return {
     run,
     stop: () => stopIssues?.(),
+    tick: () => tickIssues?.(),
     pullRequests: () => pullRequestMap.get(),
     blockers: (issue: number) => blockerMap.get()?.of(issue),
     trainRun: (runId: number) => trainRuns.get()?.of(runId),
