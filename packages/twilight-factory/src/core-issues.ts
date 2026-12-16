@@ -13,13 +13,14 @@ interface IssueRunOptions {
   agentRequests: AgentRequests | undefined;
   clientFor: (token: string) => ReturnType<typeof gh.client>;
   signedIn: () => Promise<{ token: string; repo: string }>;
+  firstSignIn: Promise<void>;
   stopped: () => boolean;
   track: (run: Promise<unknown>) => Promise<unknown>;
   notify: (text: string) => void;
 }
 
 // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
-export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, stopped, track, notify }: IssueRunOptions) => {
+export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, firstSignIn, stopped, track, notify }: IssueRunOptions) => {
   let stopIssues: (() => void) | undefined;
   let tickIssues: (() => void) | undefined;
   // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
@@ -34,8 +35,20 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, sto
       return;
     }
     if (!found) {
-      const retry = setTimeout(() => void run(refresh), refresh);
-      stopIssues = () => clearTimeout(retry);
+      let retried = false;
+      const again = () => {
+        if (!retried) {
+          retried = true;
+          clearTimeout(retry);
+          void run(refresh);
+        }
+      };
+      const retry = setTimeout(again, refresh);
+      void firstSignIn.then(again);
+      stopIssues = () => {
+        retried = true;
+        clearTimeout(retry);
+      };
       return;
     }
     const { token, repo } = found;

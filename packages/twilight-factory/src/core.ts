@@ -26,10 +26,13 @@ import { changesOnly, message } from './messages.js';
 export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, ticked, endWatched, releasesChanged }: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
+  // Resolves on the first sign-in, so a machine that found none starts then rather than a refresh later (#1384).
+  const firstSignIn = Promise.withResolvers<void>();
   const signedIn = async () => {
     const token = await githubToken(signIn);
     const repo = await githubRepo(cwd);
     screen.signIn(undefined);
+    firstSignIn.resolve();
     return { token, repo };
   };
   const { track, tracked, whenSignedIn, settled } = runsInFlight(() => stopped, signedIn);
@@ -77,6 +80,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     agentRequests,
     clientFor,
     signedIn,
+    firstSignIn: firstSignIn.promise,
     stopped: () => stopped,
     track,
     notify: screen.notify,
