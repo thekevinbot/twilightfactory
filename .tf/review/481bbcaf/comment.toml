@@ -1,0 +1,14 @@
+target = "file"
+commit = "6b3e6f600"
+file = "packages/twilight-factory/src/issue-thread.ts"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: An issue agent's task now comes from tf's local copy of GitHub, not from GitHub itself.
+Why: Only the sync reads GitHub; the task's three reads made every agent start slower and spent the shared rate limit.
+Risk: A comment posted seconds before the agent starts may not be in the copy yet, so the agent misses it.
+Check: That an agent started right after a new comment still sees it.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-16T03:50:58Z

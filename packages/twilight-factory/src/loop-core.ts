@@ -118,8 +118,8 @@ export const loopCore = (
     issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first'), cwd).show(number)),
     issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first'), cwd).list(query) }),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
-      const { github, repo } = await core.heldGitHub('first');
-      return { prompt: await orMissing(`${kind === 'pr' ? 'pull request' : 'issue'} #${number}`, () => agentPrompt(github, repo, kind, number, cwd)) };
+      const repo = await githubRepo(cwd);
+      return { prompt: await orMissing(`${kind === 'pr' ? 'pull request' : 'issue'} #${number}`, () => agentPrompt(repo, kind, number, cwd)) };
     },
     test: async (sha: string, args: string[]) => {
       const [{ testRemotely }, { github, repo }, events] = await Promise.all([import('./test-run.js'), core.gitHub(), core.testEvents()]);

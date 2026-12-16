@@ -5,7 +5,6 @@ import type { AgentKind } from './agent-requests.js';
 import { agentWorktree, issueBranch } from './agent-worktree.js';
 import { loadConfig } from './config.js';
 import { failedJobsSection, storedFailedRunLog } from './failed-jobs.js';
-import type { GitHub } from './implementors/action.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
 import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
 import { issueAgentPrompt } from './issue-agent-prompt.js';
@@ -69,13 +68,13 @@ const refusedSection = async (cwd: string, branch: string, stateFile: string) =>
 // The task of the subagent a start request asks for (agent-requests.ts). With `cwd`, the checkout, it also carries why
 // tf's last push was refused, and writes a culprit PR's failed train run log into its worktree. A scheduled agent's comes from
 // its folder in agents/, read from the checkout tf runs in.
-export const agentPrompt = async (github: GitHub, repo: string, kind: AgentKind | 'agent', target: number | string, cwd?: string) => {
+export const agentPrompt = async (repo: string, kind: AgentKind | 'agent', target: number | string, cwd?: string) => {
   if (kind === 'agent') {
     return scheduledAgentPrompt(process.cwd(), String(target));
   }
   const number = Number(target);
   const { prompt, head } =
-    kind === 'issue' ? { prompt: await issueAgentPrompt(github, repo, number), head: issueBranch(number) } : await pullRequestPrompt(number, cwd);
+    kind === 'issue' ? { prompt: await issueAgentPrompt(cwd ?? process.cwd(), repo, number), head: issueBranch(number) } : await pullRequestPrompt(number, cwd);
   if (cwd === undefined) {
     return prompt;
   }

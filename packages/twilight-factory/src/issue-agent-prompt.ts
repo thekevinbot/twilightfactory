@@ -1,13 +1,13 @@
 import path from 'node:path';
-import * as gh from 'twilight-gh';
+import type * as gh from 'twilight-gh';
 import { issueBranch } from './agent-worktree.js';
-import type { GitHub } from './implementors/action.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
+import { storedIssueThread } from './issue-thread.js';
 import { REINSTALL } from './pull-request-agent.js';
 
 // The tf-worker agent has no GitHub access (packages/twilight-factory/mod/worker/tf-worker.md), so its task carries the issue and its comments.
-export const issueAgentPrompt = async (github: GitHub, repo: string, issue: number) => {
-  const data = await gh.issueThread(github, repo, issue);
+export const issueAgentPrompt = async (cwd: string, repo: string, issue: number) => {
+  const data = await storedIssueThread(cwd, issue);
   const thread = (list: gh.ThreadComment[]) => list.map(({ body, createdAt }) => [`--- ${createdAt}`, body].join('\n')).join('\n\n') || '(none)';
   // A fresh attempt after Kevin closed a PR unmerged starts from what he said there (#1115).
   const rejected = data.rejected.map(pr => [`--- ${pr.url}`, '', 'Its comments, oldest first:', '', thread(pr.comments)].join('\n'));
