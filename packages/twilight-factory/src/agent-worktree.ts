@@ -68,6 +68,10 @@ export const ensureWorktree = async (cwd: string, dir: string, branch: string, f
     }
     if (await branchExists(cwd, branch)) {
       await git(cwd, 'worktree', 'add', '-q', dir, branch);
+      // A branch left from long ago with nothing on it starts from today's base (#1164).
+      if (start === undefined) {
+        await git(dir, 'merge', '-q', '--ff-only', `origin/${from}`).catch(() => undefined);
+      }
       return true;
     }
     await git(cwd, 'worktree', 'add', '-q', '--no-track', dir, '-b', branch, start ?? `origin/${from}`);
