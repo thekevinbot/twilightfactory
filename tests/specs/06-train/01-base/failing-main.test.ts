@@ -126,4 +126,30 @@ describe('Under merge = train, while main fails', () => {
     expect(checkout.otherTrains()).toEqual([]);
     expect(await pullWrites()).toEqual([]);
   });
+
+  /**
+   * A later run on main passed while the fixer is still open, so main no longer fails and the train goes again. The
+   * fixer rides its own fork either way (#3650).
+   */
+  test('It builds a train once a run on a later main passes, while the red issue is still open', async () => {
+    const checkout = await trainCheckout(repo, [12]);
+    const later = await pushCommit(
+      checkout.cwd,
+      checkout.main,
+      'refs/heads/main',
+      'later.txt',
+    );
+    await startTrain(checkout, {
+      ...trainStore(checkout, [feeder(checkout, 12)]),
+      ...failingAt(checkout.main),
+      'main.json': { branch: 'main', sha: later },
+      [`statuses/${later}.json`]: { sha: later, statuses: [] },
+      'runs/2.json': mainRun(2, later, {
+        createdAt: '2026-12-14T01:00:00Z',
+        startedAt: '2026-12-14T01:00:00Z',
+        updatedAt: '2026-12-14T01:05:00Z',
+      }),
+    });
+    expect(await checkout.pushed('train', 900)).not.toBe('');
+  });
 });
