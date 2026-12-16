@@ -191,10 +191,15 @@ describe('An empty train', () => {
       ]),
       'runs/7.json': trainRun(repo, 7, 'train', sha, failed),
     });
+    // tf closes the pull request before it pushes, so the new train shows a moment after.
     expect(
-      await until(async () => closed(await github.requests(), 40), 800),
+      await until(
+        async () =>
+          closed(await github.requests(), 40) &&
+          checkout.branch('train') === checkout.main,
+        800,
+      ),
     ).toBe(true);
-    expect(checkout.branch('train')).toBe(checkout.main);
   });
 
   /** Once the empty train's pull request is closed, the culprit's pushed fix rides the next train. */
@@ -239,10 +244,15 @@ describe('An empty train', () => {
       ...trainStore(checkout, [{ number: 40, head: 'train', sha }]),
       'runs/7.json': trainRun(repo, 7, 'train', sha, failed),
     });
+    // tf closes the pull request before it pushes, so the new train shows a moment after.
     expect(
-      await until(async () => closed(await github.requests(), 40), 800),
+      await until(
+        async () =>
+          closed(await github.requests(), 40) &&
+          checkout.branch('train') === checkout.main,
+        800,
+      ),
     ).toBe(true);
-    expect(checkout.branch('train')).toBe(checkout.main);
     await trainTicks(output, (await trainTicks(output, 0, 0)) + 1, 300);
     expect(opened(await github.requests(), 'train')).toBeUndefined();
   });
@@ -267,10 +277,15 @@ describe('An empty train', () => {
         conclusion: 'cancelled',
       }),
     });
+    // tf closes the pull request before it pushes, so the new train shows a moment after.
     expect(
-      await until(async () => closed(await github.requests(), 40), 800),
+      await until(
+        async () =>
+          closed(await github.requests(), 40) &&
+          checkout.branch('train') === main,
+        800,
+      ),
     ).toBe(true);
-    expect(checkout.branch('train')).toBe(main);
     await trainTicks(output, (await trainTicks(output, 0, 0)) + 1, 300);
     expect(opened(await github.requests(), 'train')).toBeUndefined();
   });
