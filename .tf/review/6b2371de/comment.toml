@@ -1,0 +1,14 @@
+target = "file"
+commit = "1efd906b4"
+file = "packages/twilight-factory/src/main.ts"
+line = 115
+column = 1
+level = 2
+comment = """
+Changed: `tf claim` now asks the running loop to claim, instead of claiming on its own.
+Why: Only the loop may open the store (#1474), and the claim now finds an issue's open pull request there rather than reading GitHub (#3388).
+Risk: With no loop running, `tf claim` fails where it used to work. The mod's claim key runs beside a loop, so it should be unaffected.
+Check: That claiming from the mod still starts an agent.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-16T03:20:30Z
