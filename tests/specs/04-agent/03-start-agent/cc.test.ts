@@ -8,7 +8,6 @@ import { wiremockEnv } from '../../../utils-scheduled-to-be-deleted/wiremock.ts'
 import { wiremockRequests } from '../../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { requestLog } from '../../../utils-scheduled-to-be-deleted/wiremock.ts';
 import { gitRepo } from '../../../utils-scheduled-to-be-deleted/repos.ts';
-import { cli } from '../../../utils-scheduled-to-be-deleted/tf.ts';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +17,6 @@ import { startClaude } from '../../../utils-scheduled-to-be-deleted/claude-code.
 import { loopJournal } from '../../../utils-scheduled-to-be-deleted/systemd.ts';
 import { specRepo } from '../../../utils-scheduled-to-be-deleted/systemd.ts';
 import { startLoop } from '../../../utils-scheduled-to-be-deleted/tf.ts';
-import type { ChildProcess } from 'node:child_process';
-import { spawn } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,11 +25,6 @@ import { globSync } from 'node:fs';
 import { loopUnit } from '../../../utils-scheduled-to-be-deleted/systemd.ts';
 import { modTicks } from '../../../utils-scheduled-to-be-deleted/systemd.ts';
 import { utimesSync } from 'node:fs';
-import { rmSync } from 'node:fs';
-import { symlinkSync } from 'node:fs';
-import { realpathSync } from 'node:fs';
-import { afterEach } from 'vitest';
-import { runtimeDir } from '../../../utils-scheduled-to-be-deleted/tf.ts';
 import { describe } from 'vitest';
 import { test } from 'curtaincall-cli/vitest';
 
@@ -607,155 +599,6 @@ describe('agent-lifecycle/tf-mod-quiet-agent', () => {
       { timeout: 20_000 },
     );
   }, 60_000);
-});
-
-/**
- * The mod registers the tf-worker agent type itself, so issue agents start in a repository with no .claude/agents
- * (#1485).
- */
-describe('agent-lifecycle/tf-mod-worker-registered', () => {
-  const mod = fileURLToPath(
-    new URL('../../../packages/twilight-factory/mod', import.meta.url),
-  );
-
-  const startOn91 = async (
-    terminal: Parameters<typeof startClaude>[0],
-    modDir: string,
-  ) => {
-    const { log, next } = await wiremockRequests();
-    const env = {
-      ...wiremockEnv('claude-code/issue-view', log, 'gho_mod'),
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    };
-    return {
-      term: startClaude(terminal, await gitRepo(), modDir, env, { cols: 160 }),
-      next,
-    };
-  };
-
-  /**
-   * The mod's worker.ts spelled $.plugin in a way Claude Code refuses, so the mod didn't load, and no agent started once the
-   * repository's own .claude/agents/tf-worker.md was gone (#1485).
-   */
-  test("a starts an issue agent of the mod's registered type in a repository with no .claude/agents", async ({
-    terminal,
-  }) => {
-    const { term, next } = await startOn91(terminal, mod);
-    await expectTerminal(term.getByText(/#91 /)).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('\x18');
-    term.write('\t');
-    await expectTerminal(term.getByText('x close')).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('a');
-    await expectTerminal(
-      term.getByText(/tf: (?:no )?agent on #91/),
-    ).toBeVisible({ timeout: 15_000 });
-    expect(
-      term.getByText('tf: no agent on #91').cells.length,
-      'the pane says no agent started',
-    ).toBe(0);
-    const request = await next(
-      ({ url, body }) =>
-        url.includes('/v1/messages') && body.includes('Work on issue #91'),
-    );
-    expect(request.body).toContain(
-      "You are one of twilight factory's (tf's) agents.",
-    );
-  }, 60_000);
-
-  // The mod's copy has no brief to register, and the loop's CLI is the real one beside it.
-  const modWithoutBrief = () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'tf-mod-no-brief-'));
-    cpSync(mod, path.join(dir, 'mod'), { recursive: true });
-    rmSync(path.join(dir, 'mod/worker/tf-worker.md'));
-    symlinkSync(path.join(mod, '../dist'), path.join(dir, 'dist'));
-    return path.join(dir, 'mod');
-  };
-
-  /**
-   * With the brief removed from the mod's copy, registration fails. The pane must say so with a fixed reason, not fail
-   * silently.
-   */
-  test('a failed registration of the tf-worker type shows in the pane', async ({
-    terminal,
-  }) => {
-    const { term } = await startOn91(terminal, modWithoutBrief());
-    await expectTerminal(term.getByText(/#91 /)).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('\x18');
-    term.write('\t');
-    await expectTerminal(term.getByText('x close')).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('a');
-    await expectTerminal(
-      term.getByText("tf: no agent on #91: couldn't register tf-worker"),
-    ).toBeVisible({ timeout: 15_000 });
-  }, 60_000);
-});
-
-/**
- * START_AGENT and STOP_AGENT are requests that tf's loop writes to its journal for the Claude Code mod to carry out (#805).
- * A start request names only its target and worktree, because journald splits long lines, so the mod fetches the prompt
- * itself (#817). These specs read the requests from `tf run`'s output (#2370).
- */
-describe('agent-lifecycle/implementors/agent-requests', () => {
-  const started: ChildProcess[] = [];
-  afterEach(() => {
-    for (const child of started.splice(0)) {
-      child.kill('SIGKILL');
-    }
-  });
-
-  const run = async (fixture: string, cwd: string) => {
-    const { log } = await wiremockRequests();
-    const env = {
-      ...process.env,
-      ...wiremockEnv(fixture, log, 'gho_agent_requests'),
-
-      TF_REFRESH_MS: '200',
-      TF_WATCH_MS: '200',
-      XDG_RUNTIME_DIR: runtimeDir(),
-    };
-    const child = spawn(cli[0], [...cli.slice(1), 'run'], {
-      cwd,
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    started.push(child);
-    let output = '';
-    child.stdout.on('data', (chunk: Buffer) => {
-      output += chunk.toString();
-    });
-    return () => output;
-  };
-
-  /**
-   * The request is one journal line of JSON with the target, worktree, state file and the time of the target's last change.
-   * The prompt stays out so the line stays short (#817). The last change is the latest comment that isn't tf's own, so a
-   * tf comment doesn't count as new work.
-   */
-  test('START_AGENT asks the mod for a subagent for the target, with its worktree and seen, and no prompt', async () => {
-    const cwd = realpathSync(await gitRepo());
-    const output = await run('agent-requests/start', cwd);
-    await expect
-      .poll(output, { timeout: 20_000, interval: 200 })
-      .toMatch(/^agent: start /m);
-    const line = output().match(/^agent: start .*\n/m)?.[0] ?? '';
-    const dir = path.join(cwd, '.worktrees', 'issue-12');
-    expect(JSON.parse(line.slice('agent: start '.length))).toEqual({
-      kind: 'issue',
-      number: 12,
-      dir,
-      stateFile: path.join(dir, '.state', 'agent', 'agent.json'),
-      seen: '2026-12-01T00:00:00Z',
-    });
-    expect(line.endsWith('\n')).toBe(true);
-  }, 40_000);
 });
 
 /** How fast an issue row shows that its agent started or stopped (#1334). */

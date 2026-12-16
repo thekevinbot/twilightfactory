@@ -4,8 +4,18 @@
  * (#1719). Seen through Claude Code with tf's mod, with issue #91 in the sync's store (#3396) and a model WireMock
  * answers.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Locator } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
 import { beforeAll, describe, expect, vi } from 'vitest';
@@ -69,8 +79,9 @@ const world = async ({
 let left: Awaited<ReturnType<typeof world>>;
 let listed: Awaited<ReturnType<typeof world>>;
 let ended: Awaited<ReturnType<typeof world>>;
+let unregistered: Awaited<ReturnType<typeof world>>;
 beforeAll(async () => {
-  [left, listed, ended] = await Promise.all([
+  [left, listed, ended, unregistered] = await Promise.all([
     world({ worktree: true }),
     world({ labels: ['claim'], delayMs: 60_000 }),
     world({
@@ -78,9 +89,12 @@ beforeAll(async () => {
       delayMs: 60_000,
       state: { state: 'complete', tries: 1, pid: 1 },
     }),
+    world({ worktree: true }),
   ]);
   return async () => {
-    await Promise.all([left, listed, ended].map(({ github }) => github.stop()));
+    await Promise.all(
+      [left, listed, ended, unregistered].map(({ github }) => github.stop()),
+    );
   };
 });
 
@@ -88,10 +102,12 @@ beforeAll(async () => {
 const pressA = async (
   terminal: Parameters<typeof startClaude>[0],
   at: Awaited<ReturnType<typeof world>>,
+  plugin?: string,
 ) => {
   const term = await startClaude(terminal, FULL_WIDTH, {
     cwd: at.cwd,
     env: at.env,
+    plugin,
   });
   await shown(term.getByText(/#91 /));
   term.write('\x18');
@@ -172,5 +188,28 @@ describe("Claude Code's agent list", () => {
     });
     await shown(term.getByText(/issue #91 .*tokens/));
     expect(term.getByText('tf-worker').cells).toEqual([]);
+  });
+});
+
+// A copy of tf's mod with no tf-worker brief to register; the loop's CLI is the real one beside it.
+const modWithoutBrief = () => {
+  const mod = fileURLToPath(
+    new URL('../../../../packages/twilight-factory/mod', import.meta.url),
+  );
+  const dir = mkdtempSync(path.join(tmpdir(), 'tf-mod-no-brief-'));
+  cpSync(mod, path.join(dir, 'mod'), { recursive: true });
+  rmSync(path.join(dir, 'mod/worker/tf-worker.md'));
+  symlinkSync(path.join(mod, '../dist'), path.join(dir, 'dist'));
+  return path.join(dir, 'mod');
+};
+
+/** `a` when the mod can't register its tf-worker agent type. */
+describe('The a key with no tf-worker type', () => {
+  /** A failed registration says so on the pane with a fixed reason, rather than starting no agent silently (#1485). */
+  test("says it couldn't register tf-worker", async ({ terminal }) => {
+    const term = await pressA(terminal, unregistered, modWithoutBrief());
+    await shown(
+      term.getByText("tf: no agent on #91: couldn't register tf-worker"),
+    );
   });
 });

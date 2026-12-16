@@ -77,13 +77,7 @@ const world = async (labels: string[]) => {
   return {
     cwd,
     github,
-    env: {
-      ...github.env,
-      ...model,
-      // A model with effort levels has Claude Code show its effort on the notification bar for about ten seconds after
-      // it starts, and tf's line waits behind it.
-      ANTHROPIC_MODEL: 'claude-haiku-4-5',
-    },
+    env: { ...github.env, ...model },
   };
 };
 

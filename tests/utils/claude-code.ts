@@ -115,7 +115,11 @@ const findMod =
 export const startClaude = async (
   terminal: TerminalFactory,
   cols: number,
-  { cwd, env = {} }: { cwd?: string; env?: Record<string, string> } = {},
+  {
+    cwd,
+    env = {},
+    plugin = mod,
+  }: { cwd?: string; env?: Record<string, string>; plugin?: string } = {},
 ) => {
   const dir = cwd ?? (await mkdtemp(path.join(tmpdir(), 'tf-claude-')));
   // Claude Code asks to trust a git checkout even under the image's trusted /tmp, so each start trusts its own folder.
@@ -129,7 +133,7 @@ export const startClaude = async (
       projects: { [dir]: { hasTrustDialogAccepted: true } },
     }),
   );
-  const term = terminal(`env -C ${dir} claude --plugin-dir ${mod}`, {
+  const term = terminal(`env -C ${dir} claude --plugin-dir ${plugin}`, {
     cols,
     env: {
       CLAUDE_CONFIG_DIR: config,
@@ -139,6 +143,9 @@ export const startClaude = async (
       // Each start's config is new, so Claude Code would clone its plugin marketplace into it every time.
       CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: '1',
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      // A model with effort levels has Claude Code show its effort on the notification bar for about ten seconds after
+      // it starts, and the mod's lines on the bar wait behind it.
+      ANTHROPIC_MODEL: 'claude-haiku-4-5',
       ...env,
     },
   });
