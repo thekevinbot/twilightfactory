@@ -8,14 +8,48 @@ import { readFileSync } from 'node:fs';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect as expectTerminal } from 'curtaincall-cli';
-import { gitRepo } from '../../utils-scheduled-to-be-deleted/repos.ts';
 import { spawnSync } from 'node:child_process';
 import { chmodSync } from 'node:fs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { cli } from '../../utils-scheduled-to-be-deleted/tf.ts';
+import { fileURLToPath } from 'node:url';
+import { mainRun, seedStore } from '../../utils/store.ts';
 import { describe } from 'vitest';
 import { test } from 'curtaincall-cli/vitest';
+
+const repo = 'acme/widgets';
+
+// A checkout whose store holds open issues `titles`, keyed by number, and GitHub answering nothing.
+const withIssues = async (titles: Record<number, string>) => {
+  const { cwd, sha } = await checkout(repo);
+  const github = await idleGitHub(repo, sha);
+  await seedStore(cwd, {
+    'main.json': { branch: 'main', sha },
+    'runs/1.json': mainRun(1, sha),
+    [`statuses/${sha}.json`]: { sha, statuses: [] },
+    ...Object.fromEntries(
+      Object.entries(titles).map(([number, title]) => [
+        `issues/${number}.json`,
+        {
+          number: Number(number),
+          title,
+          body: '',
+          state: 'open',
+          labels: [],
+          author: 'thekevinbot',
+          url: `https://github.com/${repo}/issues/${number}`,
+          createdAt: '2026-12-14T00:00:00Z',
+        },
+      ]),
+    ),
+  });
+  return { cwd, github };
+};
+
+const pkg = fileURLToPath(
+  new URL('../../../packages/twilight-factory', import.meta.url),
+);
+const cli = path.join(pkg, 'dist/cli.js');
 
 /** On a wide terminal Claude Code docks tf's pane on the right by itself. */
 test('It docks the pane on the right in a wide terminal', async ({
@@ -44,15 +78,10 @@ describe('oversight/tf-mod', () => {
   let cwd: string;
   let github: Awaited<ReturnType<typeof idleGitHub>>;
   beforeAll(async () => {
-    const repo = 'acme/widgets';
-    const idle = await checkout(repo);
-    ({ cwd } = idle);
-    github = await idleGitHub(repo, idle.sha, {
-      issues: [
-        { number: 91, title: 'Open and in review' },
-        { number: 90, title: 'Open and waiting' },
-      ],
-    });
+    ({ cwd, github } = await withIssues({
+      91: 'Open and in review',
+      90: 'Open and waiting',
+    }));
     return github.stop;
   });
 
@@ -105,24 +134,21 @@ describe('reliability/claude-code-default/claude-code-default', () => {
     };
   };
 
-  const pkg = path.join(cli[1], '../..');
-
   const tf = (bin: string, cwd: string, ...args: string[]) =>
-    spawnSync(cli[0], [...cli.slice(1), ...args], {
+    spawnSync(process.execPath, [cli, ...args], {
       cwd,
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
       encoding: 'utf8',
       timeout: 15_000,
     });
 
-  // A session resumed outside tf (the daemon, `claude --continue`) has no `--plugin-dir`, so the mod is installed for this repo instead (#872).
   /**
    * A session resumed outside tf (the daemon, `claude --continue`) has no `--plugin-dir`, so tf installs the mod for this repo from
    * its own folder first (#872).
    */
   test('tf installs its mod for this repo, read from its own folder, then opens Claude Code in the current directory', async () => {
     const claude = stubClaude();
-    const cwd = await gitRepo();
+    const { cwd } = await checkout(repo);
     expect(tf(claude.dir, cwd).status).toEqual(0);
     expect(claude.started()).toEqual([
       `${cwd} plugin marketplace add ${pkg} --scope local`,
@@ -137,7 +163,7 @@ describe('reliability/claude-code-default/claude-code-default', () => {
    */
   test('tf opens Claude Code with its mod as a plugin folder when it cannot install the mod', async () => {
     const claude = stubClaude(0, { failPlugin: true });
-    const cwd = await gitRepo();
+    const { cwd } = await checkout(repo);
     const result = tf(claude.dir, cwd);
     expect(result.status).toEqual(0);
     expect(claude.started().at(-1)).toEqual(
@@ -149,14 +175,14 @@ describe('reliability/claude-code-default/claude-code-default', () => {
   /** tf passes Claude Code's exit code through, so scripts and shells see how the session ended. */
   test('tf exits with the code Claude Code exits with', async () => {
     const claude = stubClaude(3);
-    expect(tf(claude.dir, await gitRepo()).status).toEqual(3);
+    expect(tf(claude.dir, (await checkout(repo)).cwd).status).toEqual(3);
   });
 
   /** With no `claude` on PATH, tf fails with a message that names it rather than a raw spawn error. */
   test('tf says how to start Claude Code when it is not installed', async () => {
     const empty = mkdtempSync(path.join(tmpdir(), 'tf-no-claude-'));
-    const result = spawnSync(process.execPath, [cli[1]], {
-      cwd: await gitRepo(),
+    const result = spawnSync(process.execPath, [cli], {
+      cwd: (await checkout(repo)).cwd,
       env: { ...process.env, PATH: empty },
       encoding: 'utf8',
       timeout: 15_000,
@@ -175,14 +201,10 @@ describe('reliability/tf-mod-hooks-load', () => {
   test("It loads tf's hooks module, so the pane draws the issues", async ({
     terminal,
   }) => {
-    const repo = 'acme/widgets';
-    const idle = await checkout(repo);
-    const github = await idleGitHub(repo, idle.sha, {
-      issues: [{ number: 91, title: 'Open and in review' }],
-    });
+    const { cwd, github } = await withIssues({ 91: 'Open and in review' });
     try {
       const term = await startClaude(terminal, FULL_WIDTH, {
-        cwd: idle.cwd,
+        cwd,
         env: github.env,
       });
       await expectTerminal(term.getByText(/#91 /)).toBeVisible();
