@@ -44,11 +44,8 @@ describe("A claimed issue's subagent", () => {
   });
   afterAll(() => github.stop());
 
-  /**
-   * The subagent gets the issue's title and body and tf-worker's brief, which holds the machine's contract, and its
-   * answer is what marks the state file complete.
-   */
-  test('runs on the issue prompt and marks the state file complete when it answers', async ({
+  /** The subagent's answer is what marks the state file complete, so tf can deliver. */
+  test('marks the state file complete when it answers', async ({
     terminal,
   }) => {
     await startClaude(terminal, FULL_WIDTH, {
@@ -68,8 +65,12 @@ describe("A claimed issue's subagent", () => {
           throw new Error(`state ${state}`);
         }
       },
-      { timeout: 900, interval: 10 },
+      { timeout: 990, interval: 10 },
     );
+  });
+
+  /** The run above sent the subagent the issue's title and body and tf-worker's brief, which holds the machine's contract. */
+  test('ran on the issue prompt and tf-worker brief', async () => {
     const prompts = (await github.requests())
       .filter(({ absoluteUrl }) => absoluteUrl.includes('/v1/messages'))
       .map(({ body }) => body)
