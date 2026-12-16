@@ -69,7 +69,11 @@ describe("A claimed issue's subagent", () => {
     );
   });
 
-  /** The run above sent the subagent the issue's title and body and tf-worker's brief, which holds the machine's contract. */
+  /**
+   * The run above sent the subagent the issue's title and body and tf-worker's brief, which holds the machine's
+   * contract. The agent once ran as general-purpose without that brief (#1187), and in a repository with no agent types
+   * of its own, like this one, started nothing (#1330).
+   */
   test('ran on the issue prompt and tf-worker brief', async () => {
     const prompts = (await github.requests())
       .filter(({ absoluteUrl }) => absoluteUrl.includes('/v1/messages'))
@@ -78,5 +82,8 @@ describe("A claimed issue's subagent", () => {
     expect(prompts[0]).toContain('Work on issue #91: Fix the thing');
     expect(prompts[0]).toContain('The widget breaks on empty input.');
     expect(prompts[0]).toContain('comment.md');
+    expect(prompts[0]).toContain(
+      "You are one of twilight factory's (tf's) agents.",
+    );
   });
 });

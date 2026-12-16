@@ -34,8 +34,12 @@ const stream = (text: string) =>
   ].join('');
 
 // The model, as WireMock answers it under the token idleGitHub made, so github.stop() drops it too and
-// github.requests() lists its calls. Every message gets `text` back at once.
-export const answeringModel = async (token: string, text = 'Done.') => {
+// github.requests() lists its calls. Every message gets `text` back, after `delayMs`: a long one is a model that never
+// answers while the spec looks.
+export const answeringModel = async (
+  token: string,
+  { text = 'Done.', delayMs = 0 }: { text?: string; delayMs?: number } = {},
+) => {
   await admin('mappings/import', {
     method: 'POST',
     body: JSON.stringify({
@@ -50,6 +54,7 @@ export const answeringModel = async (token: string, text = 'Done.') => {
           },
           response: {
             status: 200,
+            fixedDelayMilliseconds: delayMs,
             body: stream(text),
             headers: { 'content-type': 'text/event-stream' },
           },
