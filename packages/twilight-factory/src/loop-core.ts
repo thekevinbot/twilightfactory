@@ -118,8 +118,8 @@ export const loopCore = (
       const [{ testRemotely }, { github, repo }, events] = await Promise.all([import('./test-run.js'), core.gitHub(), core.testEvents()]);
       return testRemotely({ cwd, github, repo, events }, sha, args);
     },
-    start: async (number: number) => {
-      await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub());
+    start: async (number: number, started = false) => {
+      await (await import('./claim.js')).claim(cwd, number, async () => core.gitHub(), started);
       return { number };
     },
     icebox: async (number: number, on: boolean) => {

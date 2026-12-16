@@ -112,9 +112,14 @@ program
   .command('claim <issue>')
   .description('add claim to an issue, so tf starts its agents')
   .option('--started', 'its agent is already running, so tf starts no other')
-  .action(async (issue: string, { started }: { started?: boolean }) =>
-    (await import('./claim.js')).claimIssue(process.cwd(), Number(issue), undefined, started),
-  );
+  .action(async (issue: string, { started }: { started?: boolean }) => {
+    try {
+      await (await import('./loop-asks.js')).loopClaim(process.cwd(), Number(issue), started === true);
+    } catch (error) {
+      process.stderr.write(`tf: couldn't claim #${issue}: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 1;
+    }
+  });
 
 program
   .command('test')

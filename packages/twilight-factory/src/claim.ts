@@ -5,6 +5,7 @@ import * as gh from 'twilight-gh';
 import { agentWorktree, issueBranch } from './agent-worktree.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
 import { PULL_REQUEST_STATE_FILE } from './implementors/pull-request.js';
+import { storedOpenPulls } from './pull-request-files.js';
 import { signedIn } from './state.js';
 
 // tf restarts a finished agent only on a change to its issue, and a comment is one; the label alone is not (#1164).
@@ -38,21 +39,12 @@ export const claim = async (cwd: string, number: number, connect: Connect = sign
   if (issue?.state === 'working' || pullRequest?.state === 'working') {
     return;
   }
-  const open = issue?.state === 'complete' ? (await gh.issuePullRequests(github, repo, number).catch(() => [])).find(({ merged }) => !merged) : undefined;
+  const open = issue?.state === 'complete' ? (await storedOpenPulls(cwd).catch(() => [])).find(({ closes }) => closes.includes(number)) : undefined;
   if (open) {
     await gh.commentOnIssue(github, repo, open.number, RECLAIM_PR);
     return;
   }
   if (issue?.finished === true) {
     await gh.commentOnIssue(github, repo, number, RECLAIM);
-  }
-};
-
-export const claimIssue = async (cwd: string, number: number, connect: Connect = signedIn, started = false) => {
-  try {
-    await claim(cwd, number, connect, started);
-  } catch (error) {
-    process.stderr.write(`tf: couldn't claim #${number}: ${error instanceof Error ? error.message : String(error)}\n`);
-    process.exitCode = 1;
   }
 };

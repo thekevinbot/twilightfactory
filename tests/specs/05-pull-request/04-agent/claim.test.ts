@@ -2,7 +2,8 @@
  * Claiming an issue again whose agent finished must start a new agent, and only a change on the target does that: a
  * comment is one (#1164). With no complete label, the agent's state file says it finished (#1463). When that agent
  * delivered to a pull request still open, the comment goes on the pull request, so its agent restarts (#1668). tf finds
- * that pull request in the sync's copy of GitHub, never a read of its own (#3388, #3396). Driven through `tf claim`.
+ * that pull request in the sync's copy of GitHub, never a read of its own (#3388, #3396). Driven through `tf claim`, which
+ * asks the running loop (#1474).
  */
 import { execFile } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -10,6 +11,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { idleGitHub } from '../../../utils/github.ts';
+import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { seedStore } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
@@ -36,11 +38,26 @@ const claimWith = async (state: object) => {
     }),
   });
   const github = await idleGitHub(repo, sha);
+  const loop = await runLoop(cwd, github.env);
+  // A loop just started answers once its socket is up.
+  const claim = async (ms: number): Promise<void> => {
+    try {
+      await promisify(execFile)('tf', ['claim', '12'], {
+        cwd,
+        env: { ...process.env, ...github.env, ...loop.env },
+      });
+    } catch (error) {
+      if (ms <= 0) {
+        throw error;
+      }
+      await new Promise(resolve => {
+        setTimeout(resolve, 25);
+      });
+      return claim(ms - 25);
+    }
+  };
   try {
-    await promisify(execFile)('tf', ['claim', '12'], {
-      cwd,
-      env: { ...process.env, ...github.env },
-    });
+    await claim(600);
     const requests = await github.requests();
     return {
       comments: requests
@@ -57,6 +74,7 @@ const claimWith = async (state: object) => {
         .map(({ absoluteUrl }) => absoluteUrl),
     };
   } finally {
+    loop.stop();
     await github.stop();
   }
 };

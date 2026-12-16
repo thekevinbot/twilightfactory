@@ -158,6 +158,13 @@ const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispat
   }
 };
 
+// `tf claim`, so the loop that holds the store finds the issue's open pull request (#1474).
+const addClaim = (postsAt: Map<string, (url: URL) => Promise<object>>, start: LoopReads['start']) => {
+  if (start) {
+    postsAt.set('/claim', url => start(Number(url.searchParams.get('number')), url.searchParams.get('started') === 'true'));
+  }
+};
+
 // `tf pause` and `tf resume`, which specs reset a shared loop with (#3669).
 const addPause = (postsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
   for (const [at, change] of [
@@ -278,6 +285,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     postsAt.set('/agents/run', url => runAgent(param(url, 'name')));
   }
   addDispatch(postsAt, reads?.dispatch);
+  addClaim(postsAt, reads?.start);
   addPause(postsAt, reads);
   const reviews = reads?.reviews;
   if (reviews) {

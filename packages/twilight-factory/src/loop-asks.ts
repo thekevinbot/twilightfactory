@@ -27,6 +27,11 @@ export const loopSetSetting = async (cwd: string, key: string, value: unknown) =
   await fromLoop(cwd, `/settings?${new URLSearchParams({ key, value: JSON.stringify(value) })}`, 'POST');
 };
 
+// `tf claim` claims through the loop, whose store says which open pull request an issue's agent delivered to (#1474).
+export const loopClaim = async (cwd: string, number: number, started: boolean) => {
+  await fromLoop(cwd, `/claim?${new URLSearchParams({ number: String(number), started: String(started) })}`, 'POST');
+};
+
 export const loopAgents = async (cwd: string) => (await fromLoop(cwd, '/agents')).agents as object[];
 
 // Run now goes through the loop's route, as the review site's pane does (#2108), so the mod keeps no copy of it (#2118).
