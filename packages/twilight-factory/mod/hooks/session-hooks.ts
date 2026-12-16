@@ -40,6 +40,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
   let again: 'tick' | 'github' | undefined;
   // One loop per session, started once the repository is known.
   let looping = false;
+  let loopStarted = 0;
   // Set once session.start has run; /clear binds a new session with the atoms reset and raises no session.start (#927).
   let reread: (() => Promise<void>) | undefined;
 
@@ -58,6 +59,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
         return;
       }
       looping = true;
+      loopStarted = Date.now();
       void runSync($, cli, home).catch(() => undefined);
       // The next notice or read draws what a failed update missed.
       const mark = (change: Partial<Snapshot>) =>
@@ -95,7 +97,9 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       const listed = readIssues(value);
       const statuses = listed && (await closedStatuses($, previous, listed));
       // A failed read keeps the issues last shown, and while the loop restarts on new code it shows no failure (#1278).
-      const failed = (last: Snapshot) => (restarting(last) ? last : { ...last, failure, failureDetail: detail });
+      // Nor while a loop just started has yet to listen: its `changed: loop` line brings the next read.
+      const starting = Date.now() - loopStarted < RETRY_MS && /ECONNREFUSED|ENOENT/.test(detail ?? '');
+      const failed = (last: Snapshot) => (restarting(last) || starting ? last : { ...last, failure, failureDetail: detail });
       await update($, snapshot, last => (value ? { ...value, noticeDetail: last.noticeDetail } : failed(last)));
       if (statuses) {
         await trackClosed($, previous, listed, statuses);

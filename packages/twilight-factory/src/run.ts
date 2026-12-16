@@ -109,7 +109,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     if (ticks) {
       Object.assign(reads, (await import('./tick-lines.js')).tickServing(true));
     }
-    serveActiveSession(repo, reads);
+    // The mod's pane reads at once on this line, not on a timer, and shows no failure for a socket not yet up.
+    serveActiveSession(repo, reads, { listening: () => process.stdout.write('changed: loop\n') });
   }, onError);
   // A failed load rejects unhandled, so cli.ts's crash handler rebuilds and exits, as a failed static import did (#1176).
   void serving.then(() => import('./loop-core.js')).then(core => loaded.resolve(core.loopCore(cwd, { ticks, onError, printNotice })));

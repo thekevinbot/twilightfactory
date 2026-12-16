@@ -72,7 +72,13 @@ const inode = (file: string) => statSync(file, { throwIfNoEntry: false })?.ino;
 // Listens on the socket, taking it over from a loop that died. A file that replaced it while no loop answers there
 // is taken back, so a stray `tf run` that unlinked it and exited leaves this loop reachable (#1635). One whose loop
 // answers has taken over: `lost` runs, so this loop hands that loop its port too, and `regained` once it takes it back (#2415).
-const listenOwn = (file: string, handler: RequestListener, { lost, regained }: { lost?: () => void; regained?: () => void }) => {
+interface Listens {
+  lost?: () => void;
+  regained?: () => void;
+  listening?: () => void;
+}
+
+const listenOwn = (file: string, handler: RequestListener, { lost, regained, listening }: Listens) => {
   let server: Server | undefined;
   let own: number | undefined;
   const bind = () => {
@@ -83,6 +89,7 @@ const listenOwn = (file: string, handler: RequestListener, { lost, regained }: {
     server = next;
     next.listen(file, () => {
       own = inode(file);
+      listening?.();
     });
   };
   let checking = false;
@@ -129,7 +136,7 @@ const listenOwn = (file: string, handler: RequestListener, { lost, regained }: {
 // The socket, and the port. Only a test harness sets TF_LOOP_PORT, to start a loop in a folder of its own that serves
 // the port its readers expect. Its loops share that port and hand it over with the socket; a real loop holds its own
 // port alone (#2415).
-const listenBoth = (file: string, onSocket: RequestListener, onPort: RequestListener) => {
+const listenBoth = (file: string, onSocket: RequestListener, onPort: RequestListener, listening?: () => void) => {
   const harness = Number(process.env.TF_LOOP_PORT) || undefined;
   const portNumber = harness ?? portFor(file);
   let port: { close: () => void } | undefined;
@@ -141,7 +148,7 @@ const listenBoth = (file: string, onSocket: RequestListener, onPort: RequestList
     closePort();
     port = listenPort(portNumber, onPort, OWN_SOCKET_MS, harness !== undefined);
   };
-  const socket = listenOwn(file, onSocket, harness === undefined ? {} : { lost: closePort, regained: openPort });
+  const socket = listenOwn(file, onSocket, harness === undefined ? { listening } : { lost: closePort, regained: openPort, listening });
   openPort();
   return {
     close: () => {
@@ -222,7 +229,7 @@ const addThroughput = (readsAt: Map<string, (url: URL) => Promise<object>>, read
   }
 };
 
-export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS } = {}) => {
+export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS, listening }: { buildMs?: number; listening?: () => void } = {}) => {
   const file = socketPath(repo);
   const afterReady =
     <Args extends unknown[]>(from: (...args: Args) => Promise<object>) =>
@@ -343,5 +350,5 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     }
     return handler(req, res);
   };
-  return listenBoth(file, handler, fromPort);
+  return listenBoth(file, handler, fromPort, listening);
 };
