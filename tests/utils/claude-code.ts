@@ -136,6 +136,9 @@ export const startClaude = async (
       CLAUDE_CODE_NO_FLICKER: '1',
       ANTHROPIC_BASE_URL: 'https://anthropic.test',
       ANTHROPIC_AUTH_TOKEN: 'test',
+      // Each start's config is new, so Claude Code would clone its plugin marketplace into it every time.
+      CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: '1',
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
       ...env,
     },
   });
