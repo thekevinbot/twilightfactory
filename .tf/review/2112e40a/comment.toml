@@ -1,0 +1,14 @@
+target = "file"
+commit = "a966b0fcf"
+file = "tests/specs/04-agent/03-start-agent/end-processes.test.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: The spec for stopping an ended agent's leftover processes now runs `tf stop-processes` itself, without Claude Code.
+Why: Ported to the seeded store; through Claude Code the check needs over a second, past the cap (#3701).
+Risk: Nothing checks any more that the mod calls it when an agent ends. If that call broke, leftover loops would pile up again.
+Check: That an agent's end still stops what it left running in its worktree.
+"""
+source = "systemd-stubs-2 port"
+created = 2026-12-16T04:34:51Z
