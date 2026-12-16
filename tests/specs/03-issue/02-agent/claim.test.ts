@@ -51,9 +51,18 @@ const claimWith = async (state: object | undefined, ...flags: string[]) => {
   };
   try {
     await claim(600);
-    return (await github.writes()).map(write =>
-      write.replace(/^(?<method>\S+) https?:\/\/[^/]+/, '$<method> '),
-    );
+    const comments = (await github.requests())
+      .filter(
+        ({ method, absoluteUrl }) =>
+          method === 'POST' && absoluteUrl.endsWith('/comments'),
+      )
+      .map(({ body }) => String(JSON.parse(body).body));
+    return {
+      writes: (await github.writes()).map(write =>
+        write.replace(/^(?<method>\S+) https?:\/\/[^/]+/, '$<method> '),
+      ),
+      comments,
+    };
   } finally {
     loop.stop();
     await github.stop();
@@ -66,24 +75,32 @@ const LABEL = `POST /repos/${repo}/issues/12/labels`;
 describe('Claiming an issue', () => {
   /** With no state file, or an agent still working, nothing needs restarting, so claiming only adds the label. */
   test('Claiming an issue no agent finished adds claim and posts no comment', async () => {
-    expect(await claimWith(undefined)).toEqual([LABEL]);
-    expect(await claimWith({ state: 'working', tries: 1 })).toEqual([LABEL]);
+    expect((await claimWith(undefined)).writes).toEqual([LABEL]);
+    expect((await claimWith({ state: 'working', tries: 1 })).writes).toEqual([
+      LABEL,
+    ]);
   });
 
-  /** A finished agent on the issue gets a comment there, the change that starts a new one (#1164). */
+  /**
+   * A finished agent on the issue gets a comment there, the change that starts a new one (#1164). It carries no tf
+   * marker: tf counts a comment with its own marker as no change on the target.
+   */
   test('Claiming an issue whose agent finished comments on the issue', async () => {
-    expect(
-      await claimWith({ state: 'complete', tries: 1, finished: true }),
-    ).toEqual([LABEL, `POST /repos/${repo}/issues/12/comments`]);
+    const { writes, comments } = await claimWith({
+      state: 'complete',
+      tries: 1,
+      finished: true,
+    });
+    expect(writes).toEqual([LABEL, `POST /repos/${repo}/issues/12/comments`]);
+    expect(comments[0]).not.toContain('<!-- tf:');
   });
 
   /** With the agent already started by the pane, claiming only adds the `claim` label (#1250, #1463). */
   test('Claiming an issue whose agent the pane already started posts no comment and touches no label but claim', async () => {
-    expect(
-      await claimWith(
-        { state: 'complete', tries: 1, finished: true },
-        '--started',
-      ),
-    ).toEqual([LABEL]);
+    const { writes } = await claimWith(
+      { state: 'complete', tries: 1, finished: true },
+      '--started',
+    );
+    expect(writes).toEqual([LABEL]);
   });
 });

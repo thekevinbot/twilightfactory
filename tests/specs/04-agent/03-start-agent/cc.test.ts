@@ -41,59 +41,6 @@ import { describe } from 'vitest';
 import { test } from 'curtaincall-cli/vitest';
 
 /**
- * Re-claiming an issue whose agent finished must start a new agent. Only a change on the target does that, and a comment is one
- * (#1164). With no complete label, the agent's state file says it finished (#1463). Driven through `tf claim` (#2370).
- */
-describe('agent-lifecycle/claim', () => {
-  // tf counts a comment as a change on its target unless it carries tf's own marker.
-  const TF_MARKER = '<!-- tf:';
-
-  // `tf claim 12` in a checkout whose issue-12 agent left `state`, and the comments it posted, as `<number>/comments` and body.
-  const claimWith = async (fixture: string, state: object | undefined) => {
-    const cwd = await gitRepo();
-    if (state) {
-      const file = path.join(
-        cwd,
-        '.worktrees',
-        'issue-12',
-        '.state',
-        'agent',
-        'agent.json',
-      );
-      mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(file, JSON.stringify(state));
-    }
-    const { log } = await wiremockRequests();
-    const env = { ...process.env, ...wiremockEnv(fixture, log, 'gho_claim') };
-    await promisify(execFile)(cli[0], [...cli.slice(1), 'claim', '12'], {
-      cwd,
-      env,
-      encoding: 'utf8',
-    });
-    return requestLog(log)
-      .filter(
-        ({ method, url }) =>
-          method === 'POST' && /\/issues\/\d+\/comments$/.test(url),
-      )
-      .map(({ url, body }) => ({
-        target: url.replace(/.*\/issues\//, ''),
-        body: String(JSON.parse(body).body),
-      }));
-  };
-
-  /** The comment counts as a change on the issue, so tf sees a new last change and starts a fresh agent. */
-  test('Claiming an issue its agent finished comments on it, so tf starts a new agent', async () => {
-    const comments = await claimWith('claim/issue', {
-      state: 'complete',
-      tries: 1,
-      finished: true,
-    });
-    expect(comments.map(({ target }) => target)).toEqual(['12/comments']);
-    expect(comments[0]?.body).not.toContain(TF_MARKER);
-  }, 60_000);
-});
-
-/**
  * A subagent the session started itself, then tf took over, still marks its issue's worktree done (#1990).
  *
  * A subagent named `issue #91` that the session started on its own works in the session's folder, not the issue's
