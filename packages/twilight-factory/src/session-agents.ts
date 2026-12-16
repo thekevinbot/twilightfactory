@@ -19,7 +19,7 @@ const SCAN = 4 * 1024 * 1024;
 const ACTIVITY_CHARS = 120;
 const ID = /^[\w-]+$/;
 
-const folderOf = (transcript: string) => path.join(transcript.replace(/\.jsonl$/, ''), 'subagents');
+export const folderOf = (transcript: string) => path.join(transcript.replace(/\.jsonl$/, ''), 'subagents');
 
 interface Block {
   type?: unknown;

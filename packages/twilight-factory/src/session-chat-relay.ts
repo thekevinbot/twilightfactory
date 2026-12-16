@@ -3,7 +3,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { socketPath } from './loop-socket.js';
 import { githubRepo } from './github-repo.js';
 
-const RETRY_MS = 1000;
+// A local socket, so retrying often costs nothing, and the chat attaches as soon as a restarted loop answers.
+const RETRY_MS = 100;
 
 // One open request to the loop until it ends, calling `onLine` with each message line it answers.
 const once = (socket: string, pathname: string, onLine: (line: string) => void) =>

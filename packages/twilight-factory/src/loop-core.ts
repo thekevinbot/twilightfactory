@@ -13,6 +13,7 @@ import { storeTimedOut } from './run-annotations.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, report } from './state.js';
 import { database, onRowChange } from './dirsql.js';
+import { ran } from './entity.js';
 import { tickLines } from './tick-lines.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
@@ -66,6 +67,12 @@ export const loopCore = (
     }
   };
   onPaneRows(cwd, () => process.stdout.write('changed: issues\n'));
+  // No machine runs when the mod starts or ends an agent, so the system stream reads its culprits' agents again (#2870).
+  onRowChange(database(cwd), ({ table }) => {
+    if (table === 'agents') {
+      ran();
+    }
+  });
   const newCore = () =>
     tfCore({
       cwd,

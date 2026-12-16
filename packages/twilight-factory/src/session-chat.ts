@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { closeSync, fstatSync, mkdirSync, openSync, statSync, watch, writeFileSync } from 'node:fs';
+import { closeSync, type FSWatcher, fstatSync, mkdirSync, openSync, statSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { runningSubagents, subagentTurns } from './session-agents.js';
+import { folderOf, runningSubagents, subagentTurns } from './session-agents.js';
 import { lastLineEnd, NEWLINE, readAt, recentTurns, type Turn, turnsIn } from './session-transcript.js';
 
 // The review site's chat is the Claude Code session that runs tf's mod (#2172). Its transcript on disk is the chat:
@@ -78,11 +78,13 @@ const readBody = (req: IncomingMessage) =>
     req.on('error', reject);
   });
 
-// How often the chat looks again at the session's subagents.
+// How often the chat looks again at the session's subagents, so one gone silent leaves the list.
 const AGENTS_MS = 1000;
+const AGENTS_COALESCE_MS = 20;
 
 // Calls `write` with the session's running subagents, then again each time the list or an agent's activity changes,
-// until `stop` resolves. A poll: their folder may not exist until the first one starts.
+// until `stop` resolves. Inotify on the transcript's folder and, once it exists, the subagents' folder, which may not
+// exist until the first one starts; a slow poll catches an agent going silent.
 const followAgents = (transcript: string, write: (agents: unknown) => void, stop: Promise<unknown>) => {
   let last: string | undefined;
   const look = () => {
@@ -93,9 +95,37 @@ const followAgents = (transcript: string, write: (agents: unknown) => void, stop
       write(agents);
     }
   };
-  const timer = setInterval(look, AGENTS_MS);
-  void stop.then(() => clearInterval(timer));
-  look();
+  const watchers: FSWatcher[] = [];
+  let folder: FSWatcher | undefined;
+  let waiting: NodeJS.Timeout | undefined;
+  const soon = () => {
+    if (!folder) {
+      try {
+        folder = watch(folderOf(transcript), soon);
+        watchers.push(folder);
+      } catch {
+        folder = undefined;
+      }
+    }
+    waiting ??= setTimeout(() => {
+      waiting = undefined;
+      look();
+    }, AGENTS_COALESCE_MS);
+  };
+  try {
+    watchers.push(watch(path.dirname(transcript), soon));
+  } catch {
+    // No folder yet: the poll looks.
+  }
+  const timer = setInterval(soon, AGENTS_MS);
+  void stop.then(() => {
+    clearInterval(timer);
+    clearTimeout(waiting);
+    for (const watcher of watchers) {
+      watcher.close();
+    }
+  });
+  soon();
 };
 
 const open = (res: ServerResponse) => !(res.destroyed || res.writableEnded);

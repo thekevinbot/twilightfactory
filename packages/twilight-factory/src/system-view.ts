@@ -1,7 +1,7 @@
 import * as gh from 'twilight-gh';
 import { agentIssues, branchIssue } from './agent-worktree.js';
 import type { Input } from './current-state.js';
-import { laneAgent, type SystemAgent, unwatchAgentsBut } from './system-agent.js';
+import { laneAgent, type SystemAgent } from './system-agent.js';
 import { fixTrainState } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { type TrainBreaks, trainBreaks } from './train-breaks.js';
@@ -156,7 +156,6 @@ export const systemView = async (
   const feeders = pulls.filter(isFeeder);
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
   const riding = new Set<number>();
-  const agentFiles = new Set<string>();
   const lanes: SystemLane[] = [];
   const ran: LaneRead[] = [];
   const rows = await trainRows(cwd).catch(() => []);
@@ -174,7 +173,7 @@ export const systemView = async (
     }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
-    const agent = await laneAgent(run === 'failed', cwd, agentFiles, members, feeders);
+    const agent = await laneAgent(run === 'failed', cwd, members, feeders);
     runnersFull ||= found !== null && gh.waitingForRunner(found);
     for (const number of members) {
       riding.add(number);
@@ -195,7 +194,6 @@ export const systemView = async (
   for (const open of trains) {
     await laneOf(open);
   }
-  unwatchAgentsBut(agentFiles);
   placeInLine(lanes, ran);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = leftOutReasons(trains, rows, leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));
