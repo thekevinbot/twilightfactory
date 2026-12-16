@@ -1,19 +1,12 @@
-/** 04-agent/01-base, seen through the web pane. Specs moved from tests/specs-backup, one describe per old file. */
-import { cli } from '../../../utils-scheduled-to-be-deleted/tf.ts';
-import { spawn } from 'node:child_process';
-import type { ChildProcess } from 'node:child_process';
-import path from 'node:path';
-import { writeFileSync } from 'node:fs';
-import type { Browser } from 'playwright-core';
+/**
+ * The review site's copy of tf's mod pane marks a row whose agent works as the mod does: a robot and a spinning dot
+ * (#2123), from the session's live agents (#2144). The site's /api is stubbed at the browser, so each spec reads exactly
+ * the snapshots it gives.
+ */
+import type { Browser, Page } from 'playwright-core';
 import { chromium } from 'playwright-core';
-import type { Page } from 'playwright-core';
-import { afterAll } from 'vitest';
-import { beforeAll } from 'vitest';
-import { expect } from 'vitest';
-import { onTestFinished } from 'vitest';
-import { test } from 'vitest';
-import { gitRepo } from '../../../utils-scheduled-to-be-deleted/repos.ts';
-import { describe } from 'vitest';
+import { beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { serveWebPane } from '../../../utils/web-pane.ts';
 
 /**
  * The review site draws tf's mod pane in its right column (#2103), part of the epic that makes the site a browser copy
@@ -24,67 +17,15 @@ import { describe } from 'vitest';
  * with it (#2144). The status row sits across the top of the page, above the chat and the pane (#2181). The pane
  * opens on its `mod` tab, at `/mod/` (#2182).
  */
-describe('oversight/review/review-site-mod-pane', () => {
-  // Port 0 takes a port the system has free, so specs in parallel never draw one already taken (#2511).
-  const freeReviewPort = (cwd: string) =>
-    writeFileSync(
-      path.join(cwd, '.twilightfactory.toml'),
-      '[review.server]\nport = 0\n',
-    );
-
-  const servers: ChildProcess[] = [];
-  afterAll(async () => {
-    for (const child of servers) {
-      child.kill('SIGKILL');
-    }
-
-    await browser?.close();
-  });
-
-  // Starts `tf review-server` in `cwd` and resolves the URL it prints. It lives until the file ends. A server that exits
-  // first fails with its stderr, so the cause shows in the run's log.
-  const serveReview = (cwd: string, env: NodeJS.ProcessEnv = process.env) => {
-    const child = spawn(cli[0], [...cli.slice(1), 'review-server'], {
-      cwd,
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    servers.push(child);
-    return new Promise<string>((resolve, reject) => {
-      let out = '';
-      let err = '';
-      child.stdout.on('data', chunk => {
-        out += String(chunk);
-        if (out.includes('\n')) {
-          resolve(out.split('\n')[0] ?? '');
-        }
-      });
-      child.stderr.on('data', chunk => {
-        err += String(chunk);
-      });
-      child.on('exit', code =>
-        reject(
-          new Error(
-            `review-server exited ${code} before printing a URL:\n${err}`,
-          ),
-        ),
-      );
-    });
-  };
-
-  const WAIT_MS = 15_000;
+describe('The review site pane with agents at work', () => {
+  const WAIT_MS = 800;
 
   let browser: Browser;
   beforeAll(async () => {
     browser = await chromium.launch();
-
-    const cwd = await gitRepo();
-    freeReviewPort(cwd);
-    url = await serveReview(cwd, { ...process.env, ...FADE_ENV });
+    ({ url } = await serveWebPane());
+    return () => browser.close();
   });
-
-  // A closed row holds and fades for a second and a half, not the 6.5 s a person sees, as the mod's fade specs set it (#3051).
-  const FADE_ENV = { TF_FADE_HOLD_MS: '1000', TF_FADE_MS: '500' };
 
   let url: string;
 
@@ -139,30 +80,11 @@ describe('oversight/review/review-site-mod-pane', () => {
   // The session's live agents the loop serves beside the state: #5's issue agent, in its worktree.
   const LIVE = [{ description: 'issue #5', cwd: '/repo/.worktrees/issue-5' }];
 
-  // Every issue number the page ever drew as a fading row, from before the first poll draws anything.
-  const watchFading = (page: Page) =>
-    page.addInitScript(() => {
-      const seen = new Set<string>();
-      (globalThis as unknown as { fadingSeen: Set<string> }).fadingSeen = seen;
-      new MutationObserver(() => {
-        for (const row of document.querySelectorAll<HTMLElement>(
-          '.mod-pane .issue-row.fading',
-        )) {
-          seen.add(row.dataset.number ?? '');
-        }
-      }).observe(document, {
-        subtree: true,
-        childList: true,
-        attributes: true,
-      });
-    });
-
   // The loop is stubbed at the browser, so the page reads exactly these snapshots: each read of /pane answers the next
   // one, and the last one from then on.
   const openSite = async (
     states: object[] = [SNAPSHOT],
     live: object[] = LIVE,
-    issue: object = { number: 6, state: 'closed', stateReason: 'not_planned' },
   ) => {
     const page: Page = await browser.newPage({
       viewport: { width: 1600, height: 900 },
@@ -178,14 +100,6 @@ describe('oversight/review/review-site-mod-pane', () => {
         body: JSON.stringify({ state, settings: {}, agents: [], live }),
       });
     });
-    await page.route('**/api/issue*', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(issue),
-      }),
-    );
-    await watchFading(page);
     await page.goto(new URL('mod/', url).href);
     return page;
   };
@@ -214,7 +128,7 @@ describe('oversight/review/review-site-mod-pane', () => {
         .locator('.mod-pane .issue-row[data-number="6"] .dot')
         .textContent(),
     ).toBe('◯');
-  }, 60_000);
+  });
 
   /**
    * The rows follow the session's live agents, not the loop's working mark, as the mod's rows do (#2144). A row tf marks
@@ -252,5 +166,5 @@ describe('oversight/review/review-site-mod-pane', () => {
     );
     expect(await row(16).locator('.emoji').textContent()).toBe('🤖');
     expect(SPIN).toContain(await row(16).locator('.dot').textContent());
-  }, 60_000);
+  });
 });
