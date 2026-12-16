@@ -1,8 +1,9 @@
 import type { EngineInterface } from 'claude-code';
 
 import { run } from './home';
-import { runOk } from './failure';
+import { exited, runOk } from './failure';
 import { cliPath } from './format';
+import { askLoop } from './pane-read';
 
 let claude: Promise<string> | undefined;
 
@@ -32,7 +33,17 @@ export function offInBackground<T>($: EngineInterface, next: () => T) {
 }
 
 // tf's loop lets one Claude Code session per repository write (#623); every write the mod makes asks it first.
-// Returns why the loop refuses, or undefined when the session may write. Exit 2 is no loop answering, which allows it.
+// Returns why the loop refuses, or undefined when the session may write. No loop answering allows it.
 export async function refusal($: EngineInterface, cwd: string | undefined, action: string) {
-  return runOk($, ['node', cliPath($.plugin.root), 'write', action, '--session', await claudePid($)], { cwd }, [0, 2]);
+  const session = await claudePid($);
+  if (cwd === undefined) {
+    return runOk($, ['node', cliPath($.plugin.root), 'write', action, '--session', session], {}, [0, 2]);
+  }
+  const path = `/write/${action}?session=${encodeURIComponent(session)}`;
+  const answer = await askLoop($, cwd, 'POST', path);
+  if (!answer || answer.status === 200) {
+    return;
+  }
+  const said = answer.body.readOnly ? `tf: read-only: session ${String(answer.body.session)} is active` : `tf: ${String(answer.body.error)}`;
+  return exited($, ['POST', path], { exitCode: answer.status, stderr: said });
 }

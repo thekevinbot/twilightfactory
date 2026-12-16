@@ -68,3 +68,13 @@ export async function readPane<T>(
   }
   return { value: part as T };
 }
+
+// A call to tf's loop on its socket, not through a `tf` process and its node start; undefined when no loop answers.
+export async function askLoop($: EngineInterface, cwd: string | undefined, method: 'GET' | 'POST', path: string) {
+  try {
+    const answer = await $.http.fetch(`http://tf${path}`, { method, socketPath: await socketOf($, cwd) });
+    return { status: answer.status, body: JSON.parse(answer.text || '{}') as Record<string, unknown> };
+  } catch (error) {
+    $.ui.log(`tf: no loop answers ${method} ${path}: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' });
+  }
+}

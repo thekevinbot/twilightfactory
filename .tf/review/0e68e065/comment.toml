@@ -1,0 +1,14 @@
+target = "file"
+commit = "13fae1c79"
+file = "packages/twilight-factory/mod/hooks/agents.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: Pressing a in the pane now asks tf's running loop for the agent's task and the claim directly, and sets up the worktree at the same time, instead of starting a tf command for each.
+Why: Each tf command paid node's start, which made starting an agent slow and its spec go over its one-second budget (#3396).
+Risk: With no loop running, the mod can no longer fall back to a tf command; the press shows that no task was found.
+Check: That a press in the pane starts an agent when tf's loop is up.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-16T03:56:45Z
