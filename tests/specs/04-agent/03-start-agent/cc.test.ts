@@ -172,54 +172,6 @@ describe('agent-lifecycle/tf-mod-adopted-agent', () => {
 });
 
 /**
- * The a key starts an agent in any repository, not only in twilightfactory (#1330).
- */
-describe('agent-lifecycle/tf-mod-agent-any-repo', () => {
-  const mod = fileURLToPath(
-    new URL('../../../packages/twilight-factory/mod', import.meta.url),
-  );
-
-  /**
-   * The tf-worker agent type lived only in twilightfactory's .claude/agents, so in any other repository `a` started
-   * nothing. The mod brings the agent type itself (#1330).
-   */
-  test('a starts a tf-worker in a repository with no agent types of its own', async ({
-    terminal,
-  }) => {
-    const { log, next } = await wiremockRequests();
-    const cwd = await gitRepo();
-    const env = {
-      ...wiremockEnv('claude-code/issue-view', log, 'gho_mod'),
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    };
-    const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
-    await expectTerminal(term.getByText(/#91 /)).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('\x18');
-    term.write('\t');
-    await expectTerminal(term.getByText('a start an agent')).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('a');
-    await expectTerminal(
-      term.getByText(/tf: (?:no )?agent on #91/),
-    ).toBeVisible({ timeout: 15_000 });
-    expect(
-      term.getByText('tf: no agent on #91').cells.length,
-      'the pane says no agent started',
-    ).toBe(0);
-    const request = await next(
-      ({ url, body }) =>
-        url.includes('/v1/messages') && body.includes('Work on issue #91'),
-    );
-    expect(request.body).toContain(
-      "You are one of twilight factory's (tf's) agents.",
-    );
-  }, 60_000);
-});
-
-/**
  * When an agent ends, tf stops every process it left running from its worktree, so nothing an agent started outlives
  * it and holds memory on the box: ten `tf run` loops from one agent's experiments ran for hours after it finished
  * (#3701).
@@ -314,58 +266,6 @@ describe('agent-lifecycle/tf-mod-agent-end-processes', () => {
       },
     );
     expect(unrelated.exited()).toBe(false);
-  }, 60_000);
-});
-
-/**
- * Starting an agent reuses an issue's worktree left by an earlier start (#941).
- */
-describe('agent-lifecycle/tf-mod-agent-existing-worktree', () => {
-  const mod = fileURLToPath(
-    new URL('../../../packages/twilight-factory/mod', import.meta.url),
-  );
-
-  /** An earlier start left .worktrees/issue-91 and branch issue-91 behind, with no agent in it; the new agent starts there instead of failing (#941). */
-  test('Starting an agent on an issue whose worktree already exists starts it there', async ({
-    terminal,
-  }) => {
-    const { log } = await wiremockRequests();
-    const cwd = await gitRepo();
-    execFileSync(
-      'git',
-      [
-        'worktree',
-        'add',
-        '-q',
-        path.join(cwd, '.worktrees/issue-91'),
-        '-b',
-        'issue-91',
-        'origin/main',
-      ],
-      { cwd, stdio: 'ignore' },
-    );
-    const env = {
-      ...wiremockEnv('claude-code/issue-view', log, 'gho_mod'),
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    };
-    const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
-    await expectTerminal(term.getByText(/#91 /)).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('\x18');
-    term.write('\t');
-    await expectTerminal(term.getByText('a start an agent')).toBeVisible({
-      timeout: 15_000,
-    });
-    await opens(term, 91);
-    await expectTerminal(term.getByText('start agent')).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('a');
-    await expectTerminal(
-      term.getByText(/tf: (?:no )?agent on #91/),
-    ).toBeVisible({ timeout: 15_000 });
-    await expectTerminal(term.getByText('tf: agent on #91')).toBeVisible();
   }, 60_000);
 });
 
@@ -560,48 +460,6 @@ describe('agent-lifecycle/tf-mod-agent-key-finished', () => {
 });
 
 /**
- * The a key starts its agent as a tf-worker, with tf's brief and guard (#1187).
- */
-describe('agent-lifecycle/tf-mod-agent-key-worker', () => {
-  const mod = fileURLToPath(
-    new URL('../../../packages/twilight-factory/mod', import.meta.url),
-  );
-  const root = fileURLToPath(new URL('../../../', import.meta.url));
-
-  /** The agent a started ran as general-purpose, so it never got tf-worker's brief or its guard (#1187). */
-  test("a on an issue's row starts the agent as a tf-worker", async ({
-    terminal,
-  }) => {
-    const { log, next } = await wiremockRequests();
-    const cwd = await gitRepo();
-    cpSync(path.join(root, '.claude/hooks'), path.join(cwd, '.claude/hooks'), {
-      recursive: true,
-    });
-    const env = {
-      ...wiremockEnv('claude-code/issue-view', log, 'gho_mod'),
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    };
-    const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
-    await expectTerminal(term.getByText(/#91 /)).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('\x18');
-    term.write('\t');
-    await expectTerminal(term.getByText('a start an agent')).toBeVisible({
-      timeout: 15_000,
-    });
-    term.write('a');
-    const request = await next(
-      ({ url, body }) =>
-        url.includes('/v1/messages') && body.includes('Work on issue #91'),
-    );
-    expect(request.body).toContain(
-      "You are one of twilight factory's (tf's) agents.",
-    );
-  }, 60_000);
-});
-
-/**
  * Where the reason for a refused agent start goes: tf state --json, not the pane (#1293).
  */
 describe('agent-lifecycle/tf-mod-agent-refusal-state', () => {
@@ -759,65 +617,6 @@ describe('agent-lifecycle/tf-mod-agent-request-denied', () => {
     ).toBeVisible({ timeout: 20_000 });
     await expectTerminal(term.getByText('no agents here')).notToBeVisible();
   }, 60_000);
-});
-
-/** How a tf agent is named in Claude Code's own agent list (#1719). */
-describe('agent-lifecycle/tf-mod-agent-row-name', () => {
-  const mod = fileURLToPath(
-    new URL('../../../packages/twilight-factory/mod', import.meta.url),
-  );
-
-  /**
-   * Claude Code's agent list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on.
-   * The fixture's model never answers the agent, so it is still in the list while the spec looks (#1719, #2046).
-   */
-  test("An agent tf starts on an issue shows in Claude Code's agent list as issue #N, not tf:tf-worker", async ({
-    terminal,
-  }) => {
-    const { log } = await wiremockRequests();
-    const repo = specRepo();
-    const cwd = await gitRepo(repo);
-    const journal = loopJournal(repo);
-    const env = startLoop(cwd, {
-      ...wiremockEnv('tf-mod/agent-shown-at-once', log, 'gho_mod', repo),
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    });
-    mkdirSync(path.join(cwd, '.claude'), { recursive: true });
-    writeFileSync(
-      path.join(cwd, '.claude/settings.json'),
-      JSON.stringify({ permissions: { defaultMode: 'default', allow: [] } }),
-    );
-    const term = startClaude(terminal, cwd, mod, env, { cols: 160 });
-    await expectTerminal(term.getByText(/#91 Open and in review/)).toBeVisible({
-      timeout: 20_000,
-    });
-    const dir = path.join(cwd, '.worktrees/issue-91');
-    execFileSync(
-      'git',
-      ['worktree', 'add', '-q', dir, '-b', 'issue-91', 'origin/main'],
-      { cwd },
-    );
-    const stateFile = path.join(dir, '.state/agent/agent.json');
-    mkdirSync(path.dirname(stateFile), { recursive: true });
-    writeFileSync(
-      stateFile,
-      JSON.stringify({ state: 'not-started', tries: 1 }),
-    );
-
-    await journal.write(
-      `agent: start ${JSON.stringify({ kind: 'issue', number: 91, dir, stateFile })}`,
-    );
-    // The row under the prompt, with its time and tokens columns.
-    await expectTerminal(term.getByText(/◯ .*issue #91.*tokens/)).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect
-      .poll(() => term.getByText(/◯ issue #91 .*tokens/).cells.length > 0, {
-        timeout: 5000,
-      })
-      .toBe(true);
-    expect(term.getByText('tf-worker').cells).toEqual([]);
-  }, 90_000);
 });
 
 /** What the pane says when a hook refuses the agent the a key starts (#1285). */

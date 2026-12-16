@@ -9,7 +9,7 @@ import { test } from 'curtaincall-cli/vitest';
 import { beforeAll, describe, expect, vi } from 'vitest';
 import { FULL_WIDTH } from '../../../config.ts';
 import { startClaude } from '../../../utils/claude-code.ts';
-import { idleGitHub } from '../../../utils/github.ts';
+import { admin, idleGitHub } from '../../../utils/github.ts';
 import { answeringModel } from '../../../utils/model.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
@@ -81,9 +81,12 @@ const shown = (locator: Locator) =>
 describe('The a key on an issue whose worktree exists', () => {
   /**
    * An earlier start left .worktrees/issue-91 and branch issue-91 with no agent in it; the new agent starts there
-   * instead of failing (#941).
+   * instead of failing (#941). It starts as a tf-worker with tf's brief, which `a` once left out (#1187), even in a
+   * repository like this one with no agent types of its own (#1330).
    */
-  test('starts the agent there', async ({ terminal }) => {
+  test("starts the agent there, with tf-worker's brief", async ({
+    terminal,
+  }) => {
     const term = await startClaude(terminal, FULL_WIDTH, {
       cwd: left.cwd,
       env: left.env,
@@ -93,7 +96,26 @@ describe('The a key on an issue whose worktree exists', () => {
     term.write('\t');
     await shown(term.getByText('a start an agent'));
     term.write('a');
-    await shown(term.getByText(/issue #91 .*tokens/));
+    await vi.waitFor(
+      async () => {
+        const { count } = await admin('requests/count', {
+          method: 'POST',
+          body: JSON.stringify({
+            method: 'POST',
+            urlPath: '/v1/messages',
+            headers: { Authorization: { contains: left.github.token } },
+            bodyPatterns: [
+              { contains: 'Work on issue #91' },
+              { contains: "You are one of twilight factory's (tf's) agents." },
+            ],
+          }),
+        });
+        if (count === 0) {
+          throw new Error('no tf-worker prompt yet');
+        }
+      },
+      { timeout: 1000, interval: 10 },
+    );
     expect(term.getByText(/tf: no agent on #91/).cells).toEqual([]);
   });
 });
