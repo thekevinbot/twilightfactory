@@ -1,9 +1,12 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { activeSession, type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
 import { onRan } from './entity.js';
 import { githubRepo } from './github-repo.js';
 import type { loopCore } from './loop-core.js';
 import { followMachines } from './machine-states.js';
 import { orMissing } from './missing.js';
+
+const FIRST_READ_MS = 100;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -34,7 +37,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
   const later = <Key extends keyof CoreReads>(key: Key) =>
     (async (...args: unknown[]) => ((await loaded.promise)[key] as (...each: unknown[]) => Promise<unknown>)(...args)) as CoreReads[Key];
   const reads: LoopReads = {
-    state: later('state'),
+    // The store alone answers it, so the pane draws before the machines load.
+    state: async () => (await import('./store-snapshot.js')).storeSnapshot(cwd, await githubRepo(cwd)),
     status: later('status'),
     // Sends the issue's own read when the loop holds none, so the view shows its body and comments.
     machine: async (query: URLSearchParams) => (await import('./machine-views.js')).machineView(cwd, query),
@@ -52,7 +56,7 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
         return {};
       },
     },
-    agents: async () => (await scheduledModule()).listScheduledAgents(cwd),
+    agents: async () => (await import('./scheduled-list.js')).listScheduledAgents(cwd),
     live: async () => {
       const session = await activeSession(await githubRepo(cwd)).catch(() => undefined);
       return (await import('./live-agents.js')).liveAgents(cwd, session);
@@ -99,6 +103,8 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
     resume: later('resume'),
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
+  const listened = Promise.withResolvers<void>();
+  const firstRead = Promise.withResolvers<void>();
   const serving = githubRepo(cwd).then(async repo => {
     if (await loopAnswers(repo)) {
       process.stderr.write(`tf: a loop for ${repo} already runs; this one exits\n`);
@@ -106,11 +112,24 @@ export const run = (cwd: string, { ticks = false }: { ticks?: boolean } = {}) =>
       process.exit(1);
     }
     // Under `--ticks` only: the count of state reads must include the first, and settles.ts loads GitHub's client.
-    if (ticks) {
-      Object.assign(reads, (await import('./tick-lines.js')).tickServing(true));
-    }
+    const { serving: counted } = ticks ? (await import('./tick-lines.js')).tickServing(true) : {};
+    reads.serving = path => {
+      const answered = counted?.(path);
+      return () => {
+        answered?.();
+        firstRead.resolve();
+      };
+    };
     // The mod's pane reads at once on this line, not on a timer, and shows no failure for a socket not yet up.
-    serveActiveSession(repo, reads, { listening: () => process.stdout.write('changed: loop\n') });
+    serveActiveSession(repo, reads, {
+      listening: () => {
+        process.stdout.write('changed: loop\n');
+        listened.resolve();
+      },
+    });
+    // Loading the machines blocks the event loop, so it waits for the pane's first read, or a moment when no pane reads.
+    await listened.promise;
+    await Promise.race([firstRead.promise, sleep(FIRST_READ_MS)]);
   }, onError);
   // A failed load rejects unhandled, so cli.ts's crash handler rebuilds and exits, as a failed static import did (#1176).
   void serving.then(() => import('./loop-core.js')).then(core => loaded.resolve(core.loopCore(cwd, { ticks, onError, printNotice })));

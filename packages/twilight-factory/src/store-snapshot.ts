@@ -1,10 +1,9 @@
-import * as gh from 'twilight-gh';
-import { ASKED } from './agent-owner.js';
+import * as gh from 'twilight-gh/conventions';
 import { processAlive } from './agent-requests.js';
 import type { AgentRow } from './agent-table.js';
 import { agentWorktree, commitsAhead } from './agent-worktree.js';
 import { database } from './dirsql.js';
-import { type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
+import { ASKED, type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
 import type { MainState } from './current-state.js';
 import { mainLabel, warnings } from './main-label.js';
 import type { IssueStatus } from './pane-issues.js';

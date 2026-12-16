@@ -1,5 +1,6 @@
 import type { Octokit } from '@octokit/rest';
-import { type Kind, RED_LABEL, type Run, WORKFLOW } from './runs.js';
+import { RED_LABEL } from './conventions.js';
+import { type Kind, type Run, WORKFLOW } from './runs.js';
 
 const split = (repo: string) => {
   const [owner = '', name = ''] = repo.split('/');
@@ -35,11 +36,7 @@ export const closingIssues = async (github: Octokit, repo: string, number: numbe
   return result.repository.pullRequest?.closingIssuesReferences.nodes.map(issue => issue.number) ?? [];
 };
 
-export const STUCK_AFTER_MS = 10 * 60_000;
-
-// Since when GitHub has blocked it with auto-merge on and its required checks passing; unset when it isn't (#1274).
-export const isStuck = ({ blockedSince: since }: { blockedSince?: string }, now = Date.now()) =>
-  since !== undefined && now - Date.parse(since) >= STUCK_AFTER_MS;
+export * from './conventions.js';
 
 export const startRun = async (github: Octokit, repo: string, kind: Kind, ref = 'main'): Promise<void> => {
   await github.rest.actions.createWorkflowDispatch({ ...split(repo), workflow_id: WORKFLOW, ref, inputs: { kind } });
@@ -69,7 +66,6 @@ export {
   openRedIssueBodies,
   openRedIssues,
   PR_WORKFLOW,
-  RED_LABEL,
   type Run,
   mainVerdicts,
   recentRuns,

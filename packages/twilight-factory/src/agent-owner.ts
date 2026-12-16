@@ -1,6 +1,7 @@
 import type { StartAgent } from './agent-host.js';
 import { storedOpenPulls } from './pull-request-files.js';
 import * as gh from 'twilight-gh';
+import { ASKED } from './issue-marks.js';
 import { alive, idle, markActive, stopIn } from './agent-worktree.js';
 
 // New agents after the first, before tf hands the issue to Kevin.
@@ -59,7 +60,6 @@ export type AgentPhase = 'fixing' | 'question' | 'waiting';
 
 // tf's comments on an agent's issues are the count of agents it started there, so a restart keeps it.
 const RESUMED = '<!-- tf:resumed -->';
-export const ASKED = '<!-- tf:asked -->';
 // Only a marker on a line of its own counts, as tf writes it: one quoted in prose or code is not tf's (#515).
 const hasMarker = (body: string, marker: string) => {
   let fenced = false;

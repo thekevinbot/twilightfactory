@@ -1,10 +1,10 @@
 import type { Octokit } from '@octokit/rest';
+import { RED_LABEL } from './conventions.js';
 
 // Conventions tf sets up in every repo.
 export const WORKFLOW = 'tests.yml';
 // Agents check their pull requests with this one; tests.yml runs only on main and on fixes for a red main.
 export const PR_WORKFLOW = 'pr-tests.yml';
-export const RED_LABEL = 'red';
 
 export type Kind = 'plain' | 'measured';
 

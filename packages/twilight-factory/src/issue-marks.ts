@@ -82,3 +82,6 @@ export const STATE_ICONS: Record<RowState, string> = {
 };
 
 export const stateIcon = (issue: IssueStatus, marks: IssueMarks) => STATE_ICONS[issueState(issue, marks)];
+
+// tf's marker on an issue where it asked Kevin to step in.
+export const ASKED = '<!-- tf:asked -->';

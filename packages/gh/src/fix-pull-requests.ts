@@ -1,4 +1,5 @@
 import type { Octokit } from '@octokit/rest';
+import { ICEBOX_LABEL } from './conventions.js';
 
 const split = (repo: string) => {
   const [owner = '', name = ''] = repo.split('/');
@@ -71,8 +72,6 @@ const issuePullRequestsQuery = `query IssuePullRequests($owner: String!, $repo: 
     }
   }
 }`;
-
-export const ICEBOX_LABEL = 'icebox';
 
 // An iceboxed issue gets no new agent, though one already at work is left alone (#750).
 export const iceboxed = async (github: Octokit, repo: string, issues: number[]): Promise<boolean> =>
