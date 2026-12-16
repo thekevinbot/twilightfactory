@@ -74,6 +74,10 @@ export interface Finished {
   state?: Record<string, unknown>;
   // Anything else on disk before the loop starts, such as a pre-push hook or someone else's push.
   before?: (made: { cwd: string; origin: string }) => void;
+  // Fields of the open pull request as the sync stores it, such as its mergeable state.
+  pull?: Record<string, unknown>;
+  // Other files in the sync's store, given the open pull request's head.
+  store?: (open?: string) => Record<string, unknown>;
   // How often the loop ticks with nothing new, for specs that wait on a tick that changes nothing.
   refreshMs?: number;
 }
@@ -88,6 +92,8 @@ export const finished = async ({
   state = {},
   before,
   refreshMs,
+  pull = {},
+  store = () => ({}),
 }: Finished) => {
   const stateFile = agent === 'issue' ? STATE_FILE : PR_STATE_FILE;
   const made = await trainCheckout(repo, []);
@@ -132,9 +138,11 @@ export const finished = async ({
       ? {
           'pull-requests/40.json': openPull(repo, 40, 'issue-12', open, {
             closes: [12],
+            ...pull,
           }),
         }
       : {}),
+    ...store(open),
   });
   before?.(made);
   const loop = await runLoop(cwd, {
@@ -163,5 +171,6 @@ export const finished = async ({
     head: git(dir, 'rev-parse', 'HEAD'),
     opened: sent('POST', '/pulls'),
     edited: sent('PATCH', '/pulls/40'),
+    closed: sent('PATCH', '/issues/12'),
   };
 };
