@@ -1,8 +1,10 @@
 /**
- * Where the agent the pane's `a` key or a claim starts runs: in a worktree an earlier start left behind (#941), and
- * named for its issue in Claude Code's agent list (#1719). Seen through Claude Code with tf's mod, with issue #91 in the
- * sync's store (#3396) and a model WireMock answers.
+ * Where the agent the pane's `a` key or a claim starts runs: in a worktree an earlier start left behind (#941), marking
+ * working a state file an earlier agent left complete (#1169), and named for its issue in Claude Code's agent list
+ * (#1719). Seen through Claude Code with tf's mod, with issue #91 in the sync's store (#3396) and a model WireMock
+ * answers.
  */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Locator } from 'curtaincall-cli';
 import { test } from 'curtaincall-cli/vitest';
@@ -22,6 +24,7 @@ const world = async ({
   labels = [] as string[],
   worktree = false,
   delayMs = 0,
+  state = undefined as object | undefined,
 } = {}) => {
   const { cwd, sha } = await checkout(repo);
   const github = await idleGitHub(repo, sha);
@@ -52,20 +55,51 @@ const world = async ({
       'issue-91',
     );
   }
-  return { cwd, github, env: { ...github.env, ...model } };
+  const stateFile = path.join(
+    cwd,
+    '.worktrees/issue-91/.state/agent/agent.json',
+  );
+  if (state) {
+    mkdirSync(path.dirname(stateFile), { recursive: true });
+    writeFileSync(stateFile, JSON.stringify(state));
+  }
+  return { cwd, github, stateFile, env: { ...github.env, ...model } };
 };
 
 let left: Awaited<ReturnType<typeof world>>;
 let listed: Awaited<ReturnType<typeof world>>;
+let ended: Awaited<ReturnType<typeof world>>;
 beforeAll(async () => {
-  [left, listed] = await Promise.all([
+  [left, listed, ended] = await Promise.all([
     world({ worktree: true }),
     world({ labels: ['claim'], delayMs: 60_000 }),
+    world({
+      worktree: true,
+      delayMs: 60_000,
+      state: { state: 'complete', tries: 1, pid: 1 },
+    }),
   ]);
   return async () => {
-    await Promise.all([left.github.stop(), listed.github.stop()]);
+    await Promise.all([left, listed, ended].map(({ github }) => github.stop()));
   };
 });
+
+// Claude Code on `at`'s checkout, with `a` pressed on #91's row.
+const pressA = async (
+  terminal: Parameters<typeof startClaude>[0],
+  at: Awaited<ReturnType<typeof world>>,
+) => {
+  const term = await startClaude(terminal, FULL_WIDTH, {
+    cwd: at.cwd,
+    env: at.env,
+  });
+  await shown(term.getByText(/#91 /));
+  term.write('\x18');
+  term.write('\t');
+  await shown(term.getByText('a start an agent'));
+  term.write('a');
+  return term;
+};
 
 const shown = (locator: Locator) =>
   vi.waitFor(
@@ -87,15 +121,7 @@ describe('The a key on an issue whose worktree exists', () => {
   test("starts the agent there, with tf-worker's brief", async ({
     terminal,
   }) => {
-    const term = await startClaude(terminal, FULL_WIDTH, {
-      cwd: left.cwd,
-      env: left.env,
-    });
-    await shown(term.getByText(/#91 /));
-    term.write('\x18');
-    term.write('\t');
-    await shown(term.getByText('a start an agent'));
-    term.write('a');
+    const term = await pressA(terminal, left);
     await vi.waitFor(
       async () => {
         const { count } = await admin('requests/count', {
@@ -117,6 +143,22 @@ describe('The a key on an issue whose worktree exists', () => {
       { timeout: 1000, interval: 10 },
     );
     expect(term.getByText(/tf: no agent on #91/).cells).toEqual([]);
+  });
+});
+
+/** `a` on #91's row, where an earlier agent ended with no commits and left its state file complete. */
+describe('The a key on an issue whose earlier agent ended', () => {
+  /** The new agent marks the state file working, or tf takes its first commit for a finished delivery (#1169). */
+  test('marks the state file working', async ({ terminal }) => {
+    await pressA(terminal, ended);
+    await vi.waitFor(
+      () => {
+        if (!readFileSync(ended.stateFile, 'utf8').includes('"working"')) {
+          throw new Error('state file not working yet');
+        }
+      },
+      { timeout: 1000, interval: 10 },
+    );
   });
 });
 
