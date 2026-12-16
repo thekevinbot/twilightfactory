@@ -17,6 +17,8 @@ const familyOf = (type: string) => type.split('.')[0] ?? type;
 
 export interface StoreEvents {
   on: gh.GH['on'];
+  // Settles once every family's first read has been replayed to the handlers registered so far.
+  replayed: () => Promise<void>;
   stop: () => Promise<void>;
 }
 
@@ -96,6 +98,7 @@ export const storeEvents = (cwd: string): StoreEvents => {
         own.delete(handler);
       };
     }) as gh.GH['on'],
+    replayed: () => queue,
     stop: async () => {
       stopRows?.();
       stopRows = undefined;

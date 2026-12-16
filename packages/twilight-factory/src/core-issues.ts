@@ -60,8 +60,16 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, sto
       config,
     });
     const stopPullRequestMap = pullRequestMap.keep(gh.linkedPullRequestMap(events, () => storedLinkedPullRequests(cwd)));
+    let issuesStopped = false;
+    // An issue claimed while tf was down starts its agent once the store is read, not a refresh later.
+    void events.replayed().then(() => {
+      if (!issuesStopped) {
+        void track(issues.tick());
+      }
+    });
     const timer = setInterval(() => void track(issues.tick()), refresh);
     stopIssues = () => {
+      issuesStopped = true;
       clearInterval(timer);
       issues.stop();
       stopBlockers();
