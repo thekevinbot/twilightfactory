@@ -1,0 +1,14 @@
+target = "file"
+commit = "0b20f4a3b"
+file = "packages/twilight-factory/src/implementors/agent.ts"
+line = 137
+column = 1
+level = 3
+comment = """
+Changed: An agent's first start no longer fetches main again; it works from the base its worktree was just made from.
+Why: The second fetch cost about 130ms on every new agent, and Kevin wants tf fast.
+Risk: If tf stops between making a worktree and starting its agent, and main moves meanwhile, that agent starts on an older base.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-16T09:46:18Z
