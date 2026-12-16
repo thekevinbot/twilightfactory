@@ -38,35 +38,55 @@ export const hasRef = (cwd: string, ref: string) =>
 // Queued with tf's other git writes, so it never races the pull of main on a ref lock (#2239).
 // GitHub can list a pull request before its head ref exists (#2238): on a failed fetch, each head is fetched alone and
 // the ones missing are left out, for a later tick.
-export const fetchRefs = (cwd: string, pulls: number[]): Promise<Set<number>> =>
-  serially(async () => {
-    await clearStaleRefLocks(cwd);
-    await git(
-      cwd,
-      'fetch',
-      '-q',
-      '--prune',
-      'origin',
-      `+refs/heads/main:${MAIN}`,
-      `+refs/heads/${TRAIN_BRANCH}*:${TRAIN}*`,
-      ...FIX_TRAIN_GLOBS.filter(glob => !glob.startsWith(TRAIN_BRANCH)).map(glob => `+refs/heads/${glob}:refs/remotes/origin/${glob}`),
-    );
-    const fetch = (numbers: number[]) =>
-      git(cwd, 'fetch', '-q', 'origin', ...numbers.map(number => `refs/pull/${number}/head`)).then(
-        () => true,
-        () => false,
-      );
-    if (pulls.length === 0 || (await fetch(pulls))) {
-      return new Set(pulls);
-    }
-    const fetched = new Set<number>();
+// A call while another waits in the queue joins it: both need a fetch that starts after they asked, and each pull
+// request's tick asks at once.
+const waiting = new Map<string, { pulls: Set<number>; fetched: Promise<Set<number>> }>();
+
+export const fetchRefs = (cwd: string, pulls: number[]): Promise<Set<number>> => {
+  const joined = waiting.get(cwd);
+  if (joined) {
     for (const number of pulls) {
-      if (await fetch([number])) {
-        fetched.add(number);
-      }
+      joined.pulls.add(number);
     }
-    return fetched;
+    return joined.fetched.then(fetched => new Set(pulls.filter(number => fetched.has(number))));
+  }
+  const queued = { pulls: new Set(pulls), fetched: Promise.resolve(new Set<number>()) };
+  waiting.set(cwd, queued);
+  queued.fetched = serially(() => {
+    waiting.delete(cwd);
+    return fetchNow(cwd, [...queued.pulls]);
   });
+  return queued.fetched.then(fetched => new Set(pulls.filter(number => fetched.has(number))));
+};
+
+const fetchNow = async (cwd: string, pulls: number[]): Promise<Set<number>> => {
+  await clearStaleRefLocks(cwd);
+  await git(
+    cwd,
+    'fetch',
+    '-q',
+    '--prune',
+    'origin',
+    `+refs/heads/main:${MAIN}`,
+    `+refs/heads/${TRAIN_BRANCH}*:${TRAIN}*`,
+    ...FIX_TRAIN_GLOBS.filter(glob => !glob.startsWith(TRAIN_BRANCH)).map(glob => `+refs/heads/${glob}:refs/remotes/origin/${glob}`),
+  );
+  const fetch = (numbers: number[]) =>
+    git(cwd, 'fetch', '-q', 'origin', ...numbers.map(number => `refs/pull/${number}/head`)).then(
+      () => true,
+      () => false,
+    );
+  if (pulls.length === 0 || (await fetch(pulls))) {
+    return new Set(pulls);
+  }
+  const fetched = new Set<number>();
+  for (const number of pulls) {
+    if (await fetch([number])) {
+      fetched.add(number);
+    }
+  }
+  return fetched;
+};
 
 const isTrainHead = (head: string) => head === TRAIN_BRANCH || isFixTrainBranch(head);
 
