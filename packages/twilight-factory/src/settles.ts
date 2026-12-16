@@ -1,14 +1,14 @@
-import { machineRunning, onRan } from './entity.js';
+import { machineRunning, onRan } from './machine-runs.js';
 
 // Under `tf run --ticks`, a line each time the loop goes quiet: every GH watch has answered its first poll, no request
 // or socket read is under way and no machine runs. It counts the state reads answered so far, so a spec waits on the
 // quiet after its own read rather than for a set time (#3681).
-export const settles = (print: (stateReads: number) => void) => {
+export const settles = (print: (stateReads: number) => void, github: Promise<typeof import('twilight-gh')>) => {
   let serving = 0;
   let stateReads = 0;
   let endedSincePrint = false;
   let checking = false;
-  // GitHub's client loads with the machines, after the socket listens, so `--ticks` doesn't hold the socket back.
+  // GitHub's client comes with the machines, after the socket listens, so `--ticks` doesn't hold the socket back.
   let reading = () => false;
   const check = () => {
     endedSincePrint = true;
@@ -25,7 +25,7 @@ export const settles = (print: (stateReads: number) => void) => {
       }
     });
   };
-  void import('twilight-gh').then(gh => {
+  void github.then(gh => {
     reading = gh.readingGitHub;
     gh.onReadEnd(check);
   });

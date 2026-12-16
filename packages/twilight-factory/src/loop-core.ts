@@ -13,7 +13,7 @@ import { storeTimedOut } from './run-annotations.js';
 import { PAUSED } from './rate-limit.js';
 import { cutRelease, dispatch, report } from './state.js';
 import { database, onRowChange } from './dirsql.js';
-import { ran } from './entity.js';
+import { ran } from './machine-runs.js';
 import { tickLines } from './tick-lines.js';
 import { githubToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';

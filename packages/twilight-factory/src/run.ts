@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { activeSession, type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
-import { onRan } from './entity.js';
+import { onRan } from './machine-runs.js';
 import { githubRepo } from './github-repo.js';
 import type { loopCore } from './loop-core.js';
 import { followMachines } from './machine-states.js';
@@ -34,6 +34,10 @@ export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: bool
   // The machines and GitHub's client load once the socket listens, so a command that reads neither answers while they
   // load, and one that reads them waits (#3659).
   const loaded = Promise.withResolvers<CoreReads>();
+  const githubClient = async () => {
+    await loaded.promise;
+    return import('twilight-gh');
+  };
   const later = <Key extends keyof CoreReads>(key: Key) =>
     (async (...args: unknown[]) => ((await loaded.promise)[key] as (...each: unknown[]) => Promise<unknown>)(...args)) as CoreReads[Key];
   const reads: LoopReads = {
@@ -111,8 +115,8 @@ export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: bool
       // biome-ignore lint/nursery/noProcessExit: nothing has started yet, and the running loop is the one to keep.
       process.exit(1);
     }
-    // Under `--ticks` only: the count of state reads must include the first, and settles.ts loads GitHub's client.
-    const { serving: counted } = ticks ? (await import('./tick-lines.js')).tickServing(true) : {};
+    // Under `--ticks` only: the count of state reads must include the first.
+    const { serving: counted } = ticks ? (await import('./tick-lines.js')).tickServing(true, githubClient()) : {};
     reads.serving = path => {
       const answered = counted?.(path);
       return () => {

@@ -11,4 +11,5 @@ export const tickLines = (ticks: boolean) =>
       }
     : {};
 
-export const tickServing = (ticks: boolean) => (ticks ? { serving: settles(count => write(`settled: ${count} state reads`)) } : {});
+export const tickServing = (ticks: boolean, github: Parameters<typeof settles>[1]) =>
+  ticks ? { serving: settles(count => write(`settled: ${count} state reads`), github) } : {};

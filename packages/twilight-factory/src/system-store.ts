@@ -1,7 +1,7 @@
 import type { DirSQL } from 'dirsql';
 import type * as gh from 'twilight-gh';
 import { database, onRowChange } from './dirsql.js';
-import { ran } from './entity.js';
+import { ran } from './machine-runs.js';
 
 // The system tab's pull requests and issues, from tf's local copies of GitHub's, not GitHub (#3390, #3273).
 
