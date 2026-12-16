@@ -10,6 +10,7 @@ import { git, trainCheckout } from './train-git.ts';
 export const repo = 'acme/widgets';
 export const WAIT_MS = 700;
 export const STATE_FILE = '.state/agent/agent.json';
+export const PR_STATE_FILE = '.state/pr/agent.json';
 
 interface Sent {
   method: string;
@@ -62,6 +63,8 @@ export const commit = (
 
 export interface Finished {
   merge?: 'main' | 'train';
+  // Whose agent finished: the issue's, or the pull request's on the same branch.
+  agent?: 'issue' | 'pull';
   // Commits on main before the issue's branch starts from it.
   onMain?: (cwd: string) => void;
   // The agent's commits.
@@ -69,18 +72,27 @@ export interface Finished {
   // The head of a pull request already open on the branch, after `commits`.
   open?: (dir: string) => string;
   state?: Record<string, unknown>;
+  // Anything else on disk before the loop starts, such as a pre-push hook or someone else's push.
+  before?: (made: { cwd: string; origin: string }) => void;
+  // How often the loop ticks with nothing new, for specs that wait on a tick that changes nothing.
+  refreshMs?: number;
 }
 
-// Issue #12, claimed, with an agent done in its worktree after `commits`.
+// Issue #12, claimed, or its pull request #40, with an agent done in its worktree after `commits`.
 export const finished = async ({
   merge = 'main',
+  agent = 'issue',
   onMain,
   commits,
   open: openAt,
   state = {},
+  before,
+  refreshMs,
 }: Finished) => {
+  const stateFile = agent === 'issue' ? STATE_FILE : PR_STATE_FILE;
   const made = await trainCheckout(repo, []);
   const { cwd } = made;
+  git(cwd, 'config', 'core.hooksPath', path.join(cwd, '.git', 'hooks'));
   writeFileSync(
     path.join(cwd, '.twilightfactory.toml'),
     `merge = "${merge}"\n`,
@@ -95,9 +107,9 @@ export const finished = async ({
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12', 'origin/main');
   commits(dir);
   const open = openAt?.(dir);
-  mkdirSync(path.dirname(path.join(dir, STATE_FILE)), { recursive: true });
+  mkdirSync(path.dirname(path.join(dir, stateFile)), { recursive: true });
   writeFileSync(
-    path.join(dir, STATE_FILE),
+    path.join(dir, stateFile),
     `${JSON.stringify({ state: 'complete', tries: 1, ...state })}\n`,
   );
   const github = await idleGitHub(repo, main);
@@ -111,7 +123,7 @@ export const finished = async ({
       title: 'Issue 12',
       body: '',
       state: 'open',
-      labels: ['claim'],
+      labels: agent === 'issue' ? ['claim'] : [],
       author: 'thekevinbot',
       url: `https://github.com/${repo}/issues/12`,
       createdAt: '2026-12-14T00:00:00Z',
@@ -124,7 +136,11 @@ export const finished = async ({
         }
       : {}),
   });
-  const loop = await runLoop(cwd, github.env);
+  before?.(made);
+  const loop = await runLoop(cwd, {
+    ...github.env,
+    ...(refreshMs ? { TF_REFRESH_MS: String(refreshMs) } : {}),
+  });
   onTestFinished(async () => {
     loop.stop();
     await github.stop();
@@ -135,6 +151,15 @@ export const finished = async ({
     ...made,
     dir,
     github,
+    loop,
+    // Resolves once the agents' tick has run `count` more times.
+    ticks: (count: number) => {
+      const done = () =>
+        (loop.output().match(/^tick: agents \d+$/gm) ?? []).length;
+      const target = done() + count;
+      return until(() => done() >= target, 900);
+    },
+    stateFile: path.join(dir, stateFile),
     head: git(dir, 'rev-parse', 'HEAD'),
     opened: sent('POST', '/pulls'),
     edited: sent('PATCH', '/pulls/40'),
