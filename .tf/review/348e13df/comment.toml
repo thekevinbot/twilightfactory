@@ -1,0 +1,14 @@
+target = "file"
+commit = "92dfef09"
+file = "packages/twilight-factory/src/train-refs.ts"
+line = 65
+column = 1
+level = 2
+comment = """
+Changed: tf no longer downloads a pull request's commits again on every look at the train when it already has them. Splitting a failed train no longer downloads main for each half, which it never used.
+Why: These downloads were a large share of the time a split takes, and specs of it ran past their one second on slow Actions runners.
+Risk: tf trusts its copy of GitHub for each pull request's newest commit. A pull request whose commit tf already has now counts as ready even if GitHub hasn't finished publishing it (#2238).
+Check: That a pull request tf has just opened still joins a train without an error.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T20:58:00Z

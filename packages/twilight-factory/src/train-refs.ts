@@ -40,26 +40,36 @@ export const hasRef = (cwd: string, ref: string) =>
 // the ones missing are left out, for a later tick.
 // A call while another waits in the queue joins it: both need a fetch that starts after they asked, and each pull
 // request's tick asks at once.
-const waiting = new Map<string, { pulls: Set<number>; fetched: Promise<Set<number>> }>();
+type Head = Pick<gh.OpenPull, 'number' | 'headSha'>;
+const waiting = new Map<string, { pulls: Map<number, string>; fetched: Promise<Set<number>> }>();
 
-export const fetchRefs = (cwd: string, pulls: number[]): Promise<Set<number>> => {
+export const fetchRefs = (cwd: string, pulls: Head[]): Promise<Set<number>> => {
+  const among = (fetched: Set<number>) => new Set(pulls.map(({ number }) => number).filter(number => fetched.has(number)));
   const joined = waiting.get(cwd);
   if (joined) {
-    for (const number of pulls) {
-      joined.pulls.add(number);
+    for (const { number, headSha } of pulls) {
+      joined.pulls.set(number, headSha);
     }
-    return joined.fetched.then(fetched => new Set(pulls.filter(number => fetched.has(number))));
+    return joined.fetched.then(among);
   }
-  const queued = { pulls: new Set(pulls), fetched: Promise.resolve(new Set<number>()) };
+  const queued = { pulls: new Map(pulls.map(({ number, headSha }) => [number, headSha])), fetched: Promise.resolve(new Set<number>()) };
   waiting.set(cwd, queued);
   queued.fetched = serially(() => {
     waiting.delete(cwd);
-    return fetchNow(cwd, [...queued.pulls]);
+    return fetchNow(cwd, queued.pulls);
   });
-  return queued.fetched.then(fetched => new Set(pulls.filter(number => fetched.has(number))));
+  return queued.fetched.then(among);
 };
 
-const fetchNow = async (cwd: string, pulls: number[]): Promise<Set<number>> => {
+// Whether every commit is in the checkout already, as after an earlier tick's fetch.
+const hasCommits = (cwd: string, shas: string[]) =>
+  git(cwd, 'rev-list', '--no-walk', '--quiet', ...shas).then(
+    () => true,
+    () => false,
+  );
+
+const fetchNow = async (cwd: string, heads: Map<number, string>): Promise<Set<number>> => {
+  const pulls = [...heads.keys()];
   await clearStaleRefLocks(cwd);
   await git(
     cwd,
@@ -76,7 +86,7 @@ const fetchNow = async (cwd: string, pulls: number[]): Promise<Set<number>> => {
       () => true,
       () => false,
     );
-  if (pulls.length === 0 || (await fetch(pulls))) {
+  if (pulls.length === 0 || (await hasCommits(cwd, [...heads.values()])) || (await fetch(pulls))) {
     return new Set(pulls);
   }
   const fetched = new Set<number>();

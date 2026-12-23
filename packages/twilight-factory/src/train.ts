@@ -239,10 +239,7 @@ export const trainCulprits = async ({ cwd }: Pick<Context, 'cwd'>, { onOldMain =
   const trains = pulls.filter(isTrain);
   const culprits = new Map<number, gh.Run>();
   const openFeeders = pulls.filter(isFeeder);
-  const fetched = await fetchRefs(
-    cwd,
-    openFeeders.map(({ number }) => number),
-  );
+  const fetched = await fetchRefs(cwd, openFeeders);
   const listed = openFeeders.filter(({ number }) => fetched.has(number));
   for (const open of trains) {
     const ref = `refs/remotes/origin/${open.head}`;
@@ -301,10 +298,7 @@ export const trainTick = async ({
   const pulls = await storedOpenPulls(cwd);
   const open = pulls.find(pull => pull.head === TRAIN_BRANCH && pull.base === 'main');
   const openFeeders = pulls.filter(isFeeder);
-  const fetched = await fetchRefs(
-    cwd,
-    openFeeders.map(({ number }) => number),
-  );
+  const fetched = await fetchRefs(cwd, openFeeders);
   const listed = openFeeders.filter(({ number }) => fetched.has(number));
   const fixTrains = pulls.filter(pull => isTrain(pull) && pull.head !== TRAIN_BRANCH);
   const runs = await headRuns({ cwd, github, repo }, pulls.filter(isTrain));
@@ -446,10 +440,7 @@ export const forkTrain = async (context: Context, forked: number) => {
     throw new Error(`#${forked} is not an open pull request into main`);
   }
   const openFeeders = pulls.filter(isFeeder);
-  const fetched = await fetchRefs(
-    cwd,
-    openFeeders.map(({ number }) => number),
-  );
+  const fetched = await fetchRefs(cwd, openFeeders);
   if (!fetched.has(forked)) {
     throw new Error(`#${forked} has no head to fetch`);
   }

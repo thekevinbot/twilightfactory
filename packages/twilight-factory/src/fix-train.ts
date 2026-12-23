@@ -147,9 +147,9 @@ export const identity = async (cwd: string) =>
 // An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
 // Each merge names its pull request's branch, as a regular train's does, so tf throughput counts its issue (#2727).
 export const buildFixTrain = async (cwd: string, pulls: number[], branch: string, branches: ReadonlyMap<number, string>, onto?: string): Promise<Build> => {
-  const main = await fetchBranch(cwd, 'main');
+  const start = onto ?? (await fetchBranch(cwd, 'main'));
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
-  await git(cwd, 'worktree', 'add', '-q', '--detach', dir, onto ?? main);
+  await git(cwd, 'worktree', 'add', '-q', '--detach', dir, start);
   const members: Member[] = [];
   const leftOut: Member[] = [];
   try {
