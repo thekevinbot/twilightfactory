@@ -7,8 +7,7 @@
 import { appendFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Browser, Page } from 'playwright-core';
-import { chromium } from 'playwright-core';
+import type { Page } from 'playwright-core';
 import {
   afterAll,
   beforeAll,
@@ -17,6 +16,7 @@ import {
   onTestFinished,
   test,
 } from 'vitest';
+import { browser } from '../../../utils/browser.ts';
 import { until } from '../../../utils/delivery.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
@@ -29,14 +29,6 @@ const repo = 'acme/widgets';
 const WAIT_MS = 1000;
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
-
-let browser: Browser;
-beforeAll(async () => {
-  browser = await chromium.launch();
-});
-afterAll(async () => {
-  await browser?.close();
-});
 
 const contains = (origin: string, sha: string, ref: string) => {
   try {

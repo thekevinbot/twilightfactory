@@ -3,9 +3,9 @@
  * (#2123), from the session's live agents (#2144). The site's /api is stubbed at the browser, so each spec reads exactly
  * the snapshots it gives.
  */
-import type { Browser, Page } from 'playwright-core';
-import { chromium } from 'playwright-core';
+import type { Page } from 'playwright-core';
 import { beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { browser } from '../../../utils/browser.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 
 /**
@@ -20,11 +20,8 @@ import { serveWebPane } from '../../../utils/web-pane.ts';
 describe('The review site pane with agents at work', () => {
   const WAIT_MS = 800;
 
-  let browser: Browser;
   beforeAll(async () => {
-    browser = await chromium.launch();
     ({ url } = await serveWebPane());
-    return () => browser.close();
   });
 
   let url: string;
