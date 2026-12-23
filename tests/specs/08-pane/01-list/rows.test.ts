@@ -44,7 +44,7 @@ const pull = (
 /** #93 with pull request #97, #92 with none, and #91 whose pull request #96 conflicts. The ring starts on #93. */
 describe('The rows of the list', () => {
   const claude = claudePool({
-    tests: 7,
+    tests: 8,
     env: { COLORTERM: 'truecolor' },
     world: storedWorld({
       ...openIssue(93, 'In review', {
@@ -194,5 +194,16 @@ describe('The rows of the list', () => {
     await rung(term.getByText(/#96(?=\s*│?\s*$)/m));
     term.write(KEY.enter);
     await shown(term.getByText(`https://github.com/${repo}/pull/96`));
+  });
+
+  /** The header is no stop, so from the first row up is main's status, whichever column the ring was in (#980). */
+  test('Up from the pull request on the first row goes to the status', async () => {
+    const { term } = claude();
+    term.write(KEY.right);
+    await rung(term.getByText(/#97(?=\s*│?\s*$)/m));
+    term.write(KEY.up);
+    await rung(term.getByText('passing'));
+    term.write(KEY.enter);
+    await shown(term.getByText('trigger plain run'));
   });
 });
