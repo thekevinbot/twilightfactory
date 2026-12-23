@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code';
 
+import { exited } from './failure';
 import { originRepo } from './loop';
 import type { Failure } from '../types';
 
@@ -79,5 +80,13 @@ export async function askLoop($: EngineInterface, cwd: string | undefined, metho
     return { status: answer.status, body: JSON.parse(answer.text || '{}') as Record<string, unknown> };
   } catch (error) {
     $.ui.log(`tf: no loop answers ${method} ${path}: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' });
+  }
+}
+
+// Has tf's loop do something: undefined once it has, else why not.
+export async function tellLoop($: EngineInterface, cwd: string | undefined, path: string) {
+  const answer = await askLoop($, cwd, 'POST', path);
+  if (answer?.status !== 200) {
+    return exited($, ['POST', path], { exitCode: answer?.status ?? 0, stderr: String(answer?.body.error ?? 'no loop answers') });
   }
 }

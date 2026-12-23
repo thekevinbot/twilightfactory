@@ -1,9 +1,9 @@
 import type { ElementTable, EngineInterface, UiPressArgument } from 'claude-code';
 
 import { clearBusy, markBusy } from './busy';
-import { FAILED, runOk } from './failure';
-import { cliPath } from './format';
+import { FAILED } from './failure';
 import { RUN_MENU, runLabel } from './pane-look';
+import { tellLoop } from './pane-read';
 import { refusal } from './session';
 
 export const MENU = RUN_MENU;
@@ -27,7 +27,6 @@ export const menuItems = ({ Box, Button, Text }: ElementTable, choose: (e: UiPre
 
 // Whether tf did it.
 export async function runChoice($: EngineInterface, cwd: string | undefined, key: string) {
-  const args = ['dispatch', key];
   const [done, undone] = [`started a ${key} run on main`, `start a ${key} run`];
   markBusy($, 'status');
   try {
@@ -36,7 +35,7 @@ export async function runChoice($: EngineInterface, cwd: string | undefined, key
       $.ui.toast(`tf: couldn't ${undone}: ${FAILED[refused]}`);
       return false;
     }
-    const failure = await runOk($, ['node', cliPath($.plugin.root), ...args], { cwd });
+    const failure = await tellLoop($, cwd, `/dispatch?kind=${key}`);
     $.ui.toast(failure ? `tf: couldn't ${undone}: ${FAILED[failure]}` : `tf: ${done}`);
     return !failure;
   } finally {
