@@ -5,6 +5,14 @@ import { github, issueNode, listed } from './github.ts';
 let gh: Awaited<ReturnType<typeof github>>;
 afterEach(() => gh?.stop());
 
+const HOUR_S = 3600;
+
+const refusal = (reset: number) => ({
+  status: 403,
+  body: { message: 'API rate limit exceeded' },
+  headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) },
+});
+
 const graphqlReads = async () => (await gh.requests()).filter(request => request.url === '/graphql').length;
 
 /** One token serves tf and every agent, so a poll that finds nothing must cost next to nothing. */
@@ -98,6 +106,19 @@ describe('polling', () => {
     expect((await gh.requests()).length).toBe(before);
   });
 
+  /** sync.json carries when the pause ends, so the pane can say why nothing moves; it goes once GitHub answers again (#594). */
+  test('It says until when it is paused, and no longer once GitHub answers', async () => {
+    gh = await github();
+    const reset = Math.ceil(Date.now() / 1000) + HOUR_S;
+    await gh.rest('GET', '/actions/runs\\?.*', refusal(reset));
+    await gh.start().cycle();
+    gh.errors.length = 0;
+    expect((await gh.file('sync.json'))?.pausedUntil).toBe(new Date(reset * 1000).toISOString());
+    await gh.rest('GET', '/actions/runs\\?.*', { body: { total_count: 0, workflow_runs: [] } });
+    await gh.start().cycle();
+    expect(await gh.file('sync.json')).toEqual({ syncedAt: expect.any(String) });
+  });
+
   /** Releases and rulesets change rarely; they're read on a slower clock. */
   test('It writes releases and rulesets', async () => {
     gh = await github();
@@ -158,5 +179,17 @@ describe('first read', () => {
     expect(Date.parse(String(first))).toBeGreaterThan(0);
     await sync.cycle();
     expect((await gh.file('sync.json'))?.syncedAt).toBe(first);
+  });
+
+  /** A refused read leaves the store empty, and tf must not take that for a repository with nothing open (#3396). */
+  test('It does not mark the store read when GitHub refuses the first read', async () => {
+    gh = await github();
+    await gh.rest('GET', '/issues\\?.*', refusal(Math.ceil(Date.now() / 1000) + HOUR_S));
+    await gh.start().cycle();
+    gh.errors.length = 0;
+    expect((await gh.file('sync.json'))?.syncedAt).toBeUndefined();
+    await gh.rest('GET', '/issues\\?.*', { body: [] });
+    await gh.start().cycle();
+    expect((await gh.file('sync.json'))?.syncedAt).toEqual(expect.any(String));
   });
 });
