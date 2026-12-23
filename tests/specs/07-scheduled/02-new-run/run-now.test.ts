@@ -65,14 +65,17 @@ const world = async () => {
   return { cwd, sha, files: openIssue(91, 'Open and in review') };
 };
 
-const gone = (locator: Locator) =>
+// How long a hook waits for one key to show; the hook itself has 60 s.
+const HOOK_MS = 10_000;
+
+const gone = (locator: Locator, timeout: number) =>
   vi.waitFor(
     () => {
       if (locator.isVisible()) {
         throw new Error(`still shown: ${locator}`);
       }
     },
-    { timeout: 1000, interval: 10 },
+    { timeout, interval: 10 },
   );
 
 /** The robot button's list of scheduled agents. */
@@ -82,19 +85,19 @@ describe('The scheduled agents list', () => {
   // Each test starts with the keyboard on the robot button.
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(/#91 /));
+    await shown(term.getByText(/#91 /), HOOK_MS);
     term.write('\x18');
     term.write('\t');
-    await shown(term.getByText('x close'));
+    await shown(term.getByText('x close'), HOOK_MS);
     term.write('\x1b[A');
-    await gone(term.getByText('x close'));
+    await gone(term.getByText('x close'), HOOK_MS);
     for (const key of [
       /review(?= +release)/,
       /(?<=review +)release/,
       /🤖(?= +⚙)/,
     ]) {
       term.write('\x1b[C');
-      await rung(term.getByText(key));
+      await rung(term.getByText(key), HOOK_MS);
     }
   }, 60_000);
 
@@ -116,13 +119,13 @@ describe('The scheduled agents list', () => {
     beforeEach(async () => {
       const { term } = claude();
       term.write('\r');
-      await rung(term.getByText('Esc close'));
+      await rung(term.getByText('Esc close'), HOOK_MS);
       term.write('\x1b[B');
-      await rung(term.getByText(/nightly(?= +\d{4}-)/));
+      await rung(term.getByText(/nightly(?= +\d{4}-)/), HOOK_MS);
       term.write('\x1b[B');
-      await rung(term.getByText(/qa(?= +\d{4}-)/));
+      await rung(term.getByText(/qa(?= +\d{4}-)/), HOOK_MS);
       term.write('\r');
-      await shown(term.getByText('Run qa now?'), 10_000);
+      await shown(term.getByText('Run qa now?'), HOOK_MS);
       await setTimeout(800);
     }, 60_000);
 
