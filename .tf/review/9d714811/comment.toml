@@ -1,0 +1,14 @@
+target = "file"
+commit = "9ba41fc3"
+file = "packages/twilight-factory/src/worktrees.ts"
+line = 11
+column = 1
+level = 1
+comment = """
+Changed: When tf checks whether a worktree can be cleaned up, it no longer takes git's lock on that worktree.
+Why: An agent committing at that moment had its commit fail. It was seen once on Actions, and 71 of 300 commits failed in a stress test, against none after the change.
+Risk: It touches the check that decides whether a worktree still holds unsaved work. If it is wrong, tf could remove one that does.
+Check: Nothing, for the record. The check itself reads the same files as before.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T21:49:24Z

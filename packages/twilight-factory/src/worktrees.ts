@@ -8,7 +8,9 @@ import { runFile } from './run-file.js';
 
 export { processesIn } from './worktree-processes.js';
 
-const git = async (cwd: string, ...args: string[]) => (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+// An agent may be at work in the worktree looked at, and a plain git status takes the index lock its commit needs.
+const git = async (cwd: string, ...args: string[]) =>
+  (await runFile('git', ['--no-optional-locks', ...args], { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 
 const failure = (error: unknown) => ((error as { stderr?: string }).stderr?.trim() || (error instanceof Error ? error.message : String(error))).split('\n')[0];
 

@@ -23,7 +23,8 @@ export const dated = (cwd: string, at: Date | undefined, ...args: string[]) =>
     {
       cwd,
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
+      // stderr too, so a failure says why.
+      stdio: 'pipe',
       env: at
         ? {
             ...process.env,
