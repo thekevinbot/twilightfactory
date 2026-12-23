@@ -6,16 +6,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
-import {
-  openPull,
-  startTrain,
-  warmTrain,
-  trainStore,
-} from '../../../utils/train.ts';
+import { openPull, startTrain, trainStore } from '../../../utils/train.ts';
 import { dated, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
 const YEAR = new Date().getUTCFullYear();
 // The agent fires once a year, so its first run's window is the 25 hours before 1 January.
 const OLD = new Date(`${YEAR - 1}-12-01T10:00:00Z`);
@@ -176,7 +170,8 @@ const brief = async (checkout: History) => {
     'merged',
     'brief.md',
   );
-  await waitFor(() => existsSync(file), 10_000);
+  // tf starts the agent once its brief is whole.
+  await waitFor(() => loop.starts().length > 0, 10_000);
   return {
     loop,
     dir: worktree(checkout.cwd),
