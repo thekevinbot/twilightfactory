@@ -1,0 +1,14 @@
+target = "file"
+commit = "203dea63"
+file = "packages/twilight-factory/src/core-issues.ts"
+line = 101
+column = 1
+level = 1
+comment = """
+Changed: In a checkout tf has never read GitHub for, scheduled agents now wait for the first read to end, then start at once if they are due.
+Why: Under trains tf started a due agent before that read, when it knew of no runs, issues or pull requests (#3396).
+Risk: If the first read never ends, no scheduled agent starts in that checkout, including one asked for with Run now.
+Check: Nothing, for the record.
+"""
+source = "issue #3396"
+created = 2026-12-23T19:59:43Z

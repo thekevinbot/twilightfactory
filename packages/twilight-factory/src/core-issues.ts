@@ -17,12 +17,15 @@ interface IssueRunOptions {
   stopped: () => boolean;
   track: (run: Promise<unknown>) => Promise<unknown>;
   notify: (text: string) => void;
+  // Called once the first full read of GitHub is in and has reached the maps below.
+  firstRead: () => void;
 }
 
 // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
-export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, firstSignIn, stopped, track, notify }: IssueRunOptions) => {
+export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, firstSignIn, stopped, track, notify, firstRead }: IssueRunOptions) => {
   let stopIssues: (() => void) | undefined;
   let tickIssues: (() => void) | undefined;
+  let read = false;
   // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
   const pullRequestMap = whileWatched<gh.IssuePullRequestMap>();
   // From the same GH: each open issue's open blockers, which the pane nests it under (#2183), and what each running
@@ -78,6 +81,8 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, fir
     // An issue claimed while tf was down starts its agent once the store is read, not a refresh later.
     void events.replayed().then(() => {
       if (!issuesStopped) {
+        read = true;
+        firstRead();
         void track(issues.tick());
       }
     });
@@ -98,7 +103,8 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, fir
     run,
     stop: () => stopIssues?.(),
     tick: () => tickIssues?.(),
-    pullRequests: () => pullRequestMap.get(),
+    // Undefined until the first read, as an empty map would say no pull request is open.
+    pullRequests: () => (read ? pullRequestMap.get() : undefined),
     blockers: (issue: number) => blockerMap.get()?.of(issue),
     trainRun: (runId: number) => trainRuns.get()?.of(runId),
   };

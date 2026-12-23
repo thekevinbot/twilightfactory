@@ -84,6 +84,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     stopped: () => stopped,
     track,
     notify: screen.notify,
+    // The scheduled machine reads the issue run's pull requests, so it goes again once they are there.
+    firstRead: () => void machines.scheduled(),
   });
   const { blockers, trainRun } = issueRun;
 
@@ -172,7 +174,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           // A cron and the agents' state files: the clock stands for both.
           listen(cwd, { timer: refresh }, () => void scheduled()),
         ];
-        // The scheduled machine reads the issue run's pull requests, so it goes again once they are there.
+        // Again after a failed sign-in, as this tick is what signs in a second time (#1384).
         void issueRun.run(refresh).then(() => void scheduled());
         releases.start();
         stopListening = () => {
