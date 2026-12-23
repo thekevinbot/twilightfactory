@@ -5,10 +5,11 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { startTrain, trainStore } from '../../../utils/train.ts';
+import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 
 const waitFor = async (done: () => boolean, ms: number) => {
   const deadline = Date.now() + ms;

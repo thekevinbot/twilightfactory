@@ -5,10 +5,16 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { openPull, startTrain, trainStore } from '../../../utils/train.ts';
+import {
+  openPull,
+  startTrain,
+  trainStore,
+  warmTrain,
+} from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 
 const comment = (id: number, body: string, createdAt: string, bot = false) => ({
   id,
