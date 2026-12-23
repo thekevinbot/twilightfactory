@@ -9,6 +9,7 @@ import { socketPath } from './loop-socket.js';
 import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
+import { parseValue } from './setting-value.js';
 import { answerSessionChat } from './session-chat.js';
 import type { LoopReads } from './loop-reads.js';
 
@@ -280,7 +281,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   const settings = reads?.settings;
   if (settings) {
     readsAt.set('/settings', settings.list);
-    postsAt.set('/settings', url => settings.set(param(url, 'key'), JSON.parse(param(url, 'value'))));
+    postsAt.set('/settings', url => settings.set(param(url, 'key'), parseValue(param(url, 'value'))));
   }
   const remoteTest = reads?.test;
   if (remoteTest) {

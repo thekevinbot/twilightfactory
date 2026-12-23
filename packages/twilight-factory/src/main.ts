@@ -28,8 +28,7 @@ program
   .argument('<key>')
   .argument('<value>', 'read as JSON, else taken as text')
   .action(async (key: string, value: string) => {
-    const [{ parseValue }, { loopSetSetting }] = await Promise.all([import('./setting-value.js'), import('./loop-asks.js')]);
-    await loopSetSetting(process.cwd(), key, parseValue(value));
+    await (await import('./loop-asks.js')).loopSetSetting(process.cwd(), key, value);
   });
 
 registerThroughput(program);

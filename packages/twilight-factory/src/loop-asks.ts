@@ -23,8 +23,8 @@ export const loopAgentPrompt = async (cwd: string, name: string) =>
 // The loop holds the checkout's one dirsql instance, so settings and scheduled agents are read and set through it (#1474).
 export const loopSettings = (cwd: string) => fromLoop(cwd, '/settings');
 
-export const loopSetSetting = async (cwd: string, key: string, value: unknown) => {
-  await fromLoop(cwd, `/settings?${new URLSearchParams({ key, value: JSON.stringify(value) })}`, 'POST');
+export const loopSetSetting = async (cwd: string, key: string, value: string) => {
+  await fromLoop(cwd, `/settings?${new URLSearchParams({ key, value })}`, 'POST');
 };
 
 // `tf claim` claims through the loop, whose store says which open pull request an issue's agent delivered to (#1474).

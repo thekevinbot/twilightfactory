@@ -1,15 +1,14 @@
 import { atom, read, update } from 'claude-code';
 import type { EngineInterface, Register } from 'claude-code';
 
-import { FAILED, runOk } from './failure';
-import { cliPath } from './format';
-import { readPane } from './pane-read';
+import { FAILED } from './failure';
+import { readPane, tellLoop } from './pane-read';
 import { PANE, resize, session, settingsRows } from './pane';
 import type { Ui } from './pane';
 import type { SettingsView } from '../types';
 
 // Settings are kept apart from the status menu's actions (#959): a popover of this checkout's .twilightfactory/state.json,
-// read and written through tf's CLI, one row per key, edited in place (#1004).
+// read and written through tf's loop, one row per key, edited in place (#1004).
 
 const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open: false } as SettingsView, { shape: 'settings-1' });
 
@@ -72,7 +71,7 @@ async function closeSettings($: EngineInterface) {
 }
 
 async function save($: EngineInterface, key: string, value: string) {
-  const failure = await runOk($, ['node', cliPath($.plugin.root), 'set', key, value]);
+  const failure = await tellLoop($, session.cwd, `/settings?key=${encodeURIComponent(key)}&value=${encodeURIComponent(value)}`);
   if (failure) {
     $.ui.toast(`tf: couldn't set ${key}: ${FAILED[failure]}`);
   }
