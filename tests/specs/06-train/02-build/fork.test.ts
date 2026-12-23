@@ -33,7 +33,8 @@ const holds = (origin: string, branch: string, sha: string) => {
 describe('Forking a pull request off a train in flight', () => {
   /**
    * The forked pull request leaves the regular train: it is rebuilt on main without it and keeps its other riders, so a
-   * failure of either train no longer holds back the other. The fork gets a branch of its own.
+   * failure of either train no longer holds back the other. The fork gets a branch of its own, and a pull request into main
+   * whose title names #15, so the list of trains says what it is (#2447).
    */
   test('`tf fork 15` takes #15 off the regular train, keeps #12 on it, and builds fork-15', async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
@@ -58,5 +59,18 @@ describe('Forking a pull request off a train in flight', () => {
     expect(holds(origin, 'train', heads.get(15) ?? '')).toBe(false);
     expect(holds(origin, 'train', heads.get(12) ?? '')).toBe(true);
     expect(holds(origin, 'fork-15', heads.get(15) ?? '')).toBe(true);
+    const opened = (await loop.github.requests())
+      .filter(
+        ({ method, absoluteUrl }) =>
+          method === 'POST' && absoluteUrl.endsWith('/pulls'),
+      )
+      .map(({ body }) => JSON.parse(body));
+    expect(opened).toContainEqual(
+      expect.objectContaining({
+        head: 'fork-15',
+        base: 'main',
+        title: 'Fork of #15',
+      }),
+    );
   });
 });

@@ -149,10 +149,12 @@ const boot = async (
   {
     answers,
     refreshMs,
+    env = {},
     answer,
   }: {
     answers?: boolean | undefined;
     refreshMs?: number | undefined;
+    env?: Record<string, string>;
     answer?: Answer | undefined;
   } = {},
 ) => {
@@ -163,6 +165,7 @@ const boot = async (
     {
       ...github.env,
       ...(refreshMs ? { TF_REFRESH_MS: String(refreshMs) } : {}),
+      ...env,
     },
     { answers },
   );
@@ -186,7 +189,11 @@ export const warmTrain = (
   {
     merge = 'train',
     refreshMs,
-  }: Partial<Pick<Warm, 'merge' | 'refreshMs'>> = {},
+    env,
+  }: Partial<Pick<Warm, 'merge' | 'refreshMs'>> & {
+    // tf's own settings, such as how long a tick may take.
+    env?: Record<string, string>;
+  } = {},
 ) => {
   let waiting: { cwd: string; env: Record<string, string> } | undefined;
   beforeEach(async () => {
@@ -197,7 +204,7 @@ export const warmTrain = (
         'merge = "main"\n',
       );
     }
-    const booted = await boot(checkout, { refreshMs });
+    const booted = await boot(checkout, { refreshMs, ...(env ? { env } : {}) });
     warmLoops.set(checkout.cwd, { ...booted, merge, refreshMs });
     waiting = { cwd: checkout.cwd, env: booted.loop.env };
     // Its first tick finds no sync and does nothing.
