@@ -119,6 +119,8 @@ describe('The scheduled agents list', () => {
     beforeEach(async () => {
       const { term } = claude();
       term.write('\r');
+      // The ring can land before the agents are drawn, when Down has nowhere to go.
+      await shown(term.getByText(/qa +\d{4}-/), HOOK_MS);
       await rung(term.getByText('Esc close'), HOOK_MS);
       term.write('\x1b[B');
       await rung(term.getByText(/nightly(?= +\d{4}-)/), HOOK_MS);
