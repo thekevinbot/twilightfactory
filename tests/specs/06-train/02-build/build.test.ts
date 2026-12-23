@@ -100,7 +100,7 @@ describe('A train tick', () => {
       base: 'main',
     });
     expect(autoMerge(sent)).toEqual({
-      pullRequestId: 'PR_50',
+      pullRequestId: expect.stringMatching(/^PR_\d+$/),
       mergeMethod: 'MERGE',
     });
   });

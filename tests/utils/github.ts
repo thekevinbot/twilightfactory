@@ -17,6 +17,19 @@ export const admin = async (route: string, init?: RequestInit) => {
   return text ? JSON.parse(text) : undefined;
 };
 
+// Each pull request tf opens gets a number of its own, as on GitHub.
+const openedPull = <T extends { response: object }>(
+  mapping: T,
+  repo: string,
+) => ({
+  ...mapping,
+  response: {
+    ...mapping.response,
+    transformers: ['response-template'],
+    body: `{{#assign 'n'}}{{randomInt lower=1000 upper=999999}}{{/assign}}{"number":{{n}},"node_id":"PR_{{n}}","html_url":"https://github.com/${repo}/pull/{{n}}"}`,
+  },
+});
+
 interface Logged {
   method: string;
   absoluteUrl: string;
@@ -178,12 +191,12 @@ export const idleGitHub = async (
         ),
         stub(1, 'POST', `${base}/actions/runs/[0-9]+/cancel`, {}, 202),
         stub(1, 'PATCH', `${base}/pulls/[0-9]+`, {}),
-        stub(
-          1,
-          'POST',
-          `${base}/pulls`,
-          refusePulls
-            ? {
+        refusePulls
+          ? stub(
+              1,
+              'POST',
+              `${base}/pulls`,
+              {
                 message: 'Validation Failed',
                 errors: [
                   {
@@ -192,14 +205,10 @@ export const idleGitHub = async (
                     message: refusePulls,
                   },
                 ],
-              }
-            : {
-                number: 50,
-                node_id: 'PR_50',
-                html_url: `https://github.com/${repo}/pull/50`,
               },
-          refusePulls ? 422 : 201,
-        ),
+              422,
+            )
+          : openedPull(stub(1, 'POST', `${base}/pulls`, undefined, 201), repo),
         // No created_at, so tf takes its mark as made just now.
         stub(
           1,

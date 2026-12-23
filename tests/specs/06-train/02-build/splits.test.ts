@@ -50,7 +50,7 @@ const failedTrain = async (
       )
     : checkout.main;
   const now = { ...checkout, main };
-  const { github } = await startTrain(now, {
+  const { github, output } = await startTrain(now, {
     ...trainStore(now, [
       ...pulls.map(pull => feeder(checkout, pull)),
       { number, head: name, sha },
@@ -62,7 +62,7 @@ const failedTrain = async (
       throw new Error(`tf never pushed ${half}`);
     }
   }
-  return { checkout, sha, github };
+  return { checkout, sha, github, output };
 };
 
 describe('A failed train splits', () => {
@@ -156,6 +156,28 @@ describe('A failed train splits', () => {
     expect(checkout.branch('train')).toBe(sha);
     expect(git(origin, 'rev-parse', 'split-40-a^1')).toBe(main);
     expect(git(origin, 'rev-parse', 'split-40-b^1')).toBe(main);
+  });
+
+  /**
+   * With main moved, a half without main in it looks like a held culprit main has moved past, and tf deletes those. The
+   * sync takes a while to read a pull request tf just opened, so tf must know of its own at once and keep both halves
+   * (#2273, #3396).
+   */
+  test('It keeps both halves on its next tick, before the sync has read their pull requests, once main has moved', async () => {
+    const { checkout, github, output } = await failedTrain(
+      [12, 15],
+      ['split-40-a', 'split-40-b'],
+      { moved: true },
+    );
+    const opened = async () =>
+      (await github.writes()).filter(
+        write => write.startsWith('POST') && write.endsWith('/pulls'),
+      );
+    await expect.poll(opened, { timeout: 400, interval: 20 }).toHaveLength(2);
+    await trainTicks(output, (await trainTicks(output, 0, 0)) + 2, 300);
+    expect(await opened()).toHaveLength(2);
+    expect(checkout.branch('split-40-a')).not.toBe('');
+    expect(checkout.branch('split-40-b')).not.toBe('');
   });
 
   /** A fix train's halves sit on the fix train's own base too, so each tests what it tested (#2273). */
