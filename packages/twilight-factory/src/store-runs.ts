@@ -12,7 +12,7 @@ interface Runs {
   yieldable: gh.LowPriorityRun[];
 }
 
-// A `tf test` run that ended longer ago than this is no news to a waiting `tf test`.
+// A run that ended longer ago than this is no news to a tf that just started, nor to a waiting `tf test`.
 const RECENT_MS = 60 * 60_000;
 
 const toRun = (row: Row): gh.Run => ({
@@ -84,13 +84,15 @@ const yieldableOf = (all: Read[]) => {
     .map(({ run }) => ({ id: run.id, workflow: run.workflow }));
 };
 
-const ran = (fire: Fire, { run, row, progress, key }: Read) => {
+const endedLately = ({ run }: Read) => run.status === 'completed' && Date.now() - Date.parse(run.updatedAt ?? run.createdAt) < RECENT_MS;
+
+const ran = (fire: Fire, read: Read) => {
+  const { run, row, progress, key } = read;
   fire('runs.run', `${run.id}:${key}`, run);
   if (run.workflow === gh.TRAIN_WORKFLOW) {
     fire('train_run.activity', `${run.id}:${key}`, { run: toRun(row), jobs: [], progress } satisfies gh.TrainRun);
   }
-  const ended = Date.parse(run.updatedAt ?? run.createdAt);
-  if (run.status === 'completed' && run.workflow === gh.PR_WORKFLOW && Date.now() - ended < RECENT_MS) {
+  if (run.workflow === gh.PR_WORKFLOW && endedLately(read)) {
     fire('test_run.completed', `${run.id}`, {
       ...toRun(row),
       branch: run.branch,
@@ -140,6 +142,15 @@ export const runFamily: Family<Runs> = {
   replay: (state, type, fire) => {
     if (type === 'runs.yield' && state.yieldable.length > 0) {
       fire('runs.yield', JSON.stringify(state.yieldable), state.yieldable);
+    }
+    // One that ended while tf was down, or before `tf test` listened, is still news (#3541).
+    if (type === 'runs.run' || type === 'test_run.completed') {
+      const only: Fire = (fired, key, data) => fired === type && fire(fired, key, data);
+      for (const read of state.all) {
+        if (endedLately(read)) {
+          ran(only, read);
+        }
+      }
     }
   },
 };

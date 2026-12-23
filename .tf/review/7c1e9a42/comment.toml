@@ -1,0 +1,14 @@
+target = "file"
+commit = "b5cf776fe"
+file = "packages/twilight-factory/src/store-runs.ts"
+line = 140
+column = 1
+level = 2
+comment = """
+Changed: When tf starts, it again files bugs for tests that a train passed only on a retry, if that train ended in the last hour.
+Why: This was lost when tf moved to reading runs from its own copy of GitHub, so a flaky test in a train that ended while tf was down got no bug (#3541).
+Risk: One hour is the old limit, kept as it was. If a flaky test's bug is closed and tf restarts within the hour, the same run can file it again.
+Check: That restarting tf doesn't bring back flaky-test bugs you just closed.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T17:30:00Z
