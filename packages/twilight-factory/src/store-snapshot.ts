@@ -120,6 +120,7 @@ const tree = <T extends IssueStatus>(issues: Row[], withRow: (listed: IssueStatu
     }
     children.set(Number(row.parent), [row, ...(children.get(Number(row.parent)) ?? [])]);
   }
+  const iced = (row: Row) => labelsOf(row).includes(gh.ICEBOX_LABEL);
   const status = (row: Row): IssueStatus => ({
     number: Number(row.number),
     title: text(row.title),
@@ -127,6 +128,7 @@ const tree = <T extends IssueStatus>(issues: Row[], withRow: (listed: IssueStatu
     state: isOpen(row) ? 'open' : 'closed',
     ...(row.state_reason ? { stateReason: text(row.state_reason) } : {}),
     ...(isOpen(row) && Number(row.blocked_by) > 0 ? { blocked: true as const, blockedBy: numbers(row.blockers) } : {}),
+    ...(iced(row) ? { iceboxed: true as const } : {}),
   });
   const nest = (row: Row): T => {
     const subs = children.get(Number(row.number)) ?? [];
@@ -138,7 +140,6 @@ const tree = <T extends IssueStatus>(issues: Row[], withRow: (listed: IssueStatu
   };
   const open = new Set(issues.filter(isOpen).map(row => Number(row.number)));
   const top = issues.filter(row => isOpen(row) && !(isSub(row) && open.has(Number(row.parent))));
-  const iced = (row: Row) => labelsOf(row).includes(gh.ICEBOX_LABEL);
   return { issues: top.filter(row => !iced(row)).map(nest), iceboxed: top.filter(iced).map(nest) };
 };
 
