@@ -6,24 +6,8 @@ import { scheduler } from './cycle.js';
 import { runJobs } from './run-jobs.js';
 import { store as makeStore } from './store.js';
 import { serveSync } from './socket.js';
+import type { SyncOptions } from './sync-options.js';
 import { streams } from './streams.js';
-
-export interface SyncOptions {
-  // The checkout's `.twilightfactory/`.
-  dir: string;
-  repo: string;
-  token: string;
-  base?: string;
-  intervalMs?: number;
-  slowMs?: number;
-  // How far back an empty store reads closed issues and pull requests.
-  historyDays?: number;
-  // The gh CLI, for Event Streams. Without it the sync only polls.
-  gh?: string;
-  // Where writers ask for a read now.
-  socket?: string;
-  onError?: (family: string, error: unknown) => void;
-}
 
 export interface Sync {
   // Reads GitHub now, as after a write.
@@ -64,6 +48,10 @@ export const startSync = (options: SyncOptions): Sync => {
   let compareDue = true;
   let pausedUntil = 0;
   let started = false;
+  // Whether GitHub's rate limit cut this cycle short, so an empty store it left isn't taken for a read one.
+  let refused = false;
+
+  const save = () => files.write('sync.json', { cursor, syncedAt, ...(pausedUntil > Date.now() ? { pausedUntil: new Date(pausedUntil).toISOString() } : {}) });
 
   // An event says only which pull request changed; the next read fetches it.
   const events = options.gh
@@ -85,7 +73,11 @@ export const startSync = (options: SyncOptions): Sync => {
       await work();
     } catch (error) {
       if (error instanceof RateLimited) {
-        pausedUntil = Math.max(pausedUntil, error.reset.getTime());
+        refused = true;
+        if (error.reset.getTime() > pausedUntil) {
+          pausedUntil = error.reset.getTime();
+          await save();
+        }
       }
       onError(family, error);
     }
@@ -197,7 +189,7 @@ export const startSync = (options: SyncOptions): Sync => {
       const next = new Date(Date.parse(newest) - OVERLAP_MS).toISOString();
       if (!cursor || next > cursor) {
         cursor = next;
-        await files.write('sync.json', { cursor, syncedAt });
+        await save();
       }
     }
   };
@@ -244,6 +236,7 @@ export const startSync = (options: SyncOptions): Sync => {
     if (Date.now() < pausedUntil) {
       return;
     }
+    refused = false;
     if (!started) {
       const known = await files.read<{ cursor?: string; syncedAt?: string }>('sync.json');
       cursor = known?.cursor;
@@ -260,11 +253,15 @@ export const startSync = (options: SyncOptions): Sync => {
       compareDue = false;
       await Promise.all([guard('statuses', () => statuses(sha)), compare ? guard('since release', () => read.sinceRelease(sha)) : undefined]);
     }
+    if (refused) {
+      return;
+    }
     if (!started) {
       syncedAt = new Date().toISOString();
-      await files.write('sync.json', { cursor, syncedAt });
     }
     started = true;
+    // Once GitHub answers again, the pause leaves the file.
+    await save();
   };
 
   const { cycle, stop } = scheduler(once, intervalMs);

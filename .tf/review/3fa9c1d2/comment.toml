@@ -1,0 +1,14 @@
+target = "file"
+commit = "fa289a2a"
+file = "packages/gh/src/sync/sync.ts"
+line = 47
+column = 1
+level = 0
+comment = """
+Changed: While GitHub's rate limit is spent, the status row says so and when it ends, instead of "passing". If GitHub refuses the very first read, tf no longer takes the empty copy for a repository with nothing open.
+Why: The pause was lost when the pane began to read the local copy of GitHub (#594), and the first-read mistake came to light while fixing it (#3396).
+Risk: It stores one new thing, when the pause ends, in the file where the sync keeps its progress. The sync runs as its own process, so the pane has no other way to learn of it. A wrong time there would hide main's state until that time passes.
+Check: That the row goes back to main's state once the limit resets.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T23:24:42Z

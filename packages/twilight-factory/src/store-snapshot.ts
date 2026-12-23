@@ -10,6 +10,7 @@ import type { MainState } from './current-state.js';
 import { mainLabel, warnings } from './main-label.js';
 import { message } from './messages.js';
 import type { IssueStatus } from './pane-issues.js';
+import { pausedLine } from './rate-limit.js';
 import { releaseOffer } from './release-offer.js';
 import { refusalsOf } from './refusals.js';
 import { numbers } from './store-rows.js';
@@ -61,7 +62,14 @@ const QUERIES = [
   "SELECT started, ended FROM runs WHERE workflow = 'tests.yml' AND branch = 'main' AND conclusion = 'success' ORDER BY id DESC LIMIT 1",
   // On an issue, or on an open pull request that closes it.
   "SELECT issue, NULL AS pull_request, body, created_at FROM issue_comments WHERE body LIKE '%<!-- tf:%' UNION ALL SELECT fixes.issue, fixes.pull_request, comments.body, comments.created_at FROM pull_request_comments AS comments JOIN pull_request_fixes AS fixes ON fixes.pull_request = comments.pull_request JOIN pull_requests ON pull_requests.number = comments.pull_request WHERE pull_requests.state = 'open' AND comments.kind = 'comment' AND comments.body LIKE '%<!-- tf:%' ORDER BY created_at DESC",
+  'SELECT paused_until FROM sync',
 ];
+
+// While GitHub's rate limit is spent nothing in the store moves, so the row says that instead of main's state (#594).
+const pause = (sync: Row | undefined) => {
+  const reset = new Date(text(sync?.paused_until));
+  return reset.getTime() > Date.now() ? { error: pausedLine({ reset }) } : {};
+};
 
 const reviewMarks = (marks: IssueMarks, fixes: Row[], pulls: Row[]) => {
   const closers = new Map<number, number[]>();
@@ -160,7 +168,7 @@ const tree = <T extends IssueStatus>(issues: Row[], withRow: (listed: IssueStatu
 export const storeSnapshot = async (cwd: string, repo: string) => {
   const db = database(cwd);
   await db.ready;
-  const [[issues, fixes, pulls, agents, runs, greens, comments], release, behind, configWarning] = await Promise.all([
+  const [[issues, fixes, pulls, agents, runs, greens, comments, syncs], release, behind, configWarning] = await Promise.all([
     Promise.all(QUERIES.map(sql => db.query(sql))) as Promise<Row[][]>,
     releaseOffer(cwd),
     behindOrigin(cwd),
@@ -188,6 +196,7 @@ export const storeSnapshot = async (cwd: string, repo: string) => {
     main: { ...main, ...mainLabel(main) },
     warnings: warnings(behind, configWarning),
     release,
+    ...pause(syncs?.[0]),
     ...tree(issues ?? [], withRow),
   };
 };

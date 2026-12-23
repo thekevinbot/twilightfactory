@@ -101,10 +101,11 @@ export const SETTINGS: Table[] = [
       return rows;
     },
   },
-  // The sync's progress: `synced_at` is when its first full read ended, null until then.
+  // The sync's progress: `synced_at` is when its first full read ended, null until then. `paused_until` is when GitHub's
+  // rate limit resets, null while the sync reads.
   {
     name: 'sync',
-    ddl: 'CREATE TABLE sync (cursor TEXT, synced_at TEXT)',
+    ddl: 'CREATE TABLE sync (cursor TEXT, synced_at TEXT, paused_until TEXT)',
     glob: '.twilightfactory/sync.json',
     onFile: file => {
       const rows: Row[] = [];
@@ -113,7 +114,7 @@ export const SETTINGS: Table[] = [
         return rows;
       }
       if (sync && typeof sync === 'object') {
-        rows.push({ cursor: text(sync.cursor), synced_at: text(sync.syncedAt) });
+        rows.push({ cursor: text(sync.cursor), synced_at: text(sync.syncedAt), paused_until: text(sync.pausedUntil) });
       }
       return rows;
     },

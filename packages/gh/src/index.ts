@@ -82,7 +82,8 @@ export {
   WORKFLOW,
 } from './runs.js';
 export * from './client.js';
-export { startSync, type Sync, type SyncOptions } from './sync/sync.js';
+export { startSync, type Sync } from './sync/sync.js';
+export type { SyncOptions } from './sync/sync-options.js';
 export { askSync } from './sync/socket.js';
 export * from './request-path.js';
 export * from './events.js';

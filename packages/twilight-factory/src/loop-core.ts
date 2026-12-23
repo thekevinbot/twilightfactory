@@ -49,6 +49,7 @@ const PANE_TABLES = new Set([
   'releases',
   'releases_copied',
   'release_since',
+  'sync',
 ]);
 const COALESCE_MS = 10;
 
