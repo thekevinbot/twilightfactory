@@ -6,6 +6,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Locator, Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
 import { idleGitHub } from '../../../utils/github.ts';
@@ -18,7 +19,8 @@ import { serveWebPane } from '../../../utils/web-pane.ts';
 const repo = 'acme/widgets';
 const WAIT_MS = 1000;
 
-let url: string;
+let page: Page;
+let pane: Locator;
 let worktree: string;
 const stops: (() => unknown)[] = [];
 
@@ -47,7 +49,9 @@ beforeAll(async () => {
   stops.push(() => loop.stop());
   const site = await serveWebPane({ cwd, env: loop.env });
   stops.push(() => site.stop());
-  url = new URL('mod/', site.url).href;
+  ({ page } = await openPage(new URL('mod/', site.url).href));
+  pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
+  await pane.locator('.issue-row[data-number="6"] .title').waitFor();
 }, 60_000);
 
 afterAll(async () => {
@@ -58,8 +62,6 @@ afterAll(async () => {
 
 /** A click on the row opens it, as Enter does (#2647); its start button asks the loop. */
 test('A start the mod refuses after the loop accepted it shows the mod label for its kind', async () => {
-  const { page } = await openPage(url);
-  const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
   await pane
     .locator('.issue-row[data-number="6"] .title')
     .click({ timeout: WAIT_MS });
