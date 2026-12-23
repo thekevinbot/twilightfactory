@@ -33,7 +33,7 @@ const world = async () => {
   const dir = path.join(made.cwd, '.worktrees/issue-91');
   git(made.cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-91');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'fix');
-  return made;
+  return { ...made, files: issue([]) };
 };
 
 /** Issue #91 is claimed, so tf asks the mod for its agent. */
@@ -47,7 +47,6 @@ describe("A claimed issue's subagent", () => {
    */
   test('runs on the issue prompt and tf-worker brief, and its answer has tf open the pull request', async () => {
     const { github, seed, term } = claude();
-    await seed(issue([]));
     await shown(term.getByText(/#91 /));
     await seed(issue(['claim']));
     await vi.waitFor(
