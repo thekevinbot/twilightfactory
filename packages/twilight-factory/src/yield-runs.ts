@@ -1,5 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { writeStateFile } from './agent-state-file.js';
 import * as gh from 'twilight-gh';
 import type { ScheduledStateFile } from 'twilight-scheduled-machine';
 import { agentWorktree, scheduledBranch } from './agent-worktree.js';
@@ -23,7 +24,7 @@ const requeue = async (github: ReturnType<typeof gh.client>, repo: string, cwd: 
     () => undefined,
   );
   if (state) {
-    await writeFile(file, `${JSON.stringify({ ...state, run: id })}\n`);
+    await writeStateFile(file, { ...state, run: id });
   }
 };
 

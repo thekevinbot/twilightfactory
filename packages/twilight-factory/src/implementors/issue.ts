@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { writeStateFile } from '../agent-state-file.js';
 import * as gh from 'twilight-gh';
 import type { AgentStateFile } from 'twilight-agent-machine';
 import type { IssueState } from 'twilight-issue-machine';
@@ -40,7 +41,7 @@ export const issueImplementor = ({ github, repo, cwd, issue, agent, stopAgent }:
       stopAgent();
       const file = path.join(dir, ISSUE_STATE_FILE);
       const state = JSON.parse(await readFile(file, 'utf8')) as object;
-      await writeFile(file, `${JSON.stringify({ ...state, state: 'stopped' })}\n`);
+      await writeStateFile(file, { ...state, state: 'stopped' });
     },
     CLEANUP: async () => dropWorktree(cwd, await agentWorktree(cwd, branch), branch),
     CLOSE: () => gh.closeIssue(github, repo, issue),
@@ -130,7 +131,7 @@ const restart = async (dir: string, branch: string, head: string) => {
     return;
   }
   const state = JSON.parse(await readFile(file, 'utf8')) as object;
-  await writeFile(file, `${JSON.stringify({ ...state, state: 'not-started' })}\n`);
+  await writeStateFile(file, { ...state, state: 'not-started' });
 };
 
 // CREATE_PR, or PUSH once the PR exists. The PR's body names the issue, so the issue closes when it merges, and follows

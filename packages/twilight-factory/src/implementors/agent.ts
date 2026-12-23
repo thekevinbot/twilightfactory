@@ -4,6 +4,7 @@ import { type AgentState, type AgentStateFile, agentState } from 'twilight-agent
 import * as gh from 'twilight-gh';
 import type { Implementor } from 'twilight-state-machine';
 import { agentWorktree, ensureWorktree } from '../agent-worktree.js';
+import { writeStateFile } from '../agent-state-file.js';
 import { loadConfig } from '../config.js';
 import { decided } from '../machine-states.js';
 import { type Launch, processAlive } from '../agent-requests.js';
@@ -57,11 +58,6 @@ const setUpWorktree = async (cwd: string, dir: string) => {
 
 const readState = async (file: string) => JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown> & { tries?: number };
 
-const writeState = async (file: string, state: object) => {
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, `${JSON.stringify(state)}\n`);
-};
-
 // A branch never pushed, as when its first push is refused, has no origin/<branch> to go back to.
 const resetTo = async (dir: string, { branch, from }: AgentTarget) =>
   (await git(dir, 'rev-parse', '-q', '--verify', `refs/remotes/origin/${branch}`).catch(() => undefined)) ? `origin/${branch}` : `origin/${from}`;
@@ -97,7 +93,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     return { dir, stateFile, comment: path.join(path.dirname(stateFile), 'comment.md'), blocker: path.join(path.dirname(stateFile), 'blocked-by.md') };
   };
   const finish = async (stateFile: string) => {
-    await writeState(stateFile, { ...(await readState(stateFile).catch(() => ({}))), finished: true });
+    await writeStateFile(stateFile, { ...(await readState(stateFile).catch(() => ({}))), finished: true });
   };
   // One `#N` per line names open issues (#1758); anything else is one to file: its first line the title, the rest the body.
   const blockerIds = async (text: string) => {
@@ -119,7 +115,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     }
     const reason = error instanceof PushRefused ? { refused: error.message } : {};
     if (tries < 2 * MAX_CONFLICT_TRIES) {
-      await writeState(stateFile, { ...state, ...reason, state: 'not-started' });
+      await writeStateFile(stateFile, { ...state, ...reason, state: 'not-started' });
     }
     // The reset left nothing to deliver, so unless finished the next tick would COMMENT.
     else {
@@ -150,7 +146,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
     if (target.held?.()) {
       return;
     }
-    await writeState(stateFile, { ...state, tries: (state.tries ?? 0) + 1 });
+    await writeStateFile(stateFile, { ...state, tries: (state.tries ?? 0) + 1 });
     await target.launch(dir, stateFile, seen);
   };
   return {
@@ -161,7 +157,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       await mkdir(path.join(dir, '.state'), { recursive: true });
       await writeFile(path.join(dir, '.state', '.gitignore'), '*\n');
       await setUpWorktree(target.cwd, dir);
-      await writeState(stateFile, { state: 'not-started', tries: 0 });
+      await writeStateFile(stateFile, { state: 'not-started', tries: 0 });
     },
     START_AGENT: async () => {
       const { dir, stateFile, comment, blocker } = await where();
@@ -193,7 +189,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       }
       // A blocked issue waits, then starts its agent again; an unblocked one starts it now.
       const { finished: _, ...state } = await readState(stateFile);
-      await writeState(stateFile, { ...state, state: 'not-started' });
+      await writeStateFile(stateFile, { ...state, state: 'not-started' });
     },
     DELIVER: async () => {
       const { dir, stateFile } = await where();
@@ -214,7 +210,7 @@ export const agentImplementor = (target: AgentTarget, seen?: string): Implemento
       const state = await readState(stateFile).catch(() => undefined);
       if (state?.refused !== undefined) {
         const { refused: _, ...rest } = state;
-        await writeState(stateFile, rest);
+        await writeStateFile(stateFile, rest);
       }
     },
   };

@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { writeStateFile } from './agent-state-file.js';
 import * as gh from 'twilight-gh';
 import { latestFire, type ScheduledState, type ScheduledStateFile, scheduledState } from 'twilight-scheduled-machine';
 import type { Launch } from './agent-requests.js';
@@ -149,7 +150,7 @@ const newRun = async (context: ScheduledContext, agent: ScheduledAgent, dir: str
   if (agent.merged) {
     await writeMergedBrief(storedThreads(context.cwd), dir, last ?? new Date(Date.parse(due) - DAY_AND_AN_HOUR_MS).toISOString());
   }
-  await writeFile(path.join(dir, SCHEDULED_STATE_FILE), `${JSON.stringify({ state: 'not-started', tries: 0, due, run })}\n`);
+  await writeStateFile(path.join(dir, SCHEDULED_STATE_FILE), { state: 'not-started', tries: 0, due, run });
 };
 
 const reportedRun = (agent: ScheduledAgent, due: string | undefined) => `the scheduled agent \`${agent.name}\`, on its run due ${due ?? 'now'}`;
@@ -258,12 +259,12 @@ export const requestScheduledRun = async (root: string, name: string) => {
     if (state.state !== 'complete') {
       return { queued: false, message: `${name} is already running` };
     }
-    await writeFile(file, `${JSON.stringify(state)}\n`);
+    await writeStateFile(file, state);
   } else {
     await ensureWorktree(root, dir, scheduledBranch(name), 'main');
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(path.join(dir, '.state', '.gitignore'), '*\n');
-    await writeFile(file, `${JSON.stringify({ state: 'complete', tries: 0 })}\n`);
+    await writeStateFile(file, { state: 'complete', tries: 0 });
   }
   return { queued: true, message: `${name} runs on tf's next tick` };
 };

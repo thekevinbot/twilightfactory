@@ -1,0 +1,14 @@
+target = "file"
+commit = "3a84b215"
+file = "packages/twilight-factory/mod/hooks/state-file.ts"
+line = 21
+column = 1
+level = 1
+comment = """
+Changed: tf and its pane now replace an agent's state file in one step, instead of emptying it and writing it again.
+Why: Something reading at the wrong moment found the file empty. Two specs failed on that, and the pane could then write it back without the agent's count of tries.
+Risk: It touches the file that says whether an agent is working. What it holds is the same; only how it is written changed. A crash mid-write can leave a stray temporary file beside it, which git ignores.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T21:06:24Z

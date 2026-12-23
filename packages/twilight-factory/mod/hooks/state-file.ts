@@ -14,8 +14,11 @@ export async function readState($: EngineInterface, file: string) {
   return parse<Record<string, unknown>>(await $.fs.read(file).catch(() => undefined)) ?? {};
 }
 
+// Renamed into place: a reader can find a plain write's file empty, and one read empty here is written back without its tries.
 export async function writeState($: EngineInterface, file: string, state: object) {
-  await $.fs.write(file, `${JSON.stringify(state)}\n`);
+  const temp = `${file}.mod-${Math.random().toString(36).slice(2)}`;
+  await $.fs.write(temp, `${JSON.stringify(state)}\n`);
+  await $.fs.rename(temp, file);
 }
 
 export async function markWorking($: EngineInterface, stateFile: string, agentId: string, seen?: string) {

@@ -1,8 +1,9 @@
 import * as gh from 'twilight-gh';
 import type { PullRequestState } from 'twilight-pull-request-machine';
 import type { Implementor } from 'twilight-state-machine';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { writeStateFile } from '../agent-state-file.js';
 import { agentWorktree } from '../agent-worktree.js';
 import { database } from '../dirsql.js';
 import { type Action, type GitHub, git, nothing, push, pushed } from './action.js';
@@ -80,7 +81,7 @@ const stopPullRequestAgent = async (github: GitHub, repo: string, cwd: string, p
   }
   const file = path.join(dir, PULL_REQUEST_STATE_FILE);
   const state = JSON.parse(await readFile(file, 'utf8')) as object;
-  await writeFile(file, `${JSON.stringify({ ...state, state: 'stopped' })}\n`);
+  await writeStateFile(file, { ...state, state: 'stopped' });
   if (ahead > 0 && pr.merged) {
     await deliverAfterMerge(github, repo, dir, pr, ISSUE_BRANCH.exec(pr.head)?.groups?.issue);
   }
