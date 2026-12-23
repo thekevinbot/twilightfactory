@@ -4,7 +4,7 @@
  */
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
 import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
 
@@ -110,5 +110,43 @@ describe('A tf that hangs', () => {
     expect(rowOf(claude(), 'ERROR')).toBeGreaterThan(
       rowOf(claude(), 'tf timed out'),
     );
+  });
+});
+
+/** The process that reads GitHub dies on its first start; the loop beside it is fine. */
+describe('A tf whose reads of GitHub crashed', () => {
+  const claude = claudePool({
+    tests: 1,
+    world,
+    env: { TF_REFRESH_MS: '500' },
+    plugin: modWithCli(
+      `const { existsSync, writeFileSync } = await import('node:fs');
+const crashed = new URL('crashed', import.meta.url);
+if (process.argv[2] === 'sync' && !existsSync(crashed)) { writeFileSync(crashed, ''); throw new Error('boom'); }`,
+    ),
+    started: async term => {
+      await settled(term.getByText(/#91 /));
+      // GitHub has no issue #91, so a read of it takes the issue off the pane.
+      await vi
+        .waitFor(
+          () => {
+            if (term.getByText(/#91 /).isVisible()) {
+              throw new Error('GitHub was not read');
+            }
+          },
+          { timeout: START_MS, interval: 10 },
+        )
+        .catch(() => undefined);
+    },
+  });
+
+  /** Without it the pane would go on showing what GitHub held when the reads stopped, with nothing to say so. */
+  test('reads GitHub again', () => {
+    expect(
+      claude()
+        .term.getByText(/passing/)
+        .isVisible(),
+    ).toBe(true);
+    expect(claude().term.getByText(/#91 /).isVisible()).toBe(false);
   });
 });
