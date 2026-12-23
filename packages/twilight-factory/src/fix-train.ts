@@ -128,8 +128,11 @@ const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   );
 
 // Queued with tf's other git writes, so it never races the pull of main on a ref lock (#2239).
+export const fetchBranches = (cwd: string, ...branches: string[]) =>
+  serially(() => git(cwd, 'fetch', '-q', 'origin', ...branches.map(branch => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)));
+
 export const fetchBranch = async (cwd: string, branch: string) => {
-  await serially(() => git(cwd, 'fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`));
+  await fetchBranches(cwd, branch);
   return `refs/remotes/origin/${branch}`;
 };
 

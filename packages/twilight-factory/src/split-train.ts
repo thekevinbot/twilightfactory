@@ -1,11 +1,12 @@
-import { type GitHub, fetchBranch, git, splitBranches, splitTrain, startFixTrain } from './fix-train.js';
+import { type GitHub, fetchBranch, fetchBranches, git, splitBranches, splitTrain, startFixTrain } from './fix-train.js';
 import type { Origin } from './train-lineage.js';
 
 // The main commit a train was built on: the first parent of its oldest merge that main lacks. A merged pull request
 // may carry a newer main of its own, so merge-base with main would name that instead. Main itself when none is found.
 const baseOf = async (cwd: string, branch: string, head: string) => {
-  const main = await fetchBranch(cwd, 'main');
-  await fetchBranch(cwd, branch).catch(() => undefined);
+  // One fetch for both; the failed train's branch may be gone already, and then main is fetched alone.
+  const main = 'refs/remotes/origin/main';
+  await fetchBranches(cwd, 'main', branch).catch(() => fetchBranch(cwd, 'main'));
   const [oldest] = (await git(cwd, 'rev-list', '--first-parent', '--reverse', head, '--not', main).catch(() => '')).split('\n');
   return oldest ? git(cwd, 'rev-parse', `${oldest}^1`).catch(() => main) : main;
 };
