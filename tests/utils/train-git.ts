@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -44,26 +44,58 @@ export const trainCheckout = async (
   const root = await mkdtemp(path.join(tmpdir(), 'tf-train-'));
   const origin = path.join(root, 'github.com', `${repo}.git`);
   const cwd = path.join(root, 'checkout');
+  const marks = path.join(root, 'marks');
+  const seconds = Math.floor((committed?.getTime() ?? Date.now()) / 1000);
+  const commit = (
+    mark: number,
+    ref: string,
+    message: string,
+    file: string,
+    text: string,
+    from = '',
+  ) =>
+    `commit ${ref}\nmark :${mark}\ncommitter tf <tf@example.com> ${mark === 1 ? Math.floor(Date.now() / 1000) : seconds} +0000\ndata ${message.length}\n${message}\n${from}M 100644 inline ${file}\ndata ${text.length}\n${text}\n`;
   git(root, 'init', '-q', '--bare', '-b', 'main', origin);
-  git(root, 'init', '-q', '-b', 'main', cwd);
-  git(cwd, 'remote', 'add', 'origin', origin);
-  await writeFile(path.join(cwd, '.twilightfactory.toml'), 'merge = "train"\n');
-  git(cwd, 'add', '.twilightfactory.toml');
-  git(cwd, 'commit', '-q', '-m', 'trains');
-  git(cwd, 'push', '-q', 'origin', 'HEAD:main');
-  git(cwd, 'fetch', '-q', 'origin');
-  const main = git(cwd, 'rev-parse', 'HEAD');
-  const heads = new Map<number, string>();
-  for (const pull of pulls) {
-    const file = clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`;
-    git(cwd, 'checkout', '-q', '--detach', main);
-    await writeFile(path.join(cwd, file), `${pull}\n`);
-    git(cwd, 'add', file);
-    dated(cwd, committed, 'commit', '-q', '-m', `pull request ${pull}`);
-    git(cwd, 'push', '-q', 'origin', `HEAD:refs/pull/${pull}/head`);
-    heads.set(pull, git(cwd, 'rev-parse', 'HEAD'));
-  }
-  git(cwd, 'checkout', '-q', 'main');
+  // One fast-import and one clone, as a git command per step took up to half of a spec's second.
+  execFileSync('git', ['fast-import', '--quiet', `--export-marks=${marks}`], {
+    cwd: origin,
+    input: [
+      commit(
+        1,
+        'refs/heads/main',
+        'trains',
+        '.twilightfactory.toml',
+        'merge = "train"\n',
+      ),
+      ...pulls.map((pull, index) =>
+        commit(
+          index + 2,
+          `refs/pull/${pull}/head`,
+          `pull request ${pull}`,
+          clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`,
+          `${pull}\n`,
+          'from :1\n',
+        ),
+      ),
+    ].join(''),
+  });
+  git(root, 'clone', '-q', origin, cwd);
+  // No upstream for main, as in a checkout made with init.
+  await writeFile(
+    path.join(cwd, '.git/config'),
+    `[core]\n\trepositoryformatversion = 0\n\tbare = false\n[remote "origin"]\n\turl = ${origin}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`,
+  );
+  const shas = new Map(
+    (await readFile(marks, 'utf8'))
+      .trim()
+      .split('\n')
+      .map(line => line.split(' '))
+      .map(([mark, sha]) => [Number(mark?.slice(1)), sha ?? '']),
+  );
+  const main = shas.get(1) ?? '';
+  const heads = new Map(
+    pulls.map((pull, index) => [pull, shas.get(index + 2) ?? '']),
+  );
   const branch = (name: string) => {
     try {
       return git(origin, 'rev-parse', '--verify', '-q', `refs/heads/${name}`);
