@@ -169,6 +169,33 @@ describe('Worktrees whose work is over', () => {
     expect(left(cwd).branches).toEqual(expect.arrayContaining(kept));
   });
 
+  /**
+   * tf's first copy of GitHub arrives a file at a time. A branch's old closed pull request can be there before its open
+   * one, so tf removes nothing until the copy is whole (#3396).
+   */
+  test('tf removes nothing until its first copy of GitHub is whole', async () => {
+    const checkout = await tracked();
+    const { cwd } = checkout;
+    const { head } = pushedWorktree(checkout, 'reopened');
+    mergedWorktree(checkout, 'merged');
+    await startTrain(checkout, {
+      ...trainStore(checkout, []),
+      ...closedPull(checkout, 40, 'reopened', false),
+      ...closedPull(checkout, 44, 'merged'),
+      'sync.json': { syncedAt: null },
+    });
+    await until(() => !left(cwd).exists('reopened'), 250);
+    await seedStore(
+      cwd,
+      trainStore(checkout, [{ number: 52, head: 'reopened', sha: head }]),
+    );
+    await until(() => !left(cwd).exists('merged'), 400);
+    expect(left(cwd)).toMatchObject({
+      folders: ['reopened'],
+      branches: ['reopened'],
+    });
+  });
+
   /** The merge itself starts the cleanup, with no wait for tf's next look (#670). */
   test('A pull request that merges while tf runs loses its worktree at once', async () => {
     const checkout = await tracked();
