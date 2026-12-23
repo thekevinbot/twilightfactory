@@ -1,0 +1,14 @@
+target = "file"
+commit = "4c3367f3"
+file = "packages/gh/src/lines.ts"
+line = 1
+column = 1
+level = 0
+comment = """
+Changed: tf's GitHub client no longer uses Bottleneck or the Octokit throttling and retry plugins; a small queue in lines.ts keeps the same spacing, priority, 10-at-once cap and one retry after a secondary limit.
+Why: Kevin asked to remove Bottleneck in this branch; its zero-delay timers cost each GitHub write about 23ms in specs.
+Risk: It drops three packages from packages/gh's dependencies and rewrites how calls are paced. If the queue is wrong, tf could send writes too fast and hit GitHub's secondary limits, or hold calls behind each other.
+Check: That tf's loop on a real repository sees no secondary rate limit errors after this lands.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T06:55:16Z

@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto';
-import { throttling } from '@octokit/plugin-throttling';
-import Bottleneck from 'bottleneck';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { LRUCache } from 'lru-cache';
 import { Octokit } from '@octokit/rest';
 import { type Calls, counted, routeOf, takePoolCallers, takePoolCalls } from './calls.js';
 import { forgetHeld, holder } from './held.js';
 import { sending } from './quiet.js';
-import { inLine, lineOf, notificationLine, stallMs } from './lines.js';
+import { inLine, Line, lineOf, notificationTurn, secondaryWait, slotsOf, stallMs } from './lines.js';
 import { callerOf, PATH_HEADER, pathOf } from './request-path.js';
 import { type Fetch, timed } from './timed-fetch.js';
 
@@ -35,9 +34,7 @@ export class RateLimitError extends Error {
 
 export const isRateLimit = (error: unknown): error is RateLimitError => error instanceof RateLimitError;
 
-const Throttled = Octokit.plugin(throttling);
-
-// Keyed like the throttle's pools, so every client of a token in the process waits out the same reset.
+// Keyed like the pools, so every client of a token in the process waits out the same reset.
 const pausedUntil = new Map<string, number>();
 
 const checkPaused = (pool: string) => {
@@ -49,18 +46,16 @@ const checkPaused = (pool: string) => {
 
 type Headers = Record<string, string | number | undefined> | undefined;
 
-// The throttling plugin only reacts once the limit is hit. Below a fifth of the limit, each call waits its share of
-// the time to the reset, so the calls left last until then.
-const limiters = new Map<string, Bottleneck>();
+// Below a fifth of the limit, each call waits its share of the time to the reset, so the calls left last until then.
+const limiters = new Map<string, Line>();
 
 const limiter = (pool: string) => {
   const existing = limiters.get(pool);
   if (existing) {
     return existing;
   }
-  // With no maxConcurrent, Bottleneck hands every queued call its start time at once, so a priority never jumped the
-  // queue (#1888). One at a time keeps the rest queued; each job holds only its turn, and the call goes out after it.
-  const created = new Bottleneck({ maxConcurrent: 1 });
+  // Each job holds only its turn, and the call goes out after it, so a priority can jump the queue (#1888).
+  const created = new Line();
   limiters.set(pool, created);
   return created;
 };
@@ -73,7 +68,7 @@ const pace = (pool: string, headers: Headers) => {
     return;
   }
   const minTime = remaining < limit / 5 ? Math.max(0, reset - Date.now()) / remaining : 0;
-  limiter(pool).updateSettings({ minTime });
+  limiter(pool).minTime = minTime;
 };
 
 const limitReset = (error: unknown): number | undefined => {
@@ -165,10 +160,6 @@ export const forgetAnswers = () => {
   forgetHeld();
 };
 
-// The throttling plugin spaces GraphQL queries a second apart in its writes' line, so every write and every read
-// waited behind all the queries the loop had queued: minutes, at the loop's volume (#1378). tf keeps its own lines.
-// Writes, mutations included, still go one at a time a second apart, as GitHub asks.
-const unlimited = new Bottleneck.Group();
 interface Pacing {
   paced?: boolean;
   timeout?: number;
@@ -180,20 +171,19 @@ interface Pacing {
 
 const made = new WeakMap<Octokit, { pool: string; options: Options; pacing: Pacing }>();
 
-// Bottleneck runs a lower priority first; 5 is its default.
+// A lower priority goes first.
 const queued = (pool: string, { paced, urgent }: { paced: boolean; urgent: boolean }, endpoint: Endpoint, send: (priority: number) => Promise<Response>) => {
   const priority = urgent ? 0 : 5;
   const together = `${pool}${paced ? '' : ' unpaced'}${urgent ? ' urgent' : ''}`;
   return coalesced(together, endpoint, async () => {
     if (paced) {
-      await limiter(pool).schedule({ priority }, async () => undefined);
+      await limiter(pool).schedule(priority, async () => undefined);
     }
     return send(priority);
   });
 };
 
-// The throttling plugin spaces writes and retries secondary limits, but on a primary limit it only retries the call
-// that hit it; new calls would still go out. So the pool refuses them itself until the reset.
+// On a primary limit the pool refuses new calls until the reset.
 // A one-shot read (`tf state`) isn't paced: its caller waits on it, and a paced read outlasts the wait (#724). It
 // neither waits behind the pool's paced calls nor joins one in flight, as the loop answers `tf state` too (#1159).
 // `timeout` bounds each try of a request, for a read whose caller gives up after a while (#836), and `budget` all the
@@ -209,19 +199,11 @@ export const pooled = (
 ): Octokit => {
   const fetch = options.request?.fetch as Fetch | undefined;
   const spent = budget === undefined ? undefined : AbortSignal.timeout(budget);
-  const notifications = notificationLine();
-  const octokit = new Throttled({
+  const octokit = new Octokit({
     log: silent,
     ...options,
     // @octokit/request logs through request.log, not the client's log, e.g. a deprecation header's warning (#462).
     request: { log: silent, ...options.request, ...(timeout === undefined ? {} : { fetch: timed(fetch ?? globalThis.fetch, timeout, spent) }) },
-    throttle: {
-      id: pool,
-      write: unlimited,
-      ...(notifications ? { notifications } : {}),
-      onRateLimit: () => false,
-      onSecondaryRateLimit: (_retryAfter, _options, _octokit, retryCount) => timeout === undefined && retryCount === 0,
-    },
   });
   octokit.hook.wrap('request', async (request, requestOptions) => {
     requestOptions.headers = { 'x-github-api-version': API_VERSION, [PATH_HEADER]: pathOf(requestOptions), ...requestOptions.headers };
@@ -234,19 +216,27 @@ export const pooled = (
     }
     try {
       const spaced = lineOf(pool, paced, background, requestOptions);
-      const sendNow = async () => {
+      const sendNow = async (priority: number) => {
         checkPaused(pool);
         const endpoint = octokit.request.endpoint(requestOptions);
-        // The hooks inside this one (throttling, auth) are bound to this same options object and ignore what is passed
+        // The hooks inside this one (auth) are bound to this same options object and ignore what is passed
         // to `request`, so the ETag goes on the object itself.
         return conditional(pool, endpoint, etag => {
           if (etag) {
             requestOptions.headers = { ...requestOptions.headers, 'if-none-match': etag };
           }
-          return counted(pool, endpoint.url, caller, request(requestOptions));
+          return counted(
+            pool,
+            endpoint.url,
+            caller,
+            slotsOf(pool).schedule(priority, async () => request(requestOptions)),
+          );
         });
       };
-      const response = await queued(pool, { paced, urgent }, octokit.request.endpoint(requestOptions), priority => inLine(spaced, sendNow, priority));
+      await notificationTurn(pool, requestOptions);
+      const response = await queued(pool, { paced, urgent }, octokit.request.endpoint(requestOptions), priority =>
+        inLine(spaced, () => sendNow(priority), priority),
+      );
       if (paced) {
         pace(pool, response.headers);
       }
@@ -264,7 +254,21 @@ export const pooled = (
       throw new RateLimitError(new Date(reset), { cause: error });
     }
   });
-  // Outside the hook above, so a request waiting for its turn in the pool counts as in flight (#3681).
+  // A client with a timeout fails a secondary limit rather than wait to retry it (#838). Each try gets its own copy of
+  // the options, as the hook above writes the ETag onto them.
+  octokit.hook.wrap('request', async (request, requestOptions) => {
+    try {
+      return await request({ ...requestOptions });
+    } catch (error) {
+      const wait = timeout === undefined ? secondaryWait(error) : undefined;
+      if (wait === undefined) {
+        throw error;
+      }
+      await sleep(wait);
+      return request({ ...requestOptions });
+    }
+  });
+  // Outside the hooks above, so a request waiting for its turn in the pool counts as in flight (#3681).
   octokit.hook.wrap('request', (request, requestOptions) => sending(() => request(requestOptions)));
   made.set(octokit, { pool, options, pacing: { paced, timeout, budget, background, held } });
   return octokit;
