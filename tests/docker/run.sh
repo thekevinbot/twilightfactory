@@ -39,12 +39,14 @@ fi
 # Creating and removing containers is slow on a busy daemon (removal took 25s), so the containers stay up between runs
 # and each run is an exec. A new image or network recreates them.
 tests=$COMPOSE_PROJECT_NAME-tests-1
-if [ "$(docker inspect -f '{{.State.Running}} {{index .Config.Labels "tf.tests"}}' "$tests" 2>/dev/null)" != "true $TF_TEST_IMAGE-$NETWORK" ]; then
+wiremock=$COMPOSE_PROJECT_NAME-wiremock-1
+if [ "$(docker inspect -f '{{.State.Running}} {{index .Config.Labels "tf.tests"}}' "$tests" 2>/dev/null)" != "true $TF_TEST_IMAGE-$NETWORK" ] ||
+  { [ "$NETWORK" = replay ] && [ "$(docker inspect -f '{{.State.Running}}' "$wiremock" 2>/dev/null)" != true ]; }; then
   $compose up -d --wait --wait-timeout 60 tests $([ "$NETWORK" = replay ] && echo wiremock)
 fi
 # WireMock outlives the run too, and a killed run leaves its stubs and journal behind: every request then matches
 # against thousands of stale stubs.
-[ "$NETWORK" = replay ] && docker exec "$COMPOSE_PROJECT_NAME-wiremock-1" wget -qO- --post-data= http://localhost:8080/__admin/reset >/dev/null
+[ "$NETWORK" = replay ] && docker exec "$wiremock" wget -qO- --post-data= http://localhost:8080/__admin/reset >/dev/null
 # A killed exec leaves its process running in the container, so the run gets its own session to kill on exit.
 sid=/tmp/run-$$.sid
 trap 'docker exec "$tests" sh -c "kill -- -\$(cat $sid); rm -f $sid" >/dev/null 2>&1' EXIT
