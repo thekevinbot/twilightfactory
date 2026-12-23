@@ -59,6 +59,8 @@ interface World {
   files?: Record<string, unknown>;
 }
 
+type Term = Awaited<ReturnType<typeof startClaude>>;
+
 interface Options {
   // How many tests take one, so none boots that no test uses.
   tests: number;
@@ -71,6 +73,9 @@ interface Options {
   // The checkout Claude Code opens in, when it needs more than one commit on main, and any store files beside the idle
   // repository's. The rest a test seeds itself.
   world?: () => Promise<World>;
+  columns?: number;
+  // What says it has started: the pane showing main as passing, unless given.
+  started?: (term: Term) => Promise<unknown>;
 }
 
 const boot = async ({
@@ -78,6 +83,8 @@ const boot = async ({
   modelDelayMs,
   plugin,
   world = () => checkout(repo),
+  columns = FULL_WIDTH,
+  started = term => shown(term.getByText(/🟢\s+passing/), BOOT_MS / 2),
 }: Options) => {
   const { cwd, sha, files: extra }: World = await world();
   const github = await idleGitHub(repo, sha);
@@ -97,16 +104,12 @@ const boot = async ({
       [`statuses/${sha}.json`]: { sha, statuses: [] },
       ...extra,
     });
-    const term = await startClaude(
-      createTerminalFactory(terminals),
-      FULL_WIDTH,
-      {
-        cwd,
-        env: { ...github.env, ...model, ...env },
-        plugin,
-      },
-    );
-    await shown(term.getByText(/🟢\s+passing/), BOOT_MS / 2);
+    const term = await startClaude(createTerminalFactory(terminals), columns, {
+      cwd,
+      env: { ...github.env, ...model, ...env },
+      plugin,
+    });
+    await started(term);
     return {
       cwd,
       sha,

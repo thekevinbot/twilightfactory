@@ -1,111 +1,77 @@
 /** Claude Code loads tf's mod and places its pane for the terminal's width. If this fails, Kevin has no pane to see tf in. */
-import { beforeAll, expect } from 'vitest';
-import { idleGitHub } from '../../utils/github.ts';
-import { checkout } from '../../utils/repo.ts';
-import { FULL_WIDTH } from '../../config.ts';
-import { startClaude } from '../../utils/claude-code.ts';
-import { readFileSync } from 'node:fs';
-import { writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { expect as expectTerminal } from 'curtaincall-cli';
 import { spawnSync } from 'node:child_process';
-import { chmodSync } from 'node:fs';
-import { mkdtempSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mainRun, seedStore } from '../../utils/store.ts';
-import { describe } from 'vitest';
-import { test } from 'curtaincall-cli/vitest';
-
-const repo = 'acme/widgets';
-
-// A checkout whose store holds open issues `titles`, keyed by number, and GitHub answering nothing.
-const withIssues = async (titles: Record<number, string>) => {
-  const { cwd, sha } = await checkout(repo);
-  const github = await idleGitHub(repo, sha);
-  await seedStore(cwd, {
-    'main.json': { branch: 'main', sha },
-    'runs/1.json': mainRun(1, sha),
-    [`statuses/${sha}.json`]: { sha, statuses: [] },
-    ...Object.fromEntries(
-      Object.entries(titles).map(([number, title]) => [
-        `issues/${number}.json`,
-        {
-          number: Number(number),
-          title,
-          body: '',
-          state: 'open',
-          labels: [],
-          author: 'thekevinbot',
-          url: `https://github.com/${repo}/issues/${number}`,
-          createdAt: '2026-12-14T00:00:00Z',
-        },
-      ]),
-    ),
-  });
-  return { cwd, github };
-};
+import { describe, expect, test } from 'vitest';
+import { storedWorld } from '../../utils/agent-world.ts';
+import { claudePool, openIssue, repo, shown } from '../../utils/claude-pool.ts';
+import { checkout } from '../../utils/repo.ts';
 
 const pkg = fileURLToPath(
   new URL('../../../packages/twilight-factory', import.meta.url),
 );
 const cli = path.join(pkg, 'dist/cli.js');
 
-/** On a wide terminal Claude Code docks tf's pane on the right by itself. */
-test('It docks the pane on the right in a wide terminal', async ({
-  terminal,
-}) => {
-  const term = await startClaude(terminal, FULL_WIDTH);
-  const mod = await term.findMod();
-  expect(mod.position.dock).toBe('right');
-});
+const HOOK_MS = 60_000;
 
-/** On a thin terminal the pane opens only when asked, here with Up from an empty prompt, and docks along the bottom. */
-test('It docks the pane along the bottom in a thin terminal', async ({
-  terminal,
-}) => {
-  const term = await startClaude(terminal, 100);
-  // Up does nothing until the mod has loaded, so it is pressed again until the pane shows.
-  const mod = await term.findMod({ onMiss: () => term.write('\x1b[A') });
-  expect(mod.position.dock).toBe('bottom');
-});
+const issues = {
+  ...openIssue(91, 'Open and in review'),
+  ...openIssue(90, 'Open and waiting'),
+};
 
-/**
- * The core of tf's Claude Code mod: the pane it opens, how it starts tf's loop, and what it tells the model (#543). The
- * other tf-mod-* specs each cover one feature on top of these.
- */
-describe('oversight/tf-mod', () => {
-  let cwd: string;
-  let github: Awaited<ReturnType<typeof idleGitHub>>;
-  beforeAll(async () => {
-    ({ cwd, github } = await withIssues({
-      91: 'Open and in review',
-      90: 'Open and waiting',
-    }));
-    return github.stop;
-  }, 60_000);
+/** tf's Claude Code mod, which opens the pane and starts tf's loop (#543). */
+describe('oversight/tf-mod in a wide terminal', () => {
+  const claude = claudePool({ tests: 3, world: storedWorld(issues) });
+
+  /** On a wide terminal Claude Code docks tf's pane on the right by itself. */
+  test('It docks the pane on the right', async () => {
+    const mod = await claude().term.findMod();
+    expect(mod.position.dock).toBe('right');
+  });
 
   /** The pane opens by itself in a wide enough terminal. The mod only reads: it sends nothing but GETs to GitHub. */
-  test('It shows the state of main and the issues in a pane nobody asked for', async ({
-    terminal,
-  }) => {
-    const term = await startClaude(terminal, FULL_WIDTH, {
-      cwd,
-      env: github.env,
-    });
-    await expectTerminal(term.getByText(/#91 /)).toBeVisible();
-    await expectTerminal(term.getByText(/#90 /)).toBeVisible();
+  test('It shows the state of main and the issues in a pane nobody asked for', async () => {
+    const { github, term } = claude();
+    await shown(term.getByText(/#91 /));
+    await shown(term.getByText(/#90 /));
     expect(await github.writes()).toEqual([]);
   });
 
-  /** At 100 columns the pane doesn't open unasked, so the slash command must still open it. */
-  test('It opens the pane from /twilightfactory in a terminal too narrow to seat it unasked', async ({
-    terminal,
-  }) => {
-    const term = await startClaude(terminal, 100, { cwd, env: github.env });
-    await expectTerminal(term.getByText(/Claude Code v\d/)).toBeVisible();
+  /**
+   * Claude Code's loader refuses the whole hooks module when $ reaches a function it can't trace to the file's top
+   * level, which leaves the pane empty (#1173).
+   */
+  test("It loads tf's hooks module, so the pane draws the issues", async () => {
+    const { term } = claude();
+    await shown(term.getByText(/#91 /));
+    expect(term.getByText('hooks module did not load').cells).toEqual([]);
+  });
+});
+
+/** At 100 columns the pane opens only when asked. */
+describe('oversight/tf-mod in a thin terminal', () => {
+  const claude = claudePool({
+    tests: 2,
+    world: storedWorld(issues),
+    columns: 100,
+    started: term => shown(term.getByText(/Claude Code v\d/), HOOK_MS / 2),
+  });
+
+  /** Up from an empty prompt opens the pane, docked along the bottom. */
+  test('It docks the pane along the bottom', async () => {
+    const { term } = claude();
+    // Up does nothing until the mod has loaded, so it is pressed again until the pane shows.
+    const mod = await term.findMod({ onMiss: () => term.write('\x1b[A') });
+    expect(mod.position.dock).toBe('bottom');
+  });
+
+  /** The slash command opens it too. */
+  test('It opens the pane from /twilightfactory', async () => {
+    const { term } = claude();
     term.submit('/twilightfactory');
-    await expectTerminal(term.getByText(/#91 /)).toBeVisible();
+    await shown(term.getByText(/#91 /));
   });
 });
 
@@ -189,30 +155,5 @@ describe('reliability/claude-code-default/claude-code-default', () => {
     });
     expect(result.status).toEqual(1);
     expect(result.stderr).toContain('claude');
-  });
-});
-
-/** Claude Code loads tf's hooks module at all (#1173). */
-describe('reliability/tf-mod-hooks-load', () => {
-  /**
-   * Claude Code's loader refuses the whole hooks module when $ reaches a function it can't trace to the file's top
-   * level, which leaves the pane empty (#1173).
-   */
-  test("It loads tf's hooks module, so the pane draws the issues", async ({
-    terminal,
-  }) => {
-    const { cwd, github } = await withIssues({ 91: 'Open and in review' });
-    try {
-      const term = await startClaude(terminal, FULL_WIDTH, {
-        cwd,
-        env: github.env,
-      });
-      await expectTerminal(term.getByText(/#91 /)).toBeVisible();
-      await expectTerminal(
-        term.getByText('hooks module did not load'),
-      ).notToBeVisible();
-    } finally {
-      await github.stop();
-    }
   });
 });
