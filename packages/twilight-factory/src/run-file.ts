@@ -23,6 +23,8 @@ type Failure = Error & { code: number | string; stdout: unknown; stderr: string;
 interface Shell {
   child: ChildProcessByStdio<Writable, Readable, null>;
   dir: string;
+  // What every command it runs inherits.
+  env: NodeJS.ProcessEnv;
   waiting: Map<number, (status: number) => void>;
 }
 
@@ -57,10 +59,27 @@ const release = () => {
 const QUOTED_QUOTE = "'\\''";
 const quote = (word: string) => `'${word.replaceAll("'", QUOTED_QUOTE)}'`;
 
+const IDENTIFIER = /^[A-Za-z_]\w*$/;
+
+// Runs `command` in `cwd` with `wanted`, changing only the variables that differ from the shell's own: a fresh `env -i`
+// is one more program to start. A shell drops a variable whose name it couldn't use, so those still go through one.
+const inEnvironment = (own: NodeJS.ProcessEnv, wanted: NodeJS.ProcessEnv, cwd: string | undefined, command: string) => {
+  const cd = cwd === undefined ? '' : `cd ${quote(cwd)} && `;
+  const set = Object.entries(wanted).filter((entry): entry is [string, string] => entry[1] !== undefined);
+  if ([...Object.keys(own), ...Object.keys(wanted)].some(name => !IDENTIFIER.test(name))) {
+    const vars = set.map(([name, value]) => quote(`${name}=${value}`)).join(' ');
+    return `${cd}exec env -i ${vars} ${command}`;
+  }
+  const unset = Object.keys(own).filter(name => wanted[name] === undefined);
+  const changed = set.filter(([name, value]) => value !== own[name]);
+  return [...unset.map(name => `unset ${name}; `), ...changed.map(([name, value]) => `export ${name}=${quote(value)}; `), cd, `exec ${command}`].join('');
+};
+
 const openShell = (): Shell => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tf-starts-'));
-  const child = spawn('sh', [], { stdio: ['pipe', 'pipe', 'ignore'] });
-  const opened: Shell = { child, dir, waiting: new Map() };
+  const env = { ...process.env };
+  const child = spawn('sh', [], { env, stdio: ['pipe', 'pipe', 'ignore'] });
+  const opened: Shell = { child, dir, env, waiting: new Map() };
   createInterface({ input: child.stdout }).on('line', line => {
     const [id = -1, status = -1] = line.split(' ').map(Number);
     opened.waiting.get(id)?.(status);
@@ -143,19 +162,21 @@ const inShell = async (file: string, args: string[], { cwd, env = process.env, i
   if (input !== undefined) {
     await writeFile(files.in, input);
   }
-  const vars = Object.entries(env).flatMap(([name, value]) => (value === undefined ? [] : [quote(`${name}=${value}`)]));
-  const command = ['exec', 'env', '-i', ...vars, quote(file), ...args.map(quote)].join(' ');
-  const cd = cwd === undefined ? '' : `cd ${quote(cwd)} && `;
+  const command = inEnvironment(opened.env, env, cwd, [file, ...args].map(quote).join(' '));
   const stdin = input === undefined ? '/dev/null' : quote(files.in);
   const status = await new Promise<number>(resolve => {
     opened.waiting.set(id, resolve);
     idle(opened);
     // A non-interactive dash never reaps its background jobs, and their zombies ran CI's runner out of processes. Started
     // from a subshell the shell waits for, each job is orphaned and init reaps it.
-    opened.child.stdin.write(`( { (${cd}${command}) <${stdin} >${quote(files.out)} 2>${quote(files.err)}; printf '%s %s\\n' ${id} $?; } & )\n`);
+    opened.child.stdin.write(`( { (${command}) <${stdin} >${quote(files.out)} 2>${quote(files.err)}; printf '%s %s\\n' ${id} $?; } & )\n`);
   });
   const [stdout, stderr] = await Promise.all([readFile(files.out).catch(() => Buffer.alloc(0)), readFile(files.err, 'utf8').catch(() => '')]);
-  await Promise.all(Object.values(files).map(each => rm(each, { force: true })));
+  // Not waited for: the folder goes with the shell.
+  const written = input === undefined ? [files.out, files.err] : Object.values(files);
+  for (const each of written) {
+    void rm(each, { force: true }).catch(() => undefined);
+  }
   const cmd = [file, ...args].join(' ');
   if (status === -1) {
     throw failed(cmd, 'ESHELL', stdout, 'the shell that starts processes exited');

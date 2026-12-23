@@ -1,0 +1,14 @@
+target = "file"
+commit = "88f1be01"
+file = "packages/twilight-factory/src/run-file.ts"
+line = 66
+column = 1
+level = 1
+comment = """
+Changed: tf starts each git command about a fifth faster, by passing on only the settings that differ from its own.
+Why: A train split makes about 78 git calls one after another, and its specs have one second on a slow runner.
+Risk: Every git command tf runs goes through this. If it is wrong, a command could run with a missing or stale setting, such as its sign-in.
+Check: Nothing, for the record. Old and new gave the same results for changed, removed and oddly named settings, and for a missing folder.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T21:03:06Z
