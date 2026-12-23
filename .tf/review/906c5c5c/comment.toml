@@ -1,0 +1,14 @@
+target = "file"
+commit = "4446cb37"
+file = "packages/twilight-factory/src/held-culprit.ts"
+line = 27
+column = 1
+level = 0
+comment = """
+Changed: When a train fails on one pull request and main moved while it was tested, tf now keeps that pull request off the next train, so the ones behind it move on. It rides again after that, on the newer main.
+Why: tf held and released the pull request on every pass and never built another train until its agent pushed (#1961, #1992).
+Risk: It changes when a train lets a failed pull request back on. If it is wrong, that pull request could wait longer than it should.
+Check: That a failed pull request rides again after main moves, with no push from its agent.
+"""
+source = "issue #1992"
+created = 2026-12-23T19:28:09Z

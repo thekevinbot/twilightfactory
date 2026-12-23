@@ -11,6 +11,7 @@ type Members = (ref: string) => Promise<number[]>;
 
 const REMOTE = 'refs/remotes/origin/';
 const MAIN = `${REMOTE}main`;
+const TRAIN = `${REMOTE}train`;
 
 const onMain = async (cwd: string, ref: string) => {
   try {
@@ -21,7 +22,12 @@ const onMain = async (cwd: string, ref: string) => {
   }
 };
 
-const holding = async (cwd: string, ref: string, members: Members) => (await onMain(cwd, ref)) && (await members(ref)).length > 0;
+// `train` is still at the head the culprit is held at. Released before it is rebuilt, the culprit would be held again on
+// the same tick, and no train would ever be built.
+const onFailedTrain = async (cwd: string, ref: string) => (await git(cwd, 'for-each-ref', '--format=%(refname)', '--points-at', ref, TRAIN)) !== '';
+
+const holding = async (cwd: string, ref: string, members: Members) =>
+  (await members(ref)).length > 0 && ((await onMain(cwd, ref)) || (await onFailedTrain(cwd, ref)));
 
 export const holdCulprit = async (
   cwd: string,
