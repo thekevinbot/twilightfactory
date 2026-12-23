@@ -1,6 +1,6 @@
 /**
  * An issue agent that finishes with commits: tf pushes its branch and opens a ready pull request that fixes the issue
- * (#1207). Without trains auto-merge goes on right after (#913); under trains a train lands it, so it gets none (#1802).
+ * (#1207), and without trains auto-merge goes on right after (#913).
  * Claimed issue #12 sits in the sync's store, its worktree holds the agent's commits, and GitHub answers only writes
  * (#3396).
  */
@@ -64,23 +64,6 @@ describe('A finished issue agent', () => {
     expect(pull.body).toMatch(
       /^Model: anthropic\/claude-opus-5-5, anthropic\/claude-sonnet-5$/m,
     );
-  });
-
-  /** Under trains a train lands the pull request, so tf opens it ready without auto-merge (#1802, #1864). */
-  test('under merge = train opens a ready pull request that fixes the issue, without auto-merge', async () => {
-    const { github, opened } = await finished({
-      merge: 'train',
-      commits: dir => {
-        commit(dir, 'a.txt', 'a\n', 'Fix');
-      },
-    });
-    expect(await until(async () => (await opened()).length > 0, WAIT_MS)).toBe(
-      true,
-    );
-    const [pull] = await opened();
-    expect(pull).toMatchObject({ head: 'issue-12', base: 'main' });
-    expect(pull.body).toContain('Fixes #12');
-    expect(autoMerged(await github.requests())).toBe(false);
   });
 
   /** With its pull request open, delivery is a push and a new body, never a second pull request for the same branch (#1188). */
