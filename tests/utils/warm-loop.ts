@@ -5,13 +5,15 @@ import { runLoop } from './loop.ts';
 import { checkout } from './repo.ts';
 import { seedStore } from './store.ts';
 
-const boot = async (
-  repo: string,
-  options: Parameters<typeof idleGitHub>[2],
-) => {
+type Options = NonNullable<Parameters<typeof idleGitHub>[2]> & {
+  // tf's own settings, such as how long a tick may take.
+  env?: Record<string, string>;
+};
+
+const boot = async (repo: string, { env = {}, ...options }: Options = {}) => {
   const { cwd, sha } = await checkout(repo);
   const github = await idleGitHub(repo, sha, options);
-  const loop = await runLoop(cwd, github.env);
+  const loop = await runLoop(cwd, { ...github.env, ...env });
   const stop = async () => {
     loop.stop();
     await github.stop();
@@ -41,10 +43,7 @@ const boot = async (
 
 // tf's loop started before each test in a checkout whose first sync isn't done, so the test's second goes to what tf
 // does once `seed` ends it.
-export const warmLoop = (
-  repo: string,
-  options?: Parameters<typeof idleGitHub>[2],
-) => {
+export const warmLoop = (repo: string, options?: Options) => {
   let booted: Awaited<ReturnType<typeof boot>> | undefined;
   beforeEach(async () => {
     booted = await boot(repo, options);

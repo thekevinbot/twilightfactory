@@ -105,6 +105,22 @@ describe('One run at a time', () => {
     expect(await until(dispatched, 200)).toEqual([]);
   });
 
+  /** The run in progress ends, and the newer head's run starts at once, not at tf's next look a minute later (#448). */
+  test('tf starts the next run as soon as the one in progress ends', async () => {
+    const { seed } = tf();
+    const { until, output } = await seeded(tf(), head => ({
+      'runs/9.json': mainRun(9, OLDER, {
+        status: 'in_progress',
+        conclusion: null,
+      }),
+      ...statuses(head),
+    }));
+    await until(() => /^main: /m.test(output()), 400);
+    expect(await until(dispatched, 0)).toEqual([]);
+    await seed({ 'runs/9.json': mainRun(9, OLDER) });
+    expect(dispatched(await until(dispatched, 500))).toBe(true);
+  });
+
   /** A tf/tests mark made moments ago means a dispatch is on its way to GitHub's run list (#1486). */
   test('A fresh tf does not dispatch tests on a head that already carries a recent tf/tests status', async () => {
     const { until, output } = await seeded(tf(), head =>
@@ -223,6 +239,18 @@ describe('The dispatch', () => {
         ({ absoluteUrl }) =>
           absoluteUrl.includes('/repos/') &&
           !absoluteUrl.includes(`/repos/${repo}/`),
+      ),
+    ).toEqual([]);
+  });
+
+  /** tf decides from the sync's copy alone. It once listed main's runs and read its head on every look (#1390, #1469). */
+  test('It dispatches without reading anything from GitHub', async () => {
+    const { github, until } = await seeded(tf(), head => statuses(head));
+    await until(dispatched);
+    expect(
+      (await github.requests()).filter(
+        ({ method, absoluteUrl }) =>
+          method === 'GET' || absoluteUrl.endsWith('/graphql'),
       ),
     ).toEqual([]);
   });
