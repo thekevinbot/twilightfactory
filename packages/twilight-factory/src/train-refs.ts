@@ -112,9 +112,10 @@ export const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
 
 // The open feeders whose heads are in the branch and not on main.
 export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[]) => {
-  const inside = await Promise.all(listed.map(async ({ headSha }) => (await isAncestor(cwd, headSha, ref)) && !(await isAncestor(cwd, headSha, MAIN))));
+  // One git process for every pull request: a busy repo's tick asks this of each train.
+  const inside = new Set(lines(await git(cwd, 'rev-list', ref, '--not', MAIN).catch(() => '')));
   return listed
-    .filter((_, index) => inside[index])
+    .filter(({ headSha }) => inside.has(headSha))
     .map(({ number }) => number)
     .toSorted((a, b) => a - b);
 };
