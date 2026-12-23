@@ -210,7 +210,7 @@ describe('An empty train', () => {
     const { cwd, main, heads } = checkout;
     pushTrain(cwd, main, heads, 'culprit-12');
     git(cwd, 'push', '-q', '--force', 'origin', `${main}:refs/heads/train`);
-    const fixed = await pushCommit(
+    const fixed = pushCommit(
       cwd,
       heads.get(12) ?? '',
       'refs/pull/12/head',

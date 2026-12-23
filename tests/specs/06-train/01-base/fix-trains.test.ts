@@ -35,12 +35,7 @@ const fixTrain = async (
   const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, name);
   const main = onMain
     ? checkout.main
-    : await pushCommit(
-        checkout.cwd,
-        checkout.main,
-        'refs/heads/main',
-        'later.txt',
-      );
+    : pushCommit(checkout.cwd, checkout.main, 'refs/heads/main', 'later.txt');
   const moved = { ...checkout, main };
   const { output } = await startTrain(moved, {
     ...trainStore(moved, [

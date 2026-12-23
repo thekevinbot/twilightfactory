@@ -88,7 +88,7 @@ describe("A culprit's agent", () => {
     const { cwd, main, heads } = checkout;
     git(cwd, 'push', '-q', 'origin', `${heads.get(12)}:refs/heads/issue-12`);
     const train = pushTrain(cwd, main, heads);
-    const moved = await pushCommit(
+    const moved = pushCommit(
       cwd,
       heads.get(15) ?? '',
       'refs/pull/15/head',

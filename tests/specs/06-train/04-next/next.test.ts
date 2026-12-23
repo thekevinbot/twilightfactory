@@ -111,10 +111,7 @@ describe('Pull requests waiting behind a train in flight', () => {
       [21, 28],
       [23, 26],
     ] as const) {
-      checkout.heads.set(
-        pull,
-        await pullAt(checkout.cwd, checkout.main, pull, ago),
-      );
+      checkout.heads.set(pull, pullAt(checkout.cwd, checkout.main, pull, ago));
     }
     const { train, opened, carries } = await behindTrain(checkout);
     expect([15, 17, 19, 21, 23, 12].map(carries)).toEqual([
@@ -138,7 +135,7 @@ describe('Pull requests waiting behind a train in flight', () => {
   /** One pull request that waited over 30 minutes starts a train on its own, not held back by a long train run (#2379, #2217). */
   test('start train-2 for one pull request waiting over 30 minutes', async () => {
     const checkout = await trainCheckout(repo, [12]);
-    checkout.heads.set(15, await pullAt(checkout.cwd, checkout.main, 15, 60));
+    checkout.heads.set(15, pullAt(checkout.cwd, checkout.main, 15, 60));
     const { train, opened, carries } = await behindTrain(checkout);
     expect([carries(15), carries(12)]).toEqual([true, false]);
     expect(contains(checkout.origin, checkout.main, 'refs/heads/train-2')).toBe(

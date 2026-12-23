@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -39,12 +40,11 @@ const newCheckout = async (repo: string) => {
   const origin = path.join(root, 'github.com', `${repo}.git`);
   const cwd = path.join(root, 'checkout');
   git(root, 'init', '-q', '--bare', '-b', 'main', origin);
-  const [main = ''] = await importCommits(origin, [
+  const [main = ''] = importCommits(origin, [
     {
       ref: 'refs/heads/main',
       message: 'trains',
-      file: '.twilightfactory.toml',
-      text: 'merge = "train"\n',
+      files: { '.twilightfactory.toml': 'merge = "train"\n' },
     },
   ]);
   git(root, 'clone', '-q', origin, cwd);
@@ -53,33 +53,87 @@ const newCheckout = async (repo: string) => {
     path.join(cwd, '.git/config'),
     `[core]\n\trepositoryformatversion = 0\n\tbare = false\n[remote "origin"]\n\turl = ${origin}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`,
   );
+  // Commits made on origin are in the checkout at once, with no fetch.
+  await writeFile(
+    path.join(cwd, '.git/objects/info/alternates'),
+    `${path.join(origin, 'objects')}\n`,
+  );
+  origins.set(cwd, origin);
   return { repo, origin, cwd, main };
 };
 
+// Each checkout's origin, and every file in each commit made here, so merging two of them needs no git.
+const origins = new Map<string, string>();
+const trees = new Map<string, Record<string, string>>();
+
+interface NewCommit {
+  ref: string;
+  message: string;
+  files: Record<string, string>;
+  // Its parent. A commit with none follows the one before it on `ref`.
+  from?: string | undefined;
+  merge?: string;
+}
+
 // Makes commits on `origin` in one fast-import, as a git command per step took up to half of a spec's second.
-const importCommits = async (
+const importCommits = (
   origin: string,
-  commits: { ref: string; message: string; file: string; text: string }[],
-  { from = '', at = new Date() } = {},
+  commits: NewCommit[],
+  at = new Date(),
 ) => {
-  const parent = from && `from ${from}\n`;
-  const marks = path.join(await mkdtemp(path.join(tmpdir(), 'tf-marks-')), 'm');
-  execFileSync('git', ['fast-import', '--quiet', `--export-marks=${marks}`], {
+  const data = (text: string) => `data ${Buffer.byteLength(text)}\n${text}\n`;
+  const shas = execFileSync('git', ['fast-import', '--quiet', '--force'], {
     cwd: origin,
+    encoding: 'utf8',
     input: commits
-      .map(
-        ({ ref, message, file, text }, index) =>
-          `commit ${ref}\nmark :${index + 1}\ncommitter tf <tf@example.com> ${Math.floor(at.getTime() / 1000)} +0000\ndata ${message.length}\n${message}\n${parent}M 100644 inline ${file}\ndata ${text.length}\n${text}\n`,
+      .map(({ ref, message, files, from, merge }, index) =>
+        [
+          `commit ${ref}\nmark :${index + 1}\n`,
+          `committer tf <tf@example.com> ${Math.floor(at.getTime() / 1000)} +0000\n`,
+          data(message),
+          from ? `from ${from}\n` : '',
+          merge ? `merge ${merge}\n` : '',
+          ...Object.entries(files).map(
+            ([file, text]) => `M 100644 inline ${file}\n${data(text)}`,
+          ),
+          `\nget-mark :${index + 1}\n`,
+        ].join(''),
       )
       .join(''),
-  });
-  const shas = new Map(
-    (await readFile(marks, 'utf8'))
-      .trim()
-      .split('\n')
-      .map(line => line.split(' ') as [string, string]),
-  );
-  return commits.map((_, index) => shas.get(`:${index + 1}`) ?? '');
+  })
+    .trim()
+    .split('\n');
+  const tips = new Map<string, string>();
+  for (const [index, { ref, files, from }] of commits.entries()) {
+    const parent = from ?? tips.get(ref) ?? '';
+    const sha = shas[index] ?? '';
+    trees.set(sha, { ...trees.get(parent), ...files });
+    tips.set(ref, sha);
+  }
+  return shas;
+};
+
+const treeOf = (sha: string) => {
+  const tree = trees.get(sha);
+  if (!tree) {
+    throw new Error(`${sha} was not made by these helpers`);
+  }
+  return tree;
+};
+
+// Origin of the checkout `cwd`, whose copy of origin's `ref` moves to `sha`, as a push or a fetch moves it.
+const originOf = (cwd: string) => origins.get(cwd) ?? '';
+const track = (cwd: string, ref: string, sha: string) => {
+  if (ref.startsWith('refs/heads/')) {
+    const file = path.join(
+      cwd,
+      '.git/refs/remotes/origin',
+      ref.slice('refs/heads/'.length),
+    );
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `${sha}\n`);
+  }
+  return sha;
 };
 
 // The checkout a warm loop waits in (train.ts), for the next trainCheckout to take.
@@ -102,20 +156,20 @@ export const trainCheckout = async (
   const { origin, cwd, main } = taken ?? (await newCheckout(repo));
   const shas =
     pulls.length > 0
-      ? await importCommits(
+      ? importCommits(
           origin,
           pulls.map(pull => ({
             ref: `refs/pull/${pull}/head`,
             message: `pull request ${pull}`,
-            file: clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`,
-            text: `${pull}\n`,
+            files: {
+              [clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`]:
+                `${pull}\n`,
+            },
+            from: main,
           })),
-          { from: main, at: committed },
+          committed,
         )
       : [];
-  if (shas.length > 0) {
-    git(cwd, 'fetch', '-q', 'origin', ...shas);
-  }
   const heads = new Map(pulls.map((pull, index) => [pull, shas[index] ?? '']));
   const branch = (name: string) => {
     try {
@@ -157,78 +211,80 @@ export const pushTrain = (
   heads: Map<number, string>,
   name = 'train',
 ) => {
-  git(cwd, 'checkout', '-q', '--detach', base);
-  for (const [pull, head] of heads) {
-    dated(
-      cwd,
-      PAST,
-      'merge',
-      '-q',
-      '--no-ff',
-      '-m',
-      name === 'train'
-        ? `Train: pull request #${pull} from issue-${pull}`
-        : `Fix train: pull request #${pull}`,
-      head,
-    );
+  const ref = `refs/heads/${name}`;
+  if (heads.size === 0) {
+    git(originOf(cwd), 'update-ref', ref, base);
+    return track(cwd, ref, base);
   }
-  git(cwd, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${name}`);
-  const sha = git(cwd, 'rev-parse', 'HEAD');
-  git(cwd, 'checkout', '-q', 'main');
-  return sha;
+  const shas = importCommits(
+    originOf(cwd),
+    [...heads].map(([pull, head], index) => ({
+      ref,
+      message:
+        name === 'train'
+          ? `Train: pull request #${pull} from issue-${pull}`
+          : `Fix train: pull request #${pull}`,
+      files: treeOf(head),
+      merge: head,
+      from: index === 0 ? base : undefined,
+    })),
+    PAST,
+  );
+  return track(cwd, ref, shas.at(-1) ?? '');
 };
 
 // A new commit on top of `base`, pushed to `ref` on origin: a rider's push, or main moving when `ref` is refs/heads/main.
-export const pushCommit = async (
+export const pushCommit = (
   cwd: string,
   base: string,
   ref: string,
   file: string,
 ) => {
-  git(cwd, 'checkout', '-q', '--detach', base);
-  await writeFile(path.join(cwd, file), `${ref} ${Date.now()}\n`);
-  git(cwd, 'add', file);
-  git(cwd, 'commit', '-q', '-m', `edit ${file} for ${ref}`);
-  git(cwd, 'push', '-q', '--force', 'origin', `HEAD:${ref}`);
-  const sha = git(cwd, 'rev-parse', 'HEAD');
-  git(cwd, 'checkout', '-q', 'main');
-  git(cwd, 'fetch', '-q', 'origin');
-  return sha;
+  const [sha = ''] = importCommits(originOf(cwd), [
+    {
+      ref,
+      message: `edit ${file} for ${ref}`,
+      files: { [file]: `${ref} ${Date.now()}\n` },
+      from: base,
+    },
+  ]);
+  return track(cwd, ref, sha);
 };
 
 // Lands `head` on origin's main with a merge commit, as GitHub lands a train's pull request. Returns main's new head.
 export const land = (cwd: string, head: string, message: string) => {
-  git(cwd, 'fetch', '-q', 'origin', 'main');
-  git(cwd, 'checkout', '-q', '--detach', 'origin/main');
-  git(cwd, 'merge', '-q', '--no-ff', '-m', message, head);
-  git(cwd, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
-  const sha = git(cwd, 'rev-parse', 'HEAD');
-  git(cwd, 'checkout', '-q', 'main');
-  git(cwd, 'fetch', '-q', 'origin');
-  return sha;
+  const ref = 'refs/heads/main';
+  const [sha = ''] = importCommits(originOf(cwd), [
+    {
+      ref,
+      message,
+      files: treeOf(head),
+      from: git(originOf(cwd), 'rev-parse', ref),
+      merge: head,
+    },
+  ]);
+  return track(cwd, ref, sha);
 };
 
 // A pull request's head committed `minutes` ago on `base`, pushed to refs/pull/<n>/head: tf counts how long a pull
 // request has waited from that commit time.
-export const pullAt = async (
+export const pullAt = (
   cwd: string,
   base: string,
   pull: number,
   minutes: number,
 ) => {
-  git(cwd, 'checkout', '-q', '--detach', base);
-  await writeFile(path.join(cwd, `pr-${pull}.txt`), `${pull}\n`);
-  git(cwd, 'add', `pr-${pull}.txt`);
-  dated(
-    cwd,
+  const [sha = ''] = importCommits(
+    originOf(cwd),
+    [
+      {
+        ref: `refs/pull/${pull}/head`,
+        message: `pull request ${pull}`,
+        files: { [`pr-${pull}.txt`]: `${pull}\n` },
+        from: base,
+      },
+    ],
     new Date(Date.now() - minutes * 60_000),
-    'commit',
-    '-q',
-    '-m',
-    `pull request ${pull}`,
   );
-  git(cwd, 'push', '-q', 'origin', `HEAD:refs/pull/${pull}/head`);
-  const sha = git(cwd, 'rev-parse', 'HEAD');
-  git(cwd, 'checkout', '-q', 'main');
   return sha;
 };

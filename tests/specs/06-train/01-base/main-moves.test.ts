@@ -57,7 +57,7 @@ describe('Trains when main moves', () => {
   test('It leaves the regular train alone behind main while its run is in progress, and after the run passes', async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
     const train = pushTrain(checkout.cwd, checkout.main, checkout.heads);
-    const main = await pushCommit(
+    const main = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',
@@ -172,7 +172,7 @@ describe('Trains when main moves', () => {
       [21, 4],
       [23, 2],
     ] as const) {
-      heads.set(pull, await pullAt(cwd, main, pull, ago));
+      heads.set(pull, pullAt(cwd, main, pull, ago));
     }
     const train = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
     const { output, pullWrites } = await startTrain(checkout, {
@@ -200,7 +200,7 @@ describe('Trains when main moves', () => {
   test('It leaves a conflicting regular train alone while its run is in progress, then rebuilds it on the new main once the run fails', async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
     const train = pushTrain(checkout.cwd, checkout.main, checkout.heads);
-    const main = await pushCommit(
+    const main = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',
@@ -249,7 +249,7 @@ describe('Trains when main moves', () => {
       checkout.heads,
       'train-2',
     );
-    const main = await pushCommit(
+    const main = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',

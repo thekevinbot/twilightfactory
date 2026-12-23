@@ -52,7 +52,7 @@ describe('A feeder that conflicts with another feeder', () => {
    */
   test('It does not rebuild a failed train for a feeder its last build left out', async () => {
     const checkout = await trainCheckout(repo, [15], { clash: [15] });
-    const main = await pushCommit(
+    const main = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',
@@ -82,7 +82,7 @@ describe('A feeder pushed mid-train', () => {
   test('It leaves the train alone while its run is in progress when a rider pushes', async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
     const train = pushTrain(checkout.cwd, checkout.main, checkout.heads);
-    const pushed = await pushCommit(
+    const pushed = pushCommit(
       checkout.cwd,
       checkout.heads.get(15) ?? '',
       'refs/pull/15/head',

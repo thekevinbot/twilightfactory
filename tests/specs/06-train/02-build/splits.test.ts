@@ -44,12 +44,7 @@ const failedTrain = async (
   const checkout = await trainCheckout(repo, pulls);
   const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, name);
   const main = moved
-    ? await pushCommit(
-        checkout.cwd,
-        checkout.main,
-        'refs/heads/main',
-        'later.txt',
-      )
+    ? pushCommit(checkout.cwd, checkout.main, 'refs/heads/main', 'later.txt')
     : checkout.main;
   const now = { ...checkout, main };
   const { github, output } = await startTrain(now, {
@@ -225,7 +220,7 @@ describe('A failed train splits', () => {
       checkout.heads,
       'train-5',
     );
-    const moved = await pushCommit(
+    const moved = pushCommit(
       checkout.cwd,
       checkout.heads.get(12) ?? '',
       'refs/heads/issue-12',

@@ -72,7 +72,7 @@ describe('Under merge = train, while main fails', () => {
   test('It leaves the run of a train built before main broke', async () => {
     const checkout = await trainCheckout(repo, [12]);
     const train = pushTrain(checkout.cwd, checkout.main, checkout.heads);
-    const broken = await pushCommit(
+    const broken = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',
@@ -135,7 +135,7 @@ describe('Under merge = train, while main fails', () => {
    */
   test('It builds a train once a run on a later main passes, while the red issue is still open', async () => {
     const checkout = await trainCheckout(repo, [12]);
-    const later = await pushCommit(
+    const later = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',

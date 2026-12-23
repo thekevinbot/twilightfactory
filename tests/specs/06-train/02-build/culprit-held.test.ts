@@ -45,12 +45,7 @@ const held = async (pulls: number[], { moved = false } = {}) => {
     new Map([[12, checkout.heads.get(12) ?? '']]),
   );
   const main = moved
-    ? await pushCommit(
-        checkout.cwd,
-        checkout.main,
-        'refs/heads/main',
-        'later.txt',
-      )
+    ? pushCommit(checkout.cwd, checkout.main, 'refs/heads/main', 'later.txt')
     : checkout.main;
   // The store with each pull request in `pushed` at its new head.
   const files = (pushed = new Map<number, string>()) => ({
@@ -119,7 +114,7 @@ describe('Releasing a held culprit', () => {
   test('It releases culprit #12 onto a train built on main once main gains a commit', async () => {
     const { checkout, files } = await held([12]);
     expect(await checkout.pushed('culprit-12', WAIT_MS)).not.toBe('');
-    const later = await pushCommit(
+    const later = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',
@@ -184,7 +179,7 @@ describe('Releasing a held culprit', () => {
   test('It puts culprit #12 back on train once its agent pushes a fix', async () => {
     const { checkout, files } = await held([12]);
     expect(await checkout.pushed('culprit-12', WAIT_MS)).not.toBe('');
-    const fixed = await pushCommit(
+    const fixed = pushCommit(
       checkout.cwd,
       checkout.heads.get(12) ?? '',
       'refs/heads/issue-12',

@@ -131,7 +131,7 @@ describe('A feeder that changes mid-train', () => {
     const checkout = await trainCheckout(repo, [12, 15, 18]);
     const { cwd, origin, main, heads } = checkout;
     const train = pushTrain(cwd, main, heads);
-    const moved = await pushCommit(
+    const moved = pushCommit(
       cwd,
       heads.get(15) ?? '',
       'refs/pull/15/head',

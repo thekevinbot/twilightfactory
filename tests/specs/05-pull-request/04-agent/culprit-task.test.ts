@@ -178,12 +178,7 @@ describe("A culprit's agent", () => {
       'runs/9.json': failedRun(9, 'split-40-a', sha),
     });
     await waitFor(() => startsOf(loop, 12).length > 0, 800);
-    await pushCommit(
-      checkout.cwd,
-      checkout.main,
-      'refs/heads/main',
-      'later.txt',
-    );
+    pushCommit(checkout.cwd, checkout.main, 'refs/heads/main', 'later.txt');
     expect(await task(checkout, loop, 12)).toContain(
       `https://github.com/${repo}/actions/runs/9`,
     );
@@ -202,7 +197,7 @@ describe("A culprit's agent", () => {
       checkout.heads,
       'split-40-b',
     );
-    const main = await pushCommit(
+    const main = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',

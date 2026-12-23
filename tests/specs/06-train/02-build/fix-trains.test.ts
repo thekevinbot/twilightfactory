@@ -42,12 +42,7 @@ const conflictingFixTrain = async (left = false) => {
   const checkout = await trainCheckout(repo, [12, 15]);
   const { cwd, heads } = checkout;
   const sha = pushTrain(cwd, checkout.main, heads, 'split-40-a');
-  const main = await pushCommit(
-    cwd,
-    checkout.main,
-    'refs/heads/main',
-    'later.txt',
-  );
+  const main = pushCommit(cwd, checkout.main, 'refs/heads/main', 'later.txt');
   const now = { ...checkout, main };
   await startTrain(now, {
     ...trainStore(now, [
@@ -77,18 +72,13 @@ const droppedSuspect = async (rebuilt: boolean) => {
   const checkout = await trainCheckout(repo, [12, 15]);
   const { cwd, heads } = checkout;
   const sha = pushTrain(cwd, checkout.main, heads, 'split-40-a');
-  const main = await pushCommit(
-    cwd,
-    checkout.main,
-    'refs/heads/main',
-    'pr-12.txt',
-  );
+  const main = pushCommit(cwd, checkout.main, 'refs/heads/main', 'pr-12.txt');
   const now = { ...checkout, main };
   const half = rebuilt
     ? pushTrain(cwd, main, new Map([[15, heads.get(15) ?? '']]), 'split-40-a')
     : sha;
   const twelve = rebuilt
-    ? await pushCommit(cwd, main, 'refs/heads/issue-12', 'pr-12-fixed.txt')
+    ? pushCommit(cwd, main, 'refs/heads/issue-12', 'pr-12-fixed.txt')
     : (heads.get(12) ?? '');
   const loop = await startTrain(now, {
     ...trainStore(now, [
@@ -130,7 +120,7 @@ describe('A fix train after its run', () => {
       checkout.heads,
       'split-40-b',
     );
-    const main = await pushCommit(
+    const main = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',
@@ -184,7 +174,7 @@ describe('A fix train after its run', () => {
       new Map([[12, heads.get(12) ?? '']]),
       'split-40-a',
     );
-    const fixed = await pushCommit(
+    const fixed = pushCommit(
       cwd,
       heads.get(12) ?? '',
       'refs/heads/issue-12',
@@ -284,7 +274,7 @@ describe('A fix train after its run', () => {
       new Map([12, 15, 18].map(n => [n, heads.get(n) ?? ''])),
       'split-40-a',
     );
-    const twelve = await pushCommit(
+    const twelve = pushCommit(
       cwd,
       heads.get(12) ?? '',
       'refs/heads/issue-12',

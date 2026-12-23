@@ -30,7 +30,7 @@ describe('A pull request that keeps conflicting with main', () => {
   test('It holds a newer clashing pull request off the train while an older one that merged main in conflicts', async () => {
     const checkout = await trainCheckout(repo, [12], { clash: [12] });
     const { cwd, origin, heads } = checkout;
-    const between = await pushCommit(
+    const between = pushCommit(
       cwd,
       checkout.main,
       'refs/heads/main',
@@ -49,15 +49,9 @@ describe('A pull request that keeps conflicting with main', () => {
     git(cwd, 'push', '-q', '--force', 'origin', 'HEAD:refs/pull/12/head');
     heads.set(12, git(cwd, 'rev-parse', 'HEAD'));
     git(cwd, 'checkout', '-q', 'main');
-    const main = await pushCommit(cwd, between, 'refs/heads/main', 'clash.txt');
-    heads.set(
-      15,
-      await pushCommit(cwd, main, 'refs/pull/15/head', 'clash.txt'),
-    );
-    heads.set(
-      18,
-      await pushCommit(cwd, main, 'refs/pull/18/head', 'pr-18.txt'),
-    );
+    const main = pushCommit(cwd, between, 'refs/heads/main', 'clash.txt');
+    heads.set(15, pushCommit(cwd, main, 'refs/pull/15/head', 'clash.txt'));
+    heads.set(18, pushCommit(cwd, main, 'refs/pull/18/head', 'pr-18.txt'));
     const moved = { ...checkout, main };
     const { github } = await startTrain(
       moved,

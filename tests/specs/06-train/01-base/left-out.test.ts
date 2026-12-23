@@ -31,7 +31,7 @@ describe('A failed train whose only pull request conflicts on merge', () => {
    */
   test('It writes the left-out pull request under "Left out" in the train pull request', async () => {
     const checkout = await trainCheckout(repo, [12]);
-    const main = await pushCommit(
+    const main = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',

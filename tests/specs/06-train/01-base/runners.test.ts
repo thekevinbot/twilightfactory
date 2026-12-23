@@ -117,7 +117,7 @@ describe('A train run waiting for a runner', () => {
     const queued = pushTrain(cwd, main, only(15), 'split-40-b');
     const moved = {
       ...checkout,
-      main: await pushCommit(cwd, main, 'refs/heads/main', 'later.txt'),
+      main: pushCommit(cwd, main, 'refs/heads/main', 'later.txt'),
     };
     const { output } = await startTrain(moved, {
       ...trainStore(moved, [

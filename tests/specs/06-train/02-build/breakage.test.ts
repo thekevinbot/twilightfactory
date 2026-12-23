@@ -109,7 +109,7 @@ describe('A train removed by hand', () => {
     const checkout = await trainCheckout(repo, [12, 15]);
     const { cwd, origin, heads } = checkout;
     const stale = pushTrain(cwd, checkout.main, heads);
-    const current = await pushCommit(
+    const current = pushCommit(
       cwd,
       checkout.main,
       'refs/heads/main',
