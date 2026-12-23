@@ -133,10 +133,13 @@ export const startClaude = async (
       projects: { [dir]: { hasTrustDialogAccepted: true } },
     }),
   );
+  // tf's loop listens on a socket named for the repo, so specs on the same repo name would share one.
+  const runtime = await mkdtemp(path.join(tmpdir(), 'tf-run-'));
   const term = terminal(`env -C ${dir} claude --plugin-dir ${plugin}`, {
     cols,
     env: {
       CLAUDE_CONFIG_DIR: config,
+      XDG_RUNTIME_DIR: runtime,
       CLAUDE_CODE_NO_FLICKER: '1',
       ANTHROPIC_BASE_URL: 'https://anthropic.test',
       ANTHROPIC_AUTH_TOKEN: 'test',
@@ -149,5 +152,5 @@ export const startClaude = async (
       ...env,
     },
   });
-  return Object.assign(term, { findMod: findMod(term) });
+  return Object.assign(term, { findMod: findMod(term), runtime });
 };

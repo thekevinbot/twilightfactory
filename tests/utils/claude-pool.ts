@@ -1,0 +1,170 @@
+import {
+  type Locator,
+  type Terminal,
+  expect as expectTerminal,
+} from 'curtaincall-cli';
+import { createTerminalFactory } from 'curtaincall-cli/vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
+import { FULL_WIDTH } from '../config.ts';
+import { startClaude } from './claude-code.ts';
+import { idleGitHub } from './github.ts';
+import { answeringModel } from './model.ts';
+import { checkout } from './repo.ts';
+import { mainRun, seedStore } from './store.ts';
+
+export const repo = 'acme/widgets';
+const BOOT_MS = 60_000;
+
+// curtaincall's own wait polls every 100ms, a tenth of a spec's budget.
+export const shown = (locator: Locator, timeout = 1000) =>
+  vi.waitFor(
+    () => {
+      if (!locator.isVisible()) {
+        throw new Error(`not shown: ${locator}`);
+      }
+    },
+    { timeout, interval: 10 },
+  );
+
+// Shown in reverse video, as the pane marks the item the keyboard is on.
+export const rung = (locator: Locator, timeout = 1000) =>
+  vi.waitFor(
+    () =>
+      expectTerminal(locator).toHaveStyle({ reverse: true }, { timeout: 0 }),
+    { timeout, interval: 10 },
+  );
+
+// An open issue, as the sync writes it: spread into seedStore's files.
+export const openIssue = (
+  number: number,
+  title: string,
+  fields: Record<string, unknown> = {},
+) => ({
+  [`issues/${number}.json`]: {
+    number,
+    title,
+    body: '',
+    state: 'open',
+    labels: [],
+    author: 'thekevinbot',
+    url: `https://github.com/${repo}/issues/${number}`,
+    createdAt: '2026-12-14T00:00:00Z',
+    ...fields,
+  },
+});
+
+interface World {
+  cwd: string;
+  sha: string;
+  files?: Record<string, unknown>;
+}
+
+interface Options {
+  // How many tests take one, so none boots that no test uses.
+  tests: number;
+  // How many stand ready at once.
+  size?: number;
+  env?: Record<string, string>;
+  // The model answers after this many ms. Without it, no model answers.
+  modelDelayMs?: number;
+  plugin?: string;
+  // The checkout Claude Code opens in, when it needs more than one commit on main, and any store files beside the idle
+  // repository's. The rest a test seeds itself.
+  world?: () => Promise<World>;
+}
+
+const boot = async ({
+  env,
+  modelDelayMs,
+  plugin,
+  world = () => checkout(repo),
+}: Options) => {
+  const { cwd, sha, files: extra }: World = await world();
+  const github = await idleGitHub(repo, sha);
+  const terminals: Terminal[] = [];
+  const purge = async () => {
+    await Promise.all(terminals.map(each => each.kill()));
+    await github.stop();
+  };
+  try {
+    const model =
+      modelDelayMs === undefined
+        ? {}
+        : await answeringModel(github.token, { delayMs: modelDelayMs });
+    await seedStore(cwd, {
+      'main.json': { branch: 'main', sha },
+      'runs/1.json': mainRun(1, sha),
+      [`statuses/${sha}.json`]: { sha, statuses: [] },
+      ...extra,
+    });
+    const term = await startClaude(
+      createTerminalFactory(terminals),
+      FULL_WIDTH,
+      {
+        cwd,
+        env: { ...github.env, ...model, ...env },
+        plugin,
+      },
+    );
+    await shown(term.getByText(/🟢\s+passing/), BOOT_MS / 2);
+    return {
+      cwd,
+      sha,
+      github,
+      term,
+      purge,
+      // For a `tf` command to reach this session's loop.
+      env: { ...github.env, XDG_RUNTIME_DIR: term.runtime },
+      seed: (files: Record<string, unknown>) => seedStore(cwd, files),
+    };
+  } catch (error) {
+    await purge();
+    throw error;
+  }
+};
+
+// Claude Codes with tf's mod drawn and its loop running, each in an idle checkout of its own, booted in hooks so a test's
+// second goes to what it checks. Each test takes one, which boots its replacement, and the used one is purged after it.
+// Call it inside a describe whose every test takes one.
+export const claudePool = (options: Options) => {
+  const { tests, size = 2 } = options;
+  const ready: ReturnType<typeof boot>[] = [];
+  let left = tests;
+  let taken: Awaited<ReturnType<typeof boot>> | undefined;
+  const fill = () => {
+    while (left > 0 && ready.length < size) {
+      left -= 1;
+      const next = boot(options);
+      // Its error belongs to the hook that awaits it.
+      next.catch(() => undefined);
+      ready.push(next);
+    }
+  };
+  beforeAll(async () => {
+    fill();
+    await Promise.all(ready);
+  }, BOOT_MS);
+  beforeEach(async () => {
+    const next = ready.shift() ?? boot(options);
+    taken = await next;
+    fill();
+  }, BOOT_MS);
+  afterEach(async () => {
+    await taken?.purge();
+    taken = undefined;
+  }, BOOT_MS);
+  afterAll(async () => {
+    const spare = await Promise.allSettled(ready);
+    await Promise.all(
+      spare.map(each =>
+        each.status === 'fulfilled' ? each.value.purge() : undefined,
+      ),
+    );
+  }, BOOT_MS);
+  return () => {
+    if (!taken) {
+      throw new Error('no Claude Code taken: claudePool runs in hooks');
+    }
+    return taken;
+  };
+};
