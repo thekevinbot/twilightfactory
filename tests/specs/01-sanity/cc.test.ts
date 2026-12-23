@@ -56,7 +56,9 @@ describe('oversight/tf-mod in a thin terminal', () => {
     tests: 2,
     world: storedWorld(issues),
     columns: 100,
-    started: term => shown(term.getByText(/Claude Code v\d/), HOOK_MS / 2),
+    // Only tf's mod prints its loop's notices, and an idle checkout always gets this one, so the mod has loaded.
+    started: term =>
+      shown(term.getByText('tf: did not pull main'), HOOK_MS / 2),
   });
 
   /** Up from an empty prompt opens the pane, docked along the bottom. */
