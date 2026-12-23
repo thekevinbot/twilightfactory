@@ -64,8 +64,12 @@ const waitFor = async (done: () => boolean, ms: number) => {
 
 /** A comment newer than the pull request's head, from a person, is work for its agent. */
 describe('A new comment on a pull request', () => {
-  /** tf starts the pull request's agent in its branch's worktree, and its task carries the comment. */
-  test('It starts the pull request’s agent with the comment in its task', async () => {
+  /**
+   * tf starts the pull request's agent in its branch's worktree. Its task carries the comment, the branch, and where to
+   * write a reply (#782). It has the agent merge main in even when git finds no conflict, as GitHub can call a pull
+   * request conflicting that git merges cleanly, and looks again only at a new head (#844).
+   */
+  test('It starts the pull request’s agent with the comment in its task, and has it merge main in every time', async () => {
     const { checkout, loop } = await commented([
       comment(1, 'Please also handle a null input.', '2026-12-14T12:00:00Z'),
     ]);
@@ -80,6 +84,10 @@ describe('A new comment on a pull request', () => {
       env: { ...process.env, ...loop.env },
     });
     expect(stdout).toContain('Please also handle a null input.');
+    expect(stdout).toContain('on its branch `fix-widget`');
+    expect(stdout).toContain('git merge origin/main');
+    expect(stdout).toMatch(/Always merge it.*even when.*merges cleanly/);
+    expect(stdout).toContain('.state/pr/comment.md');
   });
 
   /** A bot that comments after each push would restart the agent after every delivery (#799). */

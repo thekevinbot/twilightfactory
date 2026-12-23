@@ -77,19 +77,32 @@ const loopWith = async (
         const { query, variables } = JSON.parse(body);
         return `${/\{\s*(?<field>\w+)\(/.exec(query)?.groups?.field} ${variables.pullRequestId}`;
       });
-  return { starts, mutations };
+  // What tf asked GitHub for, rather than told it.
+  const reads = async () =>
+    (await github.requests()).filter(
+      ({ method, absoluteUrl, body }) =>
+        method === 'GET' ||
+        (absoluteUrl.endsWith('/graphql') &&
+          !/^\s*mutation\b/.test(JSON.parse(body).query)),
+    );
+  return { starts, mutations, reads };
 };
 
 /** tf turning auto-merge off on a pull request that conflicts with main (#915, #1198, #2372). */
 describe('Auto-merge off on a conflict', () => {
-  /** #33 has auto-merge on and conflicts. tf turns auto-merge off, and never turns it back on while the conflict stands. */
+  /**
+   * #33 has auto-merge on and conflicts. tf turns auto-merge off, and never turns it back on while the conflict stands.
+   * It knows of the conflict from the sync's copy and asks GitHub for nothing: a read per open pull request on each look
+   * once spent the rate limit (#1139, #3400).
+   */
   test('It turns auto-merge off on a pull request that conflicts with main', async () => {
-    const { mutations } = await loopWith([
+    const { mutations, reads } = await loopWith([
       { number: 33, sha: 'h33', autoMerge: true, mergeable: 'conflicting' },
     ]);
     const sent = await waitFor(mutations, found => found.length > 0);
     expect(sent[0]).toBe('disablePullRequestAutoMerge PR_33');
     expect(sent.filter(mutation => mutation.startsWith('enable'))).toEqual([]);
+    expect(await reads()).toEqual([]);
   });
 
   /**

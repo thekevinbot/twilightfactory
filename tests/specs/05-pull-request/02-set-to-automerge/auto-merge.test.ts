@@ -4,7 +4,11 @@
  * mutations tf sent GitHub (#2370, #3396).
  */
 import { describe, expect, test } from 'vitest';
-import { canMergeNow } from '../../../utils/merge-now.ts';
+import {
+  canMergeNow,
+  REFUSED,
+  refuseAutoMerge,
+} from '../../../utils/merge-now.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { openPull, startTrain, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
@@ -34,7 +38,7 @@ const waitFor = async <T>(
 // tf's loop on `repo`, with `pulls` open in the store, each as pull-requests/<n>.json.
 const loopWith = async (
   pulls: Record<number, Record<string, unknown>>,
-  mergeNow?: 'clean' | 'unstable',
+  answer: (token: string) => Promise<unknown> = async () => undefined,
   name = repo,
 ) => {
   const checkout = await trainCheckout(name, []);
@@ -53,11 +57,7 @@ const loopWith = async (
     );
   }
   const loop = await startTrain(checkout, files, {
-    answer: async ({ token }) => {
-      if (mergeNow) {
-        await canMergeNow(token, mergeNow);
-      }
-    },
+    answer: ({ token }) => answer(token),
   });
   const { github } = loop;
   const mutations = async (): Promise<Mutation[]> =>
@@ -146,7 +146,9 @@ describe('Auto-merge on an open pull request', () => {
   test.each(['clean', 'unstable'] as const)(
     'It merges a pull request GitHub says is %s, with a merge commit',
     async status => {
-      const { loop, mutations } = await loopWith({ 33: {} }, status);
+      const { loop, mutations } = await loopWith({ 33: {} }, token =>
+        canMergeNow(token, status),
+      );
       const sent = await waitFor(mutations, found =>
         found.some(({ name }) => name === 'mergePullRequest'),
       );
@@ -157,6 +159,35 @@ describe('Auto-merge on an open pull request', () => {
       expect(loop.errors()).not.toMatch(/status/);
     },
   );
+
+  /**
+   * GitHub refuses auto-merge on #1 and #3. tf reports each by its number, and #2 still gets it, so a pull request in
+   * trouble never holds up the rest (#1597). Two are refused as tf goes over them newest first, then oldest first.
+   */
+  test('Pull requests GitHub refuses are reported, and the one between them still gets auto-merge', async () => {
+    const { loop, mutations } = await loopWith(
+      { 1: {}, 2: {}, 3: {} },
+      async token => {
+        await refuseAutoMerge(token, 'PR_1');
+        await refuseAutoMerge(token, 'PR_3');
+      },
+    );
+    const reported = () =>
+      [...loop.output().matchAll(/(?<=^tf: pull request #)\d+(?=: )/gm)]
+        .map(([number]) => number)
+        .toSorted();
+    const sent = await waitFor(
+      mutations,
+      found =>
+        found.some(({ variables }) => variables.pullRequestId === 'PR_2') &&
+        reported().length === 2,
+    );
+    expect(sent.map(({ variables }) => variables)).toContainEqual(
+      mergeVars('PR_2'),
+    );
+    expect(reported()).toEqual(['1', '3']);
+    expect(loop.output()).toContain(REFUSED);
+  });
 });
 
 /** A checkout of a repository other than the one the other specs use (#1118). */
