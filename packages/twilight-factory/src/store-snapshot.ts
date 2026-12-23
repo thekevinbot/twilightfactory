@@ -8,6 +8,7 @@ import type { MainState } from './current-state.js';
 import { mainLabel, warnings } from './main-label.js';
 import type { IssueStatus } from './pane-issues.js';
 import { refusalsOf } from './refusals.js';
+import { numbers } from './store-rows.js';
 
 // The pane's snapshot from tf's local copy of GitHub alone (#3273): no read of GitHub on the pane's path.
 
@@ -38,7 +39,8 @@ const mainState = (runs: Row[], fixing: number[]): MainState => {
 };
 
 const QUERIES = [
-  "SELECT number, title, url, state, state_reason, labels, parent, blocked_by FROM issues WHERE state = 'open' ORDER BY number DESC",
+  // The closed sub-issues of an open epic too, which its row counts and can show (#1834).
+  "SELECT number, title, url, state, state_reason, labels, parent, blocked_by, blockers FROM issues WHERE state = 'open' OR parent IN (SELECT number FROM issues WHERE state = 'open') ORDER BY number DESC",
   "SELECT fixes.pull_request, fixes.issue FROM pull_request_fixes AS fixes JOIN pull_requests ON pull_requests.number = fixes.pull_request WHERE pull_requests.state = 'open'",
   "SELECT pull_requests.number, draft, pull_requests.mergeable, auto_merge, merge_state_status, blocked_since FROM pull_requests LEFT JOIN merge_states ON merge_states.number = pull_requests.number AND merge_states.head = pull_requests.head_sha WHERE state = 'open'",
   'SELECT worktree, kind, state, pid, refusal, starting FROM agents',
@@ -104,6 +106,7 @@ const commentMarks = (marks: IssueMarks, comments: Row[]) => {
   return notes;
 };
 
+const isOpen = (row: Row) => row.state === 'open';
 const isSub = (row: Row) => row.parent !== null && row.parent !== undefined;
 
 const tree = <T extends IssueStatus>(issues: Row[], withRow: (listed: IssueStatus) => T) => {
@@ -112,22 +115,26 @@ const tree = <T extends IssueStatus>(issues: Row[], withRow: (listed: IssueStatu
     if (!isSub(row)) {
       continue;
     }
-    children.set(Number(row.parent), [...(children.get(Number(row.parent)) ?? []), row]);
+    children.set(Number(row.parent), [row, ...(children.get(Number(row.parent)) ?? [])]);
   }
   const status = (row: Row): IssueStatus => ({
     number: Number(row.number),
     title: text(row.title),
     url: text(row.url),
-    state: 'open',
+    state: isOpen(row) ? 'open' : 'closed',
     ...(row.state_reason ? { stateReason: text(row.state_reason) } : {}),
-    ...(Number(row.blocked_by) > 0 ? { blocked: true as const } : {}),
+    ...(isOpen(row) && Number(row.blocked_by) > 0 ? { blocked: true as const, blockedBy: numbers(row.blockers) } : {}),
   });
   const nest = (row: Row): T => {
     const subs = children.get(Number(row.number)) ?? [];
-    return withRow(subs.length > 0 ? { ...status(row), subIssues: subs.map(nest) } : status(row));
+    if (subs.length === 0) {
+      return withRow(status(row));
+    }
+    const progress = { done: subs.filter(sub => !isOpen(sub)).length, total: subs.length };
+    return withRow({ ...status(row), progress, subIssues: subs.map(nest) });
   };
-  const open = new Set(issues.map(row => Number(row.number)));
-  const top = issues.filter(row => !(isSub(row) && open.has(Number(row.parent))));
+  const open = new Set(issues.filter(isOpen).map(row => Number(row.number)));
+  const top = issues.filter(row => isOpen(row) && !(isSub(row) && open.has(Number(row.parent))));
   const iced = (row: Row) => labelsOf(row).includes(gh.ICEBOX_LABEL);
   return { issues: top.filter(row => !iced(row)).map(nest), iceboxed: top.filter(iced).map(nest) };
 };
@@ -150,7 +157,7 @@ export const storeSnapshot = async (cwd: string, repo: string) => {
       ...(marks.asking.has(listed.number) ? { asking: true as const } : {}),
       ...(refusals.has(listed.number) ? { refusal: refusals.get(listed.number) } : {}),
     });
-  const fixing = (issues ?? []).filter(row => labelsOf(row).includes(gh.RED_LABEL)).map(row => Number(row.number));
+  const fixing = (issues ?? []).filter(row => isOpen(row) && labelsOf(row).includes(gh.RED_LABEL)).map(row => Number(row.number));
   const main = mainState(runs ?? [], fixing);
   return {
     repo,
