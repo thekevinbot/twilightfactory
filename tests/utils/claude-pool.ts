@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { FULL_WIDTH } from '../config.ts';
 import { startClaude } from './claude-code.ts';
 import { idleGitHub } from './github.ts';
+import { runLoop, tfStatus } from './loop.ts';
 import { answeringModel } from './model.ts';
 import { checkout } from './repo.ts';
 import { mainRun, seedStore } from './store.ts';
@@ -74,6 +75,8 @@ interface Options {
   // repository's. The rest a test seeds itself.
   world?: () => Promise<World>;
   columns?: number;
+  // An older session's loop runs in the checkout first, so this session isn't the one that writes.
+  behindOlder?: boolean;
   // What says it has started: the pane showing main as passing, unless given.
   started?: (term: Term) => Promise<unknown>;
 }
@@ -84,12 +87,15 @@ const boot = async ({
   plugin,
   world = () => checkout(repo),
   columns = FULL_WIDTH,
+  behindOlder = false,
   started = term => shown(term.getByText(/🟢\s+passing/), BOOT_MS / 2),
 }: Options) => {
   const { cwd, sha, files: extra }: World = await world();
   const github = await idleGitHub(repo, sha);
   const terminals: Terminal[] = [];
+  let older: Awaited<ReturnType<typeof runLoop>> | undefined;
   const purge = async () => {
+    older?.stop();
     await Promise.all(terminals.map(each => each.kill()));
     await github.stop();
   };
@@ -104,9 +110,13 @@ const boot = async ({
       [`statuses/${sha}.json`]: { sha, statuses: [] },
       ...extra,
     });
+    if (behindOlder) {
+      older = await runLoop(cwd, github.env, { answers: false });
+      await tfStatus(cwd, older.env, BOOT_MS / 4);
+    }
     const term = await startClaude(createTerminalFactory(terminals), columns, {
       cwd,
-      env: { ...github.env, ...model, ...env },
+      env: { ...github.env, ...older?.env, ...model, ...env },
       plugin,
     });
     await started(term);
@@ -117,7 +127,7 @@ const boot = async ({
       term,
       purge,
       // For a `tf` command to reach this session's loop.
-      env: { ...github.env, XDG_RUNTIME_DIR: term.runtime },
+      env: { ...github.env, XDG_RUNTIME_DIR: term.runtime, ...older?.env },
       seed: (files: Record<string, unknown>) => seedStore(cwd, files),
     };
   } catch (error) {
