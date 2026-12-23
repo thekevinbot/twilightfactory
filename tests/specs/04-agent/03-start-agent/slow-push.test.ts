@@ -2,8 +2,9 @@
  * What an ended agent left running is stopped (#3701), but tf's own push of its commits runs in the same worktree. Seen
  * through Claude Code with tf's mod, with #91 in the sync's store (#3396) and a model WireMock answers.
  */
-import { chmodSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { agentWorld, issue91 } from '../../../utils/agent-world.ts';
 import { claudePool } from '../../../utils/claude-pool.ts';
@@ -14,17 +15,36 @@ describe('A slow push', () => {
   // Long enough that the agent is marked working before it answers, as every real one is.
   const claude = claudePool({ tests: 1, modelDelayMs: 50, world: agentWorld });
 
-  beforeEach(() => {
-    const origin = git(claude().cwd, 'remote', 'get-url', 'origin').trim();
+  let accept = '';
+
+  beforeEach(async () => {
+    const { cwd, seed } = claude();
+    const origin = git(cwd, 'remote', 'get-url', 'origin').trim();
+    const arrived = path.join(origin, 'arrived');
+    accept = path.join(origin, 'accept');
     const hook = path.join(origin, 'hooks/pre-receive');
-    writeFileSync(hook, '#!/bin/sh\nsleep 0.1\n');
+    writeFileSync(
+      hook,
+      `#!/bin/sh\ntouch '${arrived}'\nwhile [ ! -e '${accept}' ]; do sleep 0.01; done\n`,
+    );
     chmodSync(hook, 0o755);
+    await seed(issue91(['claim']));
+    await vi.waitFor(
+      () => {
+        if (!existsSync(arrived)) {
+          throw new Error('no push reached origin');
+        }
+      },
+      { timeout: 30_000, interval: 10 },
+    );
+    // A stop that comes late still finds the push under way.
+    await sleep(200);
   }, 60_000);
 
-  /** Origin takes 100ms to accept a push, and tf still opens the agent's pull request (#3701). */
+  /** Origin holds the push for 200ms, and tf still opens the agent's pull request (#3701). */
   test('is not stopped with what the agent left running', async () => {
-    const { github, seed } = claude();
-    await seed(issue91(['claim']));
+    const { github } = claude();
+    writeFileSync(accept, '');
     await vi.waitFor(
       async () =>
         expect(await github.writes()).toContainEqual(
