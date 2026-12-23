@@ -17,7 +17,7 @@ const familyOf = (type: string) => type.split('.')[0] ?? type;
 
 export interface StoreEvents {
   on: gh.GH['on'];
-  // Settles once every family's first read has been replayed to the handlers registered so far.
+  // Settles once the sync's first full read is in and every family's read of it has reached the handlers so far.
   replayed: () => Promise<void>;
   stop: () => Promise<void>;
 }
@@ -64,6 +64,23 @@ export const storeEvents = (cwd: string): StoreEvents => {
     }, COALESCE_MS);
     waiting.set(family, timer);
   };
+  let stopSync: (() => void) | undefined;
+  const firstSync = () =>
+    new Promise<void>(resolve => {
+      const check = async () => {
+        const [row] = await query('SELECT synced_at FROM sync');
+        if (text(row?.synced_at)) {
+          stopSync?.();
+          resolve();
+        }
+      };
+      stopSync = onRowChange(db, ({ table }) => {
+        if (table === 'sync') {
+          void check().catch(() => undefined);
+        }
+      });
+      void check().catch(() => undefined);
+    });
   let stopRows: (() => void) | undefined;
   const begin = () => {
     if (stopRows) {
@@ -98,8 +115,15 @@ export const storeEvents = (cwd: string): StoreEvents => {
         own.delete(handler);
       };
     }) as gh.GH['on'],
-    replayed: () => queue,
+    replayed: async () => {
+      await firstSync();
+      for (const family of FAMILIES) {
+        later(() => reread(family));
+      }
+      await queue;
+    },
     stop: async () => {
+      stopSync?.();
       stopRows?.();
       stopRows = undefined;
       for (const timer of waiting.values()) {

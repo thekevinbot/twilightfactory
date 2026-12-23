@@ -1,0 +1,14 @@
+target = "file"
+commit = "eb484ce0"
+file = "packages/twilight-factory/src/store-events.ts"
+line = 118
+column = 1
+level = 1
+comment = """
+Changed: In a checkout tf has never read GitHub for, tf now starts agents on claimed issues as soon as its first read ends. It used to wait for its next refresh, up to a minute.
+Why: tf looked for claimed issues once at startup, before that first read had listed any (#3396).
+Risk: tf's first look for issues now waits for the first read of GitHub to end. If that read never ends, only the refresh starts agents.
+Check: Nothing, for the record.
+"""
+source = "issue #3396"
+created = 2026-12-23T19:43:10Z
