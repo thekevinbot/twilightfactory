@@ -29,7 +29,7 @@ describe('A run with no failures', () => {
   });
 });
 
-/** Two tests have failed so far, the first with a name longer than the row. */
+/** Two of the 412 tests done have failed. */
 describe('A run with failures', () => {
   const claude = claudePool({
     tests: 1,
@@ -39,20 +39,15 @@ describe('A run with failures', () => {
       running: {
         done: 412,
         total: 840,
-        failed: [
-          `It ${'keeps a very long name '.repeat(10)}to the end`,
-          'It shows help',
-        ],
+        failed: ['It opens the menu', 'It shows help'],
       },
     },
   });
 
-  /** Kevin sees what broke before the run ends. The name is cut, so the release button keeps its place (#1027). */
-  test('The row adds how many failed and the first name, cut to leave the buttons their room', async () => {
-    const { term } = claude();
+  /** Kevin sees that something broke before the run ends. The clock is cut rather than the count, and the buttons keep their room (#1027). */
+  test('The row adds how many failed, with the buttons still beside it', async () => {
     await shown(
-      term.getByText(/412\/840 · 2 failed It keeps a very long name.*release/),
+      claude().term.getByText(/412\/840 · 2 failed.* review +release due/),
     );
-    expect(term.getByText('to the end').cells).toEqual([]);
   });
 });

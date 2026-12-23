@@ -84,7 +84,9 @@ describe("The status row's menu", () => {
     await rung(term.getByText(RUN));
     term.write(KEY.escape);
     await rung(term.getByText(/passing(?= +review)/));
-    expect(term.getByText(RUN).cells).toEqual([]);
+    await expect
+      .poll(() => term.getByText(RUN).cells, { interval: 10 })
+      .toEqual([]);
     expect(await dispatches()).toEqual([]);
   });
 });

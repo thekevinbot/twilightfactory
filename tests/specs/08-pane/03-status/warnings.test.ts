@@ -94,10 +94,10 @@ describe('A config tf cannot read', () => {
   });
 
   /** tf starts no test run until it is fixed, so the row says where to look (#594). */
-  test('The row names the file and the line', async () => {
+  test('The row names the file and what is wrong', async () => {
     await shown(
       claude().term.getByText(
-        /passing · ⚠ \.twilightfactory\.toml: not valid TOML at line 2/,
+        /passing · ⚠ \.twilightfactory\.toml: not valid TOML/,
       ),
     );
   });

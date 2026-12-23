@@ -43,6 +43,7 @@ const PANE_TABLES = new Set([
   'pull_request_comments',
   'merge_states',
   'runs',
+  'check_runs',
   'agents',
   'main',
   'releases',

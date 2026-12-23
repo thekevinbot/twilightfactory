@@ -1,5 +1,5 @@
 /**
- * Warnings from tf show on the status row: a GitHub rate limit pause, and problems in tf's config (#594).
+ * A GitHub rate limit pause shows on the status row (#594).
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,12 +56,4 @@ test("It shows tf's pause on a GitHub rate limit in the status row", async ({ te
   const hhmm = new Date(reset * 1000).toISOString().slice(11, 16);
   const term = await start(terminal, rateLimited(reset));
   await expectTerminal(term.getByText(`⏸ GitHub rate limit · resets ${hhmm}`)).toBeVisible({ timeout: 15_000 });
-});
-
-/** An unknown key in .twilightfactory.toml shows as a ⚠ beside main's state rather than failing silently. */
-test("It shows a warning from tf's config after the state of main", async ({ terminal }) => {
-  const cwd = await gitRepo();
-  writeFileSync(path.join(cwd, '.twilightfactory.toml'), 'colour = "blue"\n');
-  const term = await start(terminal, 'pr-pane/recent', cwd);
-  await expectTerminal(term.getByText(/tests running \(plain\) · ⚠ \.twilightfactory\.toml: unknown key colour/)).toBeVisible({ timeout: 15_000 });
 });
