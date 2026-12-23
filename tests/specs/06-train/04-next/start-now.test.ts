@@ -8,14 +8,7 @@ import { appendFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  onTestFinished,
-  test,
-} from 'vitest';
+import { beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { browser } from '../../../utils/browser.ts';
 import { until } from '../../../utils/delivery.ts';
 import { idleGitHub } from '../../../utils/github.ts';
@@ -128,24 +121,29 @@ const trainTwo = (checkout: Checkout) =>
     ),
   );
 
+// Each test's world boots in a hook of its own: three loops and sites booting in one hook took over its 1000 ms on
+// Actions.
+const booted = (pulls: number[], siteFirst = false) => {
+  let world: Awaited<ReturnType<typeof waiting>> | undefined;
+  beforeAll(async () => {
+    world = await waiting(pulls, siteFirst);
+    return () => world?.stop();
+  });
+  return () => {
+    if (!world) {
+      throw new Error('no world');
+    }
+    return world;
+  };
+};
+
 /** Kevin, #2732: "We need a manual way to launch a new train." */
 describe('Start a train now, with a train in flight and two pull requests waiting under 30 minutes', () => {
-  let worlds: Awaited<ReturnType<typeof waiting>>[] = [];
-  beforeAll(async () => {
-    worlds = await Promise.all([waiting([]), waiting([], true), waiting([15])]);
-  });
-  afterAll(() => Promise.all(worlds.map(({ stop }) => stop())));
-  const world = (index: number) => {
-    const found = worlds[index];
-    if (!found) {
-      throw new Error(`no world ${index}`);
-    }
-    return found;
-  };
+  const first = booted([]);
 
   /** tf would wait before starting another. The button starts it at once, as `train-2` on main, holding #13 and #14 and not #12. */
   test('starts a second train holding both', async () => {
-    const { checkout, github, url } = world(0);
+    const { checkout, github, url } = first();
     const opened = openedBy(github);
     const { button } = await trainsTab(url);
     expect(await opened()).toEqual([]);
@@ -156,13 +154,15 @@ describe('Start a train now, with a train in flight and two pull requests waitin
     expect(trainTwo(checkout)).toEqual([false, true, true]);
   });
 
+  const siteFirst = booted([], true);
+
   /**
    * The review server can start before tf's loop answers, as on a fresh boot or a loop restart. The address it prints
    * must still let the page write: one printed without the loop's key left every write a 403, and the button did
    * nothing (#3147, #3104, #3110).
    */
   test('starts it from a review server started before the loop', async () => {
-    const { github, url } = world(1);
+    const { github, url } = siteFirst();
     const { button } = await trainsTab(url);
     await button.click();
     await expect
@@ -170,12 +170,14 @@ describe('Start a train now, with a train in flight and two pull requests waitin
       .toEqual([['train-2', 'Train 2']]);
   });
 
+  const redrawn = booted([15]);
+
   /**
    * A click is a press and a release. The tab redraws whenever what it shows changes, here because #15 opened, and a
    * redraw that replaced the button between the two lost the click: no train started (#3017, #3104).
    */
   test('starts it when the tab redraws between press and release', async () => {
-    const { checkout, store, github, url } = world(2);
+    const { checkout, store, github, url } = redrawn();
     const { page, button } = await trainsTab(url);
     await button.hover();
     await page.mouse.down();
