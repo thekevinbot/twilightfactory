@@ -206,6 +206,14 @@ export const tickPullRequestNumber = async (tick: PullRequestTick, number: numbe
   return tickPullRequest(tick, pr, conflictingIn(states, number), stuckIn(states, number));
 };
 
+// One read of the train for them all: each is two fetches from origin and a dozen git reads.
+export const tickPullRequestNumbers = async (given: PullRequestTick, numbers: number[], onError: (number: number, error: unknown) => void) => {
+  const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
+  for (const number of numbers) {
+    await tickPullRequestNumber(tick, number).catch((error: unknown) => onError(number, error));
+  }
+};
+
 // Which open pull requests conflict and which are stuck come from tf's copy, read only once a machine looks at them.
 export const tickPullRequests = async (given: PullRequestTick, onError: (number: number, error: unknown) => void) => {
   const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };

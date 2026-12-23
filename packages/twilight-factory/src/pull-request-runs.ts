@@ -3,7 +3,7 @@ import type { AgentRequests } from './agent-requests.js';
 import type { Config } from './config.js';
 import { entity } from './entity.js';
 import { pullRequestFacts } from './pull-request-facts.js';
-import { tickPullRequestNumber, tickPullRequests } from './pull-request-tick.js';
+import { tickPullRequestNumbers, tickPullRequests } from './pull-request-tick.js';
 import { unlessRateLimit } from './rate-limit.js';
 
 interface PullRequestRuns {
@@ -55,9 +55,7 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
         await tickPullRequests(tick, pullRequestFailed).catch(unlessRateLimit(error => notify(`tf: pull requests: ${message(error)}`)));
         return;
       }
-      for (const number of numbers) {
-        await tickPullRequestNumber(tick, number).catch((error: unknown) => pullRequestFailed(number, error));
-      }
+      await tickPullRequestNumbers(tick, numbers, pullRequestFailed);
     }),
   );
   // One run at a time, so an event's run never overlaps the tick over every open pull request.
