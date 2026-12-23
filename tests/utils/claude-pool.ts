@@ -36,6 +36,13 @@ export const rung = (locator: Locator, timeout = 1000) =>
     { timeout, interval: 10 },
   );
 
+export const unrung = (locator: Locator, timeout = 1000) =>
+  vi.waitFor(
+    () =>
+      expectTerminal(locator).toHaveStyle({ reverse: false }, { timeout: 0 }),
+    { timeout, interval: 10 },
+  );
+
 // An open issue, as the sync writes it: spread into seedStore's files.
 export const openIssue = (
   number: number,
