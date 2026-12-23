@@ -66,7 +66,7 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
   const pressStatus = () => void toggleMenu($);
   const { release = { due: false } } = shown;
   const pressReview = () => void openReview($);
-  const pressRelease = () => void cut($, release);
+  const pressRelease = () => void cut($, session.cwd, release);
   const pressSettings = () => void openSettings($);
   const pressScheduled = () => void openScheduled($);
   const { text: releaseText, style: releaseStyle } = releaseLabel(release);
