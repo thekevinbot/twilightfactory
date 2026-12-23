@@ -38,17 +38,25 @@ export const releaseFiles = (cwd: string, changed: () => void) => {
   };
 };
 
-// The latest release's tag, null when the repository has none. Throws until the loop has copied the releases once, as
-// a failed read of GitHub did, so no release is offered on a guess.
-export const latestReleaseTag = async (cwd: string): Promise<string | null> => {
+// The latest release's tag, null when the repository has none. Undefined until the sync has copied the releases once, so
+// no release is offered on a guess.
+export const latestReleaseTag = async (cwd: string): Promise<string | null | undefined> => {
   const db = database(cwd);
   await db.ready;
   const [copied] = await db.query('SELECT 1 FROM releases_copied');
   if (copied === undefined) {
-    throw new Error("tf has not copied GitHub's releases yet");
+    return;
   }
   const [latest] = await db.query('SELECT tag FROM releases WHERE draft = 0 AND prerelease = 0 ORDER BY created_at DESC, id DESC LIMIT 1');
   return typeof latest?.tag === 'string' ? latest.tag : null;
+};
+
+// What `sha` has gained since `tag`. Undefined until the sync has compared these two.
+export const sinceRelease = async (cwd: string, tag: string, sha: string): Promise<{ commits: number; files: string[] } | undefined> => {
+  const db = database(cwd);
+  await db.ready;
+  const [row] = await db.query('SELECT commits, files FROM release_since WHERE tag = ? AND sha = ?', [tag, sha]);
+  return row && { commits: Number(row.commits), files: JSON.parse(String(row.files)) };
 };
 
 // The release check reruns on each new copy of GitHub's releases (#3397), which the sync writes.

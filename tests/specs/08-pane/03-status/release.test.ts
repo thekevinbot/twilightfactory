@@ -11,7 +11,7 @@ import { KEY, takeKeys } from '../../../utils/pane.ts';
 
 const DUE = /release due/;
 
-/** Main's head passed its tests and is 3 commits past the newest release. The ring starts on the release button. */
+/** Main's head passed its tests and is 3 commits past the newest release. Enter on the release button has opened its question. */
 describe('The release button', () => {
   const claude = claudePool({
     tests: 1,
@@ -35,10 +35,13 @@ describe('The release button', () => {
     await rung(term.getByText(/review(?= +release)/));
     term.write(KEY.right);
     await rung(term.getByText(DUE));
+    term.write(KEY.enter);
+    // Claude Code holds a dialog back for over a second after a key.
+    await shown(term.getByText('❯ 1. Release'), 10_000);
   }, 60_000);
 
   /** Main only moves on a passing train, so its head is the release (#1810). A release can't be taken back, so nothing is posted before the answer. */
-  test("Enter asks first, naming the commit and what's new, and confirming cuts the release at main's head", async () => {
+  test("It asks first, naming the commit and what's new, and confirming cuts the release at main's head", async () => {
     const { github, sha, term } = claude();
     const short = sha.slice(0, 7);
     const releases = async () =>
@@ -46,14 +49,12 @@ describe('The release button', () => {
         ({ method, absoluteUrl }) =>
           method === 'POST' && absoluteUrl.endsWith('/releases'),
       );
-    term.write(KEY.enter);
     await shown(term.getByText('3 commits since v2026.11.01-aaaaaaa'));
     await shown(
       term.getByText(
         new RegExp(`Release ${short} as v\\d{4}\\.\\d{2}\\.\\d{2}-${short}\\?`),
       ),
     );
-    await shown(term.getByText('❯ 1. Release'));
     expect(await releases()).toEqual([]);
     // The dialog drops an Enter that comes too soon after it draws, which shows on no screen (#3465).
     await expect

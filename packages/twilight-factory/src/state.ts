@@ -2,8 +2,8 @@ import * as gh from 'twilight-gh';
 import { loadConfig } from './config.js';
 import { type Input, readState } from './current-state.js';
 import { githubRepo } from './github-repo.js';
-import { isDue, releaseTag } from './release.js';
-import { latestReleaseTag } from './release-files.js';
+import { syncSocket } from './loop-socket.js';
+import { releaseTag } from './release.js';
 import { storeStatus } from './store-status.js';
 import { appConfigFile, githubToken } from './token.js';
 import type { Blockers } from './pane-issues.js';
@@ -47,19 +47,8 @@ export const trainsOn = (cwd: string) =>
     () => false,
   );
 
-// The release the button offers, cut only while it is still the one offered: main may have moved since. Only the loop
-// reads the store's releases and runs (#1474, #3397), so the review site's button cuts it there.
-export const cutRelease = async (cwd: string, sha: string, connect: () => Promise<{ github: GitHub; repo: string }>, timedOut?: gh.TimedOut) => {
-  const { github, repo } = await connect();
-  const candidate = await gh.releaseCandidate(github, repo, () => latestReleaseTag(cwd), undefined, undefined, await trainsOn(cwd), timedOut);
-  if (!isDue(candidate) || candidate.sha !== sha) {
-    throw new Error(`no release due at ${sha.slice(0, 7)}`);
-  }
-  const tag = releaseTag(sha);
-  return `released ${tag} ${await gh.createRelease(github, repo, tag, sha)}`;
-};
-
-// `tf release` cuts what the loop offers, with its own client, so the release goes out from the command that asked.
+// Cuts the release tf offers, only while it is still the one asked for: main may have moved since (#1538). `tf release`
+// has its own client; the review site's button cuts with the loop's.
 export const cutOffered = async (cwd: string, sha: string, offered: unknown, connect: typeof signedIn = signedIn) => {
   const { due, sha: at } = (offered ?? {}) as { due?: unknown; sha?: unknown };
   if (due !== true || at !== sha) {
@@ -67,7 +56,10 @@ export const cutOffered = async (cwd: string, sha: string, offered: unknown, con
   }
   const { github, repo } = await connect(cwd);
   const tag = releaseTag(sha);
-  return `released ${tag} ${await gh.createRelease(github, repo, tag, sha)}`;
+  const url = await gh.createRelease(github, repo, tag, sha);
+  // Read back at once, so tf stops offering it.
+  await gh.askSync(syncSocket(repo), []);
+  return `released ${tag} ${url}`;
 };
 
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);

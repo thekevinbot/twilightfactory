@@ -60,6 +60,8 @@ export const startSync = (options: SyncOptions): Sync => {
   let mainSha: string | undefined;
   let openDue = true;
   let slowAt = 0;
+  // Due when main moved or the releases were read, so a comparison GitHub refuses isn't asked for on every cycle.
+  let compareDue = true;
   let pausedUntil = 0;
   let started = false;
 
@@ -177,6 +179,7 @@ export const startSync = (options: SyncOptions): Sync => {
     if (sha !== mainSha) {
       mainSha = sha;
       openDue = true;
+      compareDue = true;
     }
     await files.write('main.json', { branch, sha });
   };
@@ -234,6 +237,7 @@ export const startSync = (options: SyncOptions): Sync => {
     }
     slowAt = Date.now() + slowMs;
     await Promise.all([guard('releases', read.releases), guard('rulesets', read.rulesets)]);
+    compareDue = true;
   };
 
   const once = async () => {
@@ -251,7 +255,10 @@ export const startSync = (options: SyncOptions): Sync => {
     // A new head on main changes every open pull request's merge state, so the items read must see it.
     await Promise.all([guard('main', mainRef).then(() => guard('items', items)), guard('runs', runs), slow()]);
     if (mainSha) {
-      await guard('statuses', () => statuses(mainSha as string));
+      const sha = mainSha;
+      const compare = compareDue;
+      compareDue = false;
+      await Promise.all([guard('statuses', () => statuses(sha)), compare ? guard('since release', () => read.sinceRelease(sha)) : undefined]);
     }
     if (!started) {
       syncedAt = new Date().toISOString();
@@ -268,6 +275,10 @@ export const startSync = (options: SyncOptions): Sync => {
     ? serveSync(options.socket, numbers => {
         for (const number of numbers) {
           pending.add(number);
+        }
+        // A write to no item may have cut a release.
+        if (numbers.length === 0) {
+          slowAt = 0;
         }
         return cycle();
       })

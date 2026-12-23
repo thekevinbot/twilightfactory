@@ -86,6 +86,21 @@ export const SETTINGS: Table[] = [
       return rows;
     },
   },
+  // What main's head `sha` has gained since the newest release `tag`, as GitHub compares them; `files` is a JSON list.
+  {
+    name: 'release_since',
+    ddl: 'CREATE TABLE release_since (tag TEXT, sha TEXT, commits INTEGER, files TEXT)',
+    glob: '.twilightfactory/release-since.json',
+    onFile: file => {
+      const rows: Row[] = [];
+      const since = readJson(file);
+      if (typeof since?.tag !== 'string' || typeof since.sha !== 'string') {
+        return rows;
+      }
+      rows.push({ tag: since.tag, sha: since.sha, commits: Number(since.commits), files: JSON.stringify(since.files ?? []) });
+      return rows;
+    },
+  },
   // The sync's progress: `synced_at` is when its first full read ended, null until then.
   {
     name: 'sync',

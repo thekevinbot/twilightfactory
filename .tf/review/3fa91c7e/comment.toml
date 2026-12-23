@@ -1,0 +1,14 @@
+target = "file"
+commit = "c45d613d"
+file = "packages/gh/src/sync/families.ts"
+line = 40
+column = 3
+level = 0
+comment = """
+Changed: tf keeps one more file in its local copy of GitHub: what main has gained since the newest release. The release button, `tf release` and the review site all offer and cut the release worked out from it.
+Why: Only the sync may read GitHub, and the pane had stopped offering releases on this branch (#3397, #571).
+Risk: It adds stored state. If the comparison can't be read, no release is offered until main moves or the releases are read again, about a minute later. Right after main moves, the button says nothing is due until the new comparison is in.
+Check: That the button says "release due" after main moves, and stops saying it once a release is cut.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T23:10:20Z

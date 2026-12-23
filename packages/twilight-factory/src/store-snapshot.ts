@@ -7,6 +7,7 @@ import { ASKED, type IssueMarks, issueState, noMarks, stateIcon } from './issue-
 import type { MainState } from './current-state.js';
 import { mainLabel, warnings } from './main-label.js';
 import type { IssueStatus } from './pane-issues.js';
+import { releaseOffer } from './release-offer.js';
 import { refusalsOf } from './refusals.js';
 import { numbers } from './store-rows.js';
 
@@ -146,7 +147,10 @@ const tree = <T extends IssueStatus>(issues: Row[], withRow: (listed: IssueStatu
 export const storeSnapshot = async (cwd: string, repo: string) => {
   const db = database(cwd);
   await db.ready;
-  const [issues, fixes, pulls, agents, runs, comments] = (await Promise.all(QUERIES.map(sql => db.query(sql)))) as Row[][];
+  const [[issues, fixes, pulls, agents, runs, comments], release] = await Promise.all([
+    Promise.all(QUERIES.map(sql => db.query(sql))) as Promise<Row[][]>,
+    releaseOffer(cwd),
+  ]);
   const marks: IssueMarks = noMarks();
   const closers = reviewMarks(marks, fixes ?? [], pulls ?? []);
   await agentMarks(cwd, marks, agents ?? []);
@@ -167,7 +171,7 @@ export const storeSnapshot = async (cwd: string, repo: string) => {
     repo,
     main: { ...main, ...mainLabel(main) },
     warnings: warnings(undefined, undefined),
-    release: { due: false },
+    release,
     ...tree(issues ?? [], withRow),
   };
 };

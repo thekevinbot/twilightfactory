@@ -9,10 +9,10 @@ import { pauseControl } from './loop-pause.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
 import { queueReader } from './queue.js';
-import { storeTimedOut } from './run-annotations.js';
 import { PAUSED } from './rate-limit.js';
-import { cutRelease, dispatch, report } from './state.js';
+import { cutOffered, dispatch, report } from './state.js';
 import { database, onRowChange } from './dirsql.js';
+import { releaseOffer } from './release-offer.js';
 import { ran } from './machine-runs.js';
 import { tickLines } from './tick-lines.js';
 import { githubToken } from './token.js';
@@ -35,7 +35,20 @@ const logCalls = (when: string, onError: (error: unknown) => void) =>
   }, onError);
 
 // The tables the pane's state reads (store-snapshot.ts). A burst of row events, such as the first fill, prints one line.
-const PANE_TABLES = new Set(['issues', 'issue_comments', 'pull_requests', 'pull_request_fixes', 'pull_request_comments', 'merge_states', 'runs', 'agents']);
+const PANE_TABLES = new Set([
+  'issues',
+  'issue_comments',
+  'pull_requests',
+  'pull_request_fixes',
+  'pull_request_comments',
+  'merge_states',
+  'runs',
+  'agents',
+  'main',
+  'releases',
+  'releases_copied',
+  'release_since',
+]);
 const COALESCE_MS = 10;
 
 const onPaneRows = (cwd: string, write: () => void) => {
@@ -138,7 +151,7 @@ export const loopCore = (
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
       return { number };
     },
-    release: async (sha: string) => ({ message: await cutRelease(cwd, sha, async () => core.gitHub(), storeTimedOut(cwd)) }),
+    release: async (sha: string) => ({ message: await cutOffered(cwd, sha, await releaseOffer(cwd), async () => core.gitHub()) }),
     settingChanged: async () => {
       core.tickIssues();
       return {};

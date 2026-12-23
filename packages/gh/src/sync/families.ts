@@ -37,6 +37,21 @@ export const families = (github: Api, files: Store, at: string) => ({
     }
   },
 
+  // What main has gained since the newest release that is out. Two fixed commits compare the same every time.
+  sinceRelease: async (sha: string) => {
+    const releases = (await files.read<ReturnType<typeof shape.releaseOf>[]>('releases/releases.json')) ?? [];
+    const [latest] = releases.filter(release => !(release.draft || release.prerelease)).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+    const known = await files.read<{ tag: string; sha: string }>('release-since.json');
+    if (!latest || (known?.tag === latest.tag && known.sha === sha)) {
+      return;
+    }
+    // GitHub lists the changed files on the first page only, whatever its size.
+    const { data } = await github.get<{ ahead_by: number; files?: { filename: string }[] }>(
+      `${at}/compare/${encodeURIComponent(latest.tag)}...${sha}?per_page=1`,
+    );
+    await files.write('release-since.json', { tag: latest.tag, sha, commits: data.ahead_by, files: (data.files ?? []).map(file => file.filename) });
+  },
+
   rulesets: async () => {
     const listed = await github.get<{ id: number }[]>(`${at}/rulesets?includes_parents=false`);
     const details = await Promise.all(listed.data.map(({ id }) => github.get<unknown>(`${at}/rulesets/${id}`)));
