@@ -12,7 +12,8 @@ import {
   storedWorld,
   worktreeOf,
 } from '../../../utils/agent-world.ts';
-import { claudePool, shown } from '../../../utils/claude-pool.ts';
+import { claudePool, repo, shown } from '../../../utils/claude-pool.ts';
+import { openPull } from '../../../utils/train.ts';
 
 type Pool = ReturnType<typeof claudePool>;
 
@@ -85,5 +86,40 @@ describe('Starting an agent on an issue whose agent finished', () => {
     claude().term.write('a');
     await claimed(claude());
     expect(await writes(claude(), /\/comments$/)).toEqual([]);
+  });
+});
+
+/** Pull request #92 closes #91, so tf's agents for it work on that pull request and a new one would only duplicate it. */
+describe('An issue an open pull request closes', () => {
+  const claude = claudePool({
+    tests: 1,
+    world: storedWorld({
+      ...issue91(),
+      'pull-requests/92.json': openPull(repo, 92, 'fix-92', 'a'.repeat(40), {
+        closes: [91],
+        fixes: [91],
+      }),
+    }),
+  });
+
+  beforeEach(async () => {
+    const { term } = claude();
+    await shown(term.getByText(/#91 /), HOOK_MS / 4);
+    term.write('\x18');
+    term.write('\t');
+    await shown(term.getByText('x close'), HOOK_MS / 4);
+  }, HOOK_MS);
+
+  /** The row's keys and the issue's view offer no start, and a says why (#938). */
+  test('a on its row starts nothing and says why, and its view has no start agent button', async () => {
+    const { cwd, term } = claude();
+    expect(term.getByText('a start an agent').cells).toEqual([]);
+    term.write('a');
+    await shown(term.getByText('tf: no agent: a pull request closes #91'));
+    term.write('\r');
+    await shown(term.getByText('The widget breaks on empty input.'));
+    expect(term.getByText('start agent').cells).toEqual([]);
+    expect(existsSync(worktreeOf(cwd, 91))).toBe(false);
+    expect(await writes(claude(), /\/issues\/91\/labels$/)).toEqual([]);
   });
 });
