@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { configFolder } from './github-app.ts';
 import { type Released, releaseReads } from './github-release.ts';
+import { type Running, runReads } from './github-run.ts';
 
 export const admin = async (route: string, init?: RequestInit) => {
   const response = await fetch(
@@ -51,12 +52,15 @@ export const idleGitHub = async (
     issues = [],
     refuseDispatch = false,
     released,
+    running,
     app,
   }: {
     issues?: Issue[];
     refuseDispatch?: boolean;
     // The newest release, and what main has gained since it. Without it, nothing was ever released.
     released?: Released;
+    // A tests run in progress on main's head, beside the one that passed.
+    running?: Running;
     // A GitHub App installation tf can mint tokens for, whose dispatches GitHub allows or denies.
     app?: 'allowed' | 'denied';
   } = {},
@@ -65,23 +69,6 @@ export const idleGitHub = async (
   // It contains the user's token, so the requests it signs show among this repository's.
   const appToken = `${token}_app`;
   const installationId = Math.floor(Math.random() * 1e9);
-  const run = {
-    id: 1,
-    name: 'Tests',
-    display_title: 'Tests',
-    path: '.github/workflows/tests.yml',
-    head_branch: 'main',
-    head_sha: sha,
-    event: 'workflow_dispatch',
-    status: 'completed',
-    conclusion: 'success',
-    run_attempt: 1,
-    created_at: '2026-12-14T00:00:00Z',
-    updated_at: '2026-12-14T00:05:00Z',
-    run_started_at: '2026-12-14T00:00:00Z',
-    html_url: `https://github.com/${repo}/actions/runs/1`,
-  };
-  const runs = { total_count: 1, workflow_runs: [run] };
   const stub = (
     priority: number,
     method: string,
@@ -107,7 +94,7 @@ export const idleGitHub = async (
     method: 'POST',
     body: JSON.stringify({
       mappings: [
-        stub(1, 'GET', `${base}/actions(/workflows/[^/]+)?/runs`, runs),
+        ...runReads(stub, repo, sha, running),
         stub(1, 'GET', `${base}/actions/runs/[0-9]+/jobs`, {
           total_count: 0,
           jobs: [],
