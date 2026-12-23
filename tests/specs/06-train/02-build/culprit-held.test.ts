@@ -8,6 +8,7 @@ import { until } from '../../../utils/delivery.ts';
 import { seedStore } from '../../../utils/store.ts';
 import {
   feeder,
+  openPull,
   startTrain,
   trainRun,
   trainStore,
@@ -152,14 +153,25 @@ describe('Releasing a held culprit', () => {
     expect(holds(origin, 'train', main)).toBe(true);
   });
 
-  /** With nothing waiting, the culprit itself rides next, tested on the main that moved (#1992). */
+  /**
+   * With nothing waiting, the emptied train closes, and once the sync reads that, the culprit itself rides next, tested on
+   * the main that moved (#1992).
+   */
   test('It puts lone culprit #12 on a train built on the newer main when main gained a commit before the run failed', async () => {
-    const { checkout, main } = await held([12], { moved: true });
+    const { checkout, main, sha, files } = await held([12], { moved: true });
     const { origin, heads } = checkout;
+    await until(() => checkout.branch('train') === main, 500);
+    expect(checkout.branch('train')).toBe(main);
+    await seedStore(checkout.cwd, {
+      ...files(),
+      'pull-requests/40.json': openPull(repo, 40, 'train', sha, {
+        state: 'closed',
+      }),
+    });
     const rides = () =>
       holds(origin, 'train', main) &&
       holds(origin, 'train', heads.get(12) ?? '');
-    await until(rides, WAIT_MS);
+    await until(rides, 400);
     expect(rides()).toBe(true);
   });
 
