@@ -22,7 +22,10 @@ import {
   until,
   WAIT_MS,
 } from '../../../utils/delivery.ts';
+import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
+
+warmTrain('acme/widgets', { merge: 'main' });
 
 const BRANCH = 'issue-12';
 

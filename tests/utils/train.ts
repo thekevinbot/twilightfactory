@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { beforeEach } from 'vitest';
 import { type trainCheckout, warmCheckout } from './train-git.ts';
 import { idleGitHub } from './github.ts';
@@ -143,9 +145,10 @@ const boot = async (
   { cwd, main, repo }: Pick<Checkout, 'cwd' | 'main' | 'repo'>,
   options?: GitHubOptions,
   answers?: boolean,
+  env: Record<string, string> = {},
 ) => {
   const github = await idleGitHub(repo, main, options);
-  const loop = await runLoop(cwd, github.env, { answers });
+  const loop = await runLoop(cwd, { ...github.env, ...env }, { answers });
   whenDone(async () => {
     loop.stop();
     await github.stop();
@@ -155,15 +158,38 @@ const boot = async (
 
 // Before each test, starts tf in a checkout whose first sync isn't done, where it waits. The test's trainCheckout and
 // startTrain take it, so the test's second goes to what tf does and not to tf starting (#3396).
-const warmLoops = new Map<string, Awaited<ReturnType<typeof boot>>>();
-export const warmTrain = (repo: string) => {
+interface Warm extends Awaited<ReturnType<typeof boot>> {
+  merge: 'main' | 'train';
+}
+const warmLoops = new Map<string, Warm>();
+export const warmTrain = (
+  repo: string,
+  { merge = 'train' }: { merge?: Warm['merge'] } = {},
+) => {
   beforeEach(async () => {
     const checkout = await warmCheckout(repo);
+    if (merge === 'main') {
+      await writeFile(
+        path.join(checkout.cwd, '.twilightfactory.toml'),
+        'merge = "main"\n',
+      );
+    }
     const booted = await boot(checkout);
-    warmLoops.set(checkout.cwd, booted);
+    warmLoops.set(checkout.cwd, { ...booted, merge });
     // Its first tick finds no sync and does nothing.
     await trainTicks(booted.loop.output, 1, 30_000);
   }, 60_000);
+};
+
+// The loop waiting in `cwd`, for a test to use once. One that can't be used is stopped.
+export const takeWarm = (cwd: string, usable: (warm: Warm) => boolean) => {
+  const warm = warmLoops.get(cwd);
+  warmLoops.delete(cwd);
+  if (warm && !usable(warm)) {
+    warm.loop.stop();
+    return;
+  }
+  return warm;
 };
 
 // tf's loop on `checkout` with `files` in its store, GitHub answering only writes. Options need a loop of their own.
@@ -172,13 +198,10 @@ export const startTrain = async (
   files: Record<string, unknown>,
   { answers, ...options }: GitHubOptions & { answers?: boolean } = {},
 ) => {
-  const warm = warmLoops.get(checkout.cwd);
-  warmLoops.delete(checkout.cwd);
-  const usable = answers === undefined && Object.keys(options).length === 0;
-  if (!usable) {
-    warm?.loop.stop();
-  }
-  const waiting = usable ? warm : undefined;
+  const waiting = takeWarm(
+    checkout.cwd,
+    () => answers === undefined && Object.keys(options).length === 0,
+  );
   // What a warm loop printed while it waited isn't the test's.
   const before = waiting?.loop.output().length ?? 0;
   await seedStore(checkout.cwd, files);

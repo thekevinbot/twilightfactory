@@ -1,13 +1,12 @@
 /** A pull request GitHub has blocked long after its checks passed shows as stuck in its issue's row, read from the sync's store (#1274, #3396). */
 import { afterEach, expect, test } from 'vitest';
-import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
-import { checkout } from '../../../utils/repo.ts';
-import { mainRun, seedStore } from '../../../utils/store.ts';
-import { openPull } from '../../../utils/train.ts';
+import { mainRun } from '../../../utils/store.ts';
+import { openPull, startTrain, warmTrain } from '../../../utils/train.ts';
+import { trainCheckout } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo, { merge: 'main' });
 const stops: (() => unknown)[] = [];
 afterEach(async () => {
   for (const stop of stops.splice(0).reverse()) {
@@ -19,10 +18,9 @@ const ago = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
 
 const issueRow = async (blockedSince: string) => {
-  const { cwd, sha } = await checkout(repo);
-  const github = await idleGitHub(repo, sha);
-  stops.push(() => github.stop());
-  await seedStore(cwd, {
+  const checkout = await trainCheckout(repo, []);
+  const sha = checkout.main;
+  const { env } = await startTrain(checkout, {
     'main.json': { branch: 'main', sha },
     'runs/1.json': mainRun(1, sha),
     'issues/91.json': {
@@ -53,9 +51,7 @@ const issueRow = async (blockedSince: string) => {
       ],
     },
   });
-  const loop = await runLoop(cwd, github.env);
-  stops.push(() => loop.stop());
-  const site = await serveWebPane({ cwd, env: loop.env });
+  const site = await serveWebPane({ cwd: checkout.cwd, env });
   stops.push(() => site.stop());
   const { state } = (await (
     await fetch(new URL('api/pane', site.url))

@@ -3,12 +3,12 @@
  * sub-issue, and a plain issue with none, stay open. The issues come from the sync's store (#3396, #3399).
  */
 import { expect, test } from 'vitest';
-import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
-import { checkout } from '../../../utils/repo.ts';
-import { mainRun, seedStore } from '../../../utils/store.ts';
+import { mainRun } from '../../../utils/store.ts';
+import { startTrain, warmTrain } from '../../../utils/train.ts';
+import { trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo, { merge: 'main' });
 
 const issue = (
   number: number,
@@ -33,9 +33,9 @@ const issue = (
  * no sub-issues.
  */
 test('It closes an open epic once every sub-issue is closed, and leaves the others open', async () => {
-  const { cwd, sha } = await checkout(repo);
-  const github = await idleGitHub(repo, sha);
-  await seedStore(cwd, {
+  const checkout = await trainCheckout(repo, []);
+  const sha = checkout.main;
+  const { github, output } = await startTrain(checkout, {
     'main.json': { branch: 'main', sha },
     'runs/1.json': mainRun(1, sha),
     ...issue(130, 'open'),
@@ -45,7 +45,6 @@ test('It closes an open epic once every sub-issue is closed, and leaves the othe
     ...issue(141, 'open', { parent: 140 }),
     ...issue(90, 'open'),
   });
-  const loop = await runLoop(cwd, github.env);
   const closes = async () =>
     (await github.requests())
       .filter(
@@ -63,7 +62,7 @@ test('It closes an open epic once every sub-issue is closed, and leaves the othe
     });
   }
   // Then until the loop next goes quiet, for a wrong close to show.
-  const settled = () => (loop.output().match(/^settled: /gm) ?? []).length;
+  const settled = () => (output().match(/^settled: /gm) ?? []).length;
   const quiet = settled();
   while (settled() <= quiet && Date.now() < deadline + 300) {
     await new Promise(resolve => {
@@ -76,6 +75,4 @@ test('It closes an open epic once every sub-issue is closed, and leaves the othe
     body: { state: 'closed', state_reason: 'completed' },
   });
   expect([...new Set(sent.map(close => close.issue))]).toEqual(['#130']);
-  loop.stop();
-  await github.stop();
 });

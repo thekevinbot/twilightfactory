@@ -9,15 +9,20 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
-import { checkout } from '../../../utils/repo.ts';
+import { takeWarm, warmTrain } from '../../../utils/train.ts';
+import { trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo, { merge: 'main' });
 
 // `tf claim 12 ...flags` in a checkout whose issue-12 agent left `state`. Every write tf made to GitHub, by path.
 const claimWith = async (state: object | undefined, ...flags: string[]) => {
-  const { cwd, sha } = await checkout(repo);
+  const { cwd } = await trainCheckout(repo, []);
+  const warm = takeWarm(cwd, () => true);
+  if (!warm) {
+    throw new Error('no loop is waiting in the checkout');
+  }
+  const { github, loop } = warm;
   if (state) {
     const file = path.join(
       cwd,
@@ -30,8 +35,6 @@ const claimWith = async (state: object | undefined, ...flags: string[]) => {
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(state));
   }
-  const github = await idleGitHub(repo, sha);
-  const loop = await runLoop(cwd, github.env);
   // A loop just started answers once its socket is up.
   const claim = async (ms: number): Promise<void> => {
     try {
@@ -49,33 +52,32 @@ const claimWith = async (state: object | undefined, ...flags: string[]) => {
       return claim(ms - 25);
     }
   };
-  try {
-    await claim(600);
-    const comments = (await github.requests())
-      .filter(
-        ({ method, absoluteUrl }) =>
-          method === 'POST' && absoluteUrl.endsWith('/comments'),
-      )
-      .map(({ body }) => String(JSON.parse(body).body));
-    return {
-      writes: (await github.writes()).map(write =>
-        write.replace(/^(?<method>\S+) https?:\/\/[^/]+/, '$<method> '),
-      ),
-      comments,
-    };
-  } finally {
-    loop.stop();
-    await github.stop();
-  }
+  await claim(600);
+  const comments = (await github.requests())
+    .filter(
+      ({ method, absoluteUrl }) =>
+        method === 'POST' && absoluteUrl.endsWith('/comments'),
+    )
+    .map(({ body }) => String(JSON.parse(body).body));
+  return {
+    writes: (await github.writes()).map(write =>
+      write.replace(/^(?<method>\S+) https?:\/\/[^/]+/, '$<method> '),
+    ),
+    comments,
+  };
 };
 
 const LABEL = `POST /repos/${repo}/issues/12/labels`;
 
 /** `tf claim` on issue #12, as a person or the pane runs it. */
 describe('Claiming an issue', () => {
-  /** With no state file, or an agent still working, nothing needs restarting, so claiming only adds the label. */
-  test('Claiming an issue no agent finished adds claim and posts no comment', async () => {
+  /** With no state file, nothing needs restarting, so claiming only adds the label. */
+  test('Claiming an issue no agent has worked on adds claim and posts no comment', async () => {
     expect((await claimWith(undefined)).writes).toEqual([LABEL]);
+  });
+
+  /** An agent still working needs no restart either. */
+  test('Claiming an issue whose agent still works adds claim and posts no comment', async () => {
     expect((await claimWith({ state: 'working', tries: 1 })).writes).toEqual([
       LABEL,
     ]);

@@ -4,7 +4,7 @@ import { onTestFinished } from 'vitest';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { mainRun, seedStore } from './store.ts';
-import { openPull, trainRules } from './train.ts';
+import { openPull, takeWarm, trainRules } from './train.ts';
 import { git, trainCheckout } from './train-git.ts';
 
 export const repo = 'acme/widgets';
@@ -118,7 +118,13 @@ export const finished = async ({
     path.join(dir, stateFile),
     `${JSON.stringify({ state: 'complete', tries: 1, ...state })}\n`,
   );
-  const github = await idleGitHub(repo, main);
+  // Warm loops tick at the default refresh, and read GitHub's main as it was before `onMain`.
+  const warm = takeWarm(
+    cwd,
+    waiting => waiting.merge === merge && !refreshMs && !onMain,
+  );
+  const github = warm?.github ?? (await idleGitHub(repo, main));
+  before?.(made);
   await seedStore(cwd, {
     ...(merge === 'train' ? trainRules : {}),
     'main.json': { branch: 'main', sha: main },
@@ -144,15 +150,18 @@ export const finished = async ({
       : {}),
     ...store(open),
   });
-  before?.(made);
-  const loop = await runLoop(cwd, {
-    ...github.env,
-    ...(refreshMs ? { TF_REFRESH_MS: String(refreshMs) } : {}),
-  });
-  onTestFinished(async () => {
-    loop.stop();
-    await github.stop();
-  });
+  const loop =
+    warm?.loop ??
+    (await runLoop(cwd, {
+      ...github.env,
+      ...(refreshMs ? { TF_REFRESH_MS: String(refreshMs) } : {}),
+    }));
+  if (!warm) {
+    onTestFinished(async () => {
+      loop.stop();
+      await github.stop();
+    });
+  }
   const sent = (method: string, route: string) => async () =>
     sentTo(await github.requests(), method, route);
   return {
