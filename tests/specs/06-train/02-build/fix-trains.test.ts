@@ -3,7 +3,8 @@
  * and one whose members all left is deleted so they can ride again (#2051, #2231, #1992). Read from the sync's copy of
  * GitHub (#3396).
  */
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { until } from '../../../utils/delivery.ts';
 import {
   feeder,
   openPull,
@@ -262,13 +263,15 @@ describe('A fix train after its run', () => {
       ),
     ).toBe('split-40-a');
   });
+});
 
-  /**
-   * A split GitHub refuses pull requests for must not stop every other train (#2389). Seen for hours: a fix train whose
-   * lowest member had pushed split every tick, GitHub refused the halves' pull requests, and nothing else landed.
-   */
-  test('It still builds the regular train when GitHub refuses the pull requests of a split, and says so', async () => {
-    const checkout = await trainCheckout(repo, [12, 15, 18, 20]);
+/** Failed fix train split-40-a holds #12, #15 and #18, and #12 was pushed since. tf has split it, and GitHub refused the halves' pull requests. #20 waits for a train. */
+describe('A split whose pull requests GitHub refuses', () => {
+  const REFUSED = 'tf: train: a fix train has no pull request';
+  let checkout: Awaited<ReturnType<typeof trainCheckout>>;
+  let loop: Awaited<ReturnType<typeof startTrain>>;
+  beforeEach(async () => {
+    checkout = await trainCheckout(repo, [12, 15, 18, 20]);
     const { cwd, heads } = checkout;
     const sha = pushTrain(
       cwd,
@@ -282,7 +285,7 @@ describe('A fix train after its run', () => {
       'refs/heads/issue-12',
       'pull-12-again.txt',
     );
-    const loop = await startTrain(
+    loop = await startTrain(
       checkout,
       {
         ...trainStore(checkout, [
@@ -299,19 +302,17 @@ describe('A fix train after its run', () => {
           github.refusePulls('No commits between main and split-40-aa'),
       },
     );
+    await until(() => loop.output().includes(REFUSED), 30_000);
+  }, 60_000);
+
+  /**
+   * It must not stop every other train (#2389). Seen for hours: a fix train whose lowest member had pushed split every
+   * tick, GitHub refused the halves' pull requests, and nothing else landed.
+   */
+  test('It still builds the regular train, and says so', async () => {
+    expect(loop.output()).toContain(REFUSED);
     expect(await checkout.pushed('train', 800)).not.toBe('');
-    expect(holds(checkout.origin, 'train', heads.get(20) ?? '')).toBe(true);
-    const deadline = Date.now() + 400;
-    while (
-      !loop.output().includes('tf: train: a fix train has no pull request') &&
-      Date.now() < deadline
-    ) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
-    expect(loop.output()).toContain(
-      'tf: train: a fix train has no pull request',
-    );
+    const twenty = checkout.heads.get(20) ?? '';
+    expect(holds(checkout.origin, 'train', twenty)).toBe(true);
   });
 });

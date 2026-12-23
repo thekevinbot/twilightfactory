@@ -19,14 +19,33 @@ import {
 import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 
-warmTrain('acme/widgets', { merge: 'main' });
+const MACHINE = 'packages/state-machines/issue/README.md';
+const readme = (lines: string[]) =>
+  [
+    '# Issue',
+    '',
+    '```mermaid',
+    'flowchart TD',
+    ...lines.map(line => `    ${line}`),
+    '```',
+    '',
+  ].join('\n');
+const old = readme([
+  'T[Tick] --> C{Closed?}',
+  'C -- yes --> X[CLOSE]',
+  'C -- no --> O[OLD]',
+]);
+
+warmTrain('acme/widgets', {
+  merge: 'main',
+  onMain: cwd => {
+    commit(cwd, MACHINE, old, 'Document the issue machine');
+  },
+});
 
 // The pull request tf opens for `commits`.
-const firstPull = async (
-  commits: Finished['commits'],
-  onMain?: Finished['onMain'],
-) => {
-  const { opened } = await finished({ commits, ...(onMain ? { onMain } : {}) });
+const firstPull = async (commits: Finished['commits']) => {
+  const { opened } = await finished({ commits });
   // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
   expect(await until(async () => (await opened()).length > 0, WAIT_MS)).toBe(
     true,
@@ -137,41 +156,20 @@ describe('A finished issue agent', () => {
 
   /** A pull request that changes a machine carries its diagram, Before and After, with what changed colored (#867, #1207). */
   test("opens a pull request that changes a machine's diagram with it Before and After", async () => {
-    const file = 'packages/state-machines/issue/README.md';
-    const readme = (lines: string[]) =>
-      [
-        '# Issue',
-        '',
-        '```mermaid',
-        'flowchart TD',
-        ...lines.map(line => `    ${line}`),
-        '```',
-        '',
-      ].join('\n');
-    const old = [
-      'T[Tick] --> C{Closed?}',
-      'C -- yes --> X[CLOSE]',
-      'C -- no --> O[OLD]',
-    ];
-    const pull = await firstPull(
-      dir => {
-        commit(
-          dir,
-          file,
-          readme([
-            'T[Tick] --> C{Closed?}',
-            'C -- yes --> X[CLOSE]',
-            'C -- no --> W[WAIT]',
-          ]),
-          'Wait on an open issue',
-        );
-      },
-      cwd => {
-        commit(cwd, file, readme(old), 'Document the issue machine');
-      },
-    );
+    const pull = await firstPull(dir => {
+      commit(
+        dir,
+        MACHINE,
+        readme([
+          'T[Tick] --> C{Closed?}',
+          'C -- yes --> X[CLOSE]',
+          'C -- no --> W[WAIT]',
+        ]),
+        'Wait on an open issue',
+      );
+    });
     const body: string = pull.body;
-    const before = readme(old).split('```mermaid')[1]?.split('```')[0];
+    const before = old.split('```mermaid')[1]?.split('```')[0];
     expect(body).toContain(`### Before\n\n\`\`\`mermaid${before}\`\`\``);
     expect(body).toContain('### After');
     expect(body).toContain('C -- no --> W[WAIT]');

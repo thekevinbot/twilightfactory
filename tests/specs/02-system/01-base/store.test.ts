@@ -1,6 +1,6 @@
 /** Main's state comes from the sync's copy of GitHub in the checkout, never from tf's own reads of GitHub (#3396). */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { beforeAll, expect, test } from 'vitest';
+import { until } from '../../../utils/delivery.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
@@ -8,6 +8,11 @@ import { mainRun, seedStore } from '../../../utils/store.ts';
 
 const repo = 'acme/widgets';
 let github: Awaited<ReturnType<typeof idleGitHub>>;
+const filed = async () =>
+  (await github.writes()).filter(write =>
+    write.endsWith(`/repos/${repo}/issues`),
+  );
+
 beforeAll(async () => {
   const { cwd, sha } = await checkout(repo);
   // GitHub says main passed; the store says it failed, so only a store read files a fixer.
@@ -18,22 +23,15 @@ beforeAll(async () => {
     [`statuses/${sha}.json`]: { sha, statuses: [] },
   });
   const loop = await runLoop(cwd, github.env);
+  // tf takes most of a second to start.
+  await until(async () => (await filed()).length > 0, 30_000);
   return async () => {
     loop.stop();
     await github.stop();
   };
 }, 60_000);
 
-const filed = async () =>
-  (await github.writes()).filter(write =>
-    write.endsWith(`/repos/${repo}/issues`),
-  );
-
 /** The store holds a failed run on main's head and no fixer, so tf files one on GitHub. */
 test('tf files a fixer for a failed run on main that only the store holds', async () => {
-  const deadline = Date.now() + 700;
-  while ((await filed()).length === 0 && Date.now() < deadline) {
-    await sleep(50);
-  }
   expect(await filed()).toHaveLength(1);
 });

@@ -65,8 +65,6 @@ export interface Finished {
   merge?: 'main' | 'train';
   // Whose agent finished: the issue's, or the pull request's on the same branch.
   agent?: 'issue' | 'pull';
-  // Commits on main before the issue's branch starts from it.
-  onMain?: (cwd: string) => void;
   // The agent's commits.
   commits: (dir: string) => void;
   // The head of a pull request already open on the branch, after `commits`.
@@ -86,7 +84,6 @@ export interface Finished {
 export const finished = async ({
   merge = 'main',
   agent = 'issue',
-  onMain,
   commits,
   open: openAt,
   state = {},
@@ -103,11 +100,6 @@ export const finished = async ({
     path.join(cwd, '.twilightfactory.toml'),
     `merge = "${merge}"\n`,
   );
-  if (onMain) {
-    onMain(cwd);
-    git(cwd, 'push', '-q', 'origin', 'HEAD:main');
-    git(cwd, 'fetch', '-q', 'origin');
-  }
   const main = git(cwd, 'rev-parse', 'HEAD');
   const dir = path.join(cwd, '.worktrees/issue-12');
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12', 'origin/main');
@@ -118,11 +110,9 @@ export const finished = async ({
     path.join(dir, stateFile),
     `${JSON.stringify({ state: 'complete', tries: 1, ...state })}\n`,
   );
-  // A warm loop read GitHub's main as it was before `onMain`.
   const warm = takeWarm(
     cwd,
-    waiting =>
-      waiting.merge === merge && waiting.refreshMs === refreshMs && !onMain,
+    waiting => waiting.merge === merge && waiting.refreshMs === refreshMs,
   );
   const github = warm?.github ?? (await idleGitHub(repo, main));
   before?.(made);

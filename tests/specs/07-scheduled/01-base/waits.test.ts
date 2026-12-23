@@ -11,7 +11,8 @@ import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
+// Ticks often, so a flipped agent is seen within a test's second.
+warmTrain(repo, { refreshMs: 100 });
 const STATE_FILE = '.state/scheduled/agent.json';
 // Fires once a year, so a spec knows the fire a new run answers.
 const YEARLY = '0 0 1 1 *';
@@ -157,14 +158,12 @@ describe('A scheduled agent that waits', () => {
     const { cwd } = checkout;
     const finished = { state: 'complete', tries: 1, due: LAST_YEAR };
     ranBefore(cwd, 'qa', finished);
-    const first = await startTrain(checkout, trainStore(checkout, []));
-    expect(await waitFor(() => started(first, 'witness'), Boolean)).toBe(true);
+    const loop = await startTrain(checkout, trainStore(checkout, []));
+    expect(await waitFor(() => started(loop, 'witness'), Boolean)).toBe(true);
     expect(stateOf(cwd, 'qa')).toEqual(finished);
     expect(existsSync(worktree(cwd, 'never'))).toBe(false);
-    first.stop();
     writeAgent(cwd, 'qa', { cron: YEARLY, active: true });
-    const second = await startTrain(checkout, trainStore(checkout, []));
-    expect(await waitFor(() => started(second, 'qa'), Boolean)).toBe(true);
+    expect(await waitFor(() => started(loop, 'qa'), Boolean)).toBe(true);
     expect(stateOf(cwd, 'qa')).toMatchObject({ due: DUE });
   });
 });

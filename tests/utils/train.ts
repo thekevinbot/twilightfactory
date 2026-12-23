@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { beforeEach } from 'vitest';
-import { type trainCheckout, warmCheckout } from './train-git.ts';
+import { git, type trainCheckout, warmCheckout } from './train-git.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { mainRun, seedStore } from './store.ts';
@@ -200,7 +200,10 @@ export const warmTrain = (
     merge = 'train',
     refreshMs,
     env,
+    onMain,
   }: Partial<Pick<Warm, 'merge' | 'refreshMs'>> & {
+    // Commits on main before tf starts.
+    onMain?: (cwd: string) => void;
     // tf's own settings, such as how long a tick may take.
     env?: Record<string, string>;
   } = {},
@@ -213,6 +216,12 @@ export const warmTrain = (
         path.join(checkout.cwd, '.twilightfactory.toml'),
         'merge = "main"\n',
       );
+    }
+    if (onMain) {
+      onMain(checkout.cwd);
+      git(checkout.cwd, 'push', '-q', 'origin', 'HEAD:main');
+      git(checkout.cwd, 'fetch', '-q', 'origin');
+      checkout.main = git(checkout.cwd, 'rev-parse', 'HEAD');
     }
     const booted = await boot(checkout, { refreshMs, ...(env ? { env } : {}) });
     warmLoops.set(checkout.cwd, { ...booted, merge, refreshMs });
