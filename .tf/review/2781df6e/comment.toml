@@ -1,0 +1,14 @@
+target = "file"
+commit = "bb144cdd"
+file = "packages/twilight-factory/src/train.ts"
+line = 293
+column = 1
+level = 1
+comment = """
+Changed: When tf reads a repository for the first time, it leaves every train alone until that read has ended.
+Why: A fix train read before its pull requests looked empty, so tf deleted its branch and closed its pull request (#3396).
+Risk: It decides when trains are pushed and deleted. If the first read never ends, no train is built and no culprit is named.
+Check: That trains start on a repository tf has not read before.
+"""
+source = "issue #3396"
+created = 2026-12-23T22:52:32Z

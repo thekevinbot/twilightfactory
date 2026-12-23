@@ -166,11 +166,11 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
           // Main's own GH reruns it when its runs, head or red issues change; `refresh` stands for the clock.
           listen(cwd, { timer: refresh }, () => void main()),
           // The timer stands for the pull request agents' processes and worktrees.
-          listen(cwd, { tables: ['pull_requests', 'merge_states', 'pull_request_comments'], timer: refresh }, () => void pullRequests()),
+          listen(cwd, { tables: ['pull_requests', 'merge_states', 'pull_request_comments', 'sync'], timer: refresh }, () => void pullRequests()),
           // Agents are processes in worktrees. No listener reaches them, so a timer does.
           listen(cwd, { timer: refresh }, () => void tendAgents()),
           // The timer stands for git: main's head and the train branch.
-          listen(cwd, { tables: ['pull_requests', 'runs', 'main'], timer: refresh }, () => void train()),
+          listen(cwd, { tables: ['pull_requests', 'runs', 'main', 'sync'], timer: refresh }, () => void train()),
           // A cron and the agents' state files: the clock stands for both.
           listen(cwd, { timer: refresh }, () => void scheduled()),
         ];

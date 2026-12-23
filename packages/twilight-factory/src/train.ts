@@ -8,6 +8,7 @@ import { storedOpenPulls, storedPullBody } from './pull-request-files.js';
 import { storedRedCommits } from './issue-files.js';
 import { type Config, loadConfig } from './config.js';
 import { storedMergeStates } from './merge-states.js';
+import { storeSynced } from './store-events.js';
 import { buildFixTrain, fixTrainState, forkBranch, identity, nextTrainBranch, relistRebuilt, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { splitFailedTrain } from './split-train.js';
@@ -235,6 +236,9 @@ const headRuns = async (context: Context, trains: gh.OpenPull[]) =>
 // The lone pull request of a failed train tested on the current main, with that run: the culprit, sent to its agent (#1805).
 // The agent's task reads it again when the agent starts, after main may have moved on, so it takes `onOldMain` (#2211).
 export const trainCulprits = async ({ cwd }: Pick<Context, 'cwd'>, { onOldMain = false } = {}): Promise<Map<number, gh.Run>> => {
+  if (!(await storeSynced(cwd))) {
+    return new Map();
+  }
   const pulls = await storedOpenPulls(cwd);
   const trains = pulls.filter(isTrain);
   const culprits = new Map<number, gh.Run>();
@@ -291,6 +295,10 @@ export const trainTick = async ({
   const context = { cwd, github, repo, ...(onFixTrainError ? { onFixTrainError } : {}) };
   // A broken config leaves tf on the default, merging into main.
   if ((await config().catch(() => undefined))?.merge !== 'train') {
+    return false;
+  }
+  // Until the first full read has ended, a fix train can be stored without its members and would be deleted as empty (#3396).
+  if (!(await storeSynced(cwd))) {
     return false;
   }
   // Without the rules, a pull request can land on main beside the train (#1877).

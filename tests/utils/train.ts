@@ -108,6 +108,16 @@ export const trainTicks = async (
   return (output().match(/^tick: train \d+$/gm) ?? []).length;
 };
 
+// Resolves once the loop has said how its first pull of main went, or after `ms`.
+const pulled = async (output: () => string, ms: number) => {
+  const deadline = Date.now() + ms;
+  while (!output().includes('did not pull main') && Date.now() < deadline) {
+    await new Promise(resolve => {
+      setTimeout(resolve, 25);
+    });
+  }
+};
+
 // The train harness's store as the sync leaves it for `checkout`: main passed, and `pulls` open with their heads and merge states.
 export const trainStore = (
   { main, repo }: Checkout,
@@ -209,6 +219,8 @@ export const warmTrain = (
     waiting = { cwd: checkout.cwd, env: booted.loop.env };
     // Its first tick finds no sync and does nothing.
     await trainTicks(booted.loop.output, 1, 30_000);
+    // Its first pull of main, which finds none to track here, would otherwise land in the test's own checkout setup.
+    await pulled(booted.loop.output, 30_000);
   }, 60_000);
   // The checkout and environment of the loop now waiting, for a later hook to start a review server beside it.
   return () => waiting;
