@@ -31,21 +31,25 @@ const lastDaily = (hour: number) => {
 const stateFile = (cwd: string, name: string) =>
   path.join(cwd, '.worktrees', `agent-${name}`, '.state/scheduled/agent.json');
 
-// origin/main holds qa, daily at 03:00 UTC, and nightly, daily at 22:00 UTC. Each finished a run due at its latest fire,
-// so neither is due and the loop starts nothing on its own (#2868).
-const world = async () => {
+// origin/main holds qa, daily at 03:00 UTC, nightly, daily at 22:00 UTC, and weekly, which is off. Each finished a run
+// due at its latest fire, so none is due and the loop starts nothing on its own (#2868), except those in `dueNow`.
+const world = async (...dueNow: string[]) => {
   const made = await checkout(repo);
   const { cwd } = made;
-  for (const [name, hour] of [
-    ['nightly', 22],
-    ['qa', 3],
+  for (const [name, hour, active] of [
+    ['nightly', 22, true],
+    ['qa', 3, true],
+    ['weekly', 3, false],
   ] as const) {
     mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
     writeFileSync(
       path.join(cwd, 'agents', name, 'agent.json'),
-      JSON.stringify({ name, cron: `0 ${hour} * * *`, label: name }),
+      JSON.stringify({ name, cron: `0 ${hour} * * *`, label: name, active }),
     );
     writeFileSync(path.join(cwd, 'agents', name, 'system.md'), `# ${name}\n`);
+    if (dueNow.includes(name)) {
+      continue;
+    }
     mkdirSync(path.dirname(stateFile(cwd, name)), { recursive: true });
     writeFileSync(
       stateFile(cwd, name),
@@ -67,6 +71,7 @@ const world = async () => {
 
 // How long a hook waits for one key to show; the hook itself has 60 s.
 const HOOK_MS = 10_000;
+const DAY_MS = 24 * 60 * 60_000;
 
 const gone = (locator: Locator, timeout: number) =>
   vi.waitFor(
@@ -78,34 +83,69 @@ const gone = (locator: Locator, timeout: number) =>
     { timeout, interval: 10 },
   );
 
+type Term = ReturnType<ReturnType<typeof claudePool>>['term'];
+
+// Puts the keyboard on the robot button.
+const toRobot = async (term: Term) => {
+  await shown(term.getByText(/#91 /), HOOK_MS);
+  term.write('\x18');
+  term.write('\t');
+  await shown(term.getByText('x close'), HOOK_MS);
+  term.write('\x1b[A');
+  await gone(term.getByText('x close'), HOOK_MS);
+  for (const key of [
+    /review(?= +release)/,
+    /(?<=review +)release/,
+    /🤖(?= +⚙)/,
+  ]) {
+    term.write('\x1b[C');
+    await rung(term.getByText(key), HOOK_MS);
+  }
+};
+
+// Opens the list, goes down to qa and asks to run it.
+const askToRunQa = async (term: Term) => {
+  term.write('\r');
+  // The ring can land before the agents are drawn, when Down has nowhere to go.
+  await shown(term.getByText(/qa +\d{4}-/), HOOK_MS);
+  await rung(term.getByText('Esc close'), HOOK_MS);
+  term.write('\x1b[B');
+  await rung(term.getByText(/nightly(?= +\d{4}-)/), HOOK_MS);
+  term.write('\x1b[B');
+  await rung(term.getByText(/qa(?= +\d{4}-)/), HOOK_MS);
+  term.write('\r');
+  await shown(term.getByText('Run qa now?'), HOOK_MS);
+  // Claude Code draws a question 1.5 s after the last key, then drops an Enter for another 0.6 s (#3465).
+  await setTimeout(800);
+};
+
+// An agent's next daily fire as the list shows it, with a circle that empties in quarters over the day before it.
+const nextRun = (hour: number) => {
+  const next = Date.parse(lastDaily(hour)) + DAY_MS;
+  const face = ['○', '◔', '◑', '◕', '●'][
+    Math.round(((next - Date.now()) / DAY_MS) * 4)
+  ];
+  const day = new Date(next).toISOString().slice(0, 10);
+  return `${day} ${String(hour).padStart(2, '0')}:00 UTC +${face} \\d+[mh]\\b`;
+};
+
 /** The robot button's list of scheduled agents. */
 describe('The scheduled agents list', () => {
-  const claude = claudePool({ tests: 2, world });
+  const claude = claudePool({ tests: 2, world: () => world() });
 
   // Each test starts with the keyboard on the robot button.
-  beforeEach(async () => {
-    const { term } = claude();
-    await shown(term.getByText(/#91 /), HOOK_MS);
-    term.write('\x18');
-    term.write('\t');
-    await shown(term.getByText('x close'), HOOK_MS);
-    term.write('\x1b[A');
-    await gone(term.getByText('x close'), HOOK_MS);
-    for (const key of [
-      /review(?= +release)/,
-      /(?<=review +)release/,
-      /🤖(?= +⚙)/,
-    ]) {
-      term.write('\x1b[C');
-      await rung(term.getByText(key), HOOK_MS);
-    }
-  }, 60_000);
+  beforeEach(() => toRobot(claude().term), 60_000);
 
-  /** Enter on the robot button lists the agents in name order under an Esc hint, and Down walks them (#1239). */
-  test('Enter on the robot button lists nightly, then qa, and Down rings each', async () => {
+  /**
+   * Enter on the robot button lists the agents in name order under an Esc hint, and Down walks them (#1239). Each shows
+   * its next fire in UTC with a clock to it (#2952), and an inactive one reads as off, as its cron starts nothing (#2347).
+   */
+  test('Enter on the robot button lists nightly and qa with their next runs and weekly as off, and Down rings each', async () => {
     const { term } = claude();
     term.write('\r');
-    await shown(term.getByText(/qa +\d{4}-/));
+    await shown(term.getByText(new RegExp(`nightly +${nextRun(22)}`)));
+    await shown(term.getByText(new RegExp(`qa +${nextRun(3)}`)));
+    await shown(term.getByText(/weekly +off\b/));
     await rung(term.getByText('Esc close'));
     term.write('\x1b[B');
     await rung(term.getByText(/nightly(?= +\d{4}-)/));
@@ -115,21 +155,7 @@ describe('The scheduled agents list', () => {
 
   /** Enter on qa in the list, which asks before it runs. */
   describe('Its question on qa', () => {
-    // Claude Code draws a question 1.5 s after the last key, then drops an Enter for another 0.6 s (#3465).
-    beforeEach(async () => {
-      const { term } = claude();
-      term.write('\r');
-      // The ring can land before the agents are drawn, when Down has nowhere to go.
-      await shown(term.getByText(/qa +\d{4}-/), HOOK_MS);
-      await rung(term.getByText('Esc close'), HOOK_MS);
-      term.write('\x1b[B');
-      await rung(term.getByText(/nightly(?= +\d{4}-)/), HOOK_MS);
-      term.write('\x1b[B');
-      await rung(term.getByText(/qa(?= +\d{4}-)/), HOOK_MS);
-      term.write('\r');
-      await shown(term.getByText('Run qa now?'), HOOK_MS);
-      await setTimeout(800);
-    }, 60_000);
+    beforeEach(() => askToRunQa(claude().term), 60_000);
 
     /**
      * Run asks tf's loop, which clears the `due` on qa's state file. A state file with no `due` counts as due, so the
@@ -148,5 +174,37 @@ describe('The scheduled agents list', () => {
       });
       expect(due('nightly')).toBe(lastDaily(22));
     });
+  });
+});
+
+/** An agent whose subagent still runs, which the loop can't tell from a state file that says complete (#2129). */
+describe('Run now on an agent that is running', () => {
+  // qa is due from the start, and the model never answers its subagent.
+  const claude = claudePool({
+    tests: 1,
+    modelDelayMs: 600_000,
+    world: () => world('qa'),
+  });
+  const complete = `${JSON.stringify({ state: 'complete', tries: 0, due: lastDaily(3) })}\n`;
+
+  beforeEach(async () => {
+    const { cwd, term } = claude();
+    await vi.waitFor(
+      () =>
+        JSON.parse(readFileSync(stateFile(cwd, 'qa'), 'utf8')).state ===
+          'working' || Promise.reject(new Error('qa has not started')),
+      { timeout: HOOK_MS, interval: 25 },
+    );
+    writeFileSync(stateFile(cwd, 'qa'), complete);
+    await toRobot(term);
+    await askToRunQa(term);
+  }, 60_000);
+
+  /** A second run would work in the same worktree, so the state file keeps its `due` and the pane says why (#2129). */
+  test('says so and leaves its state file alone', async () => {
+    const { cwd, term } = claude();
+    term.write('\r');
+    await shown(term.getByText('tf: qa is already running'));
+    expect(readFileSync(stateFile(cwd, 'qa'), 'utf8')).toBe(complete);
   });
 });
