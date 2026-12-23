@@ -240,6 +240,7 @@
         "!packages/twilight-factory/src/settings.ts",
         "!packages/twilight-factory/src/scheduled-agents.ts",
         "!packages/twilight-factory/src/scheduled-list.ts",
+        "!packages/twilight-factory/src/store-status.ts",
         "!packages/twilight-factory/src/scheduled-runs.ts",
         "!packages/twilight-factory/src/agent-table.ts",
         "!packages/twilight-factory/src/review-files.ts",

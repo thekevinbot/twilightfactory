@@ -114,7 +114,7 @@ export const loopCore = (
   const readQueue = queueReader(async () => core.gitHub());
   const reads = {
     state: async () => (await import('./store-snapshot.js')).storeSnapshot(cwd, await githubRepo(cwd)),
-    status: async () => report(await core.gitHub()),
+    status: async () => report(await core.gitHub(), cwd),
     issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first'), cwd).show(number)),
     issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first'), cwd).list(query) }),
     prompt: async (kind: 'issue' | 'pr', number: number) => {

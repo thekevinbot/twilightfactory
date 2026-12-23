@@ -4,6 +4,7 @@ import { type Input, readState } from './current-state.js';
 import { githubRepo } from './github-repo.js';
 import { isDue, releaseTag } from './release.js';
 import { latestReleaseTag } from './release-files.js';
+import { storeStatus } from './store-status.js';
 import { appConfigFile, githubToken } from './token.js';
 import type { Blockers } from './pane-issues.js';
 export type { Refusal } from './refusals.js';
@@ -71,14 +72,9 @@ export const cutOffered = async (cwd: string, sha: string, offered: unknown, con
 
 export const section = (title: string, lines: string[]) => (lines.length > 0 ? [`${title}:`, ...lines.map(line => `  ${line}`)] : [`${title}: none`]);
 
-// Everything at once for a status question, as lines for a chat to read.
-export const report = async ({ github, repo, main: inputs }: SignedIn) => {
-  const [main, issues, pullRequests, runs] = await Promise.all([
-    readState(inputs),
-    gh.openIssues(github, repo),
-    gh.pullRequestSummaries(github, repo),
-    gh.recentRuns(github, repo),
-  ]);
+// Everything at once for a status question, as lines for a chat to read. Only main's state reads past the copy.
+export const report = async ({ main: inputs }: SignedIn, cwd: string) => {
+  const [main, { issues, pullRequests, runs }] = await Promise.all([readState(inputs), storeStatus(cwd)]);
   const running = main.running ? ` (${main.running} run in progress)` : '';
   const fixing = main.fixing && main.fixing.length > 0 ? ` (fixing #${main.fixing.join(' #')})` : '';
   return [
