@@ -7,8 +7,13 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { describe, expect, onTestFinished, test, vi } from 'vitest';
-import { agentWorld, issue91, worktreeOf } from '../../../utils/agent-world.ts';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import {
+  agentAnswers,
+  agentAtWork,
+  agentWorld,
+  worktreeOf,
+} from '../../../utils/agent-world.ts';
 import { claudePool } from '../../../utils/claude-pool.ts';
 
 // A detached process that idles until it is stopped, and whether it has exited.
@@ -63,12 +68,14 @@ describe('Stopping an ended agent’s processes', () => {
 describe('An agent that leaves a process running', () => {
   const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
 
+  beforeEach(() => agentAtWork(claude()), 60_000);
+
   /** The process stops once the agent on #91 answers, and one in the main checkout keeps running (#3701). */
   test('has it stopped when it ends', async () => {
-    const { cwd, seed } = claude();
+    const { cwd } = claude();
     const left = idler(worktreeOf(cwd, 91));
     const unrelated = idler(cwd);
-    await seed(issue91(['claim']));
+    await agentAnswers(claude());
     await vi.waitFor(
       () => {
         if (!left()) {

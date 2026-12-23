@@ -15,7 +15,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  agentAnswers,
+  agentAtWork,
   agentWorld,
+  asked,
   issue91,
   modWithCli,
   stateFileOf,
@@ -38,13 +41,6 @@ const stateOf = (cwd: string, issue: number) => {
   const file = stateFileOf(cwd, issue);
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 };
-
-// How many times the model was asked something with `text` in it.
-const asked = async ({ github }: Claude, text: string) =>
-  (await github.requests()).filter(
-    ({ absoluteUrl, body }) =>
-      absoluteUrl.includes('/v1/messages') && body.includes(text),
-  ).length;
 
 const until = (
   what: string,
@@ -97,7 +93,7 @@ describe('An adopted subagent', () => {
 
   // The subagent reads a file over and over until the spec has the model end its turn.
   beforeEach(async () => {
-    const { cwd, github } = claude();
+    const { cwd, github, seed } = claude();
     writeFileSync(path.join(cwd, 'widget.txt'), 'widget');
     await answerModel(
       github.token,
@@ -111,17 +107,17 @@ describe('An adopted subagent', () => {
         (await asked(claude(), 'You are the agent for the widget.')) > 1,
       HOOK_MS / 4,
     );
-  }, HOOK_MS);
-
-  /** The claim has tf take the running `issue #91` subagent over rather than start another, and its answer has tf open the pull request (#1990). */
-  test('is taken over by the claim, and its answer has tf open the pull request', async () => {
-    const { cwd, github, seed } = claude();
     await seed(issue91(['claim']));
     await until(
       'the takeover',
       () => stateOf(cwd, 91).state === 'working',
-      700,
+      HOOK_MS / 4,
     );
+  }, HOOK_MS);
+
+  /** The claim has tf take the running `issue #91` subagent over rather than start another, and its answer has tf open the pull request (#1990). */
+  test('is taken over by the claim, and its answer has tf open the pull request', async () => {
+    const { github } = claude();
     await answerModel(
       github.token,
       { has: 'You are the agent for the widget.', without: 'please take 91' },
@@ -265,15 +261,17 @@ describe('Repeated start requests', () => {
     `),
   });
 
-  /** While a start is slow, the loop's wait for it runs out and it asks for the issue's agent again. The later asks must not start a second agent (#1854). */
-  test('start only one subagent while it is starting or working', async () => {
-    const { seed } = claude();
-    await seed(issue91(['claim']));
+  beforeEach(async () => {
+    await claude().seed(issue91(['claim']));
     await until(
       'the agent',
       async () => (await asked(claude(), 'Work on issue #91')) > 0,
-      600,
+      HOOK_MS / 4,
     );
+  }, HOOK_MS);
+
+  /** While a start is slow, the loop's wait for it runs out and it asks for the issue's agent again. The later asks must not start a second agent (#1854). */
+  test('start only one subagent while it is starting or working', async () => {
     await new Promise(resolve => {
       setTimeout(resolve, 250);
     });
@@ -299,11 +297,14 @@ describe('A hung pane read', () => {
     `),
   });
 
+  beforeEach(async () => {
+    writeFileSync(hung(claude().cwd), '');
+    await agentAtWork(claude());
+  }, HOOK_MS);
+
   /** One stuck read cannot stall every agent: the agent still runs and tf still opens its pull request (#1218). */
   test("does not keep a claimed issue's agent from running to its pull request", async () => {
-    const { cwd, seed } = claude();
-    writeFileSync(hung(cwd), '');
-    await seed(issue91(['claim']));
+    await agentAnswers(claude());
     await opensPull(claude());
     expect(await asked(claude(), 'Work on issue #91')).toBeGreaterThan(0);
   });

@@ -3,7 +3,9 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openIssue, repo } from './claude-pool.ts';
+import { vi } from 'vitest';
+import { type claudePool, openIssue, repo } from './claude-pool.ts';
+import { answerModel } from './model.ts';
 import { checkout } from './repo.ts';
 import { git } from './train-git.ts';
 
@@ -39,6 +41,39 @@ export const agentWorld = async () => {
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'fix');
   return { ...made, files: issue91() };
 };
+
+type Claude = ReturnType<ReturnType<typeof claudePool>>;
+
+// How many times the model was asked something with `text` in it.
+export const asked = async ({ github }: Claude, text: string) =>
+  (await github.requests()).filter(
+    ({ absoluteUrl, body }) =>
+      absoluteUrl.includes('/v1/messages') && body.includes(text),
+  ).length;
+
+const TASK = 'Work on issue #91';
+
+// For a hook: claims #91 and returns once its agent is at work. It reads a file over and over until `agentAnswers`.
+export const agentAtWork = async (claude: Claude) => {
+  const { cwd, github, seed } = claude;
+  await answerModel(
+    github.token,
+    { has: TASK },
+    { tool: 'Read', input: { file_path: stateFileOf(cwd, 91) } },
+  );
+  await seed(issue91(['claim']));
+  await vi.waitFor(
+    async () => {
+      if ((await asked(claude, TASK)) < 2) {
+        throw new Error('the agent is not at work');
+      }
+    },
+    { timeout: 30_000, interval: 10 },
+  );
+};
+
+export const agentAnswers = ({ github }: Claude) =>
+  answerModel(github.token, { has: TASK }, 'Done.');
 
 const packaged = fileURLToPath(
   new URL('../../packages/twilight-factory', import.meta.url),
