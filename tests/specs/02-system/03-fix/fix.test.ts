@@ -4,30 +4,23 @@
  * GitHub and writes only the issue (#3396).
  */
 import { setTimeout as sleep } from 'node:timers/promises';
-import { describe, expect, onTestFinished, test } from 'vitest';
-import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
-import { checkout, sameTree } from '../../../utils/repo.ts';
-import { mainRun, seedStore } from '../../../utils/store.ts';
+import { describe, expect, test } from 'vitest';
+import { sameTree } from '../../../utils/repo.ts';
+import { mainRun } from '../../../utils/store.ts';
+import { warmLoop } from '../../../utils/warm-loop.ts';
 
 const repo = 'acme/widgets';
 const OLDER = 'a'.repeat(40);
+const tf = warmLoop(repo);
 
-// tf's loop on a checkout whose store holds `files` beside main's head, with GitHub answering only its writes.
+// tf's loop once its store holds `files` beside main's head, with GitHub answering only its writes.
 const loop = async (
   files: (head: string, cwd: string) => Record<string, unknown>,
 ) => {
-  const { cwd, sha } = await checkout(repo);
-  const github = await idleGitHub(repo, sha);
-  await seedStore(cwd, {
-    'main.json': { branch: 'main', sha },
+  const { cwd, sha, github, output, seed } = tf();
+  await seed({
     [`statuses/${sha}.json`]: { sha, statuses: [] },
     ...files(sha, cwd),
-  });
-  const running = await runLoop(cwd, github.env);
-  onTestFinished(async () => {
-    running.stop();
-    await github.stop();
   });
   const filed = async () =>
     (await github.requests())
@@ -50,7 +43,7 @@ const loop = async (
     }
     return github.writes();
   };
-  return { sha, filed, writes, output: running.output };
+  return { sha, filed, writes, output };
 };
 
 /** A failed run on main with no fixer open (#2464). */

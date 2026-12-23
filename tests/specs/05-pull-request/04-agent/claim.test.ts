@@ -10,18 +10,16 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
-import { checkout } from '../../../utils/repo.ts';
-import { seedStore } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
+import { warmLoop } from '../../../utils/warm-loop.ts';
 
 const repo = 'acme/widgets';
+const tf = warmLoop(repo);
 
 // `tf claim 12` in a checkout whose issue-12 agent left `state`, with open pull request #40 fixing #12 in the store. The
 // comments tf posted, as `<number>: <body>`, and every GitHub read it made.
 const claimWith = async (state: object) => {
-  const { cwd, sha } = await checkout(repo);
+  const { cwd, sha, github, env, seed } = tf();
   const file = path.join(
     cwd,
     '.worktrees',
@@ -32,51 +30,30 @@ const claimWith = async (state: object) => {
   );
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(state));
-  await seedStore(cwd, {
+  await seed({
     'pull-requests/40.json': openPull(repo, 40, 'issue-12', sha, {
       fixes: [12],
     }),
   });
-  const github = await idleGitHub(repo, sha);
-  const loop = await runLoop(cwd, github.env);
-  // A loop just started answers once its socket is up.
-  const claim = async (ms: number): Promise<void> => {
-    try {
-      await promisify(execFile)('tf', ['claim', '12'], {
-        cwd,
-        env: { ...process.env, ...github.env, ...loop.env },
-      });
-    } catch (error) {
-      if (ms <= 0) {
-        throw error;
-      }
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-      return claim(ms - 25);
-    }
+  await promisify(execFile)('tf', ['claim', '12'], {
+    cwd,
+    env: { ...process.env, ...env },
+  });
+  const requests = await github.requests();
+  return {
+    comments: requests
+      .filter(
+        ({ method, absoluteUrl }) =>
+          method === 'POST' && /\/issues\/\d+\/comments$/.test(absoluteUrl),
+      )
+      .map(
+        ({ absoluteUrl, body }) =>
+          `${absoluteUrl.replace(/.*\/issues\/(?<number>\d+)\/comments$/, '$<number>')}: ${JSON.parse(String(body)).body}`,
+      ),
+    reads: requests
+      .filter(({ method }) => method === 'GET')
+      .map(({ absoluteUrl }) => absoluteUrl),
   };
-  try {
-    await claim(600);
-    const requests = await github.requests();
-    return {
-      comments: requests
-        .filter(
-          ({ method, absoluteUrl }) =>
-            method === 'POST' && /\/issues\/\d+\/comments$/.test(absoluteUrl),
-        )
-        .map(
-          ({ absoluteUrl, body }) =>
-            `${absoluteUrl.replace(/.*\/issues\/(?<number>\d+)\/comments$/, '$<number>')}: ${JSON.parse(String(body)).body}`,
-        ),
-      reads: requests
-        .filter(({ method }) => method === 'GET')
-        .map(({ absoluteUrl }) => absoluteUrl),
-    };
-  } finally {
-    loop.stop();
-    await github.stop();
-  }
 };
 
 /** `tf claim` on an issue whose agent delivered to a pull request still open. */

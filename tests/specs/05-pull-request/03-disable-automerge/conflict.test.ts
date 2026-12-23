@@ -6,20 +6,13 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
-import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
-import { checkout } from '../../../utils/repo.ts';
-import { mainRun, seedStore } from '../../../utils/store.ts';
+import { describe, expect, test } from 'vitest';
+import { mainRun } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
+import { warmLoop } from '../../../utils/warm-loop.ts';
 
 const repo = 'acme/widgets';
-const stops: (() => unknown)[] = [];
-afterEach(async () => {
-  for (const stop of stops.splice(0).reverse()) {
-    await stop();
-  }
-});
+const tf = warmLoop(repo);
 
 interface Pull {
   number: number;
@@ -51,12 +44,9 @@ const loopWith = async (
   pulls: Pull[],
   prepare: (cwd: string) => void = () => undefined,
 ) => {
-  const { cwd, sha } = await checkout(repo);
+  const { cwd, sha, github, seed, starts } = tf();
   prepare(cwd);
-  const github = await idleGitHub(repo, sha);
-  stops.push(() => github.stop());
-  await seedStore(cwd, {
-    'main.json': { branch: 'main', sha },
+  await seed({
     'runs/1.json': mainRun(1, sha),
     ...Object.fromEntries(
       pulls.map(pull => [
@@ -76,8 +66,6 @@ const loopWith = async (
       })),
     },
   });
-  const loop = await runLoop(cwd, github.env);
-  stops.push(() => loop.stop());
   const mutations = async () =>
     (await github.requests())
       .filter(
@@ -89,7 +77,7 @@ const loopWith = async (
         const { query, variables } = JSON.parse(body);
         return `${/\{\s*(?<field>\w+)\(/.exec(query)?.groups?.field} ${variables.pullRequestId}`;
       });
-  return { loop, mutations };
+  return { starts, mutations };
 };
 
 /** tf turning auto-merge off on a pull request that conflicts with main (#915, #1198, #2372). */
@@ -133,7 +121,7 @@ describe('Auto-merge off on a conflict', () => {
    * worktree, it waits.
    */
   test('A conflicted pull request starts no agent while its issue agent works in the worktree', async () => {
-    const { loop, mutations } = await loopWith(
+    const { starts, mutations } = await loopWith(
       [
         {
           number: 40,
@@ -192,12 +180,12 @@ describe('Auto-merge off on a conflict', () => {
     );
     // #41 conflicts with no agent beside it, so its start shows the pass that would have started #40.
     await waitFor(
-      async () => loop.starts(),
-      starts => starts.length > 0,
+      async () => starts(),
+      started => started.length > 0,
     );
-    expect(
-      loop.starts().map(({ kind, number }) => `${kind} #${number}`),
-    ).toEqual(['pr #41']);
+    expect(starts().map(({ kind, number }) => `${kind} #${number}`)).toEqual([
+      'pr #41',
+    ]);
     expect(await mutations()).toEqual([]);
   });
 });
