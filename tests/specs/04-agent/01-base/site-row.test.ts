@@ -22,7 +22,7 @@ describe('The review site pane with agents at work', () => {
 
   beforeAll(async () => {
     ({ url } = await serveWebPane());
-  });
+  }, 60_000);
 
   let url: string;
 

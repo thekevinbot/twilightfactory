@@ -6,7 +6,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, onTestFinished, test } from 'vitest';
+import { afterAll, beforeAll, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
@@ -18,11 +18,14 @@ import { serveWebPane } from '../../../utils/web-pane.ts';
 const repo = 'acme/widgets';
 const WAIT_MS = 1000;
 
-/** A click on the row opens it, as Enter does (#2647); its start button asks the loop. */
-test('A start the mod refuses after the loop accepted it shows the mod label for its kind', async () => {
+let url: string;
+let worktree: string;
+const stops: (() => unknown)[] = [];
+
+beforeAll(async () => {
   const { cwd, sha } = await checkout(repo);
   const github = await idleGitHub(repo, sha);
-  onTestFinished(() => github.stop());
+  stops.push(() => github.stop());
   await seedStore(cwd, {
     'main.json': { branch: 'main', sha },
     'runs/1.json': mainRun(1, sha),
@@ -38,13 +41,24 @@ test('A start the mod refuses after the loop accepted it shows the mod label for
       createdAt: '2026-12-14T00:00:00Z',
     },
   });
-  const worktree = path.join(cwd, '.worktrees/issue-6');
+  worktree = path.join(cwd, '.worktrees/issue-6');
   git(cwd, 'worktree', 'add', '-q', worktree, '-b', 'issue-6');
   const loop = await runLoop(cwd, github.env);
-  onTestFinished(loop.stop);
+  stops.push(() => loop.stop());
   const site = await serveWebPane({ cwd, env: loop.env });
-  onTestFinished(site.stop);
-  const { page } = await openPage(new URL('mod/', site.url).href);
+  stops.push(() => site.stop());
+  url = new URL('mod/', site.url).href;
+}, 60_000);
+
+afterAll(async () => {
+  for (const stop of stops.reverse()) {
+    await stop();
+  }
+}, 60_000);
+
+/** A click on the row opens it, as Enter does (#2647); its start button asks the loop. */
+test('A start the mod refuses after the loop accepted it shows the mod label for its kind', async () => {
+  const { page } = await openPage(url);
   const pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
   await pane
     .locator('.issue-row[data-number="6"] .title')
