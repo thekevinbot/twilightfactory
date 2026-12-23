@@ -45,7 +45,8 @@ const QUERIES = [
   "SELECT pull_requests.number, draft, pull_requests.mergeable, auto_merge, merge_state_status, blocked_since FROM pull_requests LEFT JOIN merge_states ON merge_states.number = pull_requests.number AND merge_states.head = pull_requests.head_sha WHERE state = 'open'",
   'SELECT worktree, kind, state, pid, refusal, starting FROM agents',
   "SELECT id, status, conclusion, started FROM runs WHERE workflow = 'tests.yml' AND branch = 'main' ORDER BY id DESC LIMIT 1",
-  "SELECT issue, body, created_at FROM issue_comments WHERE body LIKE '%<!-- tf:%' ORDER BY created_at DESC",
+  // On an issue, or on an open pull request that closes it.
+  "SELECT issue, NULL AS pull_request, body, created_at FROM issue_comments WHERE body LIKE '%<!-- tf:%' UNION ALL SELECT fixes.issue, fixes.pull_request, comments.body, comments.created_at FROM pull_request_comments AS comments JOIN pull_request_fixes AS fixes ON fixes.pull_request = comments.pull_request JOIN pull_requests ON pull_requests.number = comments.pull_request WHERE pull_requests.state = 'open' AND comments.kind = 'comment' AND comments.body LIKE '%<!-- tf:%' ORDER BY created_at DESC",
 ];
 
 const reviewMarks = (marks: IssueMarks, fixes: Row[], pulls: Row[]) => {
@@ -88,7 +89,7 @@ const agentMarks = async (cwd: string, marks: IssueMarks, agents: Row[]) => {
   );
 };
 
-// The newest tf comment's first line on each issue, and the issues tf asked Kevin about.
+// The newest tf comment's first line on each issue or its pull request, and the issues tf asked Kevin about.
 const commentMarks = (marks: IssueMarks, comments: Row[]) => {
   const notes = new Map<number, string>();
   for (const comment of comments) {
@@ -96,11 +97,13 @@ const commentMarks = (marks: IssueMarks, comments: Row[]) => {
       .split(/\r?\n/)
       .map(line => line.trim());
     const issue = Number(comment.issue);
-    if (lines.includes(ASKED)) {
+    const pr = comment.pull_request;
+    if (pr === null && lines.includes(ASKED)) {
       marks.asking.add(issue);
     }
     if (!notes.has(issue) && lines.some(line => TF_MARKER.test(line))) {
-      notes.set(issue, lines.find(Boolean) ?? '');
+      const note = lines.find(Boolean) ?? '';
+      notes.set(issue, pr === null ? note : `#${pr} ${note}`);
     }
   }
   return notes;

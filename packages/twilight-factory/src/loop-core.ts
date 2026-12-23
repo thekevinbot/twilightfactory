@@ -35,7 +35,7 @@ const logCalls = (when: string, onError: (error: unknown) => void) =>
   }, onError);
 
 // The tables the pane's state reads (store-snapshot.ts). A burst of row events, such as the first fill, prints one line.
-const PANE_TABLES = new Set(['issues', 'issue_comments', 'pull_requests', 'pull_request_fixes', 'runs', 'agents']);
+const PANE_TABLES = new Set(['issues', 'issue_comments', 'pull_requests', 'pull_request_fixes', 'pull_request_comments', 'merge_states', 'runs', 'agents']);
 const COALESCE_MS = 10;
 
 const onPaneRows = (cwd: string, write: () => void) => {

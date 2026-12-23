@@ -44,7 +44,7 @@ const pull = (
 /** #93 with pull request #97, #92 with none, and #91 whose pull request #96 conflicts. The ring starts on #93. */
 describe('The rows of the list', () => {
   const claude = claudePool({
-    tests: 6,
+    tests: 7,
     env: { COLORTERM: 'truecolor' },
     world: storedWorld({
       ...openIssue(93, 'In review', {
@@ -68,6 +68,7 @@ describe('The rows of the list', () => {
       }),
       ...openIssue(91, 'In conflict'),
       ...pull(97, 93, {
+        autoMerge: true,
         comments: [
           comment(
             4,
@@ -79,13 +80,12 @@ describe('The rows of the list', () => {
       ...pull(96, 91, { mergeable: 'conflicting' }),
     }),
   });
-  const at = (text: string) => claude().term.getByText(text).cells[0];
-  // The cells of one row of the screen, without the border that closes it.
-  const line = (row = Number.NaN) =>
-    (claude().term.getBuffer()[row] ?? [])
-      .join('')
-      .replace(/│\s*$/, '')
-      .trimEnd();
+  // The cells of the row that shows `text`.
+  const rowsOf = (screen: string[][]) => (text: string) =>
+    screen.find(cells => cells.join('').includes(text)) ?? [];
+  // A row's text, without the border that closes it.
+  const line = (cells: string[]) =>
+    cells.join('').replace(/│\s*$/, '').trimEnd();
   beforeEach(async () => {
     const { term } = claude();
     await shown(term.getByText(CONFLICTED), 30_000);
@@ -98,7 +98,9 @@ describe('The rows of the list', () => {
     await shown(term.getByText(/🏷️? +● #93 In review/));
     await shown(term.getByText(/🩹 +● #91 In conflict/));
     await shown(term.getByText(/◯ #92 A plain issue/));
-    expect(line(at(PLAIN)?.row)).not.toMatch(/\p{Extended_Pictographic}.*◯/u);
+    expect(line(rowsOf(term.getBuffer())(PLAIN))).not.toMatch(
+      /\p{Extended_Pictographic}.*◯/u,
+    );
   });
 
   /** An issue with a pull request needs nothing yet, so its dot stays as quiet as an unclaimed one's (#1011). */
@@ -111,13 +113,14 @@ describe('The rows of the list', () => {
 
   /** A header names the columns, and pull request numbers line up at the right edge under PR (#980, #996). */
   test('A header sits over the issues and their pull requests, whose numbers end each row', () => {
-    expect(line(at(FIRST)?.row)).toMatch(/ #97$/);
-    expect(line(at(CONFLICTED)?.row)).toMatch(/ #96$/);
-    expect(line(at(PLAIN)?.row)).not.toMatch(/#9[67]/);
-    const header = line((at(FIRST)?.row ?? Number.NaN) - 1);
-    expect(header).toMatch(/Issue {10,}PR$/);
-    expect(header.indexOf('Issue')).toBe(at(PLAIN)?.col);
-    expect(at('#96')?.col).toBe(at('#97')?.col);
+    const row = rowsOf(claude().term.getBuffer());
+    const header = row('Issue   ');
+    expect(line(header)).toMatch(/Issue {10,}PR$/);
+    expect(line(row(FIRST))).toMatch(/ #97$/);
+    expect(line(row(CONFLICTED))).toMatch(/ #96$/);
+    expect(line(row(PLAIN))).not.toMatch(/#9[67]/);
+    expect(line(header).indexOf('Issue')).toBe(row(PLAIN).indexOf('#'));
+    expect(row(CONFLICTED).lastIndexOf('#')).toBe(row(FIRST).lastIndexOf('#'));
   });
 
   /** The latest note says what tf last did, wherever it wrote it; anyone else's comment stays out (#572). */
@@ -129,9 +132,17 @@ describe('The rows of the list', () => {
     expect(term.getByText('tf started an agent.').cells).toEqual([]);
   });
 
+  // A new issue in the list says tf's loop follows the store, so the next change is seen on its own.
+  const followed = async () => {
+    const { term, seed } = claude();
+    await seed(openIssue(94, 'Filed just now'));
+    await shown(term.getByText('#94 Filed just now'));
+  };
+
   /** A comment on a pull request changes nothing else, so the row has to follow the comment itself (#572). */
   test('A new comment on a pull request shows in its row', async () => {
     const { term, seed } = claude();
+    await followed();
     await seed(
       pull(96, 91, {
         mergeable: 'conflicting',
@@ -145,6 +156,26 @@ describe('The rows of the list', () => {
       }),
     );
     await shown(term.getByText(/#91 In conflict +#96 tf is merging main in\./));
+  });
+
+  /** GitHub blocks a merge without touching the pull request, so its cell has to follow the block itself (#572). */
+  test('A pull request that GitHub blocks turns to stuck in its cell', async () => {
+    const { term, seed } = claude();
+    await followed();
+    await seed({
+      'merge-states.json': {
+        pullRequests: [
+          {
+            number: 97,
+            head: 'a'.repeat(40),
+            mergeable: 'MERGEABLE',
+            mergeStateStatus: 'BLOCKED',
+            blockedSince: '2026-12-14T00:00:00Z',
+          },
+        ],
+      },
+    });
+    await shown(term.getByText(/#93 In review .*#97 stuck/));
   });
 
   /**
