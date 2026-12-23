@@ -54,6 +54,11 @@ export async function markRefused($: EngineInterface, stateFile: string, kind: F
 const STATE_FOLDER: Record<string, string> = { issue: 'agent', pr: 'pr', agent: 'scheduled' };
 const FOLDERS = Object.values(STATE_FOLDER);
 
+export async function namesAgent($: EngineInterface, cwd: string, agentId: string) {
+  const states = await Promise.all(FOLDERS.map(folder => readState($, `${cwd}/.state/${folder}/agent.json`)));
+  return states.some(({ agent }) => agent === agentId);
+}
+
 // A file that names another subagent belongs to a later start and is left alone; given `pid`, so is one that isn't
 // working under it. A resumed subagent keeps its first name, so another kind's file it works for counts while working.
 // Says whether a file named the subagent.

@@ -1,0 +1,14 @@
+target = "file"
+commit = "5278fd0ca"
+file = "packages/twilight-factory/mod/hooks/agent-requests.ts"
+line = 104
+column = 1
+level = 1
+comment = """
+Changed: When an agent ends, tf stops what it left running first, and only then counts it as done and pushes its commits.
+Why: The two ran at once, so tf could stop its own push and the pull request waited for a later try. The specs caught it (#3701).
+Risk: An agent counts as done about a tenth of a second later. If stopping the leftovers ever hung, its commits would wait.
+Check: That finished agents' pull requests still open promptly.
+"""
+source = "issue #3701"
+created = 2026-12-23T20:26:53Z

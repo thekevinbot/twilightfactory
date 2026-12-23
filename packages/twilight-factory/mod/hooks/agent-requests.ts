@@ -7,7 +7,7 @@ import { eachLine } from './notices';
 import { clearStarting, markStarting, refreshAgents } from './pane';
 import { claudePid, refusal } from './session';
 import { workerType } from './worker';
-import { clearAsking, dropPid, markAsking, markRefused, markWorking, parse } from './state-file';
+import { clearAsking, dropPid, markAsking, markRefused, markWorking, namesAgent, parse } from './state-file';
 
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
 type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string; model?: string }) & { dir: string; stateFile: string; seen?: string };
@@ -98,6 +98,16 @@ async function start($: EngineInterface, cwd: string, request: Start) {
   }
 }
 
+// Stops what the agent left running before the state file changes, as tf's own push or next start in the worktree follows
+// at once. Only in a worktree tf started it in: a taken-over subagent's folder may be the main checkout, where the loop
+// runs (#3701).
+async function finish($: EngineInterface, agentId: string, worktree: string | undefined, cwd: string, name: string, answered: boolean) {
+  if (worktree) {
+    await run($, ['node', cliPath($.plugin.root), 'stop-processes', worktree]).catch(() => undefined);
+  }
+  await dropPid($, agentId, cwd, name, answered);
+}
+
 async function startOnce($: EngineInterface, cwd: string, request: Start, name: string) {
   const { stateFile, seen } = request;
   if (await refusal($, cwd, 'agent')) {
@@ -115,7 +125,7 @@ async function startOnce($: EngineInterface, cwd: string, request: Start, name: 
   const answered = running ? undefined : ended.get(agentId);
   ended.delete(agentId);
   if (answered !== undefined) {
-    await dropPid($, agentId, request.dir, name, answered);
+    await finish($, agentId, request.dir, request.dir, name, answered);
   }
   void watch($, agentId);
 }
@@ -266,11 +276,8 @@ export async function agentEnded($: EngineInterface, agentId: string, answered: 
   if (!(cwd && agent?.description && TF_AGENT.test(agent.description))) {
     return;
   }
-  if (await dropPid($, agentId, cwd, agent.description, answered)) {
-    ended.delete(agentId);
-    // Only a worktree tf started it in: a taken-over subagent's folder may be the main checkout, where the loop runs (#3701).
-    if (worktree) {
-      await run($, ['node', cliPath($.plugin.root), 'stop-processes', worktree]).catch(() => undefined);
-    }
+  // Claimed by whichever comes first, here or the start that was still marking it working: a second stop would hit tf's push.
+  if ((await namesAgent($, cwd, agentId)) && ended.delete(agentId)) {
+    await finish($, agentId, worktree, cwd, agent.description, answered);
   }
 }
