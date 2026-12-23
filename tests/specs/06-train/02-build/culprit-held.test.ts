@@ -32,20 +32,29 @@ const holds = (origin: string, branch: string, sha: string) => {
   }
 };
 
-// Train #40 holds only #12, and its run 9 failed just now. The other pull requests wait behind it.
-const held = async (pulls: number[]) => {
+// Train #40 holds only #12, and its run 9 failed just now. The other pull requests wait behind it. `moved` lands a
+// commit on main while the train is tested.
+const held = async (pulls: number[], { moved = false } = {}) => {
   const checkout = await trainCheckout(repo, pulls);
   const sha = pushTrain(
     checkout.cwd,
     checkout.main,
     new Map([[12, checkout.heads.get(12) ?? '']]),
   );
-  // The store with each pull request in `moved` at its new head.
-  const files = (moved = new Map<number, string>()) => ({
-    ...trainStore(checkout, [
+  const main = moved
+    ? await pushCommit(
+        checkout.cwd,
+        checkout.main,
+        'refs/heads/main',
+        'later.txt',
+      )
+    : checkout.main;
+  // The store with each pull request in `pushed` at its new head.
+  const files = (pushed = new Map<number, string>()) => ({
+    ...trainStore({ ...checkout, main }, [
       ...pulls.map(pull => ({
         ...feeder(checkout, pull),
-        sha: moved.get(pull) ?? checkout.heads.get(pull) ?? '',
+        sha: pushed.get(pull) ?? checkout.heads.get(pull) ?? '',
       })),
       { number: 40, head: 'train', sha },
     ]),
@@ -56,7 +65,7 @@ const held = async (pulls: number[]) => {
     }),
   });
   const loop = await startTrain(checkout, files());
-  return { checkout, sha, loop, files };
+  return { checkout, main, sha, loop, files };
 };
 
 /** While its agent works, the culprit stays off train and the pull requests behind it move on. */
@@ -129,6 +138,29 @@ describe('Releasing a held culprit', () => {
     expect(holds(checkout.origin, 'train', checkout.heads.get(12) ?? '')).toBe(
       true,
     );
+  });
+
+  /**
+   * Main often gains a commit while a train is tested. The hold lasts until the failed train is rebuilt without its
+   * culprit, or tf would hold and release #12 forever while #15 waits behind it (#1961, #1992).
+   */
+  test('It still moves #15 on without culprit #12 when main gained a commit before the run failed', async () => {
+    const { checkout, main } = await held([12, 15], { moved: true });
+    const { origin, heads } = checkout;
+    await until(() => holds(origin, 'train', heads.get(15) ?? ''), WAIT_MS);
+    expect(holds(origin, 'train', heads.get(15) ?? '')).toBe(true);
+    expect(holds(origin, 'train', main)).toBe(true);
+  });
+
+  /** With nothing waiting, the culprit itself rides next, tested on the main that moved (#1992). */
+  test('It puts lone culprit #12 on a train built on the newer main when main gained a commit before the run failed', async () => {
+    const { checkout, main } = await held([12], { moved: true });
+    const { origin, heads } = checkout;
+    const rides = () =>
+      holds(origin, 'train', main) &&
+      holds(origin, 'train', heads.get(12) ?? '');
+    await until(rides, WAIT_MS);
+    expect(rides()).toBe(true);
   });
 
   /**
