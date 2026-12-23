@@ -174,7 +174,12 @@ export const claudePool = (options: Options) => {
     await normalPriority(taken.env.XDG_RUNTIME_DIR);
     fill();
   }, BOOT_MS);
-  afterEach(async () => {
+  afterEach(async ({ task }) => {
+    if (taken && task.result?.errors?.length) {
+      process.stdout.write(
+        `The screen as "${task.name}" failed:\n${taken.term.toSnapshot()}\n`,
+      );
+    }
     await taken?.purge();
     taken = undefined;
   }, BOOT_MS);

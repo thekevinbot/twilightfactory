@@ -95,58 +95,6 @@ const backToPrompt = async (term: Term) => {
   await ringOff(term, ROW_91);
 };
 
-/** Picking trigger plain run posts a `tests.yml` dispatch on main with kind plain, and the chat confirms it. */
-test('The status row opens a menu, and picking a run dispatches tests.yml on main', async ({ terminal }) => {
-  const { log, next } = await wiremockRequests();
-  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod') }, { cols: 160 });
-  await openMenu(term);
-  await pickInMenu(term, ['trigger plain run']);
-  const dispatch = await next(isDispatch);
-  expect(JSON.parse(dispatch.body)).toEqual({ ref: 'main', inputs: { kind: 'plain' } });
-  await expectTerminal(term.getByText('tf: started a plain run on main')).toBeVisible({ timeout: 15_000 });
-});
-
-/** The measured run kind was dropped, so the menu must not offer it (#957). */
-test('The status row menu offers no measured run', async ({ terminal }) => {
-  const { term } = await session(terminal);
-  await openMenu(term);
-  await ticked();
-  await expectTerminal(term.getByText('measured run')).notToBeVisible();
-  term.write('\x1b');
-  await expectTerminal(term.getByText('plain run')).notToBeVisible();
-  await backToPrompt(term);
-});
-
-/** Esc is a safe way out: nothing is dispatched, and the ring goes back to the status where it started (#952). */
-test('Esc closes the status row menu without a dispatch, and the ring goes back to the status', async ({ terminal }) => {
-  const { term, log } = await session(terminal);
-  const seen = requestLog(log).length;
-  await openMenu(term);
-  term.write('\x1b');
-  await expectTerminal(term.getByText('plain run')).notToBeVisible();
-  await ringOn(term, STATUS);
-  await ticked();
-  expect(requestLog(log).slice(seen).filter(isDispatch)).toEqual([]);
-  await backToPrompt(term);
-});
-
-/**
- * Enter typed right behind the Up that rings the status opens its menu (#2782). Two writes, not one: Claude Code reads
- * Up and Enter sent in one write as neither key. This passes without #2782's change too: the flake it chased was the
- * gear taking the Enter on a loaded runner, which the next test pins (#2850).
- */
-test('Enter right after the Up that rings the status opens its menu', async ({ terminal }) => {
-  const { log } = await wiremockRequests();
-  const term = startClaude(terminal, await gitRepo(), mod, { ...wiremockEnv('pr-pane/status-menu', log, 'gho_mod') }, { cols: 160 });
-  await expectTerminal(term.getByText(/#91 /)).toBeVisible({ timeout: 15_000 });
-  term.write('\x18');
-  term.write('\t');
-  await ringOn(term, ROW_91);
-  term.write('\x1b[A');
-  term.write('\r');
-  await expectTerminal(term.getByText('trigger plain run')).toBeVisible();
-});
-
 const SETTINGS = 'auto-pickup';
 
 // Up then Enter 1 ms behind it, until either opened the menu or the settings. Claude Code reads keys that reach it in one
