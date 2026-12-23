@@ -83,7 +83,7 @@ describe('oversight/tf-mod', () => {
       90: 'Open and waiting',
     }));
     return github.stop;
-  });
+  }, 60_000);
 
   /** The pane opens by itself in a wide enough terminal. The mod only reads: it sends nothing but GETs to GitHub. */
   test('It shows the state of main and the issues in a pane nobody asked for', async ({

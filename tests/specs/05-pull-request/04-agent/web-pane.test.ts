@@ -5,7 +5,8 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test } from 'vitest';
+import type { Locator, Page } from 'playwright-core';
+import { beforeAll, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
 import { chatSession } from '../../../utils/chat-session.ts';
 import {
@@ -16,17 +17,19 @@ import {
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
+import { whenDone } from '../../../utils/when-done.ts';
 
 const repo = 'acme/widgets';
 const SPLIT = 'split-19-a';
 const WAIT_MS = 2000;
 
-/**
- * Pull request #16 rode split-19-a alone and its run failed. Before its agent starts, the card says so. Once it works,
- * the card says it is working, and clicking that opens the agent's own messages in the chat.
- */
-test("A failed split's card shows its culprit's agent, not started and then working, and clicking it opens the agent", async () => {
-  const checkout = await trainCheckout(repo, [16]);
+let checkout: Awaited<ReturnType<typeof trainCheckout>>;
+let session: ReturnType<typeof chatSession>;
+let page: Page;
+let card: Locator;
+
+beforeAll(async () => {
+  checkout = await trainCheckout(repo, [16]);
   git(
     checkout.cwd,
     'push',
@@ -35,26 +38,38 @@ test("A failed split's card shows its culprit's agent, not started and then work
     `${checkout.heads.get(16)}:refs/heads/issue-16`,
   );
   const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, SPLIT);
-  const loop = await startTrain(checkout, {
-    ...trainStore(checkout, [
-      feeder(checkout, 16),
-      { number: 21, head: SPLIT, sha },
-    ]),
-    'runs/4242.json': trainRun(repo, 4242, SPLIT, sha, {
-      conclusion: 'failure',
-      updatedAt: new Date().toISOString(),
-    }),
-  });
-  const session = chatSession(checkout.cwd, loop.env);
+  // The spec plays the mod: it starts #16's agent once the card has said it isn't.
+  const loop = await startTrain(
+    checkout,
+    {
+      ...trainStore(checkout, [
+        feeder(checkout, 16),
+        { number: 21, head: SPLIT, sha },
+      ]),
+      'runs/4242.json': trainRun(repo, 4242, SPLIT, sha, {
+        conclusion: 'failure',
+        updatedAt: new Date().toISOString(),
+      }),
+    },
+    { answers: false },
+  );
+  session = chatSession(checkout.cwd, loop.env);
   const site = await serveWebPane({ cwd: checkout.cwd, env: loop.env });
-  const { page } = await openPage(site.url);
+  whenDone(() => site.stop());
+  ({ page } = await openPage(site.url));
   await page
     .locator('nav.pages')
     .getByRole('link', { name: 'trains', exact: true })
     .click();
-  const card = page.locator(`section.lane[data-branch="${SPLIT}"]`);
+  card = page.locator(`section.lane[data-branch="${SPLIT}"]`);
   await card.waitFor({ timeout: WAIT_MS });
+}, 60_000);
 
+/**
+ * Pull request #16 rode split-19-a alone and its run failed. Before its agent starts, the card says so. Once it works,
+ * the card says it is working, and clicking that opens the agent's own messages in the chat.
+ */
+test("A failed split's card shows its culprit's agent, not started and then working, and clicking it opens the agent", async () => {
   expect(await card.locator('header .state').textContent()).toBe('failed');
   await expect
     .poll(() => card.locator('.agent').textContent(), { timeout: WAIT_MS })
@@ -95,5 +110,4 @@ test("A failed split's card shows its culprit's agent, not started and then work
   await expect
     .poll(() => entry.textContent(), { timeout: WAIT_MS })
     .toContain('Found why the split failed.');
-  site.stop();
 });

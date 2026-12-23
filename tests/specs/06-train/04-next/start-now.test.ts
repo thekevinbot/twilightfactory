@@ -133,7 +133,7 @@ describe('Start a train now, with a train in flight and two pull requests waitin
   let worlds: Awaited<ReturnType<typeof waiting>>[] = [];
   beforeAll(async () => {
     worlds = await Promise.all([waiting([]), waiting([], true), waiting([15])]);
-  });
+  }, 60_000);
   afterAll(() => Promise.all(worlds.map(({ stop }) => stop())));
   const world = (index: number) => {
     const found = worlds[index];

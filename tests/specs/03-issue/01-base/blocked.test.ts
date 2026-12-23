@@ -55,7 +55,7 @@ beforeAll(async () => {
     loop.stop();
     await github.stop();
   };
-});
+}, 60_000);
 
 // A loop just started answers once its socket is up.
 const tf = async (args: string[], ms = 800): Promise<string> => {

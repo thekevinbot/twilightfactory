@@ -7,7 +7,12 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 // tf's loop in `cwd`, printing its ticks. `env` carries its runtime folder, so a tf started with it finds this loop.
-export const runLoop = async (cwd: string, env: Record<string, string>) => {
+// Each agent start is answered as the mod answers it, its state file saying working, unless `answers` is false.
+export const runLoop = async (
+  cwd: string,
+  env: Record<string, string>,
+  { answers = true } = {},
+) => {
   const runtime = {
     ...env,
     XDG_RUNTIME_DIR:
@@ -19,10 +24,12 @@ export const runLoop = async (cwd: string, env: Record<string, string>) => {
     env: { ...process.env, ...runtime },
   });
   let output = '';
-  // Each agent start is answered as the mod answers it: its state file says working.
   let answered = 0;
   loop.stdout.on('data', chunk => {
     output += chunk;
+    if (!answers) {
+      return;
+    }
     const requests = [
       ...output.matchAll(/^agent: start (?<request>.*)\n/gm),
     ].slice(answered);

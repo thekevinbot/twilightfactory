@@ -1,8 +1,8 @@
-import { onTestFinished } from 'vitest';
 import type { trainCheckout } from './train-git.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { mainRun, seedStore } from './store.ts';
+import { whenDone } from './when-done.ts';
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
@@ -140,12 +140,15 @@ export const trainStore = (
 export const startTrain = async (
   checkout: Checkout,
   files: Record<string, unknown>,
-  options: Parameters<typeof idleGitHub>[2] = {},
+  {
+    answers,
+    ...options
+  }: Parameters<typeof idleGitHub>[2] & { answers?: boolean } = {},
 ) => {
   const github = await idleGitHub(checkout.repo, checkout.main, options);
   await seedStore(checkout.cwd, files);
-  const loop = await runLoop(checkout.cwd, github.env);
-  onTestFinished(async () => {
+  const loop = await runLoop(checkout.cwd, github.env, { answers });
+  whenDone(async () => {
     loop.stop();
     await github.stop();
   });

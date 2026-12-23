@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { onTestFinished } from 'vitest';
+import { whenDone } from './when-done.ts';
 
 // Stands in for the Claude Code session that runs tf's mod (#2172): the spec writes its transcript and runs the mod's
 // relay, `tf session-chat`, beside the loop in `cwd`.
@@ -30,7 +30,7 @@ export const chatSession = (cwd: string, env: Record<string, string>) => {
       stdio: 'ignore',
     },
   );
-  onTestFinished(() => {
+  whenDone(() => {
     relay.kill('SIGKILL');
   });
   // A running subagent beside the transcript, where Claude Code keeps it.

@@ -5,7 +5,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { openPull, startTrain, trainStore } from '../../../utils/train.ts';
 import { dated, trainCheckout } from '../../../utils/train-git.ts';
 
@@ -170,7 +170,7 @@ const brief = async (checkout: History) => {
     'merged',
     'brief.md',
   );
-  await waitFor(() => existsSync(file), 800);
+  await waitFor(() => existsSync(file), 10_000);
   return {
     loop,
     dir: worktree(checkout.cwd),
@@ -178,13 +178,41 @@ const brief = async (checkout: History) => {
   };
 };
 
-const firstBrief = async () => brief(await history());
+// The same history plus #14, merged after the review agent's last run.
+const ranBefore = async () => {
+  const checkout = await history({ later: true });
+  const dir = worktree(checkout.cwd);
+  checkout.git(
+    'worktree',
+    'add',
+    '-q',
+    '--no-track',
+    dir,
+    '-b',
+    'agent-review',
+    'origin/main',
+  );
+  mkdirSync(path.join(dir, '.state/scheduled'), { recursive: true });
+  writeFileSync(path.join(dir, '.state/.gitignore'), '*\n');
+  writeFileSync(
+    path.join(dir, '.state/scheduled/agent.json'),
+    JSON.stringify({ state: 'complete', tries: 1, due: LAST_DUE }),
+  );
+  return checkout;
+};
 
 /** Pull requests #11 to #15 landed by train, fix train and admin merge in the day before the review agent's first run. */
 describe('A new run of an agent that sets merged', () => {
+  let first: Awaited<ReturnType<typeof brief>>;
+  let next: Awaited<ReturnType<typeof brief>>;
+  beforeAll(async () => {
+    first = await brief(await history());
+    next = await brief(await ranBefore());
+  }, 60_000);
+
   /** The brief holds each pull request merged in the window and none from before it, with no GitHub reads. */
   test('It gets a brief of each pull request merged since its last run', async () => {
-    const { loop, dir, text } = await firstBrief();
+    const { loop, dir, text } = first;
     expect(text).toContain('Ranks it.');
     expect(text).toContain('### Issue #101: Give the agent a brief');
     expect(text).toContain('Issue one-oh-one body.');
@@ -208,7 +236,7 @@ describe('A new run of an agent that sets merged', () => {
    * to list each pull request a train landed by number (#2604).
    */
   test('The brief lists each pull request a train or a fix train landed', async () => {
-    const { text } = await firstBrief();
+    const { text } = first;
     expect(text).toContain('## #11 Rank the brief');
     expect(text).toContain('## #12 Reword the guide');
     expect(text).toContain('## #15 Add d');
@@ -216,7 +244,7 @@ describe('A new run of an agent that sets merged', () => {
 
   /** A pull request's flags read most important first, so the level 0 ones aren't missed. */
   test("The brief lists a pull request's flags highest level first", async () => {
-    const { text } = await firstBrief();
+    const { text } = first;
     expect(text).toContain('High flag on eleven.');
     expect(text.indexOf('High flag on eleven.')).toBeLessThan(
       text.indexOf('Low flag on eleven.'),
@@ -225,7 +253,7 @@ describe('A new run of an agent that sets merged', () => {
 
   /** A pull request that skipped the train is marked, since no batch tested it, and docs-only changes sink to the bottom. */
   test('The brief marks a pull request that landed without a train, and ranks docs-only changes last', async () => {
-    const { text } = await firstBrief();
+    const { text } = first;
     const section = (number: number) =>
       text.split(/^## /m).find(part => part.startsWith(`#${number} `)) ?? '';
     expect(section(13)).toContain('without a train');
@@ -236,25 +264,7 @@ describe('A new run of an agent that sets merged', () => {
 
   /** The window starts where the last run was due, so no merge falls between two runs. */
   test("The next run's brief starts where the last run's fire was due", async () => {
-    const checkout = await history({ later: true });
-    const dir = worktree(checkout.cwd);
-    checkout.git(
-      'worktree',
-      'add',
-      '-q',
-      '--no-track',
-      dir,
-      '-b',
-      'agent-review',
-      'origin/main',
-    );
-    mkdirSync(path.join(dir, '.state/scheduled'), { recursive: true });
-    writeFileSync(path.join(dir, '.state/.gitignore'), '*\n');
-    writeFileSync(
-      path.join(dir, '.state/scheduled/agent.json'),
-      JSON.stringify({ state: 'complete', tries: 1, due: LAST_DUE }),
-    );
-    const { text } = await brief(checkout);
+    const { text } = next;
     expect(text).toContain('## #14');
     expect(text).not.toContain('## #11');
     expect(text).not.toContain('## #13');

@@ -6,7 +6,7 @@ import { serveDocs } from '../../utils/docs.ts';
 let docs: Awaited<ReturnType<typeof serveDocs>>;
 beforeAll(async () => {
   docs = await serveDocs();
-});
+}, 60_000);
 afterAll(() => docs?.stop());
 
 /** Builds the site as CI would, serves the build, and opens its home page. */

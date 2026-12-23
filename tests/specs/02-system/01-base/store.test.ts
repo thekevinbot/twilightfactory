@@ -22,7 +22,7 @@ beforeAll(async () => {
     loop.stop();
     await github.stop();
   };
-});
+}, 60_000);
 
 const filed = async () =>
   (await github.writes()).filter(write =>

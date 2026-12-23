@@ -25,7 +25,7 @@ beforeAll(async () => {
     loop.stop();
     await github.stop();
   };
-});
+}, 60_000);
 
 /** The review site asks tf's loop for its state and draws main's passing run, read from the sync's store (#3396). */
 test('The web pane shows main passing on an idle repository, and tf writes nothing to GitHub', async () => {

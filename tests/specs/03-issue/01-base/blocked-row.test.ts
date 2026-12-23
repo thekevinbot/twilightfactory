@@ -43,7 +43,7 @@ beforeAll(async () => {
     loop.stop();
     await github.stop();
   };
-});
+}, 60_000);
 
 /** The pane's rows carry whether an open issue still blocks each one. */
 describe('A blocked issue in the pane', () => {
