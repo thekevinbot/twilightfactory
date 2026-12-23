@@ -3,7 +3,7 @@ import { admin } from './github.ts';
 const event = (type: string, data: object) =>
   `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 
-const stream = (text: string) =>
+const message = (stop: string, block: object, delta: object) =>
   [
     event('message_start', {
       message: {
@@ -17,21 +17,36 @@ const stream = (text: string) =>
         usage: { input_tokens: 1, output_tokens: 1 },
       },
     }),
-    event('content_block_start', {
-      index: 0,
-      content_block: { type: 'text', text: '' },
-    }),
-    event('content_block_delta', {
-      index: 0,
-      delta: { type: 'text_delta', text },
-    }),
+    event('content_block_start', { index: 0, content_block: block }),
+    event('content_block_delta', { index: 0, delta }),
     event('content_block_stop', { index: 0 }),
     event('message_delta', {
-      delta: { stop_reason: 'end_turn', stop_sequence: null },
+      delta: { stop_reason: stop, stop_sequence: null },
       usage: { output_tokens: 1 },
     }),
     event('message_stop', {}),
   ].join('');
+
+const stream = (text: string) =>
+  message('end_turn', { type: 'text', text: '' }, { type: 'text_delta', text });
+
+interface Call {
+  tool: string;
+  input: object;
+}
+
+// WireMock fills in the id, as each call in a conversation needs its own.
+const calling = ({ tool, input }: Call) =>
+  message(
+    'tool_use',
+    {
+      type: 'tool_use',
+      id: "toolu_{{randomValue type='UUID'}}",
+      name: tool,
+      input: {},
+    },
+    { type: 'input_json_delta', partial_json: JSON.stringify(input) },
+  );
 
 // The model, as WireMock answers it under the token idleGitHub made, so github.stop() drops it too and
 // github.requests() lists its calls. Every message gets `text` back, after `delayMs`: a long one is a model that never
@@ -64,3 +79,36 @@ export const answeringModel = async (
   });
   return { ANTHROPIC_AUTH_TOKEN: token };
 };
+
+// From now on the model answers a message that has `has` in it and not `without` like this: a tool call, or text that
+// ends the turn. WireMock prefers its newest answer.
+export const answerModel = (
+  token: string,
+  { has, without }: { has: string; without?: string },
+  answer: Call | string,
+) =>
+  admin('mappings', {
+    method: 'POST',
+    body: JSON.stringify({
+      priority: 1,
+      metadata: { token },
+      request: {
+        method: 'POST',
+        urlPathPattern: '/v1/messages',
+        headers: { Authorization: { contains: token } },
+        bodyPatterns: [
+          { contains: has },
+          ...(without === undefined ? [] : [{ doesNotContain: without }]),
+        ],
+      },
+      response: {
+        status: 200,
+        // A model that calls a tool on every turn takes a moment for each.
+        fixedDelayMilliseconds: 20,
+        ...(typeof answer === 'string'
+          ? { body: stream(answer) }
+          : { body: calling(answer), transformers: ['response-template'] }),
+        headers: { 'content-type': 'text/event-stream' },
+      },
+    }),
+  });

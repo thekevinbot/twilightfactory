@@ -1,66 +1,304 @@
 /**
- * Agent lifecycle cases that need a fake model answering Claude Code's subagents, or the loop's systemd journal. Both
- * lived in the WireMock harness being cut (#3396), and the seeded-store harness has neither yet, so each test throws
- * until it does rather than being dropped.
+ * An agent's life past its start: one the session started itself (#1990), one whose transcript goes quiet (#1056,
+ * #1060), one that finished (#1276), one asked for several times (#1854), and one started while the pane's reads hang
+ * (#1218). Seen through Claude Code with tf's mod, with the issues in the sync's store (#3396) and a model WireMock
+ * answers.
  */
-import { describe, test } from 'vitest';
+import {
+  existsSync,
+  globSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  agentWorld,
+  issue91,
+  modWithCli,
+  stateFileOf,
+  worktreeOf,
+} from '../../../utils/agent-world.ts';
+import {
+  claudePool,
+  openIssue,
+  repo,
+  shown,
+} from '../../../utils/claude-pool.ts';
+import { answerModel } from '../../../utils/model.ts';
+import { checkout } from '../../../utils/repo.ts';
 
-const NO_HARNESS =
-  'No seeded-store harness yet for a fake model answering subagents or for the loop journal (#3396)';
+type Claude = ReturnType<ReturnType<typeof claudePool>>;
+
+const HOOK_MS = 60_000;
+
+const stateOf = (cwd: string, issue: number) => {
+  const file = stateFileOf(cwd, issue);
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+};
+
+// How many times the model was asked something with `text` in it.
+const asked = async ({ github }: Claude, text: string) =>
+  (await github.requests()).filter(
+    ({ absoluteUrl, body }) =>
+      absoluteUrl.includes('/v1/messages') && body.includes(text),
+  ).length;
+
+const until = (
+  what: string,
+  met: () => boolean | Promise<boolean>,
+  timeout: number,
+) =>
+  vi.waitFor(
+    async () => {
+      if (!(await met())) {
+        throw new Error(`not yet: ${what}`);
+      }
+    },
+    { timeout, interval: 10 },
+  );
+
+const opensPull = ({ github }: Claude) =>
+  until(
+    'a pull request',
+    async () =>
+      (await github.writes()).some(write => /^POST .*\/pulls$/.test(write)),
+    900,
+  );
+
+// Types a prompt that has the session start a subagent of its own, named `issue #91`.
+const startsOwn = async (claude: Claude, background: boolean) => {
+  await answerModel(
+    claude.github.token,
+    { has: 'please take 91', without: 'tool_use_id' },
+    {
+      tool: 'Agent',
+      input: {
+        description: 'issue #91',
+        prompt: 'You are the agent for the widget.',
+        subagent_type: 'general-purpose',
+        run_in_background: background,
+      },
+    },
+  );
+  claude.term.write('please take 91');
+  await shown(claude.term.getByText('please take 91'), HOOK_MS / 4);
+  claude.term.write('\r');
+};
 
 /**
- * A subagent the session started itself, then tf took over, still marks its issue's worktree done (#1990). It works in
- * the session's folder, not the issue's worktree, so the worktree's state file must say complete when it answers, or
- * tf never delivers its commits.
+ * A subagent the session started itself, then tf took over, still has its issue's commits delivered (#1990). It works
+ * in the session's folder, not the issue's worktree, so its answer must still mark that worktree done.
  */
 describe('An adopted subagent', () => {
-  /** Takes over a running `issue #91` subagent with a start request, then checks the worktree's state file once it answers (#1990). */
-  test("A start request that takes over a running subagent marks the worktree's state file complete when it answers", () => {
-    throw new Error(NO_HARNESS);
+  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
+
+  // The subagent reads a file over and over until the spec has the model end its turn.
+  beforeEach(async () => {
+    const { cwd, github } = claude();
+    writeFileSync(path.join(cwd, 'widget.txt'), 'widget');
+    await answerModel(
+      github.token,
+      { has: 'You are the agent for the widget.', without: 'please take 91' },
+      { tool: 'Read', input: { file_path: path.join(cwd, 'widget.txt') } },
+    );
+    await startsOwn(claude(), true);
+    await until(
+      'the subagent at work',
+      async () =>
+        (await asked(claude(), 'You are the agent for the widget.')) > 1,
+      HOOK_MS / 4,
+    );
+  }, HOOK_MS);
+
+  /** The claim has tf take the running `issue #91` subagent over rather than start another, and its answer has tf open the pull request (#1990). */
+  test('is taken over by the claim, and its answer has tf open the pull request', async () => {
+    const { cwd, github, seed } = claude();
+    await seed(issue91(['claim']));
+    await until(
+      'the takeover',
+      () => stateOf(cwd, 91).state === 'working',
+      700,
+    );
+    await answerModel(
+      github.token,
+      { has: 'You are the agent for the widget.', without: 'please take 91' },
+      'Done.',
+    );
+    await opensPull(claude());
+    expect(await asked(claude(), 'Work on issue #91')).toBe(0);
   });
 });
 
 /** How tf decides an issue's agent is still alive: by its subagent's transcript, not the session's agent list (#1056, #1060). */
 describe("An agent's liveness", () => {
-  /**
-   * "Agent process alive?" follows the subagent's own transcript. A quiet transcript drops the pid so tf restarts the
-   * agent; a fresh one keeps it, whether or not the session lists the subagent (#1056, #1060).
-   */
-  test("A working state file loses its pid once its subagent's transcript is quiet past TF_HUNG_MS, and keeps it while the transcript is fresh, listed or not", () => {
-    throw new Error(NO_HARNESS);
+  const issues = (labels: string[]) => ({
+    ...openIssue(92, 'Quiet', { labels }),
+    ...openIssue(93, 'Fresh', { labels }),
+  });
+  const claude = claudePool({
+    tests: 1,
+    modelDelayMs: 60_000,
+    world: async () => {
+      const made = await agentWorld();
+      return { ...made, files: { ...made.files, ...issues([]) } };
+    },
+  });
+  let transcripts = '';
+
+  // #91's agent works in this session, which keeps its subagents' transcripts in one folder.
+  beforeEach(async () => {
+    const { cwd, seed } = claude();
+    await seed(issue91(['claim']));
+    const transcript = () =>
+      globSync(
+        path.join(
+          tmpdir(),
+          `tf-claude-config-*/projects/*/*/subagents/agent-${stateOf(cwd, 91).agent}.jsonl`,
+        ),
+      )[0];
+    await until(
+      "#91's transcript",
+      () => transcript() !== undefined,
+      HOOK_MS / 4,
+    );
+    transcripts = path.dirname(transcript() ?? '');
+  }, HOOK_MS);
+
+  // An agent of this session that it no longer lists: its state file, and its transcript last written at `at`.
+  const unlisted = (issue: number, at: number) => {
+    const { cwd } = claude();
+    const agent = `a${issue}`;
+    const { pid } = stateOf(cwd, 91);
+    mkdirSync(path.dirname(stateFileOf(cwd, issue)), { recursive: true });
+    writeFileSync(
+      stateFileOf(cwd, issue),
+      JSON.stringify({ state: 'working', tries: 1, pid, agent }),
+    );
+    writeFileSync(
+      path.join(transcripts, `agent-${agent}.meta.json`),
+      JSON.stringify({
+        agentType: 'tf-worker',
+        cwd: worktreeOf(cwd, issue),
+        description: `issue #${issue}`,
+      }),
+    );
+    writeFileSync(
+      path.join(transcripts, `agent-${agent}.jsonl`),
+      `${JSON.stringify({ type: 'user', agentId: agent, timestamp: new Date(at).toISOString() })}\n`,
+    );
+  };
+
+  /** #92's transcript is an hour old, so tf counts its agent as gone. #93's was just written, so its agent counts as alive though the session doesn't list it (#1056, #1060). */
+  test('ends once its transcript is quiet past the limit, and not while the transcript is fresh, listed or not', async () => {
+    const { cwd } = claude();
+    const { pid } = stateOf(cwd, 91);
+    unlisted(92, Date.now() - 60 * 60_000);
+    unlisted(93, Date.now());
+    await until(
+      "#92's agent gone",
+      () => stateOf(cwd, 92).pid === undefined,
+      900,
+    );
+    expect(stateOf(cwd, 92)).toMatchObject({ state: 'working', tries: 1 });
+    expect(stateOf(cwd, 93)).toMatchObject({ state: 'working', pid });
+    expect(stateOf(cwd, 91)).toMatchObject({ state: 'working', pid });
   });
 });
 
 /** The a key treats a finished agent named for an issue as no agent on it (#1276). */
 describe('The a key over a finished agent', () => {
-  /**
-   * A finished agent named for the issue is no agent on it, for the a key as for the pane. The fake model starts an
-   * agent described as `issue #91`, and every later request ends its turn, so that agent finishes (#1276). The state
-   * file half is in 03-issue/02-agent/key.test.ts.
-   */
-  test('a on an issue whose only agent has finished starts a new one', () => {
-    throw new Error(NO_HARNESS);
+  const claude = claudePool({
+    tests: 1,
+    modelDelayMs: 0,
+    world: async () => ({ ...(await checkout(repo)), files: issue91() }),
+  });
+
+  // The session's own agent on #91 has finished, and #91 is open in the pane.
+  beforeEach(async () => {
+    const { term } = claude();
+    await startsOwn(claude(), false);
+    term.write('\x18');
+    term.write('\t');
+    await shown(term.getByText('a start an agent'), HOOK_MS / 4);
+    term.write('\r');
+    await shown(term.getByText('agent · completed'), HOOK_MS / 4);
+    await shown(term.getByText('start agent'), HOOK_MS / 4);
+  }, HOOK_MS);
+
+  /** For the a key as for the pane. The state file half is in 03-issue/02-agent/key.test.ts. */
+  test('a on an issue whose only agent has finished starts a new one', async () => {
+    const { term } = claude();
+    term.write('a');
+    await shown(term.getByText('tf: agent on #91'));
   });
 });
 
 /** Repeated start requests for one issue start only one subagent (#1854). */
 describe('Repeated start requests', () => {
-  /**
-   * While a start is slow, the loop's wait for the state file to say working runs out, and each next tick asks for the
-   * issue's agent again. The later asks must not start a second agent (#1854).
-   */
-  test('Several ticks asking for an issue agent that is starting or working start only one subagent', () => {
-    throw new Error(NO_HARNESS);
+  // The loop asks again while the task's read is slow, and once more after the start.
+  const claude = claudePool({
+    tests: 1,
+    modelDelayMs: 60_000,
+    world: agentWorld,
+    plugin: modWithCli(`
+      if (process.argv[2] === 'prompt') {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      const write = process.stdout.write.bind(process.stdout);
+      process.stdout.write = (chunk, ...rest) => {
+        if (/^agent: start /.test(chunk)) {
+          for (const ms of [20, 50, 400]) {
+            setTimeout(() => write(chunk), ms);
+          }
+        }
+        return write(chunk, ...rest);
+      };
+    `),
+  });
+
+  /** While a start is slow, the loop's wait for it runs out and it asks for the issue's agent again. The later asks must not start a second agent (#1854). */
+  test('start only one subagent while it is starting or working', async () => {
+    const { seed } = claude();
+    await seed(issue91(['claim']));
+    await until(
+      'the agent',
+      async () => (await asked(claude(), 'Work on issue #91')) > 0,
+      600,
+    );
+    await new Promise(resolve => {
+      setTimeout(resolve, 250);
+    });
+    expect(await asked(claude(), 'Work on issue #91')).toBe(1);
   });
 });
 
-/**
- * The mod follows the loop's journal from the repository it already knows, so a `tf state` that never answers (#1209)
- * does not block agent starts (#1218).
- */
-describe('A hung tf state', () => {
-  /** With `tf state` hung, the mod still reads the journal and runs the agent to complete, so one stuck command cannot stall every agent (#1218). */
-  test("A start request in the loop's journal runs its agent while tf state never answers", () => {
-    throw new Error(NO_HARNESS);
+/** The mod takes the loop's start requests from its output, so a pane read that never answers (#1209) does not block agent starts (#1218). */
+describe('A hung pane read', () => {
+  const hung = (cwd: string) => path.join(cwd, '.git/hung');
+  const claude = claudePool({
+    tests: 1,
+    modelDelayMs: 0,
+    world: agentWorld,
+    plugin: modWithCli(`
+      const { Server } = await import('node:http');
+      const { existsSync } = await import('node:fs');
+      const emit = Server.prototype.emit;
+      Server.prototype.emit = function (name, request, ...rest) {
+        const hangs = name === 'request' && request.url.startsWith('/pane') && existsSync('.git/hung');
+        return hangs || emit.call(this, name, request, ...rest);
+      };
+    `),
+  });
+
+  /** One stuck read cannot stall every agent: the agent still runs and tf still opens its pull request (#1218). */
+  test("does not keep a claimed issue's agent from running to its pull request", async () => {
+    const { cwd, seed } = claude();
+    writeFileSync(hung(cwd), '');
+    await seed(issue91(['claim']));
+    await opensPull(claude());
+    expect(await asked(claude(), 'Work on issue #91')).toBeGreaterThan(0);
   });
 });
