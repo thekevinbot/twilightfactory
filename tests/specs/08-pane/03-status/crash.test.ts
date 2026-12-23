@@ -4,7 +4,7 @@
  */
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
 import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
 
@@ -124,29 +124,12 @@ describe('A tf whose reads of GitHub crashed', () => {
 const crashed = new URL('crashed', import.meta.url);
 if (process.argv[2] === 'sync' && !existsSync(crashed)) { writeFileSync(crashed, ''); throw new Error('boom'); }`,
     ),
-    started: async term => {
-      await settled(term.getByText(/#91 /));
-      // GitHub has no issue #91, so a read of it takes the issue off the pane.
-      await vi
-        .waitFor(
-          () => {
-            if (term.getByText(/#91 /).isVisible()) {
-              throw new Error('GitHub was not read');
-            }
-          },
-          { timeout: START_MS, interval: 10 },
-        )
-        .catch(() => undefined);
-    },
+    // The store holds no release to start with, so one is due only once GitHub is read.
+    started: term => settled(term.getByText('release due')),
   });
 
   /** Without it the pane would go on showing what GitHub held when the reads stopped, with nothing to say so. */
   test('reads GitHub again', () => {
-    expect(
-      claude()
-        .term.getByText(/passing/)
-        .isVisible(),
-    ).toBe(true);
-    expect(claude().term.getByText(/#91 /).isVisible()).toBe(false);
+    expect(claude().term.getByText('release due').isVisible()).toBe(true);
   });
 });
