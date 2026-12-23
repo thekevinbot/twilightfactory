@@ -172,6 +172,13 @@ const addClaim = (postsAt: Map<string, (url: URL) => Promise<object>>, start: Lo
   }
 };
 
+// The mod's ask when an agent ends (#3701).
+const addStopProcesses = (postsAt: Map<string, (url: URL) => Promise<object>>, stop: LoopReads['stopProcesses']) => {
+  if (stop) {
+    postsAt.set('/stop-processes', url => stop(url.searchParams.get('dir') ?? ''));
+  }
+};
+
 // `tf pause` and `tf resume`, which specs reset a shared loop with (#3669).
 const addPause = (postsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
   for (const [at, change] of [
@@ -294,6 +301,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   addDispatch(postsAt, reads?.dispatch);
   addClaim(postsAt, reads?.start);
   addPause(postsAt, reads);
+  addStopProcesses(postsAt, reads?.stopProcesses);
   const reviews = reads?.reviews;
   if (reviews) {
     readsAt.set('/reviews', reviews.list);

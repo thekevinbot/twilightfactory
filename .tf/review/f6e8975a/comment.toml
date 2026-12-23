@@ -1,0 +1,14 @@
+target = "file"
+commit = "99f96295"
+file = "packages/twilight-factory/src/active-session.ts"
+line = 175
+column = 1
+level = 1
+comment = """
+Changed: When an agent starts or ends, Claude Code now asks tf's running loop for the agent's task and to stop the processes it left behind. Before, it started a new tf process for each.
+Why: Each new process cost about 100ms on this box, twice per agent, and specs of an agent's run failed the 1s cap on GitHub Actions.
+Risk: tf's loop can now be asked to stop processes. It only does so for folders under .worktrees; if that check were wrong, it could stop unrelated work.
+Check: That nothing outside an ended agent's worktree stops when an agent ends.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T20:44:07Z

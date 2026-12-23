@@ -1,3 +1,4 @@
+import { resolve as absolute } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { activeSession, type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
 import { onRan } from './machine-runs.js';
@@ -52,6 +53,15 @@ export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: bool
     agentPrompt: async (name: string) => ({
       prompt: await orMissing(`scheduled agent ${name} in agents/`, async () => (await scheduledModule()).scheduledAgentPrompt(cwd, name)),
     }),
+    stopProcesses: async (dir: string) => {
+      const [{ worktreesDir }, { inside, stopFrom }] = await Promise.all([import('./agent-worktree.js'), import('./worktree-processes.js')]);
+      const [root, worktree] = [await worktreesDir(cwd), absolute(dir)];
+      if (worktree === root || !inside(root, worktree)) {
+        throw new Error(`${dir} is not one of tf's worktrees`);
+      }
+      await stopFrom(worktree);
+      return {};
+    },
     settings: {
       list: async () => (await settingsModule()).listSettings(cwd),
       set: async (key: string, value: unknown) => {

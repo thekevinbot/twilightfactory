@@ -244,9 +244,15 @@ describe('Repeated start requests', () => {
     modelDelayMs: 60_000,
     world: agentWorld,
     plugin: modWithCli(`
-      if (process.argv[2] === 'prompt') {
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
+      const { Server } = await import('node:http');
+      const emit = Server.prototype.emit;
+      Server.prototype.emit = function (name, request, ...rest) {
+        if (name === 'request' && request.url.startsWith('/prompt')) {
+          setTimeout(() => emit.call(this, name, request, ...rest), 100);
+          return true;
+        }
+        return emit.call(this, name, request, ...rest);
+      };
       const write = process.stdout.write.bind(process.stdout);
       process.stdout.write = (chunk, ...rest) => {
         if (/^agent: start /.test(chunk)) {

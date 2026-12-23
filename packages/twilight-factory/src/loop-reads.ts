@@ -14,6 +14,8 @@ export interface LoopReads {
   // Hears each socket read start; the returned function hears it answered. Under --ticks, so the loop can say when it is quiet (#3681).
   serving?: (pathname: string) => () => void;
   prompt?: (kind: 'issue' | 'pr', number: number) => Promise<object>;
+  // `tf stop-processes` on one of tf's worktrees, for the mod when an agent ends.
+  stopProcesses?: (dir: string) => Promise<object>;
   // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
   agentPrompt?: (name: string) => Promise<object>;
   settings?: { list: () => Promise<object>; set: (key: string, value: unknown) => Promise<object> };

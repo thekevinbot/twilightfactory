@@ -4,7 +4,8 @@ import { run, spawn as spawnProcess } from './home';
 import { denied, FAILED, REFUSED_TOAST, spawnDenied } from './failure';
 import { cliPath } from './format';
 import { eachLine } from './notices';
-import { clearStarting, markStarting, refreshAgents } from './pane';
+import { askLoop } from './pane-read';
+import { clearStarting, markStarting, refreshAgents, session } from './pane';
 import { claudePid, refusal } from './session';
 import { workerType } from './worker';
 import { clearAsking, dropPid, markAsking, markRefused, markWorking, namesAgent, parse } from './state-file';
@@ -12,7 +13,6 @@ import { clearAsking, dropPid, markAsking, markRefused, markWorking, namesAgent,
 // tf's START_AGENT and STOP_AGENT, printed by `tf run` (src/agent-requests.ts, #805). A scheduled agent has a name (#1125).
 type Start = ({ kind: 'issue' | 'pr'; number: number } | { kind: 'agent'; name: string; model?: string }) & { dir: string; stateFile: string; seen?: string };
 
-const targetOf = (request: Start) => (request.kind === 'agent' ? request.name : String(request.number));
 const nameOf = (request: Start) => (request.kind === 'agent' ? `agent ${request.name}` : `${request.kind} #${request.number}`);
 
 const START = /^agent: start (?<json>\{.*\})$/;
@@ -27,8 +27,10 @@ async function live($: EngineInterface, name: string) {
 // when the subagent ends, or once its transcript has been quiet for TF_HUNG_MS (watch).
 // The request carries no prompt (#817); with none to fetch, no subagent starts and tf asks again on a later tick.
 async function prompt($: EngineInterface, cwd: string, request: Start) {
-  const { exitCode, stdout } = await run($, ['node', cliPath($.plugin.root), 'prompt', request.kind, targetOf(request)], { cwd });
-  return exitCode === 0 && stdout ? stdout : undefined;
+  const target = request.kind === 'agent' ? `name=${encodeURIComponent(request.name)}` : `number=${request.number}`;
+  const answer = await askLoop($, cwd, 'GET', `/prompt?kind=${request.kind}&${target}`);
+  const task = answer?.status === 200 ? answer.body.prompt : undefined;
+  return typeof task === 'string' && task ? task : undefined;
 }
 
 async function spawn($: EngineInterface, cwd: string, request: Start, name: string) {
@@ -103,7 +105,10 @@ async function start($: EngineInterface, cwd: string, request: Start) {
 // runs (#3701).
 async function finish($: EngineInterface, agentId: string, worktree: string | undefined, cwd: string, name: string, answered: boolean) {
   if (worktree) {
-    await run($, ['node', cliPath($.plugin.root), 'stop-processes', worktree]).catch(() => undefined);
+    const stopped = await askLoop($, session.cwd, 'POST', `/stop-processes?dir=${encodeURIComponent(worktree)}`);
+    if (stopped?.status !== 200) {
+      await run($, ['node', cliPath($.plugin.root), 'stop-processes', worktree]).catch(() => undefined);
+    }
   }
   await dropPid($, agentId, cwd, name, answered);
 }

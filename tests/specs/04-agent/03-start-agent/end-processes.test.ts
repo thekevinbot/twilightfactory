@@ -1,5 +1,5 @@
 /**
- * When an agent ends, tf's mod runs `tf stop-processes` on its worktree, so nothing the agent started outlives it and
+ * When an agent ends, tf's mod has its worktree's processes stopped, as `tf stop-processes` does, so nothing the agent started outlives it and
  * holds memory on the box: ten `tf run` loops from one agent's experiments ran for hours after it finished (#3701).
  */
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import { agentWorld, issue91, worktreeOf } from '../../../utils/agent-world.ts';
+import { claudePool } from '../../../utils/claude-pool.ts';
 
 // A detached process that idles until it is stopped, and whether it has exited.
 const idler = (cwd: string, ...args: string[]) => {
@@ -52,6 +54,28 @@ describe('Stopping an ended agent’s processes', () => {
         }
       },
       { timeout: 500, interval: 10 },
+    );
+    expect(unrelated()).toBe(false);
+  });
+});
+
+/** The same through Claude Code with tf's mod, which asks tf's loop to stop them. */
+describe('An agent that leaves a process running', () => {
+  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
+
+  /** The process stops once the agent on #91 answers, and one in the main checkout keeps running (#3701). */
+  test('has it stopped when it ends', async () => {
+    const { cwd, seed } = claude();
+    const left = idler(worktreeOf(cwd, 91));
+    const unrelated = idler(cwd);
+    await seed(issue91(['claim']));
+    await vi.waitFor(
+      () => {
+        if (!left()) {
+          throw new Error('the process still runs');
+        }
+      },
+      { timeout: 900, interval: 10 },
     );
     expect(unrelated()).toBe(false);
   });
