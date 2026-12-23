@@ -8,10 +8,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { mainRun } from '../../../utils/store.ts';
-import { startTrain, trainStore } from '../../../utils/train.ts';
+import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const HOUR_MS = 60 * 60_000;
 const MINUTE_MS = 60_000;
 

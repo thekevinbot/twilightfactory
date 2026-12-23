@@ -6,10 +6,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { startTrain, trainStore } from '../../../utils/train.ts';
+import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const YEARLY = '0 0 1 1 *';
 
 /** The subagent tf asks the mod for, named and modelled after its agent (#1925). */

@@ -7,10 +7,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { mainRun } from '../../../utils/store.ts';
-import { startTrain, trainRun, trainStore } from '../../../utils/train.ts';
+import {
+  startTrain,
+  warmTrain,
+  trainRun,
+  trainStore,
+} from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 
 const waitFor = async (done: () => boolean, ms: number) => {
   const deadline = Date.now() + ms;

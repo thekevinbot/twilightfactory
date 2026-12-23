@@ -7,10 +7,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { mainRun } from '../../../utils/store.ts';
-import { startTrain, trainStore } from '../../../utils/train.ts';
+import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const STATE_FILE = '.state/scheduled/agent.json';
 // Fires once a year, so a spec knows the fire a new run answers.
 const YEARLY = '0 0 1 1 *';
