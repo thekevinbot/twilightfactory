@@ -113,6 +113,20 @@ const trainsTab = async (url: string) => {
   return { page, button };
 };
 
+// The mouse goes down on the button and stays down while #15 opens and the tab redraws.
+const pressedThroughRedraw = async (
+  opened: Awaited<ReturnType<typeof waiting>>,
+) => {
+  const { checkout, store, page, button } = opened;
+  await button.hover();
+  await page.mouse.down();
+  await seedStore(checkout.cwd, store([feeder(checkout, 15, 'CONFLICTING')]));
+  await page
+    .locator('section.apart li.cell[data-pull="15"]')
+    .waitFor({ timeout: 10_000 });
+  return opened;
+};
+
 const trainTwo = (checkout: Checkout) =>
   [12, 13, 14].map(number =>
     contains(
@@ -126,7 +140,11 @@ const trainTwo = (checkout: Checkout) =>
 describe('Start a train now, with a train in flight and two pull requests waiting under 30 minutes', () => {
   let worlds: Awaited<ReturnType<typeof waiting>>[] = [];
   beforeAll(async () => {
-    worlds = await Promise.all([waiting([]), waiting([], true), waiting([15])]);
+    worlds = await Promise.all([
+      waiting([]),
+      waiting([], true),
+      waiting([15]).then(pressedThroughRedraw),
+    ]);
   }, 60_000);
   afterAll(() => Promise.all(worlds.map(({ stop }) => stop())));
   const world = (index: number) => {
@@ -167,13 +185,8 @@ describe('Start a train now, with a train in flight and two pull requests waitin
    * redraw that replaced the button between the two lost the click: no train started (#3017, #3104).
    */
   test('starts it when the tab redraws between press and release', async () => {
-    const { checkout, store, github, page, button } = world(2);
-    await button.hover();
-    await page.mouse.down();
-    await seedStore(checkout.cwd, store([feeder(checkout, 15, 'CONFLICTING')]));
-    await page
-      .locator('section.apart li.cell[data-pull="15"]')
-      .waitFor({ timeout: WAIT_MS });
+    const { github, page } = world(2);
+    expect(await openedBy(github)()).toEqual([]);
     await page.mouse.up();
     await expect
       .poll(openedBy(github), { timeout: WAIT_MS, interval: 10 })

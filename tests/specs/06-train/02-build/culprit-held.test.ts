@@ -3,7 +3,7 @@
  * works. The pull requests behind it move on without it, and it rides again once its agent pushes or main moves (#1961,
  * #1992, #2052, #2580). Read from the sync's copy of GitHub (#3396).
  */
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { until } from '../../../utils/delivery.ts';
 import { seedStore } from '../../../utils/store.ts';
 import {
@@ -105,15 +105,27 @@ describe('A held culprit', () => {
   });
 });
 
-/** What puts a held culprit back on a train. */
+/** What puts a held culprit back on a train, once tf holds it. */
 describe('Releasing a held culprit', () => {
+  let found: Awaited<ReturnType<typeof held>> | undefined;
+  beforeEach(async () => {
+    found = await held([12]);
+    await found.checkout.pushed('culprit-12', 10_000);
+  }, 60_000);
+  const lone = () => {
+    if (!found) {
+      throw new Error('no held culprit');
+    }
+    return found;
+  };
+
   /**
    * A culprit that failed only on flaky specs gets no commit from its agent. Main moving on releases it, to be tested
    * with the new main rather than at the head that failed (#1992).
    */
   test('It releases culprit #12 onto a train built on main once main gains a commit', async () => {
-    const { checkout, files } = await held([12]);
-    expect(await checkout.pushed('culprit-12', WAIT_MS)).not.toBe('');
+    const { checkout, files } = lone();
+    expect(checkout.branch('culprit-12')).not.toBe('');
     const later = pushCommit(
       checkout.cwd,
       checkout.main,
@@ -138,6 +150,27 @@ describe('Releasing a held culprit', () => {
     );
   });
 
+  /**
+   * The usual way out: its agent pushes a fix. That push alone frees it, so the fix rides the next train even on a quiet
+   * repo where main never moves (#2052).
+   */
+  test('It puts culprit #12 back on train once its agent pushes a fix', async () => {
+    const { checkout, files } = lone();
+    expect(checkout.branch('culprit-12')).not.toBe('');
+    const fixed = pushCommit(
+      checkout.cwd,
+      checkout.heads.get(12) ?? '',
+      'refs/heads/issue-12',
+      'fix-12.txt',
+    );
+    await seedStore(checkout.cwd, files(new Map([[12, fixed]])));
+    await until(() => holds(checkout.origin, 'train', fixed), WAIT_MS);
+    expect(holds(checkout.origin, 'train', fixed)).toBe(true);
+  });
+});
+
+/** Main gained a commit while the culprit's train was tested, so it is behind main when it fails. */
+describe('A culprit whose train failed behind main', () => {
   /**
    * Main often gains a commit while a train is tested. The hold lasts until the failed train is rebuilt without its
    * culprit, or tf would hold and release #12 forever while #15 waits behind it (#1961, #1992).
@@ -170,23 +203,5 @@ describe('Releasing a held culprit', () => {
       holds(origin, 'train', heads.get(12) ?? '');
     await until(rides, 400);
     expect(rides()).toBe(true);
-  });
-
-  /**
-   * The usual way out: its agent pushes a fix. That push alone frees it, so the fix rides the next train even on a quiet
-   * repo where main never moves (#2052).
-   */
-  test('It puts culprit #12 back on train once its agent pushes a fix', async () => {
-    const { checkout, files } = await held([12]);
-    expect(await checkout.pushed('culprit-12', WAIT_MS)).not.toBe('');
-    const fixed = pushCommit(
-      checkout.cwd,
-      checkout.heads.get(12) ?? '',
-      'refs/heads/issue-12',
-      'fix-12.txt',
-    );
-    await seedStore(checkout.cwd, files(new Map([[12, fixed]])));
-    await until(() => holds(checkout.origin, 'train', fixed), WAIT_MS);
-    expect(holds(checkout.origin, 'train', fixed)).toBe(true);
   });
 });
