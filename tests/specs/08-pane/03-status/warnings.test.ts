@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { modWithCli } from '../../../utils/agent-world.ts';
 import { claudePool, repo, shown } from '../../../utils/claude-pool.ts';
 import { checkout } from '../../../utils/repo.ts';
 
@@ -100,5 +101,21 @@ describe('A config tf cannot read', () => {
         /passing · ⚠ \.twilightfactory\.toml: not valid TOML/,
       ),
     );
+  });
+});
+
+/** A loop whose clock says its newest state was built ten minutes ago, as when it is stuck. */
+describe('A loop that is stuck', () => {
+  const claude = claudePool({
+    tests: 1,
+    columns: WIDE,
+    plugin: modWithCli(
+      "if (process.argv[2] === 'run') { const now = Date.now; Date.now = () => now() + 600_000; }",
+    ),
+  });
+
+  /** Main's state is minutes old and would look current without its age (#1238). */
+  test("The row says how old tf's state is", async () => {
+    await shown(claude().term.getByText('passing · ⚠ stale: 10m old'));
   });
 });
