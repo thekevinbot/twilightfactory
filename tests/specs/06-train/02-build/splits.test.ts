@@ -303,7 +303,12 @@ describe('A failed train splits', () => {
         ]),
         'runs/9.json': trainRun(repo, 9, 'train', sha, failed),
       },
-      { refusePulls: 'A pull request already exists for acme:split-40-a.' },
+      {
+        answer: github =>
+          github.refusePulls(
+            'A pull request already exists for acme:split-40-a.',
+          ),
+      },
     );
     expect(await checkout.pushed('split-40-a', 800)).not.toBe('');
     const ticks = await trainTicks(loop.output, 0, 0);

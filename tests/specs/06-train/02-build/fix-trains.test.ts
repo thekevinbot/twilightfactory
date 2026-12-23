@@ -292,7 +292,10 @@ describe('A fix train after its run', () => {
         ]),
         'runs/7.json': trainRun(repo, 7, 'split-40-a', sha, failed),
       },
-      { refusePulls: 'No commits between main and split-40-aa' },
+      {
+        answer: github =>
+          github.refusePulls('No commits between main and split-40-aa'),
+      },
     );
     expect(await checkout.pushed('train', 800)).not.toBe('');
     expect(holds(checkout.origin, 'train', heads.get(20) ?? '')).toBe(true);

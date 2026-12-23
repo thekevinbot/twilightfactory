@@ -7,7 +7,8 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { describe, expect, onTestFinished, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { until } from '../../../utils/delivery.ts';
 import { admin, idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
@@ -67,12 +68,22 @@ const deviceFlow = async (clientId: string, token: string) => {
   });
 };
 
+// How far the device flow of `clientId` has got: 'Started', then 'expired'.
+const signInState = async (clientId: string) => {
+  const { scenarios } = (await admin('scenarios')) as {
+    scenarios: { name: string; state: string }[];
+  };
+  return scenarios.find(({ name }) => name === `sign-in-${clientId}`)?.state;
+};
+
 /** Signing in again after a failed first try. */
 describe('Sign-in retry', () => {
-  /** The loop asks the mod to start #12's agent once its second sign-in succeeds (#1384). */
-  test('A claimed issue gets its agent once sign-in succeeds after a failed first try', async () => {
+  let loop: Awaited<ReturnType<typeof runLoop>>;
+  let github: Awaited<ReturnType<typeof idleGitHub>>;
+  // tf starts, and its first sign-in expires.
+  beforeEach(async () => {
     const { cwd, sha } = await checkout(repo);
-    const github = await idleGitHub(repo, sha);
+    github = await idleGitHub(repo, sha);
     const clientId = `Iv1.${randomUUID().replaceAll('-', '')}`;
     await deviceFlow(clientId, github.token);
     await seedStore(cwd, {
@@ -90,17 +101,25 @@ describe('Sign-in retry', () => {
         createdAt: '2026-12-14T00:00:00Z',
       },
     });
-    const loop = await runLoop(cwd, {
+    loop = await runLoop(cwd, {
       ...github.env,
       GH_TOKEN: '',
       GITHUB_TOKEN: '',
       GH_CONFIG_DIR: await mkdtemp(path.join(tmpdir(), 'tf-gh-')),
       TF_GITHUB_CLIENT_ID: clientId,
     });
-    onTestFinished(async () => {
-      loop.stop();
-      await github.stop();
-    });
+    await until(
+      async () => (await signInState(clientId)) === 'expired',
+      30_000,
+    );
+  }, 60_000);
+  afterEach(async () => {
+    loop.stop();
+    await github.stop();
+  });
+
+  /** The loop asks the mod to start #12's agent once its second sign-in succeeds (#1384). */
+  test('A claimed issue gets its agent once sign-in succeeds after a failed first try', async () => {
     await expect
       .poll(
         () => loop.starts().map(({ kind, number }) => `${kind} #${number}`),

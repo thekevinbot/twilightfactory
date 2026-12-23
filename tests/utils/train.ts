@@ -139,22 +139,25 @@ export const trainStore = (
   },
 });
 
+// Changes what GitHub answers before tf reads the store.
+type Answer = (
+  github: Awaited<ReturnType<typeof idleGitHub>>,
+) => Promise<unknown>;
+
 const boot = async (
   { cwd, main, repo }: Pick<Checkout, 'cwd' | 'main' | 'repo'>,
   {
     answers,
     refreshMs,
-    refusePulls,
+    answer,
   }: {
     answers?: boolean | undefined;
     refreshMs?: number | undefined;
-    refusePulls?: string | undefined;
+    answer?: Answer | undefined;
   } = {},
 ) => {
   const github = await idleGitHub(repo, main);
-  if (refusePulls) {
-    await github.refusePulls(refusePulls);
-  }
+  await answer?.(github);
   const loop = await runLoop(
     cwd,
     {
@@ -219,17 +222,17 @@ export const takeWarm = (cwd: string, usable: (warm: Warm) => boolean) => {
 export const startTrain = async (
   checkout: Checkout,
   files: Record<string, unknown>,
-  { answers, refusePulls }: { answers?: boolean; refusePulls?: string } = {},
+  { answers, answer }: { answers?: boolean; answer?: Answer } = {},
 ) => {
   const waiting = takeWarm(checkout.cwd, () => answers === undefined);
   // What a warm loop printed while it waited isn't the test's.
   const before = waiting?.loop.output().length ?? 0;
-  if (refusePulls) {
-    await waiting?.github.refusePulls(refusePulls);
+  if (waiting) {
+    await answer?.(waiting.github);
   }
   await seedStore(checkout.cwd, files);
   const { github, loop } =
-    waiting ?? (await boot(checkout, { answers, refusePulls }));
+    waiting ?? (await boot(checkout, { answers, answer }));
   const pullWrites = async () =>
     (await github.writes()).filter(write => /\/pulls(?:\/\d+)?$/.test(write));
   return {

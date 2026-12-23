@@ -3,22 +3,13 @@
  * runs `tf run` on a checkout whose open pull requests sit in a seeded store, as gh's sync writes them, and reads the
  * mutations tf sent GitHub (#2370, #3396).
  */
-import { afterEach, describe, expect, test } from 'vitest';
-import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
+import { describe, expect, test } from 'vitest';
 import { canMergeNow } from '../../../utils/merge-now.ts';
-import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
-import { openPull } from '../../../utils/train.ts';
+import { openPull, startTrain, warmTrain } from '../../../utils/train.ts';
+import { trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
-const stops: (() => unknown)[] = [];
-afterEach(async () => {
-  for (const stop of stops.splice(0).reverse()) {
-    await stop();
-  }
-});
-
 interface Mutation {
   name: string;
   variables: Record<string, string>;
@@ -46,12 +37,8 @@ const loopWith = async (
   mergeNow?: 'clean' | 'unstable',
   name = repo,
 ) => {
-  const { cwd, sha } = await checkout(name);
-  const github = await idleGitHub(name, sha);
-  stops.push(() => github.stop());
-  if (mergeNow) {
-    await canMergeNow(github.token, mergeNow);
-  }
+  const checkout = await trainCheckout(name, []);
+  const { cwd, main: sha } = checkout;
   const files: Record<string, unknown> = {
     'main.json': { branch: 'main', sha },
     'runs/1.json': mainRun(1, sha),
@@ -65,9 +52,14 @@ const loopWith = async (
       fields,
     );
   }
-  await seedStore(cwd, files);
-  const loop = await runLoop(cwd, github.env);
-  stops.push(() => loop.stop());
+  const loop = await startTrain(checkout, files, {
+    answer: async ({ token }) => {
+      if (mergeNow) {
+        await canMergeNow(token, mergeNow);
+      }
+    },
+  });
+  const { github } = loop;
   const mutations = async (): Promise<Mutation[]> =>
     (await github.requests())
       .filter(
@@ -89,6 +81,8 @@ const mergeVars = (id: string) => ({ pullRequestId: id, mergeMethod: 'MERGE' });
 
 /** tf turning on auto-merge for open pull requests, whether they opened before tf started or after (#434). */
 describe('Auto-merge on an open pull request', () => {
+  warmTrain(repo, { merge: 'main' });
+
   /**
    * #34 already has auto-merge, #35 has none, #36 is a draft. #35 gets the mutation, and #36 is marked ready before it
    * gets it, since no pull request waits on Kevin (#1233). #34 never gets it.
@@ -163,14 +157,16 @@ describe('Auto-merge on an open pull request', () => {
       expect(loop.errors()).not.toMatch(/status/);
     },
   );
+});
+
+/** A checkout of a repository other than the one the other specs use (#1118). */
+describe('Auto-merge in another repository', () => {
+  const other = 'thekevinbot/sample-repo';
+  warmTrain(other, { merge: 'main' });
 
   /** tf runs its loop in a checkout of any repository and never reaches for its own (#1118). */
   test('It turns on auto-merge for an open pull request of the repository it runs in', async () => {
-    const { github, mutations } = await loopWith(
-      { 35: {} },
-      undefined,
-      'thekevinbot/sample-repo',
-    );
+    const { github, mutations } = await loopWith({ 35: {} }, undefined, other);
     const sent = await waitFor(mutations, found => found.length > 0);
     expect(sent[0]).toEqual({
       name: 'enablePullRequestAutoMerge',
@@ -184,9 +180,7 @@ describe('Auto-merge on an open pull request', () => {
     );
     expect(
       urls.filter(
-        url =>
-          url.includes('/repos/') &&
-          !url.includes('/repos/thekevinbot/sample-repo/'),
+        url => url.includes('/repos/') && !url.includes(`/repos/${other}/`),
       ),
     ).toEqual([]);
   });
