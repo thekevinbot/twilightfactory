@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code';
 
+import { stderrLine } from './failure';
 import { run, spawn } from './home';
 
 // The repository as tf names it, read from git so the loop starts even when `tf state` doesn't answer (#724).
@@ -13,12 +14,27 @@ export async function claudeProcess($: EngineInterface) {
   return (await run($, ['sh', '-c', 'echo $PPID'])).stdout.trim();
 }
 
-// tf's loop is this session's child, so it ends with Claude Code. It exits 0 on new code (#597) and starts again.
+const STDERR_LINES = 100;
+
+// tf's loop is this session's child, so it ends with Claude Code. It exits 0 on new code (#597) and starts again. Any
+// other exit throws its error's line.
 export async function* loopOutput($: EngineInterface, cli: string, checkout: string) {
   let code: number | null = 0;
+  let stderr = '';
   while (code === 0) {
-    ({ code } = yield* spawn($, { argv: ['node', cli, 'run', '--pane'], cwd: checkout }));
+    stderr = '';
+    const output = spawn($, { argv: ['node', cli, 'run', '--pane'], cwd: checkout });
+    let next = await output.next();
+    while (!next.done) {
+      if (next.value.stream === 'stderr') {
+        stderr = (stderr + next.value.text).split('\n').slice(-STDERR_LINES).join('\n');
+      }
+      yield next.value;
+      next = await output.next();
+    }
+    ({ code } = next.value);
   }
+  throw new Error(stderrLine(stderr, code ?? 1));
 }
 
 // GitHub's one reader, beside the loop: it writes `.twilightfactory/`, which the loop reads.

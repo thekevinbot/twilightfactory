@@ -1,0 +1,14 @@
+target = "file"
+commit = "ce238094e"
+file = "packages/twilight-factory/mod/hooks/session-hooks.ts"
+line = 69
+column = 1
+level = 1
+comment = """
+Changed: When tf's loop crashes, the pane says "tf crashed" with the loop's own error under the list, and the mod starts the loop again about every 5 seconds until it stays up. A loop that never answers shows "tf timed out".
+Why: On this branch a loop that crashed or hung as it started left the pane at "checking" for good, and a crashed loop never came back until Claude Code was restarted. The loop used to be a systemd service, which hid both (#694, #835, #839).
+Risk: The 5 seconds is the pane's existing retry time, picked without Kevin for this use. A loop that always crashes is started again for as long as the session is open.
+Check: That a crash you see on the pane goes away by itself once tf works.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T23:35:56Z

@@ -12,6 +12,9 @@ interface Init {
   timeoutMs?: number;
 }
 
+// $.http.fetch's own words for an answer that took too long.
+const TIMED_OUT = /aborted: no complete answer within/;
+
 const partError = (part: unknown) =>
   typeof part === 'object' && part !== null && !Array.isArray(part) && Object.keys(part).join() === 'error'
     ? String((part as { error: unknown }).error)
@@ -59,7 +62,7 @@ export async function readPane<T>(
     value = JSON.parse(answer.text) as Partial<Record<Part, unknown>>;
   } catch (error_) {
     const detail = error_ instanceof Error ? error_.message : String(error_);
-    return failed(/timed? ?out|timeout/i.test(detail) ? 'timed-out' : 'crashed', detail);
+    return failed(TIMED_OUT.test(detail) ? 'timed-out' : 'crashed', detail);
   }
   const part = value[key];
   const error = part === undefined ? `tf's loop serves no ${key}` : partError(part);

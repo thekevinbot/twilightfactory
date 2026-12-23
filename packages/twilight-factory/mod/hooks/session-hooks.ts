@@ -38,7 +38,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
   // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
   let refreshing = false;
   let again: 'tick' | 'github' | undefined;
-  // One loop per session, started once the repository is known.
+  // One loop per session, started once the repository is known, and again after it crashes.
   let looping = false;
   let loopStarted = 0;
   // Set once session.start has run; /clear binds a new session with the atoms reset and raises no session.start (#927).
@@ -71,7 +71,12 @@ export function sessionHooks(on: Parameters<Register>[0]) {
         onRestart: () => mark({ restarting: Date.now() }),
         onLine: line => void agentRequest($, home, line),
         onOutput: noticeDetail => mark({ noticeDetail }),
-      }).catch(() => undefined);
+      }).catch((error: unknown) => {
+        // The next refresh starts it again.
+        looping = false;
+        mark({ failure: 'crashed', failureDetail: error instanceof Error ? error.message : String(error) });
+        retry();
+      });
     };
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS);
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS;
@@ -80,6 +85,17 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     // This session's Claude Code process, once the loop is started.
     let claude: string | undefined;
     let retrying = false;
+    // Reads whatever the pane shows: a failure while the loop starts is not drawn, so a tick would not read again.
+    const retry = () => {
+      if (retrying) {
+        return;
+      }
+      retrying = true;
+      $.clock.after(RETRY_MS, () => {
+        retrying = false;
+        void refresh('github');
+      });
+    };
     const loop = async () => {
       const repo = await originRepo($, home).catch(() => undefined);
       if (!repo) {
@@ -105,12 +121,8 @@ export function sessionHooks(on: Parameters<Register>[0]) {
         await trackClosed($, previous, listed, statuses);
       }
       await resize($);
-      if (!(value || retrying)) {
-        retrying = true;
-        $.clock.after(RETRY_MS, () => {
-          retrying = false;
-          void refresh('tick');
-        });
+      if (!value) {
+        retry();
       }
     };
     // A tick reads GitHub only to retry a failed read or one half way to stale (#1238); changes come from the loop (#749).
