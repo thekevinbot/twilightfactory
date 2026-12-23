@@ -61,19 +61,18 @@ describe('Main fell behind just now', () => {
   });
 });
 
+const configured = (toml: string) => async () => {
+  const made = await checkout(repo);
+  await writeFile(path.join(made.cwd, '.twilightfactory.toml'), toml);
+  return made;
+};
+
 /** `.twilightfactory.toml` sets `colour`, which tf doesn't know. */
 describe('A key tf does not know in its config', () => {
   const claude = claudePool({
     tests: 1,
     columns: WIDE,
-    world: async () => {
-      const made = await checkout(repo);
-      await writeFile(
-        path.join(made.cwd, '.twilightfactory.toml'),
-        'colour = "blue"\n',
-      );
-      return made;
-    },
+    world: configured('colour = "blue"\n'),
   });
 
   /** tf runs on without the key, so without a warning a typo would silently do nothing (#594). */
@@ -81,6 +80,24 @@ describe('A key tf does not know in its config', () => {
     await shown(
       claude().term.getByText(
         'passing · ⚠ .twilightfactory.toml: unknown key colour',
+      ),
+    );
+  });
+});
+
+/** The second line of `.twilightfactory.toml` is not TOML. */
+describe('A config tf cannot read', () => {
+  const claude = claudePool({
+    tests: 1,
+    columns: WIDE,
+    world: configured('# settings\nthis is not toml\n'),
+  });
+
+  /** tf starts no test run until it is fixed, so the row says where to look (#594). */
+  test('The row names the file and the line', async () => {
+    await shown(
+      claude().term.getByText(
+        /passing · ⚠ \.twilightfactory\.toml: not valid TOML at line 2/,
       ),
     );
   });
