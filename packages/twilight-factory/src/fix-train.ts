@@ -6,7 +6,7 @@ import { type Build, type Member, type Origin, recordTrain } from './train-linea
 import { stillCurrent } from './train-tick-scope.js';
 import { serially } from './worktrees.js';
 import { runFile } from './run-file.js';
-import { storedBranchPulls } from './pull-request-files.js';
+import { storedBranchPulls, writeOpenedPull } from './pull-request-files.js';
 
 // Every train's one run: train-tests.yml on its pull request, which reports the required check (#1978).
 export const TRAIN_WORKFLOW = 'train-tests.yml';
@@ -230,21 +230,25 @@ export const relistRebuilt = async (github: GitHub, repo: string, number: number
 
 // Opens the branch's pull request into main with auto-merge on, listing the members its build merged (#2721). Returns
 // the number of its open pull request, if any.
-export const openFixTrain = async (cwd: string, github: GitHub, repo: string, branch: string, members: number[]) => {
-  const body = fixTrainBody(branch, members);
+export const openFixTrain = async (cwd: string, github: GitHub, repo: string, branch: string, built: Build) => {
+  const body = fixTrainBody(
+    branch,
+    built.members.map(({ pull_request }) => pull_request),
+  );
+  const asked = { head: branch, base: 'main', title: trainTitle(branch), body };
   let exists = false;
-  const opened = await gh
-    .openPullRequest(github, repo, { head: branch, base: 'main', title: trainTitle(branch), body })
-    .catch((error: { status?: number; message?: string }) => {
-      if (error.status === 422) {
-        exists = /already exists/i.test(error.message ?? '');
-        return null;
-      }
-      throw error;
-    });
+  const opened = await gh.openPullRequest(github, repo, asked).catch((error: { status?: number; message?: string }) => {
+    if (error.status === 422) {
+      exists = /already exists/i.test(error.message ?? '');
+      return null;
+    }
+    throw error;
+  });
   if (!opened) {
     return relistFixTrain(cwd, github, repo, branch, body, exists);
   }
+  // Unknown to the next tick, its branch would look held and be deleted once main has moved.
+  writeOpenedPull(cwd, { ...opened, ...asked, headSha: built.sha });
   await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
   return opened.number;
 };
@@ -265,13 +269,7 @@ export const startFixTrain = async (
   onto?: string,
 ) => {
   const built = await buildFixTrain(cwd, pulls, branch, branches, onto);
-  const number = await openFixTrain(
-    cwd,
-    github,
-    repo,
-    branch,
-    built.members.map(({ pull_request }) => pull_request),
-  );
+  const number = await openFixTrain(cwd, github, repo, branch, built);
   if (number !== undefined) {
     recordTrain(cwd, branch, number, origin, built);
     return true;

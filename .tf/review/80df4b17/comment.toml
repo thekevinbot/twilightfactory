@@ -1,0 +1,14 @@
+target = "file"
+commit = "66fb71c9"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 253
+column = 3
+level = 1
+comment = """
+Changed: When tf splits or forks a train, it notes the new pull request in its own copy of GitHub right away, instead of waiting for the sync to read it.
+Why: If main had moved, tf did not know its new halves had pull requests. It deleted their branches and opened them again on every pass until the sync caught up (#3396).
+Risk: The sync was the only writer of that copy, apart from the rulesets. If the sync never reads the pull request, the note stays as tf wrote it.
+Check: That a failed train's two halves each keep one pull request.
+"""
+source = "issue #3396"
+created = 2026-12-23T19:22:55Z

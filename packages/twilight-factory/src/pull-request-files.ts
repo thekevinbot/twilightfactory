@@ -1,3 +1,4 @@
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { database, SETTINGS_DIR } from './dirsql.js';
 
@@ -31,6 +32,21 @@ export interface StoredOpenPull {
   labels: string[];
   closes: number[];
 }
+
+// A pull request tf just opened, in the copy before the sync reads it, so the next tick knows of it. The sync writes the
+// same file over it. Renamed into place, so dirsql never reads half a file.
+export const writeOpenedPull = (
+  cwd: string,
+  pull: Pick<StoredOpenPull, 'number' | 'nodeId' | 'url' | 'head' | 'base' | 'headSha'> & { title: string; body: string },
+) => {
+  const file = path.join(cwd, PULL_REQUESTS_DIR, `${pull.number}.json`);
+  mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.${process.pid}`;
+  const now = new Date().toISOString();
+  const opened = { ...pull, state: 'open', draft: false, autoMerge: false, labels: [], mergeable: 'unknown', createdAt: now, updatedAt: now };
+  writeFileSync(temp, `${JSON.stringify({ ...opened, fixes: [], comments: [], files: [] }, null, 2)}\n`);
+  renameSync(temp, file);
+};
 
 // The open pull requests from the sync's copy, newest first, with the issues each closes (#3386).
 export const storedOpenPulls = async (cwd: string): Promise<StoredOpenPull[]> => {
