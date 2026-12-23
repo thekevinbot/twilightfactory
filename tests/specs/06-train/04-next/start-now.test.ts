@@ -8,14 +8,7 @@ import { appendFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  onTestFinished,
-  test,
-} from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { browser } from '../../../utils/browser.ts';
 import { until } from '../../../utils/delivery.ts';
 import { idleGitHub } from '../../../utils/github.ts';
@@ -40,7 +33,7 @@ const contains = (origin: string, sha: string, ref: string) => {
 };
 
 // #12 on `train`, its run in progress, and #13 and #14 opened minutes ago behind it, with tf's loop and the review
-// site up. The site starts first when `siteFirst`, else beside the loop.
+// site up and its trains tab open. The site starts first when `siteFirst`, else beside the loop.
 const waiting = async (pulls: number[], siteFirst = false) => {
   const checkout = await trainCheckout(repo, [12, 13, 14, ...pulls]);
   await appendFile(
@@ -81,12 +74,14 @@ const waiting = async (pulls: number[], siteFirst = false) => {
         ?.ok === true,
     WAIT_MS,
   );
+  const { page, button } = await trainsTab(site.url);
   const stop = async () => {
+    await page.close();
     site.stop();
     running.stop();
     await github.stop();
   };
-  return { checkout, store, github, url: site.url, stop };
+  return { checkout, store, github, page, button, stop };
 };
 
 // The heads and titles of the pull requests tf opened.
@@ -106,7 +101,6 @@ const trainsTab = async (url: string) => {
   const page: Page = await browser.newPage({
     viewport: { width: 1600, height: 1000 },
   });
-  onTestFinished(() => page.close());
   await page.goto(url);
   await page
     .locator('nav.pages')
@@ -145,9 +139,8 @@ describe('Start a train now, with a train in flight and two pull requests waitin
 
   /** tf would wait before starting another. The button starts it at once, as `train-2` on main, holding #13 and #14 and not #12. */
   test('starts a second train holding both', async () => {
-    const { checkout, github, url } = world(0);
+    const { checkout, github, button } = world(0);
     const opened = openedBy(github);
-    const { button } = await trainsTab(url);
     expect(await opened()).toEqual([]);
     await button.click();
     await expect
@@ -162,8 +155,7 @@ describe('Start a train now, with a train in flight and two pull requests waitin
    * nothing (#3147, #3104, #3110).
    */
   test('starts it from a review server started before the loop', async () => {
-    const { github, url } = world(1);
-    const { button } = await trainsTab(url);
+    const { github, button } = world(1);
     await button.click();
     await expect
       .poll(openedBy(github), { timeout: WAIT_MS, interval: 10 })
@@ -175,8 +167,7 @@ describe('Start a train now, with a train in flight and two pull requests waitin
    * redraw that replaced the button between the two lost the click: no train started (#3017, #3104).
    */
   test('starts it when the tab redraws between press and release', async () => {
-    const { checkout, store, github, url } = world(2);
-    const { page, button } = await trainsTab(url);
+    const { checkout, store, github, page, button } = world(2);
     await button.hover();
     await page.mouse.down();
     await seedStore(checkout.cwd, store([feeder(checkout, 15, 'CONFLICTING')]));

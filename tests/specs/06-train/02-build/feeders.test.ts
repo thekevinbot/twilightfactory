@@ -35,6 +35,21 @@ const wait = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
+// The failed train's fix trains, #12 on one and #18 on the other, pushed to origin with their pull requests open.
+const halves = ({
+  cwd,
+  main,
+  heads,
+}: Awaited<ReturnType<typeof trainCheckout>>) =>
+  [
+    { number: 41, head: 'split-40-a', pull: 12 },
+    { number: 42, head: 'split-40-b', pull: 18 },
+  ].map(({ number, head, pull }) => ({
+    number,
+    head,
+    sha: pushTrain(cwd, main, new Map([[pull, heads.get(pull) ?? '']]), head),
+  }));
+
 // The body tf sent when it opened the train's pull request, once it has, or undefined after `ms`.
 const trainBody = async (
   github: Awaited<ReturnType<typeof startTrain>>['github'],
@@ -126,10 +141,10 @@ describe('A feeder that conflicts with another feeder', () => {
  * split, and the train is rebuilt once every rider has left (#1975).
  */
 describe('A feeder that changes mid-train', () => {
-  /** Of a failed train of three, #15 pushes. #12 and #18 split, then `train` is rebuilt with #15's new head alone. */
-  test('It still splits the other riders of a failed train when one pushes, then rebuilds with the pushed one', async () => {
+  // A failed train of three, #15 pushed since. With `split`, #12 and #18 are already on fix trains of their own.
+  const pushedWorld = async (split = false) => {
     const checkout = await trainCheckout(repo, [12, 15, 18]);
-    const { cwd, origin, main, heads } = checkout;
+    const { cwd, main, heads } = checkout;
     const train = pushTrain(cwd, main, heads);
     const moved = pushCommit(
       cwd,
@@ -143,31 +158,17 @@ describe('A feeder that changes mid-train', () => {
         { ...feeder(checkout, 15), sha: moved },
         feeder(checkout, 18),
         { number: 40, head: 'train', sha: train },
+        ...(split ? halves(checkout) : []),
       ]),
       'runs/7.json': trainRun(repo, 7, 'train', train, failed),
     });
-    const twelve = await checkout.pushed('split-40-a', 800);
-    const eighteen = await checkout.pushed('split-40-b', 400);
-    expect(
-      [12, 15, 18].map(pull => contains(origin, heads.get(pull) ?? '', twelve)),
-    ).toEqual([true, false, false]);
-    expect(
-      [18, 15, 12].map(pull =>
-        contains(origin, heads.get(pull) ?? '', eighteen),
-      ),
-    ).toEqual([true, false, false]);
-    const rebuilt = await movedFrom(checkout.branch, 'train', train, 800);
-    expect(
-      [main, moved, heads.get(12) ?? '', heads.get(18) ?? ''].map(sha =>
-        contains(origin, sha, rebuilt),
-      ),
-    ).toEqual([true, true, false, false]);
-  });
+    return { ...checkout, train, moved };
+  };
 
-  /** Of a failed train of three, #15 closes. #12 and #18 split without it, then `train` is rebuilt with #21 alone. */
-  test('It splits a failed train without its closed rider and rebuilds once every rider has left', async () => {
+  // A failed train of three, #15 closed since, and #21 opened behind it.
+  const closedWorld = async (split = false) => {
     const checkout = await trainCheckout(repo, [12, 15, 18, 21]);
-    const { cwd, origin, main, heads } = checkout;
+    const { cwd, main, heads } = checkout;
     const train = pushTrain(
       cwd,
       main,
@@ -179,20 +180,54 @@ describe('A feeder that changes mid-train', () => {
         feeder(checkout, 18),
         feeder(checkout, 21),
         { number: 40, head: 'train', sha: train },
+        ...(split ? halves(checkout) : []),
       ]),
       'runs/7.json': trainRun(repo, 7, 'train', train, failed),
     });
-    const twelve = await checkout.pushed('split-40-a', 800);
-    const eighteen = await checkout.pushed('split-40-b', 400);
+    return { ...checkout, train };
+  };
+
+  // Which of #12, #15 and #18 each half holds, once tf has pushed both.
+  const splitOf = async ({
+    origin,
+    heads,
+    pushed,
+  }: Awaited<ReturnType<typeof trainCheckout>>) => {
+    const tips = [
+      await pushed('split-40-a', 800),
+      await pushed('split-40-b', 400),
+    ];
+    return tips.map(tip =>
+      [12, 15, 18].filter(pull => contains(origin, heads.get(pull) ?? '', tip)),
+    );
+  };
+
+  /** Of a failed train of three, #15 pushes. #12 and #18 still split, one each. */
+  test('It still splits the other riders of a failed train when one pushes', async () => {
+    expect(await splitOf(await pushedWorld())).toEqual([[12], [18]]);
+  });
+
+  /** Once #12 and #18 are on their fix trains, `train` is rebuilt with #15's new head alone. */
+  test('It rebuilds with the pushed rider once the others have split', async () => {
+    const { origin, main, heads, branch, train, moved } =
+      await pushedWorld(true);
+    const rebuilt = await movedFrom(branch, 'train', train, 800);
     expect(
-      [12, 15, 18].map(pull => contains(origin, heads.get(pull) ?? '', twelve)),
-    ).toEqual([true, false, false]);
-    expect(
-      [18, 15, 12].map(pull =>
-        contains(origin, heads.get(pull) ?? '', eighteen),
+      [main, moved, heads.get(12) ?? '', heads.get(18) ?? ''].map(sha =>
+        contains(origin, sha, rebuilt),
       ),
-    ).toEqual([true, false, false]);
-    const rebuilt = await movedFrom(checkout.branch, 'train', train, 800);
+    ).toEqual([true, true, false, false]);
+  });
+
+  /** Of a failed train of three, #15 closes. #12 and #18 split without it. */
+  test('It splits a failed train without its closed rider', async () => {
+    expect(await splitOf(await closedWorld())).toEqual([[12], [18]]);
+  });
+
+  /** Once #12 and #18 are on their fix trains, `train` is rebuilt with #21 alone. */
+  test('It rebuilds without the closed rider once every rider has left', async () => {
+    const { origin, main, heads, branch, train } = await closedWorld(true);
+    const rebuilt = await movedFrom(branch, 'train', train, 800);
     expect(
       [main, ...[21, 12, 15, 18].map(pull => heads.get(pull) ?? '')].map(sha =>
         contains(origin, sha, rebuilt),
