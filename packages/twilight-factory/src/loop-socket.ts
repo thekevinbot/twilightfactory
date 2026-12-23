@@ -48,7 +48,7 @@ export const fromLoop = async (
     throw new Missing(answer.body.error);
   }
   if (answer.status !== 200) {
-    throw new Error(NO_READ);
+    throw new Error(typeof answer.body.error === 'string' ? `${NO_READ}: ${answer.body.error}` : NO_READ);
   }
   return answer.body;
 };

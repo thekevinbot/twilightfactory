@@ -114,12 +114,16 @@ export const trainTitle = (branch: string) => {
   return fork ? `Fork of #${fork}` : `Fix train ${branch}`;
 };
 
-export const git = async (cwd: string, ...args: string[]) => {
-  if (args[0] === 'push') {
-    stillCurrent();
-  }
-  return (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
-};
+const run = async (cwd: string, args: string[]) => (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+
+// A push also moves origin's ref in the checkout, so it queues with tf's fetches: one that sees the ref move under it fails.
+export const git = (cwd: string, ...args: string[]) =>
+  args[0] === 'push'
+    ? serially(async () => {
+        stillCurrent();
+        return run(cwd, args);
+      })
+    : run(cwd, args);
 
 const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(

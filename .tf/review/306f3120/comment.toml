@@ -1,0 +1,14 @@
+target = "file"
+commit = "f497043a"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 117
+column = 1
+level = 1
+comment = """
+Changed: tf now pushes and deletes train branches one at a time with its fetches, instead of beside them. When a command such as `tf prompt` fails inside the loop, it now prints the loop's own reason.
+Why: A push that landed during a fetch made the fetch fail, so starting a culprit's agent could fail with "could not read GitHub" (found while making the specs faster, #2239 is the same clash with pulls of main).
+Risk: It changes when tf pushes. A push that hangs would now hold up tf's fetches and pulls too, not only the train.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T21:04:57Z

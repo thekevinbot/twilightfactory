@@ -60,7 +60,7 @@ export const ensureWorktree = async (cwd: string, dir: string, branch: string, f
   if (existsSync(dir)) {
     return false;
   }
-  await git(cwd, 'fetch', '-q', 'origin', from).catch(() => undefined);
+  await serially(() => git(cwd, 'fetch', '-q', 'origin', from)).catch(() => undefined);
   // git's lock on .git/config fails rather than waits, so worktrees made at once left a branch with no upstream (#1748).
   return serially(async () => {
     if (existsSync(dir)) {
@@ -100,7 +100,7 @@ export const ensureDetachedWorktree = async (cwd: string, dir: string) => {
   if (existsSync(dir)) {
     return;
   }
-  await git(cwd, 'fetch', '-q', 'origin', 'main').catch(() => undefined);
+  await serially(() => git(cwd, 'fetch', '-q', 'origin', 'main')).catch(() => undefined);
   await serially(() => git(cwd, 'worktree', 'add', '-q', '--detach', dir, 'origin/main'));
 };
 
