@@ -8,6 +8,7 @@ import {
   startTrain,
   trainRun,
   trainStore,
+  warmTrain,
 } from '../../../utils/train.ts';
 import {
   git,
@@ -17,6 +18,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const failed = { status: 'completed', conclusion: 'failure' };
 
 const contains = (origin: string, sha: string, ref: string) => {

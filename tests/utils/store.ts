@@ -9,18 +9,20 @@ export const seedStore = async (
   synced = true,
 ) => {
   const dir = path.join(cwd, '.twilightfactory');
-  const all = synced
-    ? { 'sync.json': { syncedAt: '2026-12-14T00:00:00Z' }, ...files }
-    : files;
+  const write = async (file: string, content: unknown) => {
+    await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+    await writeFile(
+      path.join(dir, file),
+      typeof content === 'string' ? content : JSON.stringify(content),
+    );
+  };
   await Promise.all(
-    Object.entries(all).map(async ([file, content]) => {
-      await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
-      await writeFile(
-        path.join(dir, file),
-        typeof content === 'string' ? content : JSON.stringify(content),
-      );
-    }),
+    Object.entries(files).map(([file, content]) => write(file, content)),
   );
+  // Last, as a loop may already be waiting for it.
+  if (synced && !('sync.json' in files)) {
+    await write('sync.json', { syncedAt: '2026-12-14T00:00:00Z' });
+  }
 };
 
 // One tests.yml run on main, as the sync writes runs/<id>.json.

@@ -33,69 +33,90 @@ export const dated = (cwd: string, at: Date | undefined, ...args: string[]) =>
     },
   ).trim();
 
-// A checkout of `repo` under merge = "train", pushing to a bare origin on disk, with one commit per pull request in
-// `pulls` on refs/pull/<n>/head. Pull requests in `clash` all edit one file, so any two of them conflict. `committed`
-// dates their commits, as when they have waited a while.
-export const trainCheckout = async (
-  repo: string,
-  pulls: number[],
-  { clash = [], committed }: { clash?: number[]; committed?: Date } = {},
-) => {
+// A checkout of `repo` under merge = "train" with one commit on main, pushing to a bare origin on disk.
+const newCheckout = async (repo: string) => {
   const root = await mkdtemp(path.join(tmpdir(), 'tf-train-'));
   const origin = path.join(root, 'github.com', `${repo}.git`);
   const cwd = path.join(root, 'checkout');
-  const marks = path.join(root, 'marks');
-  const seconds = Math.floor((committed?.getTime() ?? Date.now()) / 1000);
-  const commit = (
-    mark: number,
-    ref: string,
-    message: string,
-    file: string,
-    text: string,
-    from = '',
-  ) =>
-    `commit ${ref}\nmark :${mark}\ncommitter tf <tf@example.com> ${mark === 1 ? Math.floor(Date.now() / 1000) : seconds} +0000\ndata ${message.length}\n${message}\n${from}M 100644 inline ${file}\ndata ${text.length}\n${text}\n`;
   git(root, 'init', '-q', '--bare', '-b', 'main', origin);
-  // One fast-import and one clone, as a git command per step took up to half of a spec's second.
-  execFileSync('git', ['fast-import', '--quiet', `--export-marks=${marks}`], {
-    cwd: origin,
-    input: [
-      commit(
-        1,
-        'refs/heads/main',
-        'trains',
-        '.twilightfactory.toml',
-        'merge = "train"\n',
-      ),
-      ...pulls.map((pull, index) =>
-        commit(
-          index + 2,
-          `refs/pull/${pull}/head`,
-          `pull request ${pull}`,
-          clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`,
-          `${pull}\n`,
-          'from :1\n',
-        ),
-      ),
-    ].join(''),
-  });
+  const [main = ''] = await importCommits(origin, [
+    {
+      ref: 'refs/heads/main',
+      message: 'trains',
+      file: '.twilightfactory.toml',
+      text: 'merge = "train"\n',
+    },
+  ]);
   git(root, 'clone', '-q', origin, cwd);
   // No upstream for main, as in a checkout made with init.
   await writeFile(
     path.join(cwd, '.git/config'),
     `[core]\n\trepositoryformatversion = 0\n\tbare = false\n[remote "origin"]\n\turl = ${origin}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`,
   );
+  return { repo, origin, cwd, main };
+};
+
+// Makes commits on `origin` in one fast-import, as a git command per step took up to half of a spec's second.
+const importCommits = async (
+  origin: string,
+  commits: { ref: string; message: string; file: string; text: string }[],
+  { from = '', at = new Date() } = {},
+) => {
+  const parent = from && `from ${from}\n`;
+  const marks = path.join(await mkdtemp(path.join(tmpdir(), 'tf-marks-')), 'm');
+  execFileSync('git', ['fast-import', '--quiet', `--export-marks=${marks}`], {
+    cwd: origin,
+    input: commits
+      .map(
+        ({ ref, message, file, text }, index) =>
+          `commit ${ref}\nmark :${index + 1}\ncommitter tf <tf@example.com> ${Math.floor(at.getTime() / 1000)} +0000\ndata ${message.length}\n${message}\n${parent}M 100644 inline ${file}\ndata ${text.length}\n${text}\n`,
+      )
+      .join(''),
+  });
   const shas = new Map(
     (await readFile(marks, 'utf8'))
       .trim()
       .split('\n')
-      .map(line => line.split(' '))
-      .map(([mark, sha]) => [Number(mark?.slice(1)), sha ?? '']),
+      .map(line => line.split(' ') as [string, string]),
   );
-  const main = shas.get(1) ?? '';
-  const heads = new Map(
-    pulls.map((pull, index) => [pull, shas.get(index + 2) ?? '']),
-  );
+  return commits.map((_, index) => shas.get(`:${index + 1}`) ?? '');
+};
+
+// The checkout a warm loop waits in (train.ts), for the next trainCheckout to take.
+let warm: Awaited<ReturnType<typeof newCheckout>> | undefined;
+export const warmCheckout = async (repo: string) => {
+  warm = await newCheckout(repo);
+  return warm;
+};
+
+// A checkout of `repo` under merge = "train", with one commit per pull request in `pulls` on refs/pull/<n>/head. Pull
+// requests in `clash` all edit one file, so any two of them conflict. `committed` dates their commits, as when they have
+// waited a while.
+export const trainCheckout = async (
+  repo: string,
+  pulls: number[],
+  { clash = [], committed }: { clash?: number[]; committed?: Date } = {},
+) => {
+  const taken = warm?.repo === repo ? warm : undefined;
+  warm = undefined;
+  const { origin, cwd, main } = taken ?? (await newCheckout(repo));
+  const shas =
+    pulls.length > 0
+      ? await importCommits(
+          origin,
+          pulls.map(pull => ({
+            ref: `refs/pull/${pull}/head`,
+            message: `pull request ${pull}`,
+            file: clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`,
+            text: `${pull}\n`,
+          })),
+          { from: main, at: committed },
+        )
+      : [];
+  if (shas.length > 0) {
+    git(cwd, 'fetch', '-q', 'origin', ...shas);
+  }
+  const heads = new Map(pulls.map((pull, index) => [pull, shas[index] ?? '']));
   const branch = (name: string) => {
     try {
       return git(origin, 'rev-parse', '--verify', '-q', `refs/heads/${name}`);

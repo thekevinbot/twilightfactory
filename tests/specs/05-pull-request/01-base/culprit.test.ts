@@ -11,6 +11,7 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import {
   git,
@@ -20,6 +21,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 // Ended just now, after the checkout's commits, so it is newer than any push tf saw.
 const failed = () => ({
   status: 'completed',

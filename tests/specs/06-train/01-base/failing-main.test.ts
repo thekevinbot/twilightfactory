@@ -11,6 +11,7 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import {
   pushCommit,
@@ -19,6 +20,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const TRAIN_PR = 40;
 
 // Main's tests failed at `sha`, and tf's fixer for it is open.

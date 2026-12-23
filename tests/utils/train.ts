@@ -1,4 +1,5 @@
-import type { trainCheckout } from './train-git.ts';
+import { beforeEach } from 'vitest';
+import { type trainCheckout, warmCheckout } from './train-git.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { mainRun, seedStore } from './store.ts';
@@ -136,28 +137,58 @@ export const trainStore = (
   },
 });
 
-// tf's loop on `checkout` with `files` in its store, GitHub answering only writes.
-export const startTrain = async (
-  checkout: Checkout,
-  files: Record<string, unknown>,
-  {
-    answers,
-    ...options
-  }: Parameters<typeof idleGitHub>[2] & { answers?: boolean } = {},
+type GitHubOptions = NonNullable<Parameters<typeof idleGitHub>[2]>;
+
+const boot = async (
+  { cwd, main, repo }: Pick<Checkout, 'cwd' | 'main' | 'repo'>,
+  options?: GitHubOptions,
+  answers?: boolean,
 ) => {
-  const github = await idleGitHub(checkout.repo, checkout.main, options);
-  await seedStore(checkout.cwd, files);
-  const loop = await runLoop(checkout.cwd, github.env, { answers });
+  const github = await idleGitHub(repo, main, options);
+  const loop = await runLoop(cwd, github.env, { answers });
   whenDone(async () => {
     loop.stop();
     await github.stop();
   });
+  return { github, loop };
+};
+
+// Before each test, starts tf in a checkout whose first sync isn't done, where it waits. The test's trainCheckout and
+// startTrain take it, so the test's second goes to what tf does and not to tf starting (#3396).
+const warmLoops = new Map<string, Awaited<ReturnType<typeof boot>>>();
+export const warmTrain = (repo: string) => {
+  beforeEach(async () => {
+    const checkout = await warmCheckout(repo);
+    const booted = await boot(checkout);
+    warmLoops.set(checkout.cwd, booted);
+    // Its first tick finds no sync and does nothing.
+    await trainTicks(booted.loop.output, 1, 30_000);
+  }, 60_000);
+};
+
+// tf's loop on `checkout` with `files` in its store, GitHub answering only writes. Options need a loop of their own.
+export const startTrain = async (
+  checkout: Checkout,
+  files: Record<string, unknown>,
+  { answers, ...options }: GitHubOptions & { answers?: boolean } = {},
+) => {
+  const warm = warmLoops.get(checkout.cwd);
+  warmLoops.delete(checkout.cwd);
+  const usable = answers === undefined && Object.keys(options).length === 0;
+  if (!usable) {
+    warm?.loop.stop();
+  }
+  const waiting = usable ? warm : undefined;
+  // What a warm loop printed while it waited isn't the test's.
+  const before = waiting?.loop.output().length ?? 0;
+  await seedStore(checkout.cwd, files);
+  const { github, loop } = waiting ?? (await boot(checkout, options, answers));
   const pullWrites = async () =>
     (await github.writes()).filter(write => /\/pulls(?:\/\d+)?$/.test(write));
   return {
     github,
     env: loop.env,
-    output: loop.output,
+    output: () => loop.output().slice(before),
     starts: loop.starts,
     errors: loop.errors,
     pullWrites,

@@ -11,6 +11,7 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import {
   pushCommit,
@@ -19,6 +20,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const TRAIN_PR = 40;
 const LEFT_OUT = "Left out, as they don't merge cleanly:";
 

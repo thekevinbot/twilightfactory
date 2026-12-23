@@ -13,10 +13,12 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 
 const LOG = [
   '2026-12-14T10:00:00.0000000Z ##[group]Set up job',

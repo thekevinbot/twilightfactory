@@ -9,10 +9,12 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const cancelled = { status: 'completed', conclusion: 'cancelled' };
 
 // The split, fork and culprit branches on origin.

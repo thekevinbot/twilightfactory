@@ -10,10 +10,12 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const TRAIN_PR = 40;
 
 describe('tf restarting mid-train', () => {

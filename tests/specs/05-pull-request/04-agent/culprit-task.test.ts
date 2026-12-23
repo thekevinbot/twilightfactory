@@ -14,6 +14,7 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import {
   git,
@@ -23,6 +24,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const FAILING_TEST = 'tests/specs/widget.test.ts > It renders the widget';
 const FAILURE = 'AssertionError: expected 1 to be 2';
 const ANNOTATION = 'The runner has received a shutdown signal.';

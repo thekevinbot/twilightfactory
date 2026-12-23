@@ -10,6 +10,7 @@ import {
   startTrain,
   trainRun,
   trainStore,
+  warmTrain,
 } from '../../../utils/train.ts';
 import {
   git,
@@ -19,6 +20,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const WAIT_MS = 800;
 
 const contains = (origin: string, sha: string, ref: string) => {

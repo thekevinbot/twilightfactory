@@ -11,6 +11,7 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import {
   git,
@@ -21,6 +22,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const failed = { status: 'completed', conclusion: 'failure' };
 
 interface Sent {

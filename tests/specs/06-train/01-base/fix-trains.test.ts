@@ -11,6 +11,7 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import {
   pushCommit,
@@ -19,6 +20,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const FIX_PR = 41;
 
 // Fix train `name` of `pulls`, open as pull request #41 with one run on its head, and main moved on under it unless

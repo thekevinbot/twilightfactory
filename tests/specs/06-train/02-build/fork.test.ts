@@ -12,10 +12,12 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 
 // Whether origin's `branch` holds `sha`.
 const holds = (origin: string, branch: string, sha: string) => {

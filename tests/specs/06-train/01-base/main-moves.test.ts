@@ -7,6 +7,7 @@ import {
   trainRun,
   trainStore,
   trainTicks,
+  warmTrain,
 } from '../../../utils/train.ts';
 import {
   git,
@@ -18,6 +19,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const TRAIN_PR = 40;
 const running = { status: 'in_progress', conclusion: null };
 

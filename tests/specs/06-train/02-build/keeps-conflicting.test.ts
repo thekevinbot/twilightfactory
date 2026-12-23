@@ -4,10 +4,16 @@
  * wouldn't rides the train (#2844). Read from the sync's copy of GitHub (#3396).
  */
 import { describe, expect, test } from 'vitest';
-import { feeder, startTrain, trainStore } from '../../../utils/train.ts';
+import {
+  feeder,
+  startTrain,
+  trainStore,
+  warmTrain,
+} from '../../../utils/train.ts';
 import { git, pushCommit, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 
 const contains = (origin: string, sha: string, ref: string) => {
   try {

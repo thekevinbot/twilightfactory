@@ -9,10 +9,12 @@ import {
   startTrain,
   trainRun,
   trainStore,
+  warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
+warmTrain(repo);
 const running = { status: 'in_progress', conclusion: null };
 
 // Whether origin's `branch` holds `sha`.
