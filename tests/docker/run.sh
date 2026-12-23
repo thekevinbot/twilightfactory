@@ -36,11 +36,13 @@ if [ -z "${TF_TEST_IMAGE:-}" ]; then
   export TF_TEST_IMAGE=tf-tests:$(sha256sum tests/docker/Dockerfile tests/docker/test-ca.crt | sha256sum | cut -c1-12)
   docker image inspect "$TF_TEST_IMAGE" >/dev/null 2>&1 || docker build -t "$TF_TEST_IMAGE" tests/docker
 fi
+# What the containers were made from: a change to it recreates them.
+export TESTS_SETUP=$TF_TEST_IMAGE-$NETWORK-$(sha256sum tests/docker/compose.yaml | cut -c1-12)
 # Creating and removing containers is slow on a busy daemon (removal took 25s), so the containers stay up between runs
-# and each run is an exec. A new image or network recreates them.
+# and each run is an exec. A new image, network or compose file recreates them.
 tests=$COMPOSE_PROJECT_NAME-tests-1
 wiremock=$COMPOSE_PROJECT_NAME-wiremock-1
-if [ "$(docker inspect -f '{{.State.Running}} {{index .Config.Labels "tf.tests"}}' "$tests" 2>/dev/null)" != "true $TF_TEST_IMAGE-$NETWORK" ] ||
+if [ "$(docker inspect -f '{{.State.Running}} {{index .Config.Labels "tf.tests"}}' "$tests" 2>/dev/null)" != "true $TESTS_SETUP" ] ||
   { [ "$NETWORK" = replay ] && [ "$(docker inspect -f '{{.State.Running}}' "$wiremock" 2>/dev/null)" != true ]; }; then
   $compose up -d --wait --wait-timeout 60 tests $([ "$NETWORK" = replay ] && echo wiremock)
 fi

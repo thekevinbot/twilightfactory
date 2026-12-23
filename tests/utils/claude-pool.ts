@@ -10,6 +10,7 @@ import { startClaude } from './claude-code.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop, tfStatus } from './loop.ts';
 import { answeringModel } from './model.ts';
+import { normalPriority } from './priority.ts';
 import { checkout } from './repo.ts';
 import { mainRun, seedStore } from './store.ts';
 
@@ -160,6 +161,7 @@ export const claudePool = (options: Options) => {
   beforeEach(async () => {
     const next = ready.shift() ?? boot(options);
     taken = await next;
+    await normalPriority(taken.env.XDG_RUNTIME_DIR);
     fill();
   }, BOOT_MS);
   afterEach(async () => {

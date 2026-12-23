@@ -22,10 +22,13 @@ services:
     user: ${HOST_UID}:${HOST_GID}
     # PID 1 reaps the processes a spec's killed tf orphans. Without it their zombies filled the pids limit.
     init: true
+    # Lets a spec raise a process it started at a low priority back to normal (tests/utils/priority.ts).
+    ulimits:
+      nice: 20
     # It stays up, and each run is a `docker exec` in it (tests/docker/run.sh).
     command: sleep infinity
     labels:
-      tf.tests: ${TF_TEST_IMAGE}-${NETWORK:-replay}
+      tf.tests: ${TESTS_SETUP:-}
     working_dir: ${WORKTREE}
     environment:
       NETWORK: ${NETWORK:-replay}
