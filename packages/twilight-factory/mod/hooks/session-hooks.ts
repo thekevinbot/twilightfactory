@@ -40,6 +40,8 @@ export function sessionHooks(on: Parameters<Register>[0]) {
   let again: 'tick' | 'github' | undefined;
   // One loop per session, started once the repository is known, and again after it crashes.
   let looping = false;
+  // And one reader of GitHub, the same way.
+  let syncing = false;
   let loopStarted = 0;
   // Set once session.start has run; /clear binds a new session with the atoms reset and raises no session.start (#927).
   let reread: (() => Promise<void>) | undefined;
@@ -54,13 +56,23 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     void serveToggles($);
     void serveMenu($);
     const cli = cliPath($.plugin.root);
+    const sync = () => {
+      if (syncing) {
+        return;
+      }
+      syncing = true;
+      void runSync($, cli, home)
+        .catch(() => undefined)
+        .then(() => {
+          syncing = false;
+        });
+    };
     const follow = () => {
       if (looping) {
         return;
       }
       looping = true;
       loopStarted = Date.now();
-      void runSync($, cli, home).catch(() => undefined);
       // The next notice or read draws what a failed update missed.
       const mark = (change: Partial<Snapshot>) =>
         void update($, snapshot, last => ({ ...last, ...change }))
@@ -102,6 +114,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
         return;
       }
       // From origin, not a state read, so a `tf state` that hangs can't keep agents from starting (#1218).
+      sync();
       follow();
       claude = (await claudeProcess($).catch(() => undefined)) ?? claude;
     };

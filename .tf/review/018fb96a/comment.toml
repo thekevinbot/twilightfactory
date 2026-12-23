@@ -1,0 +1,14 @@
+target = "file"
+commit = "f6a116030"
+file = "packages/twilight-factory/mod/hooks/session-hooks.ts"
+line = 59
+column = 1
+level = 1
+comment = """
+Changed: When the process that reads GitHub crashes, tf starts it again within about a minute.
+Why: On this branch one process reads GitHub for everything. If it crashed, the pane kept showing what GitHub held at that moment until Claude Code was restarted.
+Risk: The pane still doesn't say that the reads crashed. A reader that crashes every time shows only as a pane that stops changing.
+Check: Whether you want the pane to say when GitHub isn't being read.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T23:40:45Z
