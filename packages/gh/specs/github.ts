@@ -170,6 +170,7 @@ export const github = async () => {
     mapping(9, { method: 'GET', urlPattern: `${AT}/commits/[^/]+/statuses.*` }, { body: [] }),
     mapping(9, { method: 'GET', urlPattern: `${AT}/commits/[^/]+/check-runs.*` }, { body: { total_count: 0, check_runs: [] } }),
     mapping(9, { method: 'GET', urlPattern: `${AT}/releases.*` }, { body: [] }),
+    mapping(9, { method: 'GET', urlPattern: `${AT}/compare/.*` }, { body: { ahead_by: 0, files: [] } }),
     mapping(9, { method: 'GET', urlPattern: `${AT}/pulls/\\d+/files.*` }, { body: [] }),
     mapping(9, { method: 'GET', urlPattern: `${AT}/actions/runs/\\d+/jobs.*` }, { body: { total_count: 0, jobs: [] } }),
     mapping(9, { method: 'GET', urlPattern: `${AT}/check-runs/\\d+/annotations.*` }, { body: [] }),

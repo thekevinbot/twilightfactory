@@ -83,6 +83,8 @@ interface Options {
   // repository's. The rest a test seeds itself.
   world?: () => Promise<World>;
   columns?: number;
+  // What GitHub holds beside the idle repository.
+  gitHub?: Parameters<typeof idleGitHub>[2];
   // An older session's loop runs in the checkout first, so this session isn't the one that writes.
   behindOlder?: boolean;
   // What says it has started: the pane showing main as passing, unless given.
@@ -95,11 +97,12 @@ const boot = async ({
   plugin,
   world = () => checkout(repo),
   columns = FULL_WIDTH,
+  gitHub,
   behindOlder = false,
   started = term => shown(term.getByText(/🟢\s+passing/), BOOT_MS / 2),
 }: Options) => {
   const { cwd, sha, files: extra }: World = await world();
-  const github = await idleGitHub(repo, sha);
+  const github = await idleGitHub(repo, sha, gitHub);
   const terminals: Terminal[] = [];
   let older: Awaited<ReturnType<typeof runLoop>> | undefined;
   const purge = async () => {

@@ -1,7 +1,6 @@
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { configFolder } from './github-app.ts';
+import { type Released, releaseReads } from './github-release.ts';
 
 export const admin = async (route: string, init?: RequestInit) => {
   const response = await fetch(
@@ -51,10 +50,13 @@ export const idleGitHub = async (
   {
     issues = [],
     refuseDispatch = false,
+    released,
     app,
   }: {
     issues?: Issue[];
     refuseDispatch?: boolean;
+    // The newest release, and what main has gained since it. Without it, nothing was ever released.
+    released?: Released;
     // A GitHub App installation tf can mint tokens for, whose dispatches GitHub allows or denies.
     app?: 'allowed' | 'denied';
   } = {},
@@ -210,6 +212,14 @@ export const idleGitHub = async (
           201,
         ),
         stub(1, 'POST', `${base}/issues/[0-9]+/labels`, []),
+        stub(
+          1,
+          'POST',
+          `${base}/releases`,
+          { id: 2, html_url: `https://github.com/${repo}/releases/2` },
+          201,
+        ),
+        ...releaseReads(stub, repo, sha, released),
         stub(1, 'PATCH', `${base}/issues/[0-9]+`, {}),
         stub(2, 'GET', `${base}/.*`, []),
       ],
@@ -268,22 +278,7 @@ export const idleGitHub = async (
       .filter(({ headers }) => headers.Authorization?.includes(token))
       .toSorted((a, b) => a.loggedDate - b.loggedDate)
       .map(({ method, absoluteUrl }) => `404 ${method} ${absoluteUrl}`);
-  // tf's config folder, holding the app's id and a throwaway key when there is an app; WireMock never checks the key.
-  const config = await mkdtemp(path.join(tmpdir(), 'tf-config-'));
-  if (app) {
-    const dir = path.join(config, 'twilightfactory');
-    await mkdir(dir);
-    const { privateKey } = generateKeyPairSync('rsa', {
-      modulusLength: 2048,
-      privateKeyEncoding: { type: 'pkcs1', format: 'pem' },
-      publicKeyEncoding: { type: 'spki', format: 'pem' },
-    });
-    await writeFile(
-      path.join(dir, 'github-app.json'),
-      JSON.stringify({ appId: 123, installationId }),
-    );
-    await writeFile(path.join(dir, 'github-app.pem'), privateKey);
-  }
+  const config = await configFolder(app ? installationId : undefined);
   // WireMock needs no second between writes, as GitHub does (#2748).
   return {
     env: { GH_TOKEN: token, TF_GITHUB_LINE_MS: '1', XDG_CONFIG_HOME: config },
