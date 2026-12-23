@@ -1,5 +1,5 @@
 import * as gh from 'twilight-gh';
-import { closeSuperseded } from './agent-owner.js';
+import { closeSuperseded } from './superseded.js';
 import { agentIssues } from './agent-worktree.js';
 import { watchCode } from './code-version.js';
 import { agentPrompt } from './agent-prompt.js';

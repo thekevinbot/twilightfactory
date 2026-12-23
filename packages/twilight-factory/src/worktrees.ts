@@ -6,8 +6,6 @@ import { clearStaleRefLocks } from './ref-locks.js';
 import { inside, processIn, workingAgent } from './worktree-processes.js';
 import { runFile } from './run-file.js';
 
-export { processesIn } from './worktree-processes.js';
-
 // An agent may be at work in the worktree looked at, and a plain git status takes the index lock its commit needs.
 const git = async (cwd: string, ...args: string[]) =>
   (await runFile('git', ['--no-optional-locks', ...args], { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();

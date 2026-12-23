@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
-import { stat, utimes } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { gitToplevel } from './github-repo.js';
-import { processesIn, serially, worktrees } from './worktrees.js';
+import { serially, worktrees } from './worktrees.js';
 import { runFile } from './run-file.js';
 
 // tf's own reads must not refresh the index, since its mtime counts as the agent's activity.
@@ -119,12 +119,6 @@ export const dropWorktree = async (cwd: string, dir: string, branch: string) => 
 
 const indexOf = async (dir: string) => path.resolve(dir, await git(dir, 'rev-parse', '--git-path', 'index'));
 
-// A new agent counts as activity, so it is not taken for hung before it has changed anything.
-export const markActive = async (dir: string) => {
-  const now = new Date();
-  await utimes(await indexOf(dir), now, now);
-};
-
 const mtime = (file: string) =>
   stat(file).then(
     ({ mtimeMs }) => mtimeMs,
@@ -143,16 +137,3 @@ const lastActivity = async (dir: string) => {
 };
 
 export const idle = async (dir: string) => Date.now() - (await lastActivity(dir)) >= hungMs();
-
-export const alive = async (dir: string) => (await processesIn(dir)).length > 0;
-
-export const stopIn = async (dir: string) => {
-  const pids = await processesIn(dir);
-  for (const pid of pids) {
-    try {
-      process.kill(pid, 'SIGTERM');
-    } catch {
-      // Already gone.
-    }
-  }
-};
