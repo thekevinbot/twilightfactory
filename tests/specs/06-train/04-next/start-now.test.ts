@@ -8,7 +8,7 @@ import { appendFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { browser } from '../../../utils/browser.ts';
 import { until } from '../../../utils/delivery.ts';
 import { idleGitHub } from '../../../utils/github.ts';
@@ -17,6 +17,7 @@ import { seedStore } from '../../../utils/store.ts';
 import { feeder, trainRun, trainStore } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
+import { whenDone } from '../../../utils/when-done.ts';
 
 const repo = 'acme/widgets';
 const WAIT_MS = 1000;
@@ -136,28 +137,29 @@ const trainTwo = (checkout: Checkout) =>
     ),
   );
 
+// Opens a world before each test and closes it after, so one is open at a time: three at once made a press take six
+// times as long on one CPU.
+const opening = (open: () => ReturnType<typeof waiting>) => {
+  let world: Awaited<ReturnType<typeof waiting>> | undefined;
+  beforeEach(async () => {
+    world = await open();
+    whenDone(world.stop);
+  }, 60_000);
+  return () => {
+    if (!world) {
+      throw new Error('no world open');
+    }
+    return world;
+  };
+};
+
 /** Kevin, #2732: "We need a manual way to launch a new train." */
 describe('Start a train now, with a train in flight and two pull requests waiting under 30 minutes', () => {
-  let worlds: Awaited<ReturnType<typeof waiting>>[] = [];
-  beforeAll(async () => {
-    worlds = await Promise.all([
-      waiting([]),
-      waiting([], true),
-      waiting([15]).then(pressedThroughRedraw),
-    ]);
-  }, 60_000);
-  afterAll(() => Promise.all(worlds.map(({ stop }) => stop())));
-  const world = (index: number) => {
-    const found = worlds[index];
-    if (!found) {
-      throw new Error(`no world ${index}`);
-    }
-    return found;
-  };
+  const world = opening(() => waiting([]));
 
   /** tf would wait before starting another. The button starts it at once, as `train-2` on main, holding #13 and #14 and not #12. */
   test('starts a second train holding both', async () => {
-    const { checkout, github, button } = world(0);
+    const { checkout, github, button } = world();
     const opened = openedBy(github);
     expect(await opened()).toEqual([]);
     await button.click();
@@ -166,26 +168,36 @@ describe('Start a train now, with a train in flight and two pull requests waitin
       .toEqual([['train-2', 'Train 2']]);
     expect(trainTwo(checkout)).toEqual([false, true, true]);
   });
+});
 
-  /**
-   * The review server can start before tf's loop answers, as on a fresh boot or a loop restart. The address it prints
-   * must still let the page write: one printed without the loop's key left every write a 403, and the button did
-   * nothing (#3147, #3104, #3110).
-   */
-  test('starts it from a review server started before the loop', async () => {
-    const { github, button } = world(1);
+/**
+ * The review server can start before tf's loop answers, as on a fresh boot or a loop restart. The address it prints
+ * must still let the page write: one printed without the loop's key left every write a 403, and the button did
+ * nothing (#3147, #3104, #3110).
+ */
+describe("Start a train now, from a review server started before tf's loop", () => {
+  const world = opening(() => waiting([], true));
+
+  /** The press reaches the loop that came up after the server, and the train starts. */
+  test('starts a second train', async () => {
+    const { github, button } = world();
     await button.click();
     await expect
       .poll(openedBy(github), { timeout: WAIT_MS, interval: 10 })
       .toEqual([['train-2', 'Train 2']]);
   });
+});
 
-  /**
-   * A click is a press and a release. The tab redraws whenever what it shows changes, here because #15 opened, and a
-   * redraw that replaced the button between the two lost the click: no train started (#3017, #3104).
-   */
-  test('starts it when the tab redraws between press and release', async () => {
-    const { github, page } = world(2);
+/**
+ * A click is a press and a release. The tab redraws whenever what it shows changes, here because #15 opened, and a
+ * redraw that replaced the button between the two lost the click: no train started (#3017, #3104).
+ */
+describe('Start a train now, when the tab redraws between press and release', () => {
+  const world = opening(() => waiting([15]).then(pressedThroughRedraw));
+
+  /** The release still counts as a click on the button, and the train starts. */
+  test('starts a second train', async () => {
+    const { github, page } = world();
     expect(await openedBy(github)()).toEqual([]);
     await page.mouse.up();
     await expect
