@@ -1,18 +1,24 @@
 /** A pull request GitHub has blocked long after its checks passed shows as stuck in its issue's row, read from the sync's store (#1274, #3396). */
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { until } from '../../../utils/delivery.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { openPull, startTrain, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo, { merge: 'main' });
-const stops: (() => unknown)[] = [];
-afterEach(async () => {
-  for (const stop of stops.splice(0).reverse()) {
-    await stop();
-  }
-});
+const waiting = warmTrain(repo, { merge: 'main' });
+let site: Awaited<ReturnType<typeof serveWebPane>>;
+beforeEach(async () => {
+  site = await serveWebPane(waiting());
+}, 60_000);
+afterEach(() => site.stop());
+
+interface Row {
+  number: number;
+  status: string;
+  pullRequests: number[];
+}
 
 const ago = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
@@ -20,7 +26,7 @@ const ago = (minutes: number) =>
 const issueRow = async (blockedSince: string) => {
   const checkout = await trainCheckout(repo, []);
   const sha = checkout.main;
-  const { env } = await startTrain(checkout, {
+  await startTrain(checkout, {
     'main.json': { branch: 'main', sha },
     'runs/1.json': mainRun(1, sha),
     'issues/91.json': {
@@ -51,16 +57,14 @@ const issueRow = async (blockedSince: string) => {
       ],
     },
   });
-  const site = await serveWebPane({ cwd: checkout.cwd, env });
-  stops.push(() => site.stop());
-  const { state } = (await (
-    await fetch(new URL('api/pane', site.url))
-  ).json()) as {
-    state: {
-      issues: { number: number; status: string; pullRequests: number[] }[];
-    };
-  };
-  return state.issues.find(({ number }) => number === 91);
+  let row: Row | undefined;
+  await until(async () => {
+    const response = await fetch(new URL('api/pane', site.url));
+    const { state } = (await response.json()) as { state: { issues: Row[] } };
+    row = state.issues.find(({ number }) => number === 91);
+    return row !== undefined;
+  }, 700);
+  return row;
 };
 
 /** Pull request #92 has auto-merge on and its checks passed an hour ago, yet GitHub still blocks it: some rule holds it. */

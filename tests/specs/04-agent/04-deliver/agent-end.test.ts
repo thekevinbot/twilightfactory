@@ -5,7 +5,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { commit, finished, until, WAIT_MS } from '../../../utils/delivery.ts';
+import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
+
+const refreshMs = 60_000;
+warmTrain('acme/widgets', { merge: 'main', refreshMs });
 
 const BRANCH = 'issue-12';
 
@@ -36,7 +40,7 @@ describe('A pull request agent that ends', () => {
           ],
         },
       }),
-      refreshMs: 60_000,
+      refreshMs,
     });
     // The tick that started the agent prints this once it watches for the agent's end (#3681, #3764).
     const sinceStart = () =>

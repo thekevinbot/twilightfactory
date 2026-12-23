@@ -139,16 +139,30 @@ export const trainStore = (
   },
 });
 
-type GitHubOptions = NonNullable<Parameters<typeof idleGitHub>[2]>;
-
 const boot = async (
   { cwd, main, repo }: Pick<Checkout, 'cwd' | 'main' | 'repo'>,
-  options?: GitHubOptions,
-  answers?: boolean,
-  env: Record<string, string> = {},
+  {
+    answers,
+    refreshMs,
+    refusePulls,
+  }: {
+    answers?: boolean | undefined;
+    refreshMs?: number | undefined;
+    refusePulls?: string | undefined;
+  } = {},
 ) => {
-  const github = await idleGitHub(repo, main, options);
-  const loop = await runLoop(cwd, { ...github.env, ...env }, { answers });
+  const github = await idleGitHub(repo, main);
+  if (refusePulls) {
+    await github.refusePulls(refusePulls);
+  }
+  const loop = await runLoop(
+    cwd,
+    {
+      ...github.env,
+      ...(refreshMs ? { TF_REFRESH_MS: String(refreshMs) } : {}),
+    },
+    { answers },
+  );
   whenDone(async () => {
     loop.stop();
     await github.stop();
@@ -160,12 +174,18 @@ const boot = async (
 // startTrain take it, so the test's second goes to what tf does and not to tf starting (#3396).
 interface Warm extends Awaited<ReturnType<typeof boot>> {
   merge: 'main' | 'train';
+  // How often it ticks with nothing new, when not the default.
+  refreshMs?: number | undefined;
 }
 const warmLoops = new Map<string, Warm>();
 export const warmTrain = (
   repo: string,
-  { merge = 'train' }: { merge?: Warm['merge'] } = {},
+  {
+    merge = 'train',
+    refreshMs,
+  }: Partial<Pick<Warm, 'merge' | 'refreshMs'>> = {},
 ) => {
+  let waiting: { cwd: string; env: Record<string, string> } | undefined;
   beforeEach(async () => {
     const checkout = await warmCheckout(repo);
     if (merge === 'main') {
@@ -174,11 +194,14 @@ export const warmTrain = (
         'merge = "main"\n',
       );
     }
-    const booted = await boot(checkout);
-    warmLoops.set(checkout.cwd, { ...booted, merge });
+    const booted = await boot(checkout, { refreshMs });
+    warmLoops.set(checkout.cwd, { ...booted, merge, refreshMs });
+    waiting = { cwd: checkout.cwd, env: booted.loop.env };
     // Its first tick finds no sync and does nothing.
     await trainTicks(booted.loop.output, 1, 30_000);
   }, 60_000);
+  // The checkout and environment of the loop now waiting, for a later hook to start a review server beside it.
+  return () => waiting;
 };
 
 // The loop waiting in `cwd`, for a test to use once. One that can't be used is stopped.
@@ -192,20 +215,21 @@ export const takeWarm = (cwd: string, usable: (warm: Warm) => boolean) => {
   return warm;
 };
 
-// tf's loop on `checkout` with `files` in its store, GitHub answering only writes. Options need a loop of their own.
+// tf's loop on `checkout` with `files` in its store, GitHub answering only writes. `answers` needs a loop of its own.
 export const startTrain = async (
   checkout: Checkout,
   files: Record<string, unknown>,
-  { answers, ...options }: GitHubOptions & { answers?: boolean } = {},
+  { answers, refusePulls }: { answers?: boolean; refusePulls?: string } = {},
 ) => {
-  const waiting = takeWarm(
-    checkout.cwd,
-    () => answers === undefined && Object.keys(options).length === 0,
-  );
+  const waiting = takeWarm(checkout.cwd, () => answers === undefined);
   // What a warm loop printed while it waited isn't the test's.
   const before = waiting?.loop.output().length ?? 0;
+  if (refusePulls) {
+    await waiting?.github.refusePulls(refusePulls);
+  }
   await seedStore(checkout.cwd, files);
-  const { github, loop } = waiting ?? (await boot(checkout, options, answers));
+  const { github, loop } =
+    waiting ?? (await boot(checkout, { answers, refusePulls }));
   const pullWrites = async () =>
     (await github.writes()).filter(write => /\/pulls(?:\/\d+)?$/.test(write));
   return {

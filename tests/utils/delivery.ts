@@ -118,10 +118,11 @@ export const finished = async ({
     path.join(dir, stateFile),
     `${JSON.stringify({ state: 'complete', tries: 1, ...state })}\n`,
   );
-  // Warm loops tick at the default refresh, and read GitHub's main as it was before `onMain`.
+  // A warm loop read GitHub's main as it was before `onMain`.
   const warm = takeWarm(
     cwd,
-    waiting => waiting.merge === merge && !refreshMs && !onMain,
+    waiting =>
+      waiting.merge === merge && waiting.refreshMs === refreshMs && !onMain,
   );
   const github = warm?.github ?? (await idleGitHub(repo, main));
   before?.(made);

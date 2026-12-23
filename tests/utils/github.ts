@@ -51,13 +51,10 @@ export const idleGitHub = async (
   {
     issues = [],
     refuseDispatch = false,
-    refusePulls,
     app,
   }: {
     issues?: Issue[];
     refuseDispatch?: boolean;
-    // GitHub refuses every pull request tf opens, with this reason.
-    refusePulls?: string;
     // A GitHub App installation tf can mint tokens for, whose dispatches GitHub allows or denies.
     app?: 'allowed' | 'denied';
   } = {},
@@ -191,24 +188,7 @@ export const idleGitHub = async (
         ),
         stub(1, 'POST', `${base}/actions/runs/[0-9]+/cancel`, {}, 202),
         stub(1, 'PATCH', `${base}/pulls/[0-9]+`, {}),
-        refusePulls
-          ? stub(
-              1,
-              'POST',
-              `${base}/pulls`,
-              {
-                message: 'Validation Failed',
-                errors: [
-                  {
-                    resource: 'PullRequest',
-                    code: 'custom',
-                    message: refusePulls,
-                  },
-                ],
-              },
-              422,
-            )
-          : openedPull(stub(1, 'POST', `${base}/pulls`, undefined, 201), repo),
+        openedPull(stub(1, 'POST', `${base}/pulls`, undefined, 201), repo),
         // No created_at, so tf takes its mark as made just now.
         stub(
           1,
@@ -235,6 +215,23 @@ export const idleGitHub = async (
       ],
     }),
   });
+  // From now on GitHub refuses every pull request tf opens, with this reason. WireMock prefers its newest answer.
+  const refusePulls = (message: string) =>
+    admin('mappings', {
+      method: 'POST',
+      body: JSON.stringify(
+        stub(
+          1,
+          'POST',
+          `${base}/pulls`,
+          {
+            message: 'Validation Failed',
+            errors: [{ resource: 'PullRequest', code: 'custom', message }],
+          },
+          422,
+        ),
+      ),
+    });
   const stop = () =>
     admin('mappings/remove-by-metadata', {
       method: 'POST',
@@ -295,6 +292,7 @@ export const idleGitHub = async (
     requests,
     writes,
     unanswered,
+    refusePulls,
     stop,
   };
 };

@@ -25,7 +25,8 @@ import {
 import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 
-warmTrain('acme/widgets', { merge: 'main' });
+const refreshMs = 100;
+warmTrain('acme/widgets', { merge: 'main', refreshMs });
 
 const BRANCH = 'issue-12';
 
@@ -37,6 +38,7 @@ const pushedOnce = (
 ) => {
   let pushed = '';
   return finished({
+    refreshMs,
     ...options,
     agent: 'pull',
     commits: dir => {
@@ -75,7 +77,7 @@ const starts = (output: string) =>
   ).length;
 
 // The agent's next commit edits the line someone else changed on the remote branch.
-const conflicting = async (tries: number, refreshMs?: number) => {
+const conflicting = async (tries: number) => {
   let their = '';
   const world = await pushedOnce(
     dir => {
@@ -86,7 +88,6 @@ const conflicting = async (tries: number, refreshMs?: number) => {
       before: ({ cwd, origin }) => {
         their = theirs(cwd, origin, 'tab.ts', 'theirs\n');
       },
-      ...(refreshMs ? { refreshMs } : {}),
     },
     'Keep a tab picked',
   );
@@ -169,7 +170,7 @@ describe("A pull request agent's push", () => {
    */
   test('that conflicts on a sixth try resets the worktree and stops starting the agent, without asking Kevin', async () => {
     const { origin, dir, their, loop, stateFile, github, ticks } =
-      await conflicting(6, 100);
+      await conflicting(6);
     expect(
       await until(() => stateOf(stateFile)?.finished === true, WAIT_MS),
     ).toBe(true);
@@ -221,7 +222,6 @@ describe("A pull request agent's push", () => {
         commit(worktree, 'tab.ts', 'mine\n', 'My change');
       },
       {
-        refreshMs: 100,
         // Another push of the same commit lands first, so this one's expected remote value is stale.
         before: made => {
           hook(
@@ -249,7 +249,6 @@ describe("A pull request agent's push", () => {
       },
       {
         state: { tries: 3 },
-        refreshMs: 100,
         // Gone, but at the same URL, so tf still reads its repo from the remote.
         before: ({ origin }) => {
           renameSync(origin, `${origin}.gone`);

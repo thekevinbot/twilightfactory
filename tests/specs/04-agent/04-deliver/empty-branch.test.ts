@@ -8,7 +8,8 @@ import { commit, finished, until, WAIT_MS } from '../../../utils/delivery.ts';
 import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 
-warmTrain('acme/widgets', { merge: 'main' });
+const refreshMs = 50;
+warmTrain('acme/widgets', { merge: 'main', refreshMs });
 
 type World = Awaited<ReturnType<typeof finished>>;
 
@@ -59,6 +60,7 @@ describe('An agent whose branch has no diff from main', () => {
   /** An agent that finds nothing to change may still commit an empty note. That branch must not get a pull request saying `Fixes #12`. */
   test('opens a pull request that leaves the issue open', async () => {
     const world = await finished({
+      refreshMs,
       commits: dir => {
         git(
           dir,
@@ -79,7 +81,7 @@ describe('An agent whose branch has no diff from main', () => {
 
   /** An agent can revert its own pushed work. Once the branch is empty again, the open pull request's body loses its `Fixes` line. */
   test("has `Fixes` dropped from its open pull request's body", async () => {
-    const world = await finished(emptiedAndOpen());
+    const world = await finished({ ...emptiedAndOpen(), refreshMs });
     expect(await rewritten(world)).toEqual({
       remote: world.head,
       body: expect.stringContaining('Refs #12'),
@@ -92,7 +94,7 @@ describe('An agent whose branch has no diff from main', () => {
     const world = await finished({
       agent: 'pull',
       ...emptiedAndOpen(),
-      refreshMs: 50,
+      refreshMs,
     });
     expect(await rewritten(world)).toEqual({
       remote: world.head,

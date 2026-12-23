@@ -14,6 +14,10 @@ import {
   WAIT_MS,
 } from '../../../utils/delivery.ts';
 import { git } from '../../../utils/train-git.ts';
+import { warmTrain } from '../../../utils/train.ts';
+
+const refreshMs = 50;
+warmTrain(repo, { merge: 'main', refreshMs });
 
 /** Two finished agents in one worktree: the issue's and its pull request's. */
 describe('An issue and its pull request sharing a worktree', () => {
@@ -50,7 +54,7 @@ describe('An issue and its pull request sharing a worktree', () => {
           createdAt: '2026-12-14T00:00:00Z',
         },
       }),
-      refreshMs: 50,
+      refreshMs,
     });
     expect(
       await until(
