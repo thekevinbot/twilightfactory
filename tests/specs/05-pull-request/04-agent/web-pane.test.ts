@@ -15,7 +15,11 @@ import {
   trainRun,
   trainStore,
 } from '../../../utils/train.ts';
-import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import {
+  pushHeads,
+  pushTrain,
+  trainCheckout,
+} from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 
@@ -30,13 +34,7 @@ let card: Locator;
 
 beforeAll(async () => {
   checkout = await trainCheckout(repo, [16]);
-  git(
-    checkout.cwd,
-    'push',
-    '-q',
-    'origin',
-    `${checkout.heads.get(16)}:refs/heads/issue-16`,
-  );
+  pushHeads(checkout.cwd, checkout.heads);
   const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, SPLIT);
   // The spec plays the mod: it starts #16's agent once the card has said it isn't.
   const loop = await startTrain(

@@ -14,8 +14,8 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import {
-  git,
   pushCommit,
+  pushHeads,
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
@@ -44,13 +44,7 @@ describe("A culprit's agent", () => {
    */
   test("It doesn't start again once the culprit's agent commented after the failed run", async () => {
     const checkout = await trainCheckout(repo, [12]);
-    git(
-      checkout.cwd,
-      'push',
-      '-q',
-      'origin',
-      `${checkout.heads.get(12)}:refs/heads/issue-12`,
-    );
+    pushHeads(checkout.cwd, checkout.heads);
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads);
     const loop = await startTrain(checkout, {
       ...trainStore(checkout, [{ number: 40, head: 'train', sha }]),
@@ -86,7 +80,7 @@ describe("A culprit's agent", () => {
   test("It doesn't start for the one pull request left of a failed two-member train once the other pushed", async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
     const { cwd, main, heads } = checkout;
-    git(cwd, 'push', '-q', 'origin', `${heads.get(12)}:refs/heads/issue-12`);
+    pushHeads(cwd, heads);
     const train = pushTrain(cwd, main, heads);
     const moved = pushCommit(
       cwd,

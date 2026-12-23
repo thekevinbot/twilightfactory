@@ -202,6 +202,15 @@ export const trainCheckout = async (
   return { repo, cwd, origin, main, heads, branch, pushed, otherTrains };
 };
 
+// Each pull request's branch issue-<n> on origin, so tf can make its agent's worktree on it.
+export const pushHeads = (cwd: string, heads: Map<number, string>) => {
+  for (const [pull, sha] of heads) {
+    const ref = `refs/heads/issue-${pull}`;
+    writeFileSync(path.join(originOf(cwd), ref), `${sha}\n`);
+    track(cwd, ref, sha);
+  }
+};
+
 // Long ago, so tf's own rebuild on the same main never shares a train's sha.
 const PAST = new Date('2026-01-01T00:00:00Z');
 

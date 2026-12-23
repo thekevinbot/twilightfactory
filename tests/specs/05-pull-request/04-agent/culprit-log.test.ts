@@ -15,7 +15,11 @@ import {
   trainTicks,
   warmTrain,
 } from '../../../utils/train.ts';
-import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import {
+  pushHeads,
+  pushTrain,
+  trainCheckout,
+} from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -33,13 +37,7 @@ describe("A culprit's failed run log", () => {
   /** The log comes from the store's job log, with GitHub answering no reads. */
   test("It writes the failed job's log from its failed step on into the culprit's worktree", async () => {
     const checkout = await trainCheckout(repo, [12]);
-    git(
-      checkout.cwd,
-      'push',
-      '-q',
-      'origin',
-      `${checkout.heads.get(12)}:refs/heads/issue-12`,
-    );
+    pushHeads(checkout.cwd, checkout.heads);
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads);
     const loop = await startTrain(checkout, {
       ...trainStore(checkout, [

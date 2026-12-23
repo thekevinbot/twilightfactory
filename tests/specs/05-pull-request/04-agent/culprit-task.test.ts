@@ -17,14 +17,14 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import {
-  git,
   pushCommit,
+  pushHeads,
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
+warmTrain(repo, { refreshMs: 100 });
 const FAILING_TEST = 'tests/specs/widget.test.ts > It renders the widget';
 const FAILURE = 'AssertionError: expected 1 to be 2';
 const ANNOTATION = 'The runner has received a shutdown signal.';
@@ -53,19 +53,6 @@ const failedRun = (id: number, branch: string, sha: string) =>
       },
     ],
   });
-
-// Each pull request's branch on origin, so tf can make its agent's worktree on it.
-const pushBranches = (checkout: Checkout) => {
-  for (const [pull, head] of checkout.heads) {
-    git(
-      checkout.cwd,
-      'push',
-      '-q',
-      'origin',
-      `${head}:refs/heads/issue-${pull}`,
-    );
-  }
-};
 
 const startsOf = (loop: Loop, number: number) =>
   loop.starts().filter(start => start.kind === 'pr' && start.number === number);
@@ -96,7 +83,7 @@ describe("A culprit's agent", () => {
    */
   test("It starts once with the failed run, its failing test's whole message and the job's annotation", async () => {
     const checkout = await trainCheckout(repo, [12]);
-    pushBranches(checkout);
+    pushHeads(checkout.cwd, checkout.heads);
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads);
     const loop = await startTrain(checkout, {
       ...trainStore(checkout, [
@@ -107,7 +94,9 @@ describe("A culprit's agent", () => {
     });
     await waitFor(() => startsOf(loop, 12).length > 0, 800);
     const ticks = await trainTicks(loop.output, 0, 0);
-    await trainTicks(loop.output, ticks + 1, 400);
+    expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
+      ticks,
+    );
     expect(startsOf(loop, 12).map(({ dir }) => dir)).toEqual([
       `${checkout.cwd}/.worktrees/issue-12`,
     ]);
@@ -129,7 +118,7 @@ describe("A culprit's agent", () => {
   /** A tf comment from before the failed run answered an older failure, so the new run still starts the agent (#2048). */
   test('It starts though tf commented on the pull request before the failed run', async () => {
     const checkout = await trainCheckout(repo, [12]);
-    pushBranches(checkout);
+    pushHeads(checkout.cwd, checkout.heads);
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads);
     const loop = await startTrain(checkout, {
       ...trainStore(checkout, [{ number: 40, head: 'train', sha }]),
@@ -163,7 +152,7 @@ describe("A culprit's agent", () => {
    */
   test('Its task carries the failed run though main moved after it was named', async () => {
     const checkout = await trainCheckout(repo, [12]);
-    pushBranches(checkout);
+    pushHeads(checkout.cwd, checkout.heads);
     const sha = pushTrain(
       checkout.cwd,
       checkout.main,
@@ -190,7 +179,7 @@ describe("A culprit's agent", () => {
    */
   test('It starts with the failed run of a one-member fix train that main moved past', async () => {
     const checkout = await trainCheckout(repo, [12]);
-    pushBranches(checkout);
+    pushHeads(checkout.cwd, checkout.heads);
     const sha = pushTrain(
       checkout.cwd,
       checkout.main,
@@ -227,7 +216,7 @@ describe('A split train whose halves came back mixed', () => {
    */
   test('It leaves the passing half alone and starts only the failing half’s pull request with its run', async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
-    pushBranches(checkout);
+    pushHeads(checkout.cwd, checkout.heads);
     const { cwd, main, heads } = checkout;
     const passing = pushTrain(
       cwd,
@@ -255,7 +244,9 @@ describe('A split train whose halves came back mixed', () => {
     });
     await waitFor(() => startsOf(loop, 15).length > 0, 800);
     const ticks = await trainTicks(loop.output, 0, 0);
-    await trainTicks(loop.output, ticks + 1, 400);
+    expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
+      ticks,
+    );
     expect(
       loop.starts().map(({ kind, number }) => `${kind} #${number}`),
     ).toEqual(['pr #15']);

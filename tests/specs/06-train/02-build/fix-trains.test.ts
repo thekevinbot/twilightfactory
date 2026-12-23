@@ -21,7 +21,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
+warmTrain(repo, { refreshMs: 100 });
 const failed = { status: 'completed', conclusion: 'failure' };
 
 // Whether origin's `branch` holds `sha`.
@@ -220,7 +220,9 @@ describe('A fix train after its run', () => {
       ).split('\n'),
     ).toEqual(['Fix train: pull request #15 from issue-15']);
     const ticks = await trainTicks(loop.output, 0, 0);
-    await trainTicks(loop.output, ticks + 1, 300);
+    expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
+      ticks,
+    );
     expect(holds(origin, 'train', heads.get(12) ?? '')).toBe(false);
   });
 

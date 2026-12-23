@@ -22,7 +22,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
+warmTrain(repo, { refreshMs: 100 });
 const failed = { status: 'completed', conclusion: 'failure' };
 
 interface Sent {
@@ -118,7 +118,9 @@ describe('A train tick', () => {
       800,
     );
     const ticks = await trainTicks(loop.output, 0, 0);
-    await trainTicks(loop.output, ticks + 1, 200);
+    expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
+      ticks,
+    );
     expect(
       (await loop.github.writes()).filter(write =>
         write.endsWith('/dispatches'),

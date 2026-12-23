@@ -20,7 +20,7 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
+warmTrain(repo, { refreshMs: 100 });
 const TRAIN_PR = 40;
 const failed = { status: 'completed', conclusion: 'failure' };
 
@@ -311,8 +311,9 @@ describe('A failed train splits', () => {
       },
     );
     expect(await checkout.pushed('split-40-a', 800)).not.toBe('');
-    const ticks = await trainTicks(loop.output, 0, 0);
-    await trainTicks(loop.output, ticks + 1, 300);
+    const next = (await trainTicks(loop.output, 0, 0)) + 1;
+    const ticks = await trainTicks(loop.output, next, 400);
+    expect(ticks).toBeGreaterThanOrEqual(next);
     expect(checkout.branch('split-40-a')).not.toBe('');
     expect(loop.output()).not.toContain('a fix train has no pull request');
   });
