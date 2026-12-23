@@ -1,0 +1,14 @@
+target = "file"
+commit = "a35d7dfb4"
+file = "packages/twilight-factory/src/pull-request-events.ts"
+line = 20
+column = 1
+level = 1
+comment = """
+Changed: tf cleans up no worktree until its first copy of GitHub is complete. Before, it could start on a half-filled copy.
+Why: On Actions, tf cleaned up while the copy was still filling. An open pull request missing from it could have lost its worktree.
+Risk: It decides when worktrees are removed. If the first copy never completes, tf removes none and they pile up.
+Check: That worktrees of merged pull requests still go away after tf restarts.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T22:39:22Z
