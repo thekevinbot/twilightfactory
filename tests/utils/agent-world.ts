@@ -19,6 +19,12 @@ export const worktreeOf = (cwd: string, issue: number) =>
 export const stateFileOf = (cwd: string, issue: number) =>
   path.join(worktreeOf(cwd, issue), '.state/agent/agent.json');
 
+// One commit on main, with `files` in the store when Claude Code opens.
+export const storedWorld = (files: Record<string, unknown>) => async () => ({
+  ...(await checkout(repo)),
+  files,
+});
+
 // #91 is open and unclaimed. Origin is a bare repository on disk, so tf can push to it, and #91's worktree holds the
 // commit its agent delivers.
 export const agentWorld = async () => {

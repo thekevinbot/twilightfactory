@@ -5,66 +5,85 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, test, vi } from 'vitest';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  issue91,
+  stateFileOf,
+  storedWorld,
+  worktreeOf,
+} from '../../../utils/agent-world.ts';
+import { claudePool, shown } from '../../../utils/claude-pool.ts';
+
+type Pool = ReturnType<typeof claudePool>;
+
+const HOOK_MS = 60_000;
+
+// Puts the pane's cursor on issue #91's row, with its keys shown.
+const onRow = async ({ term }: ReturnType<Pool>) => {
+  await shown(term.getByText(/#91 /), HOOK_MS / 4);
+  term.write('\x18');
+  term.write('\t');
+  await shown(term.getByText('a start an agent'), HOOK_MS / 4);
+};
+
+const writes = async ({ github }: ReturnType<Pool>, pattern: RegExp) =>
+  (await github.writes()).filter(write => pattern.test(write));
+
+const claimed = (claude: ReturnType<Pool>) =>
+  vi.waitFor(
+    async () => {
+      const claims = await writes(claude, /^POST .*\/issues\/91\/labels$/);
+      if (claims.length !== 1) {
+        throw new Error(`claimed ${claims.length} times`);
+      }
+    },
+    { timeout: 700, interval: 10 },
+  );
 
 /** `a` on issue #91, from its row in the list or from its view. */
 describe('Starting an agent from the pane', () => {
-  const claude = claudePool({ tests: 3 });
+  const claude = claudePool({ tests: 2, world: storedWorld(issue91()) });
 
-  // Open issue #91's row in the pane, with the keys on it.
-  const onRow = async () => {
-    const { github, seed, term } = claude();
-    await seed(openIssue(91, 'Open and in review'));
-    await shown(term.getByText(/#91 /));
-    term.write('\x18');
-    term.write('\t');
-    await shown(term.getByText('a start an agent'));
-    const writes = async (pattern: RegExp) =>
-      (await github.writes()).filter(write => pattern.test(write));
-    const claimed = () =>
-      vi.waitFor(
-        async () => {
-          const claims = await writes(/^POST .*\/issues\/91\/labels$/);
-          if (claims.length !== 1) {
-            throw new Error(`claimed ${claims.length} times`);
-          }
-        },
-        { timeout: 700, interval: 10 },
-      );
-    return { term, writes, claimed };
-  };
+  beforeEach(() => onRow(claude()), HOOK_MS);
 
   /** a works from the list without opening the issue: it claims #91, and the agent's worktree is its own (#569, #1131). */
   test('a on an issue row claims it and starts its agent in a worktree of its own', async () => {
-    const { cwd } = claude();
-    const { term, claimed } = await onRow();
+    const { cwd, term } = claude();
     term.write('a');
-    await claimed();
-    expect(existsSync(path.join(cwd, '.worktrees/issue-91'))).toBe(true);
+    await claimed(claude());
+    expect(existsSync(worktreeOf(cwd, 91))).toBe(true);
     expect(term.getByText('start agent').cells).toEqual([]);
-  });
-
-  /** An open issue always gets an agent, so a finished one has no "done" to guard: one press claims it, and no comment goes up (#1250, #1463). */
-  test('a on an issue whose agent finished claims it on one press and posts no comment', async () => {
-    const { cwd } = claude();
-    const file = path.join(cwd, '.worktrees/issue-91/.state/agent/agent.json');
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ state: 'complete', tries: 1 }));
-    const { term, writes, claimed } = await onRow();
-    term.write('a');
-    await claimed();
-    expect(await writes(/\/comments$/)).toEqual([]);
   });
 
   /** In the issue's own view, its start agent button claims #91 and starts its agent in a worktree of its own (#543). */
   test('a in the open issue view starts its agent from the start agent button', async () => {
-    const { cwd } = claude();
-    const { term, claimed } = await onRow();
+    const { cwd, term } = claude();
     term.write('\r');
     await shown(term.getByText('start agent'));
     term.write('a');
-    await claimed();
-    expect(existsSync(path.join(cwd, '.worktrees/issue-91'))).toBe(true);
+    await claimed(claude());
+    expect(existsSync(worktreeOf(cwd, 91))).toBe(true);
+  });
+});
+
+const finishedWorld = async () => {
+  const world = await storedWorld(issue91())();
+  const file = stateFileOf(world.cwd, 91);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ state: 'complete', tries: 1 }));
+  return world;
+};
+
+/** An open issue always gets an agent, so a finished one has no "done" to guard (#1250, #1463). */
+describe('Starting an agent on an issue whose agent finished', () => {
+  const claude = claudePool({ tests: 1, world: finishedWorld });
+
+  beforeEach(() => onRow(claude()), HOOK_MS);
+
+  /** One press claims it, and no comment goes up (#1250, #1463). */
+  test('a on an issue whose agent finished claims it on one press and posts no comment', async () => {
+    claude().term.write('a');
+    await claimed(claude());
+    expect(await writes(claude(), /\/comments$/)).toEqual([]);
   });
 });

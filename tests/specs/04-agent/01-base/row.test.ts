@@ -6,6 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { storedWorld } from '../../../utils/agent-world.ts';
 import {
   claudePool,
   openIssue,
@@ -75,6 +76,7 @@ describe("An issue row's agent", () => {
   const claude = claudePool({
     tests: 2,
     env: { TF_SPIN_FRAME: '0' },
+    world: storedWorld(issues()),
   });
 
   /**
@@ -83,7 +85,6 @@ describe("An issue row's agent", () => {
    */
   test('The row of an issue whose agent works shows a robot and a spinning dot, in the same columns', async () => {
     const { seed, term } = claude();
-    await seed(issues());
     await shown(term.getByText(/#91 /));
     await seed(issues(['claim']));
     await shown(term.getByText(/🤖 +◐ #91 Open and in review/));
@@ -95,7 +96,7 @@ describe("An issue row's agent", () => {
 
   /** After /clear the pane comes back and nothing claims #91, whose agent finished (#1461). */
   test('After /clear the mod starts no agent on an issue whose agent finished', async () => {
-    const { cwd, github, seed, term } = claude();
+    const { cwd, github, term } = claude();
     const stateFile = path.join(
       cwd,
       '.worktrees/issue-91/.state/agent/agent.json',
@@ -111,7 +112,6 @@ describe("An issue row's agent", () => {
     );
     mkdirSync(path.dirname(stateFile), { recursive: true });
     writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1 }));
-    await seed(issues());
     await shown(term.getByText(/#91 /));
     term.write('/clear');
     await shown(term.getByText('/clear'));
