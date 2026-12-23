@@ -5,74 +5,41 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Locator } from 'curtaincall-cli';
-import { test } from 'curtaincall-cli/vitest';
-import { beforeAll, describe, expect, vi } from 'vitest';
-import { FULL_WIDTH } from '../../../config.ts';
-import { startClaude } from '../../../utils/claude-code.ts';
-import { idleGitHub } from '../../../utils/github.ts';
+import { describe, expect, test } from 'vitest';
+import {
+  claudePool,
+  openIssue,
+  repo,
+  shown,
+} from '../../../utils/claude-pool.ts';
 import { checkout } from '../../../utils/repo.ts';
-import { mainRun, seedStore } from '../../../utils/store.ts';
 import { git } from '../../../utils/train-git.ts';
 
-const repo = 'acme/widgets';
+const stateFile = (cwd: string) =>
+  path.join(cwd, '.worktrees/issue-91/.state/agent/agent.json');
 
 // #91's agent finished with a commit in its worktree, and no pull request is open for it.
 const world = async () => {
-  const { cwd, sha } = await checkout(repo);
-  const github = await idleGitHub(repo, sha);
-  await seedStore(cwd, {
-    'main.json': { branch: 'main', sha },
-    'runs/1.json': mainRun(1, sha),
-    [`statuses/${sha}.json`]: { sha, statuses: [] },
-    'issues/91.json': {
-      number: 91,
-      title: 'Open and in review',
-      body: '',
-      state: 'open',
-      labels: [],
-      author: 'thekevinbot',
-      url: `https://github.com/${repo}/issues/91`,
-      createdAt: '2026-12-14T00:00:00Z',
-    },
-  });
-  const dir = path.join(cwd, '.worktrees/issue-91');
-  git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-91');
+  const made = await checkout(repo);
+  const dir = path.join(made.cwd, '.worktrees/issue-91');
+  git(made.cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-91');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'fix');
-  const stateFile = path.join(dir, '.state/agent/agent.json');
-  mkdirSync(path.dirname(stateFile), { recursive: true });
-  writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1 }));
-  return { cwd, github, stateFile };
-};
-
-let shows: Awaited<ReturnType<typeof world>>;
-let pressed: Awaited<ReturnType<typeof world>>;
-beforeAll(async () => {
-  [shows, pressed] = await Promise.all([world(), world()]);
-  return async () => {
-    await Promise.all([shows.github.stop(), pressed.github.stop()]);
-  };
-});
-
-const shown = (locator: Locator) =>
-  vi.waitFor(
-    () => {
-      if (!locator.isVisible()) {
-        throw new Error(`not shown: ${locator}`);
-      }
-    },
-    { timeout: 1000, interval: 10 },
+  mkdirSync(path.dirname(stateFile(made.cwd)), { recursive: true });
+  writeFileSync(
+    stateFile(made.cwd),
+    JSON.stringify({ state: 'complete', tries: 1 }),
   );
+  return made;
+};
 
 /** An issue whose agent finished with commits tf hasn't delivered yet. */
 describe('An issue with undelivered commits', () => {
+  const claude = claudePool({ tests: 2, world });
+
   /** The row says delivering, rather than showing neither an agent nor a pull request (#1316). */
-  test('shows delivering on its row', async ({ terminal }) => {
-    const { cwd, github } = shows;
-    const term = await startClaude(terminal, FULL_WIDTH, {
-      cwd,
-      env: github.env,
-    });
+  test('shows delivering on its row', async () => {
+    const { seed, term } = claude();
+    await seed(openIssue(91, 'Open and in review'));
     await shown(term.getByText(/#91 Open and in review.*delivering/));
   });
 
@@ -80,19 +47,16 @@ describe('An issue with undelivered commits', () => {
    * Starting another agent there would hold the commit back again, so `a` starts none and leaves the state file for tf
    * to deliver (#1184).
    */
-  test('starts no agent on the a key', async ({ terminal }) => {
-    const { cwd, github, stateFile } = pressed;
-    const term = await startClaude(terminal, FULL_WIDTH, {
-      cwd,
-      env: github.env,
-    });
+  test('starts no agent on the a key', async () => {
+    const { cwd, seed, term } = claude();
+    await seed(openIssue(91, 'Open and in review'));
     await shown(term.getByText(/#91 /));
     term.write('\x18');
     term.write('\t');
     await shown(term.getByText('a start an agent'));
     term.write('a');
     await shown(term.getByText('tf: no agent on #91: unpushed commits'));
-    expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toEqual({
+    expect(JSON.parse(readFileSync(stateFile(cwd), 'utf8'))).toEqual({
       state: 'complete',
       tries: 1,
     });

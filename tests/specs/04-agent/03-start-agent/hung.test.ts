@@ -6,61 +6,28 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { test } from 'curtaincall-cli/vitest';
-import { beforeAll, describe, expect, vi } from 'vitest';
-import { FULL_WIDTH } from '../../../config.ts';
-import { startClaude } from '../../../utils/claude-code.ts';
-import { idleGitHub } from '../../../utils/github.ts';
-import { answeringModel } from '../../../utils/model.ts';
-import { checkout } from '../../../utils/repo.ts';
-import { mainRun, seedStore } from '../../../utils/store.ts';
-import { git } from '../../../utils/train-git.ts';
-
-const repo = 'acme/widgets';
-
-let cwd: string;
-let env: Record<string, string>;
-beforeAll(async () => {
-  const made = await checkout(repo);
-  ({ cwd } = made);
-  const { sha } = made;
-  const github = await idleGitHub(repo, sha);
-  const model = await answeringModel(github.token, { delayMs: 60_000 });
-  await seedStore(cwd, {
-    'main.json': { branch: 'main', sha },
-    'runs/1.json': mainRun(1, sha),
-    [`statuses/${sha}.json`]: { sha, statuses: [] },
-    'issues/91.json': {
-      number: 91,
-      title: 'Widget',
-      body: '',
-      state: 'open',
-      labels: ['claim'],
-      author: 'thekevinbot',
-      url: `https://github.com/${repo}/issues/91`,
-      createdAt: '2026-12-14T00:00:00Z',
-    },
-  });
-  git(
-    cwd,
-    'worktree',
-    'add',
-    '-q',
-    path.join(cwd, '.worktrees/issue-91'),
-    '-b',
-    'issue-91',
-  );
-  env = { ...github.env, ...model, TF_HUNG_MS: '100' };
-  return () => github.stop();
-});
+import { describe, expect, test, vi } from 'vitest';
+import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
 
 /** An agent whose model never answers. */
 describe('A quiet agent', () => {
+  const claude = claudePool({
+    tests: 2,
+    modelDelayMs: 60_000,
+    env: { TF_HUNG_MS: '100' },
+  });
+
+  const claimed = async () => {
+    const { cwd, seed, term } = claude();
+    await seed(openIssue(91, 'Widget'));
+    await shown(term.getByText(/#91 /));
+    await seed(openIssue(91, 'Widget', { labels: ['claim'] }));
+    return { cwd, term };
+  };
+
   /** The stop clears the pid and leaves the state working at one try, so tf starts the agent again. */
-  test('is stopped, with its state left working and no pid', async ({
-    terminal,
-  }) => {
-    await startClaude(terminal, FULL_WIDTH, { cwd, env });
+  test('is stopped, with its state left working and no pid', async () => {
+    const { cwd } = await claimed();
     const stateFile = path.join(
       cwd,
       '.worktrees/issue-91/.state/agent/agent.json',
@@ -73,15 +40,14 @@ describe('A quiet agent', () => {
           throw new Error(`not stopped: ${JSON.stringify(state())}`);
         }
       },
-      { timeout: 1000, interval: 10 },
+      { timeout: 900, interval: 10 },
     );
     expect(state()).toMatchObject({ state: 'working', tries: 1 });
   });
 
   /** The ask before the stop, shown as a toast (#1060). */
-  test('is asked whether it still works before it is stopped', () => {
-    throw new Error(
-      'Not ported: the ping toast shows about 1060ms after Claude Code starts, past the 1000ms cap.',
-    );
+  test('is asked whether it still works before it is stopped', async () => {
+    const { term } = await claimed();
+    await shown(term.getByText('tf: pinged the agent on issue #91'), 900);
   });
 });

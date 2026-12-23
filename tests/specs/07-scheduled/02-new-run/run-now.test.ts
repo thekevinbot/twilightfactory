@@ -4,22 +4,19 @@
  * cron run is (#1253). Seen through Claude Code with tf's mod, with main in the sync's store (#3396).
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
+import type { Locator } from 'curtaincall-cli';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
-  type Locator,
-  type Terminal,
-  expect as expectTerminal,
-} from 'curtaincall-cli';
-import { createTerminalFactory } from 'curtaincall-cli/vitest';
-import { beforeAll, describe, test, vi } from 'vitest';
-import { FULL_WIDTH } from '../../../config.ts';
-import { startClaude } from '../../../utils/claude-code.ts';
-import { idleGitHub } from '../../../utils/github.ts';
+  claudePool,
+  openIssue,
+  repo,
+  rung,
+  shown,
+} from '../../../utils/claude-pool.ts';
 import { checkout } from '../../../utils/repo.ts';
-import { mainRun, seedStore } from '../../../utils/store.ts';
-
-const repo = 'acme/widgets';
 
 // The last fire of `0 H * * *` at or before now, in UTC.
 const lastDaily = (hour: number) => {
@@ -65,23 +62,7 @@ const world = async () => {
   git('commit', '-q', '-m', 'agents');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   const sha = git('rev-parse', 'HEAD');
-  const github = await idleGitHub(repo, sha);
-  await seedStore(cwd, {
-    'main.json': { branch: 'main', sha },
-    'runs/1.json': mainRun(1, sha),
-    [`statuses/${sha}.json`]: { sha, statuses: [] },
-    'issues/91.json': {
-      number: 91,
-      title: 'Open and in review',
-      body: '',
-      state: 'open',
-      labels: [],
-      author: 'thekevinbot',
-      url: `https://github.com/${repo}/issues/91`,
-      createdAt: '2026-12-14T00:00:00Z',
-    },
-  });
-  return { cwd, github };
+  return { cwd, sha, files: openIssue(91, 'Open and in review') };
 };
 
 const gone = (locator: Locator) =>
@@ -94,39 +75,14 @@ const gone = (locator: Locator) =>
     { timeout: 1000, interval: 10 },
   );
 
-const shown = (locator: Locator) =>
-  vi.waitFor(
-    () => {
-      if (!locator.isVisible()) {
-        throw new Error(`not shown: ${locator}`);
-      }
-    },
-    { timeout: 1000, interval: 10 },
-  );
-
-// Claude Code with tf's mod on the world, started before the test: drawing the pane takes most of a test's second.
-let agents: Awaited<ReturnType<typeof world>>;
-let term: Awaited<ReturnType<typeof startClaude>>;
-beforeAll(async () => {
-  const terminals: Terminal[] = [];
-  agents = await world();
-  term = await startClaude(createTerminalFactory(terminals), FULL_WIDTH, {
-    cwd: agents.cwd,
-    env: agents.github.env,
-  });
-  await shown(term.getByText(/#91 /));
-  return async () => {
-    for (const each of terminals) {
-      each.kill();
-    }
-    await agents.github.stop();
-  };
-});
-
 /** The robot button's list of scheduled agents. */
 describe('The scheduled agents list', () => {
-  /** Enter on the robot button lists the agents in name order under an Esc hint, and Down walks them (#1239). */
-  test('Enter on the robot button lists nightly, then qa, and Down rings each', async () => {
+  const claude = claudePool({ tests: 2, world });
+
+  // Each test starts with the keyboard on the robot button.
+  beforeEach(async () => {
+    const { term } = claude();
+    await shown(term.getByText(/#91 /));
     term.write('\x18');
     term.write('\t');
     await shown(term.getByText('x close'));
@@ -138,38 +94,54 @@ describe('The scheduled agents list', () => {
       /🤖(?= +⚙)/,
     ]) {
       term.write('\x1b[C');
-      await expectTerminal(term.getByText(key)).toHaveStyle(
-        { reverse: true },
-        { timeout: 1000 },
-      );
+      await rung(term.getByText(key));
     }
+  }, 60_000);
+
+  /** Enter on the robot button lists the agents in name order under an Esc hint, and Down walks them (#1239). */
+  test('Enter on the robot button lists nightly, then qa, and Down rings each', async () => {
+    const { term } = claude();
     term.write('\r');
     await shown(term.getByText(/qa +\d{4}-/));
-    await expectTerminal(term.getByText('Esc close')).toHaveStyle(
-      { reverse: true },
-      { timeout: 1000 },
-    );
+    await rung(term.getByText('Esc close'));
     term.write('\x1b[B');
-    await expectTerminal(term.getByText(/nightly(?= +\d{4}-)/)).toHaveStyle(
-      { reverse: true },
-      { timeout: 1000 },
-    );
+    await rung(term.getByText(/nightly(?= +\d{4}-)/));
     term.write('\x1b[B');
-    await expectTerminal(term.getByText(/qa(?= +\d{4}-)/)).toHaveStyle(
-      { reverse: true },
-      { timeout: 1000 },
-    );
+    await rung(term.getByText(/qa(?= +\d{4}-)/));
   });
 
-  /**
-   * Run asks tf's loop, which clears the `due` on qa's state file. A state file with no `due` counts as due, so the
-   * scheduled machine starts the run on its next tick (#1253, #2118).
-   */
-  test('Enter on qa asks "Run qa now?", and Run clears its due for tf\'s loop', () => {
-    // The pane's walk to qa above takes ~740 ms, and Claude Code's question dialog then takes ~1.4 s to draw and drops
-    // the first Enter within its grace (#3465): over the 1000 ms cap. `tf run-agent` clearing the due is in start.test.ts.
-    throw new Error(
-      "Claude Code's question dialog alone takes over the 1000 ms test cap",
-    );
+  /** Enter on qa in the list, which asks before it runs. */
+  describe('Its question on qa', () => {
+    // Claude Code draws a question 1.5 s after the last key, then drops an Enter for another 0.6 s (#3465).
+    beforeEach(async () => {
+      const { term } = claude();
+      term.write('\r');
+      await rung(term.getByText('Esc close'));
+      term.write('\x1b[B');
+      await rung(term.getByText(/nightly(?= +\d{4}-)/));
+      term.write('\x1b[B');
+      await rung(term.getByText(/qa(?= +\d{4}-)/));
+      term.write('\r');
+      await shown(term.getByText('Run qa now?'), 10_000);
+      await setTimeout(800);
+    }, 60_000);
+
+    /**
+     * Run asks tf's loop, which clears the `due` on qa's state file. A state file with no `due` counts as due, so the
+     * scheduled machine starts the run on its next tick (#1253, #2118).
+     */
+    test('asks "Run qa now?", and Run clears its due for tf\'s loop', async () => {
+      const { cwd, term } = claude();
+      const due = (name: string) =>
+        JSON.parse(readFileSync(stateFile(cwd, name), 'utf8')).due;
+      expect(term.getByText('Run qa now?').isVisible()).toBe(true);
+      expect(due('qa')).toBe(lastDaily(3));
+      term.write('\r');
+      await vi.waitFor(() => expect(due('qa')).toBeUndefined(), {
+        timeout: 900,
+        interval: 10,
+      });
+      expect(due('nightly')).toBe(lastDaily(22));
+    });
   });
 });

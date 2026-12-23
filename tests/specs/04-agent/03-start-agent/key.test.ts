@@ -16,128 +16,68 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Locator } from 'curtaincall-cli';
-import { test } from 'curtaincall-cli/vitest';
-import { beforeAll, describe, expect, vi } from 'vitest';
-import { FULL_WIDTH } from '../../../config.ts';
-import { startClaude } from '../../../utils/claude-code.ts';
-import { admin, idleGitHub } from '../../../utils/github.ts';
-import { answeringModel } from '../../../utils/model.ts';
+import { describe, expect, test, vi } from 'vitest';
+import {
+  claudePool,
+  openIssue,
+  repo,
+  shown,
+} from '../../../utils/claude-pool.ts';
+import { admin } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
-import { mainRun, seedStore } from '../../../utils/store.ts';
 import { git } from '../../../utils/train-git.ts';
 
-const repo = 'acme/widgets';
+const stateFile = (cwd: string) =>
+  path.join(cwd, '.worktrees/issue-91/.state/agent/agent.json');
 
-// A checkout with open issue #91 in the store, with `labels`, and a model that answers after `delayMs`.
-const world = async ({
-  labels = [] as string[],
-  worktree = false,
-  delayMs = 0,
-  state = undefined as object | undefined,
-} = {}) => {
-  const { cwd, sha } = await checkout(repo);
-  const github = await idleGitHub(repo, sha);
-  const model = await answeringModel(github.token, { delayMs });
-  await seedStore(cwd, {
-    'main.json': { branch: 'main', sha },
-    'runs/1.json': mainRun(1, sha),
-    [`statuses/${sha}.json`]: { sha, statuses: [] },
-    'issues/91.json': {
-      number: 91,
-      title: 'Open and in review',
-      body: '',
-      state: 'open',
-      labels,
-      author: 'thekevinbot',
-      url: `https://github.com/${repo}/issues/91`,
-      createdAt: '2026-12-14T00:00:00Z',
-    },
-  });
-  if (worktree) {
-    git(
-      cwd,
-      'worktree',
-      'add',
-      '-q',
-      path.join(cwd, '.worktrees/issue-91'),
-      '-b',
-      'issue-91',
-    );
-  }
-  const stateFile = path.join(
-    cwd,
-    '.worktrees/issue-91/.state/agent/agent.json',
+// A checkout with #91's worktree in it; `state` is what an earlier agent left there, if any.
+const world = async (state?: object) => {
+  const made = await checkout(repo);
+  git(
+    made.cwd,
+    'worktree',
+    'add',
+    '-q',
+    path.join(made.cwd, '.worktrees/issue-91'),
+    '-b',
+    'issue-91',
   );
   if (state) {
-    mkdirSync(path.dirname(stateFile), { recursive: true });
-    writeFileSync(stateFile, JSON.stringify(state));
+    mkdirSync(path.dirname(stateFile(made.cwd)), { recursive: true });
+    writeFileSync(stateFile(made.cwd), JSON.stringify(state));
   }
-  return { cwd, github, stateFile, env: { ...github.env, ...model } };
+  return made;
 };
 
-let left: Awaited<ReturnType<typeof world>>;
-let listed: Awaited<ReturnType<typeof world>>;
-let ended: Awaited<ReturnType<typeof world>>;
-let unregistered: Awaited<ReturnType<typeof world>>;
-beforeAll(async () => {
-  [left, listed, ended, unregistered] = await Promise.all([
-    world({ worktree: true }),
-    world({ labels: ['claim'], delayMs: 60_000 }),
-    world({
-      worktree: true,
-      delayMs: 60_000,
-      state: { state: 'complete', tries: 1, pid: 1 },
-    }),
-    world({ worktree: true }),
-  ]);
-  return async () => {
-    await Promise.all(
-      [left, listed, ended, unregistered].map(({ github }) => github.stop()),
-    );
-  };
-});
-
-// Claude Code on `at`'s checkout, with `a` pressed on #91's row.
-const pressA = async (
-  terminal: Parameters<typeof startClaude>[0],
-  at: Awaited<ReturnType<typeof world>>,
-  plugin?: string,
-) => {
-  const term = await startClaude(terminal, FULL_WIDTH, {
-    cwd: at.cwd,
-    env: at.env,
-    plugin,
-  });
+// `a` pressed on open issue #91's row.
+const pressA = async ({
+  seed,
+  term,
+}: ReturnType<ReturnType<typeof claudePool>>) => {
+  await seed(openIssue(91, 'Open and in review'));
   await shown(term.getByText(/#91 /));
   term.write('\x18');
   term.write('\t');
   await shown(term.getByText('a start an agent'));
   term.write('a');
-  return term;
 };
-
-const shown = (locator: Locator) =>
-  vi.waitFor(
-    () => {
-      if (!locator.isVisible()) {
-        throw new Error(`not shown: ${locator}`);
-      }
-    },
-    { timeout: 1000, interval: 10 },
-  );
 
 /** `a` on #91's row, where an earlier start left its worktree and branch. */
 describe('The a key on an issue whose worktree exists', () => {
+  const claude = claudePool({
+    tests: 1,
+    modelDelayMs: 0,
+    world: () => world(),
+  });
+
   /**
    * An earlier start left .worktrees/issue-91 and branch issue-91 with no agent in it; the new agent starts there
    * instead of failing (#941). It starts as a tf-worker with tf's brief, which `a` once left out (#1187), even in a
    * repository like this one with no agent types of its own (#1330).
    */
-  test("starts the agent there, with tf-worker's brief", async ({
-    terminal,
-  }) => {
-    const term = await pressA(terminal, left);
+  test("starts the agent there, with tf-worker's brief", async () => {
+    const { github, term } = claude();
+    await pressA(claude());
     await vi.waitFor(
       async () => {
         const { count } = await admin('requests/count', {
@@ -145,7 +85,7 @@ describe('The a key on an issue whose worktree exists', () => {
           body: JSON.stringify({
             method: 'POST',
             urlPath: '/v1/messages',
-            headers: { Authorization: { contains: left.github.token } },
+            headers: { Authorization: { contains: github.token } },
             bodyPatterns: [
               { contains: 'Work on issue #91' },
               { contains: "You are one of twilight factory's (tf's) agents." },
@@ -164,12 +104,19 @@ describe('The a key on an issue whose worktree exists', () => {
 
 /** `a` on #91's row, where an earlier agent ended with no commits and left its state file complete. */
 describe('The a key on an issue whose earlier agent ended', () => {
+  const claude = claudePool({
+    tests: 1,
+    modelDelayMs: 60_000,
+    world: () => world({ state: 'complete', tries: 1, pid: 1 }),
+  });
+
   /** The new agent marks the state file working, or tf takes its first commit for a finished delivery (#1169). */
-  test('marks the state file working', async ({ terminal }) => {
-    await pressA(terminal, ended);
+  test('marks the state file working', async () => {
+    const { cwd } = claude();
+    await pressA(claude());
     await vi.waitFor(
       () => {
-        if (!readFileSync(ended.stateFile, 'utf8').includes('"working"')) {
+        if (!readFileSync(stateFile(cwd), 'utf8').includes('"working"')) {
           throw new Error('state file not working yet');
         }
       },
@@ -180,12 +127,14 @@ describe('The a key on an issue whose earlier agent ended', () => {
 
 /** Claimed #91's agent, whose model never answers while the spec looks, so it stays in the list. */
 describe("Claude Code's agent list", () => {
+  const claude = claudePool({ tests: 1, modelDelayMs: 60_000 });
+
   /** The list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on (#1719, #2046). */
-  test('names the agent issue #91, not tf:tf-worker', async ({ terminal }) => {
-    const term = await startClaude(terminal, FULL_WIDTH, {
-      cwd: listed.cwd,
-      env: listed.env,
-    });
+  test('names the agent issue #91, not tf:tf-worker', async () => {
+    const { seed, term } = claude();
+    await seed(openIssue(91, 'Open and in review'));
+    await shown(term.getByText(/#91 /));
+    await seed(openIssue(91, 'Open and in review', { labels: ['claim'] }));
     await shown(term.getByText(/issue #91 .*tokens/));
     expect(term.getByText('tf-worker').cells).toEqual([]);
   });
@@ -205,9 +154,17 @@ const modWithoutBrief = () => {
 
 /** `a` when the mod can't register its tf-worker agent type. */
 describe('The a key with no tf-worker type', () => {
+  const claude = claudePool({
+    tests: 1,
+    modelDelayMs: 0,
+    plugin: modWithoutBrief(),
+    world: () => world(),
+  });
+
   /** A failed registration says so on the pane with a fixed reason, rather than starting no agent silently (#1485). */
-  test("says it couldn't register tf-worker", async ({ terminal }) => {
-    const term = await pressA(terminal, unregistered, modWithoutBrief());
+  test("says it couldn't register tf-worker", async () => {
+    const { term } = claude();
+    await pressA(claude());
     await shown(
       term.getByText("tf: no agent on #91: couldn't register tf-worker"),
     );
