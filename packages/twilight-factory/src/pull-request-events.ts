@@ -2,7 +2,7 @@ import { type ConflictReactions, conflictPass } from './conflicts.js';
 import { entity, listen } from './entity.js';
 import { addHead, type PullRequestFacts } from './pull-request-facts.js';
 import { onMergeStates } from './merge-states.js';
-import { storedRecentPullRequests, storeEvents } from './store-events.js';
+import { storedRecentPullRequests, storeEvents, storeSynced } from './store-events.js';
 import { closedBranches, pullMain, sweepWorktrees } from './worktrees.js';
 
 export interface ClosedReactions {
@@ -16,7 +16,8 @@ const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions)
   // Screen-only: a line is shown when it first appears, not again while later passes repeat it.
   let shown = new Set<string>();
   return entity(async () => {
-    const recent = await storedRecentPullRequests(cwd);
+    // A branch's old closed pull request can be stored before its open one, so nothing is swept until all are (#3396).
+    const recent = (await storeSynced(cwd)) ? await storedRecentPullRequests(cwd) : undefined;
     const pulled = await pullMain(cwd);
     // A pull with nothing new prints nothing, so after a failed one it says main pulled again, which clears the pane's label (#1826).
     if (pulled.lines.length === 0 && [...shown].some(line => line.startsWith('did not pull main: '))) {
@@ -31,7 +32,7 @@ const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions)
     };
     // Shown before the sweep: tf may exit on its new code as soon as after_pull ends (#1174).
     notify(pulled.lines);
-    const lines = [...pulled.lines, ...(await sweepWorktrees(cwd, closedBranches(recent)))];
+    const lines = [...pulled.lines, ...(recent ? await sweepWorktrees(cwd, closedBranches(recent)) : [])];
     notify(lines.slice(pulled.lines.length));
     shown = new Set(lines);
     if (pulled.built) {
@@ -62,6 +63,7 @@ export const pullRequestEvents = async (
     pull: closedPass,
     start: () => {
       closedPass();
+      void events.replayed().then(closedPass).catch(onError);
       const machine = ({ data }: { data: { number: number } }) => onPullRequest(data.number);
       stops.push(
         events.on('pull_request.opened', machine),

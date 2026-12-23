@@ -68,8 +68,7 @@ export const storeEvents = (cwd: string): StoreEvents => {
   const firstSync = () =>
     new Promise<void>(resolve => {
       const check = async () => {
-        const [row] = await query('SELECT synced_at FROM sync');
-        if (text(row?.synced_at)) {
+        if (await storeSynced(cwd)) {
           stopSync?.();
           resolve();
         }
@@ -174,6 +173,14 @@ export const storedBranchPullRequests = async (cwd: string, branch: string): Pro
     url: text(row.url),
     closed: row.state !== 'open',
   }));
+};
+
+// Whether the sync's first full read of GitHub has ended; until then the store may lack any pull request.
+export const storeSynced = async (cwd: string) => {
+  const db = database(cwd);
+  await db.ready;
+  const [row] = await db.query('SELECT synced_at FROM sync');
+  return text(row?.synced_at) !== '';
 };
 
 // The 100 most recently updated pull requests, open or closed, from the sync's copy.
