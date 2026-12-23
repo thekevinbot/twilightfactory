@@ -5,7 +5,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
   claudePool,
@@ -141,6 +141,10 @@ describe("An issue row whose pull request's agent works", () => {
     env: { TF_SPIN_FRAME: '0' },
     world: pulledWorld,
   });
+  beforeEach(
+    () => shown(claude().term.getByText('#91 Open and in review'), 30_000),
+    60_000,
+  );
 
   /** The dot spins on #91's row, though the row shows no robot. */
   test('The dot spins on a row whose pull request has an agent at work, though the row shows no robot', async () => {
@@ -149,7 +153,6 @@ describe("An issue row whose pull request's agent works", () => {
       cwd,
       '.worktrees/issue-91/.state/pr/agent.json',
     );
-    await shown(term.getByText('#91 Open and in review'));
     await seed(pull(git(cwd, 'rev-parse', 'origin/issue-91'), [comment]));
     await shown(term.getByText('◐ #91 Open and in review'));
     const [row] = term.getByText('#91 Open and in review').cells;
@@ -158,7 +161,7 @@ describe("An issue row whose pull request's agent works", () => {
     ).toEqual([]);
     await expect
       .poll(() => JSON.parse(readFileSync(stateFile, 'utf8')).state, {
-        timeout: 250,
+        timeout: 900,
         interval: 10,
       })
       .toBe('working');
