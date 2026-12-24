@@ -1,0 +1,14 @@
+target = "file"
+commit = "16c120b32"
+file = "packages/twilight-factory/src/core-issues.ts"
+line = 72
+column = 1
+level = 2
+comment = """
+Changed: Turning auto-pickup on takes effect at once. So does an edit to `.twilightfactory/state.json` by hand.
+Why: tf looked at its issues before it had read the new setting back, so turning auto-pickup on could do nothing for up to a minute (#3396).
+Risk: Any change to a setting now makes tf look at every issue again, not only one made from the pane or `tf set`.
+Check: That turning auto-pickup on starts agents within a second or two.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T21:09:37Z

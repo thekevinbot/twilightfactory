@@ -1,0 +1,14 @@
+target = "file"
+commit = "7074a8759"
+file = "packages/twilight-factory/src/loop-port.ts"
+line = 16
+column = 1
+level = 1
+comment = """
+Changed: When another program holds the port tf's loop uses, the loop takes any free one, and the review site asks it which.
+Why: The loop used to wait for its port to free up, and the review site showed whatever answered there (#3396).
+Risk: The loop's port is no longer the same on every start when something else is on it. A bookmark or a script that names the loop's own port would miss it. The review site's address does not change.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T21:09:37Z

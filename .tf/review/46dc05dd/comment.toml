@@ -1,0 +1,14 @@
+target = "file"
+commit = "ad6022b7f"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 105
+column = 1
+level = 3
+comment = """
+Changed: A review page left open while tf restarts shows the flags written meanwhile. It used to miss them until the next change.
+Why: A tf that just started could look unchanged to the page (#3396).
+Risk: While tf is down, the page's server looks for it every 100 ms, ten times as often as before.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T21:09:37Z

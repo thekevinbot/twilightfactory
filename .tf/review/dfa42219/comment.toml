@@ -1,0 +1,14 @@
+target = "file"
+commit = "ef82fd68c"
+file = "packages/twilight-factory/src/train-refs.ts"
+line = 15
+column = 1
+level = 2
+comment = """
+Changed: On each look at the trains, tf asks git once where the branches are, and once more after it pushes or deletes one. It used to ask again at every step.
+Why: One failed train splitting in two started about 125 git processes, and now starts 70 (#3396). An earlier change (`5b289ddbd`) did the same for worktrees and the pull of main.
+Risk: A step that reads the list after the branches moved would decide on where they were a moment ago. The next look, seconds later, would put it right, but a train could be built twice.
+Check: That a failed train splits once, into two.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T21:09:37Z

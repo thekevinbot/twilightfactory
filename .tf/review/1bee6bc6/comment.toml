@@ -1,0 +1,14 @@
+target = "file"
+commit = "0befc9a9c"
+file = "packages/twilight-factory/src/session-chat.ts"
+line = 121
+column = 1
+level = 4
+comment = """
+Changed: The first agent a session starts shows in the review site's chat as it starts, not up to a second later.
+Why: tf missed the folder Claude Code makes for a session's agents until its next look (#3396).
+Risk: Small. If it is wrong, an agent shows up a second late.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T21:09:37Z

@@ -1,0 +1,14 @@
+target = "file"
+commit = "2eeca41ae"
+file = "packages/twilight-factory/src/code-version.ts"
+line = 77
+column = 1
+level = 1
+comment = """
+Changed: tf's loop now restarts itself on a build that lands in the moment tf is starting. It also stopped reading all of its own files every second to see whether its code changed.
+Why: A build that landed in that moment was taken for the code tf had started with, so tf kept running the old one. Reading 281 files a second also cost a steady share of a core (#3396).
+Risk: It decides when tf restarts itself. If it is wrong, tf runs old code after a merge, or restarts when nothing changed.
+Check: That tf restarts once, and only once, after a merge that changes tf.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T21:09:37Z
