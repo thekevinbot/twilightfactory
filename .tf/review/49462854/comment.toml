@@ -1,0 +1,14 @@
+target = "file"
+commit = "377d8027f"
+file = "packages/twilight-factory/mod/hooks/agents.ts"
+line = 23
+column = 1
+level = 2
+comment = """
+Changed: Pressing `a` on an issue whose branch is left but whose worktree is gone now starts the agent on that branch. Before, every press failed with a toast.
+Why: The pane made the worktree itself and always asked git for a new branch (#3396). tf's loop, which already handles a leftover branch, now makes it for the pane.
+Risk: The press now waits its turn behind tf's own fetches and pushes, so a slow one delays the agent. If the leftover branch has unpushed commits, no agent starts and the toast says so, but the worktree is there now.
+Check: That `a` starts agents as quickly as before.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T13:03:41Z

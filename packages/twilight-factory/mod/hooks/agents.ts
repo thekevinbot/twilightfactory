@@ -8,9 +8,9 @@ import { run } from './home';
 import { session } from './pane';
 import { exited, FAILED, REFUSED_TOAST, spawnDenied, thrown } from './failure';
 import { startable, workingOn } from './issue';
-import { askLoop } from './pane-read';
+import { askLoop, tellLoop } from './pane-read';
 import { refusal } from './session';
-import { issueBranch, issueWorktree } from './worktree';
+import { issueWorktree } from './worktree';
 import { workerType } from './worker';
 
 // The issue agents the mod starts as subagents of this session. Each gets tf's own task and the claim label, so tf adopts
@@ -22,15 +22,13 @@ async function undelivered($: EngineInterface, dir: string) {
   return exitCode === 0 && Number(stdout.trim()) > 0;
 }
 
-// The issue's worktree, made from origin/main unless one is left; a reason when the agent can't have it.
+// The issue's worktree, which tf's loop makes unless one is left; a reason when the agent can't have it.
 async function worktree($: EngineInterface, top: string, dir: string, issue: number) {
-  if (await $.fs.exists(dir)) {
-    return (await undelivered($, dir)) ? 'unpushed commits' : undefined;
+  const refused = await tellLoop($, top, `/worktree?number=${issue}`);
+  if (refused) {
+    return FAILED[refused];
   }
-  await run($, ['git', 'fetch', '-q', 'origin', 'main'], { cwd: top });
-  const argv = ['git', 'worktree', 'add', '-q', dir, '-b', issueBranch(issue), 'origin/main'];
-  const added = await run($, argv, { cwd: top });
-  return added.exitCode === 0 ? undefined : `git ${FAILED[exited($, argv, added)]}`;
+  return (await undelivered($, dir)) ? 'unpushed commits' : undefined;
 }
 
 // The checkout's folder, or nothing, with a toast, when no agent can start on the issue. Read at once: a press waits on it.

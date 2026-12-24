@@ -54,6 +54,12 @@ export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: bool
     agentPrompt: async (name: string) => ({
       prompt: await orMissing(`scheduled agent ${name} in agents/`, async () => (await scheduledModule()).scheduledAgentPrompt(cwd, name)),
     }),
+    worktree: async (number: number) => {
+      const { agentWorktree, ensureWorktree, issueBranch } = await import('./agent-worktree.js');
+      const branch = issueBranch(number);
+      await ensureWorktree(cwd, await agentWorktree(cwd, branch), branch);
+      return {};
+    },
     stopProcesses: async (dir: string) => {
       const [{ worktreesDir }, { inside, stopFrom }] = await Promise.all([import('./agent-worktree.js'), import('./worktree-processes.js')]);
       const [root, worktree] = [await worktreesDir(cwd), absolute(dir)];

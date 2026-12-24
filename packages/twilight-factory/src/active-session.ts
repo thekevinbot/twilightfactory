@@ -138,8 +138,12 @@ const addClaim = (postsAt: Map<string, (url: URL) => Promise<object>>, start: Lo
   }
 };
 
-// The mod's ask when an agent ends (#3701).
-const addStopProcesses = (postsAt: Map<string, (url: URL) => Promise<object>>, stop: LoopReads['stopProcesses']) => {
+// The mod's asks when a key starts an issue's agent, and when an agent ends (#3701).
+const addWorktrees = (postsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
+  const { worktree, stopProcesses: stop } = reads ?? {};
+  if (worktree) {
+    postsAt.set('/worktree', url => worktree(Number(url.searchParams.get('number'))));
+  }
   if (stop) {
     postsAt.set('/stop-processes', url => stop(url.searchParams.get('dir') ?? ''));
   }
@@ -246,7 +250,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   }
   addDispatch(postsAt, reads?.dispatch);
   addClaim(postsAt, reads?.start);
-  addStopProcesses(postsAt, reads?.stopProcesses);
+  addWorktrees(postsAt, reads);
   const reviews = reads?.reviews;
   if (reviews) {
     readsAt.set('/reviews', reviews.list);

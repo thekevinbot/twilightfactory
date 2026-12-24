@@ -14,6 +14,8 @@ export interface LoopReads {
   prompt?: (kind: 'issue' | 'pr', number: number) => Promise<object>;
   // `tf stop-processes` on one of tf's worktrees, for the mod when an agent ends.
   stopProcesses?: (dir: string) => Promise<object>;
+  // Issue `number`'s worktree, made unless one is left, for the mod when a key starts its agent.
+  worktree?: (number: number) => Promise<object>;
   // The rest read the checkout's one dirsql instance, which is the loop's (#1474).
   agentPrompt?: (name: string) => Promise<object>;
   settings?: { list: () => Promise<object>; set: (key: string, value: unknown) => Promise<object> };
