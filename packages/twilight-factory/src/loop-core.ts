@@ -16,7 +16,7 @@ import { database, onRowChange } from './dirsql.js';
 import { releaseOffer } from './release-offer.js';
 import { ran } from './machine-runs.js';
 import { tickLines } from './tick-lines.js';
-import { githubToken } from './token.js';
+import { foundToken } from './token.js';
 import { afterPullRunning } from './worktrees.js';
 import { githubRepo } from './github-repo.js';
 
@@ -25,7 +25,11 @@ const HOUR = 60 * 60 * 1000;
 // The token's rate limit is shared with every agent, so the journal shows what tf's own share goes to (#1114).
 // The loop restarts on every merge, so the counts also print on exit and at the limit, or they'd never print (#1140).
 const logCalls = (when: string, onError: (error: unknown) => void) =>
-  githubToken(() => undefined).then(token => {
+  foundToken().then(token => {
+    // Signed out, tf has made no calls.
+    if (!token) {
+      return;
+    }
     const { pr, issue, run, graphql, other } = gh.takeCalls(token);
     process.stdout.write(`github calls: ${when}: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
     const routes = gh.takeRoutes(token);
