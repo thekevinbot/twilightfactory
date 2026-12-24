@@ -1,0 +1,14 @@
+target = "file"
+commit = "7d1673eb"
+file = "packages/twilight-factory/review-site/when-open.js"
+line = 3
+column = 1
+level = 3
+comment = """
+Changed: The review tab reads its flags the first time you open it, not when the site loads. A change that comes while it is hidden shows when you next open it.
+Why: Drawing hundreds of hidden flags slowed the tab on screen (#3396).
+Risk: Anything that relied on the flags being there before the tab was opened would find it empty for a moment.
+Check: That the review tab still fills when you open it.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T07:23:27Z

@@ -1,0 +1,14 @@
+target = "file"
+commit = "ba8ca2d7"
+file = "packages/twilight-factory/review-site/analytics.js"
+line = 167
+column = 1
+level = 3
+comment = """
+Changed: On the system tab, a change in a machine redraws only the machines. The charts stay, and a zoom button keeps its focus.
+Why: Each change rebuilt the whole tab and held up clicks elsewhere on the page (#3396).
+Risk: The tab's cards now sit in two groups, so spacing between them could look slightly different.
+Check: That the system tab looks as before.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T07:23:27Z

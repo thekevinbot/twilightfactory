@@ -1,0 +1,14 @@
+target = "file"
+commit = "7d1673eb"
+file = "packages/twilight-factory/src/tokens.ts"
+line = 105
+column = 1
+level = 2
+comment = """
+Changed: The loop keeps each agent transcript's daily token sums in memory and rereads a transcript only when its size or time changes.
+Why: The system tab read every transcript of the week again on each look, about 105 ms against 45 now on two CPUs (#3396).
+Risk: It is a cache in memory, close to the no stored state rule. It decides nothing tf does and a restart rebuilds it. A file rewritten with the same size and time would keep its old sums.
+Check: Whether you are fine with this cache.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T07:23:27Z
