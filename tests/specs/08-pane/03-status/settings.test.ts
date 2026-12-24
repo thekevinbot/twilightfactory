@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
   claudePool,
+  gone,
   openIssue,
   rung,
   shown,
@@ -47,12 +48,16 @@ const world = (settings?: Record<string, unknown>) => async () => {
 
 type Claude = ReturnType<ReturnType<typeof claudePool>>;
 
-// Up from the first issue to the status, then right past review, release and the robot.
+// Up from the first issue to the status, then right past review, release and the robot. Each key waits for the last one's
+// ring: on a busy box Claude Code drops arrows sent at a held key's pace, and the pane never hears them.
+const STOPS = ['passing', /review(?= +release)/, /release due/, '🤖', BUTTON];
 const ringButton = async ({ term }: Claude) => {
   await shown(term.getByText(LAST), 30_000);
   await takeKeys(term, NEWEST);
-  await press(term, KEY.up, KEY.right, KEY.right, KEY.right, KEY.right);
-  await rung(term.getByText(BUTTON));
+  for (const stop of STOPS) {
+    term.write(stop === 'passing' ? KEY.up : KEY.right);
+    await rung(term.getByText(stop), 5000);
+  }
 };
 
 const open = async (claude: Claude, first: string | RegExp) => {
@@ -78,7 +83,8 @@ describe('The settings button', () => {
     expect(rowOf(LAST)).toBe(before);
     term.write(KEY.escape);
     await rung(term.getByText(BUTTON));
-    expect(term.getByText(CLOSE).cells).toEqual([]);
+    // The ring moves a moment before the popover goes.
+    await gone(term, CLOSE);
   });
 });
 
