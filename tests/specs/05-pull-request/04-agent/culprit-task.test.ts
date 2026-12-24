@@ -131,14 +131,14 @@ describe("The agent of a failed train's lone culprit", () => {
   });
 });
 
-/** When a failed train or fix train of #12 alone starts its agent, and with which run. */
-describe("A culprit's agent", () => {
-  /** A tf comment from before the failed run answered an older failure, so the new run still starts the agent (#2048). */
-  test('It starts though tf commented on the pull request before the failed run', async () => {
+/** tf commented on #12 before train #40, of #12 alone, failed. */
+describe('A culprit with an older tf comment', () => {
+  let loop: Loop;
+  beforeEach(async () => {
     const checkout = await trainCheckout(repo, [12]);
     pushHeads(checkout.cwd, checkout.heads);
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads);
-    const loop = await startTrain(checkout, {
+    loop = await startTrain(checkout, {
       ...trainStore(checkout, [{ number: 40, head: 'train', sha }]),
       'pull-requests/12.json': openPull(
         repo,
@@ -160,67 +160,61 @@ describe("A culprit's agent", () => {
       ),
       'runs/7.json': failedRun(7, 'train', sha),
     });
-    await until(() => startsOf(loop, 12).length > 0);
+    await until(() => startsOf(loop, 12).length > 0, 10_000);
+  }, 60_000);
+
+  /** That comment answered an older failure, so the new run still starts the agent (#2048). */
+  test('It starts though tf commented on the pull request before the failed run', () => {
     expect(startsOf(loop, 12)).toHaveLength(1);
   });
+});
 
-  /**
-   * Main moves after the tick that named #12, as another train lands. Its agent's task must still carry the failed run,
-   * or the agent has nothing to fix and the pull request rides again with the failure in it (#2211).
-   */
+// Fix train split-40-a of #12 alone failed. `moved` lands a commit on main before tf sees it.
+const startFixTrain = async ({ moved }: { moved: boolean }) => {
+  const checkout = await trainCheckout(repo, [12]);
+  const { cwd, main, heads } = checkout;
+  pushHeads(cwd, heads);
+  const sha = pushTrain(cwd, main, heads, 'split-40-a');
+  const move = () => pushCommit(cwd, main, 'refs/heads/main', 'later.txt');
+  const now = { ...checkout, main: moved ? move() : main };
+  const loop = await startTrain(now, {
+    ...trainStore(now, [
+      feeder(now, 12),
+      { number: 41, head: 'split-40-a', sha },
+    ]),
+    'runs/9.json': failedRun(9, 'split-40-a', sha),
+  });
+  await until(() => startsOf(loop, 12).length > 0, 10_000);
+  return { checkout: now, loop, move };
+};
+
+/** Main moves after the tick that named #12, as another train lands. */
+describe('A culprit named before main moved', () => {
+  let at: Awaited<ReturnType<typeof startFixTrain>>;
+  beforeEach(async () => {
+    at = await startFixTrain({ moved: false });
+  }, 60_000);
+
+  /** Without the run its agent has nothing to fix, and the pull request rides again with the failure in it (#2211). */
   test('Its task carries the failed run though main moved after it was named', async () => {
-    const checkout = await trainCheckout(repo, [12]);
-    pushHeads(checkout.cwd, checkout.heads);
-    const sha = pushTrain(
-      checkout.cwd,
-      checkout.main,
-      checkout.heads,
-      'split-40-a',
-    );
-    const loop = await startTrain(checkout, {
-      ...trainStore(checkout, [
-        feeder(checkout, 12),
-        { number: 41, head: 'split-40-a', sha },
-      ]),
-      'runs/9.json': failedRun(9, 'split-40-a', sha),
-    });
-    await until(() => startsOf(loop, 12).length > 0);
-    pushCommit(checkout.cwd, checkout.main, 'refs/heads/main', 'later.txt');
-    expect(await task(checkout, loop, 12)).toContain(
+    at.move();
+    expect(await task(at.checkout, at.loop, 12)).toContain(
       `https://github.com/${repo}/actions/runs/9`,
     );
   });
+});
 
-  /**
-   * Fix train split-40-b of #12 alone failed, then main moved before tf's next tick. #12 is still the culprit and its
-   * agent starts with the run; the fix train is not rebuilt and tested again (#2231, #1961).
-   */
+/** The fix train failed, then main moved before tf's next tick. */
+describe('A culprit whose fix train main moved past', () => {
+  let at: Awaited<ReturnType<typeof startFixTrain>>;
+  beforeEach(async () => {
+    at = await startFixTrain({ moved: true });
+  }, 60_000);
+
+  /** #12 is still the culprit; the fix train is not rebuilt and tested again (#2231, #1961). */
   test('It starts with the failed run of a one-member fix train that main moved past', async () => {
-    const checkout = await trainCheckout(repo, [12]);
-    pushHeads(checkout.cwd, checkout.heads);
-    const sha = pushTrain(
-      checkout.cwd,
-      checkout.main,
-      checkout.heads,
-      'split-40-b',
-    );
-    const main = pushCommit(
-      checkout.cwd,
-      checkout.main,
-      'refs/heads/main',
-      'later.txt',
-    );
-    const now = { ...checkout, main };
-    const loop = await startTrain(now, {
-      ...trainStore(now, [
-        feeder(now, 12),
-        { number: 41, head: 'split-40-b', sha },
-      ]),
-      'runs/9.json': failedRun(9, 'split-40-b', sha),
-    });
-    await until(() => startsOf(loop, 12).length > 0);
-    expect(startsOf(loop, 12)).toHaveLength(1);
-    expect(await task(now, loop, 12)).toContain(
+    expect(startsOf(at.loop, 12)).toHaveLength(1);
+    expect(await task(at.checkout, at.loop, 12)).toContain(
       `https://github.com/${repo}/actions/runs/9`,
     );
   });
