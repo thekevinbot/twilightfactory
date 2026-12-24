@@ -1,0 +1,11 @@
+target = "pr"
+commit = "d7c935479"
+level = 2
+comment = """
+Changed: The last 37 old specs of tf's loop are deleted, with their helpers and recorded GitHub answers. What they checked from outside is now in the new specs, mostly under `tests/specs/02-system/04-loop`.
+Why: The refactor replaced the old suite machine by machine (#3396), and nothing runs these any more.
+Risk: Some checks have no replacement. Most covered things that are gone: the systemd service, `run_from`, `tf pause`. The rest were judged internals: the loop's raw answers on its socket and web address, how it names the active session, and the time stamped on a state read.
+Check: Whether any of those internals deserves a spec of its own.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T06:13:50Z

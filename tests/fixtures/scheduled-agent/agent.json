@@ -1,5 +1,0 @@
-{
-  "name": "scheduled-agent",
-  "cron": "0 9 * * 1",
-  "label": "scheduled-agent"
-}

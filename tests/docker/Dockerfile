@@ -1,7 +1,6 @@
 FROM node:24-trixie-slim
-# libfaketime lets a spec speed up the clock of the tf it starts, through LD_PRELOAD, instead of waiting real seconds (#3656).
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates curl fd-find g++ gh git just libfaketime make python3 ripgrep \
+  && apt-get install -y --no-install-recommends ca-certificates curl fd-find g++ gh git just make python3 ripgrep \
   && ln -s /usr/bin/fdfind /usr/local/bin/fd \
   && rm -rf /var/lib/apt/lists/*
 COPY test-ca.crt /usr/local/share/ca-certificates/tf-test.crt

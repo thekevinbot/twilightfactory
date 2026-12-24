@@ -1,7 +1,0 @@
-{
-  "subagents": {
-    "agentOverrides": {
-      "flake-auditor": { "model": "fake/fake" }
-    }
-  }
-}

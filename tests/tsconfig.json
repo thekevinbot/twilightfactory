@@ -12,5 +12,5 @@
     "paths": { "smol-toml": ["../packages/twilight-factory/node_modules/smol-toml/dist/index.d.ts"] }
   },
   "include": ["."],
-  "exclude": ["fixtures", "specs-backup", "utils-scheduled-to-be-deleted"]
+  "exclude": ["fixtures"]
 }

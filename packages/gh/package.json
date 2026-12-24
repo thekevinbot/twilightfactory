@@ -60,7 +60,6 @@
       "files": [
         "src/**/*.ts",
         "tests/**/*.ts",
-        "../../tests/utils-scheduled-to-be-deleted/**/*.ts",
         "tsconfig.json",
         "tests/tsconfig.json"
       ],
