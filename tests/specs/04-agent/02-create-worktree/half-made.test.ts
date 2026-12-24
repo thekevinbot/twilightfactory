@@ -34,7 +34,7 @@ test('The agent of claimed issue #12 starts, with no git error shown, while anot
       createdAt: '2026-12-14T00:00:00Z',
     },
   });
-  await settledAfter(output, LOOKED);
+  expect(await settledAfter(output, LOOKED)).toBe(true);
   expect(output()).not.toContain('fatal:');
   expect(starts().map(({ kind, number }) => [kind, number])).toEqual([
     ['issue', 12],

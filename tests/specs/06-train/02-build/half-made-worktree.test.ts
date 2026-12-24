@@ -31,7 +31,7 @@ test('Both halves of failed train #40 start, with no error shown, though git is 
     ]),
     'runs/9.json': trainRun(repo, 9, 'train', sha, { conclusion: 'failure' }),
   });
-  await settledAfter(output, LOOKED);
+  expect(await settledAfter(output, LOOKED)).toBe(true);
   expect(output()).not.toContain('tf: train:');
   expect([
     checkout.branch('split-40-a') !== '',

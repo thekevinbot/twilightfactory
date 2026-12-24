@@ -25,6 +25,6 @@ test('No git error shows when tf looks while another process is making a worktre
     checkout,
     trainStore(checkout, [feeder(checkout, 18)]),
   );
-  await settledAfter(output, LOOKED);
+  expect(await settledAfter(output, LOOKED)).toBe(true);
   expect(output()).not.toContain('commondir');
 });
