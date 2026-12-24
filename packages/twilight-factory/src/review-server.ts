@@ -83,7 +83,8 @@ const noRepo = (repo: string | undefined): Plugin => ({
   },
 });
 
-const RETRY_MS = 1000;
+// How often it looks for a loop that stopped. The ask is one connect to a socket on this machine.
+const RETRY_MS = 100;
 
 // Only the loop watches the review files (#1474). Undefined when no loop answers. Over the socket, since fetch
 // would send a localhost URL through any HTTP proxy the environment names.
@@ -92,17 +93,16 @@ const changed = async (repo: string, seen: number) => {
   return answer?.status === 200 ? (answer.body.count as number) : undefined;
 };
 
-// Waits for the loop's first count before the server listens, so a change made once the URL prints reaches the page.
+// Waits for the loop's first count before the server listens, so a change made once the URL prints reaches the page. A
+// loop that starts again counts from 0, so its first count says nothing of what changed meanwhile, and the page reads.
 const followReviews = async (repo: string, send: () => void) => {
   const follow = (seen: number) => {
     changed(repo, seen).then(
       next => {
         if (next === undefined) {
-          return setTimeout(() => follow(seen), RETRY_MS);
+          return setTimeout(() => follow(-1), RETRY_MS);
         }
-        if (seen !== -1) {
-          send();
-        }
+        send();
         follow(next);
       },
       () => undefined,
