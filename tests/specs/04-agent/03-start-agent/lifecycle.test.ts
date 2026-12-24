@@ -56,12 +56,15 @@ const until = (
     { timeout, interval: 10 },
   );
 
-const opensPull = ({ github }: Claude) =>
+const pulls = async ({ github }: Claude) =>
+  (await github.writes()).filter(write => /^POST .*\/pulls$/.test(write));
+
+// For a hook: from an agent's answer, tf's push and its pull request can take a slow runner most of a second.
+const opensPull = (claude: Claude) =>
   until(
     'a pull request',
-    async () =>
-      (await github.writes()).some(write => /^POST .*\/pulls$/.test(write)),
-    900,
+    async () => (await pulls(claude)).length > 0,
+    HOOK_MS / 4,
   );
 
 // Types a prompt that has the session start a subagent of its own, named `issue #91`.
@@ -91,7 +94,7 @@ const startsOwn = async (claude: Claude, background: boolean) => {
 describe('An adopted subagent', () => {
   const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
 
-  // The subagent reads a file over and over until the spec has the model end its turn.
+  // The subagent reads a file over and over until the model ends its turn.
   beforeEach(async () => {
     const { cwd, github, seed } = claude();
     writeFileSync(path.join(cwd, 'widget.txt'), 'widget');
@@ -113,17 +116,17 @@ describe('An adopted subagent', () => {
       () => stateOf(cwd, 91).state === 'working',
       HOOK_MS / 4,
     );
-  }, HOOK_MS);
-
-  /** The claim has tf take the running `issue #91` subagent over rather than start another, and its answer has tf open the pull request (#1990). */
-  test('is taken over by the claim, and its answer has tf open the pull request', async () => {
-    const { github } = claude();
     await answerModel(
       github.token,
       { has: 'You are the agent for the widget.', without: 'please take 91' },
       'Done.',
     );
     await opensPull(claude());
+  }, HOOK_MS);
+
+  /** The claim has tf take the running `issue #91` subagent over rather than start another, and its answer has tf open the pull request (#1990). */
+  test('is taken over by the claim, and its answer has tf open the pull request', async () => {
+    expect(await pulls(claude())).toHaveLength(1);
     expect(await asked(claude(), 'Work on issue #91')).toBe(0);
   });
 });
@@ -300,12 +303,13 @@ describe('A hung pane read', () => {
   beforeEach(async () => {
     writeFileSync(hung(claude().cwd), '');
     await agentAtWork(claude());
+    await agentAnswers(claude());
+    await opensPull(claude());
   }, HOOK_MS);
 
   /** One stuck read cannot stall every agent: the agent still runs and tf still opens its pull request (#1218). */
   test("does not keep a claimed issue's agent from running to its pull request", async () => {
-    await agentAnswers(claude());
-    await opensPull(claude());
+    expect(await pulls(claude())).toHaveLength(1);
     expect(await asked(claude(), 'Work on issue #91')).toBeGreaterThan(0);
   });
 });
