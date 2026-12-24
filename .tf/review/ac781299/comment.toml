@@ -1,0 +1,14 @@
+target = "file"
+commit = "ff14904d"
+file = "packages/twilight-factory/review-site/tabs.js"
+line = 94
+column = 1
+level = 2
+comment = """
+Changed: The review site starts loading VS Code for the files tab a second after the open tab has shown its content, and any click, key press or scroll starts that second again. It used to start a second after the page loaded, whatever you were doing.
+Why: Starting VS Code holds up the page, so a click at that moment waited for it (#3396, and #2557 asked that the load slow nothing else).
+Risk: The one second was not picked by you. If you keep clicking or typing, VS Code doesn't start ahead, and a first click on the files tab then waits for all of it, about a second.
+Check: That the files tab still opens at once after you have looked at another tab for a few seconds.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T11:08:50Z
