@@ -1,0 +1,14 @@
+target = "file"
+commit = "69cfa982b"
+file = "packages/twilight-factory/src/sync.ts"
+line = 14
+column = 1
+level = 1
+comment = """
+Changed: Only one process reads GitHub per repository, however many Claude Code sessions are open. Each session used to start its own reader.
+Why: One sync should be GitHub's only reader, and a second one cost rate limit and cut tf off from the first.
+Risk: If the running reader hangs while still accepting connections, no other takes its place.
+Check: With two sessions open in one repository, that only one "tf sync" process runs.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T00:00:00Z

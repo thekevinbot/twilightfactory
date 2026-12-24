@@ -5,7 +5,7 @@ import path from 'node:path';
 import { paneRead } from './pane-read.js';
 import { answerWarnings } from './main-label.js';
 import { Missing } from './missing.js';
-import { socketPath } from './loop-socket.js';
+import { socketPath, syncSocket } from './loop-socket.js';
 import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
@@ -50,7 +50,7 @@ const withAnswerWarnings = async (repo: string, answer: () => Promise<object>, a
 
 const PROBE_MS = 2000;
 
-// True when something accepts a connection on the socket: a loop that runs.
+// True when something accepts a connection on the socket: a loop or a sync that runs.
 const answers = (file: string) =>
   new Promise<boolean>(resolve => {
     const socket = connect(file);
@@ -64,6 +64,8 @@ const answers = (file: string) =>
   });
 
 export const loopAnswers = (repo: string) => answers(socketPath(repo));
+
+export const syncAnswers = (repo: string) => answers(syncSocket(repo));
 
 // How often the loop checks its socket file is still its own (#1635), and retries its port.
 const OWN_SOCKET_MS = 5000;
