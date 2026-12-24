@@ -204,8 +204,6 @@ export const tfCore = ({
       return { github: heldClient(token, mode), repo, main: (await inputsFor(token, repo)).first, blockers, trainRun };
     },
     testEvents: async () => tests.events(),
-    // A setting such as auto-pickup changes what the issue machines decide, so they rerun now (#2377).
-    tickIssues: () => issueRun.tick(),
     // A restart reruns every machine once.
     show: () => Promise.all(Object.values(machines).map(rerun => rerun())),
     start,

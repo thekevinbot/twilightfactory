@@ -1,6 +1,7 @@
 import * as gh from 'twilight-gh';
 import { type AgentRequests, requestAgent } from './agent-requests.js';
 import type { Config } from './config.js';
+import { listen } from './entity.js';
 import { issueMachines } from './issue-machines.js';
 import { message } from './messages.js';
 import { unlessRateLimit } from './rate-limit.js';
@@ -20,7 +21,6 @@ interface IssueRunOptions {
 
 // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
 export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, firstSignIn, notify, firstRead }: IssueRunOptions) => {
-  let tickIssues: (() => void) | undefined;
   let read = false;
   // The issue-to-PR map on the issue machines' events, which the scheduled machine reads too (#1158, #1468).
   let pullRequestMap: gh.IssuePullRequestMap | undefined;
@@ -69,14 +69,14 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, fir
     void events.replayed().then(() => {
       read = true;
       firstRead();
+      // A setting such as auto-pickup changes what the machines decide (#2377), once the store holds it.
+      listen(cwd, { tables: ['settings'] }, () => void issues.tick());
       void issues.tick();
     });
-    tickIssues = () => void issues.tick();
-    setInterval(tickIssues, refresh);
+    setInterval(() => void issues.tick(), refresh);
   };
   return {
     run,
-    tick: () => tickIssues?.(),
     // Undefined until the first read, as an empty map would say no pull request is open.
     pullRequests: () => (read ? pullRequestMap : undefined),
     blockers: (issue: number) => blockers?.of(issue),

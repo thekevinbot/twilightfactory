@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { database, SETTINGS_DIR } from './dirsql.js';
 
@@ -36,5 +36,9 @@ const stored = (root: string): Record<string, unknown> => {
 export const writeSetting = async (root: string, key: string, value: unknown): Promise<void> => {
   const all = { ...stored(root), [key]: value };
   await mkdir(path.join(root, SETTINGS_DIR), { recursive: true });
-  await writeFile(path.join(root, SETTINGS_DIR, SETTINGS_FILE), `${JSON.stringify(all, null, 2)}\n`);
+  const file = path.join(root, SETTINGS_DIR, SETTINGS_FILE);
+  // Renamed into place, so the loop never reads half a file as every setting gone.
+  const temp = `${file}.${process.pid}`;
+  await writeFile(temp, `${JSON.stringify(all, null, 2)}\n`);
+  await rename(temp, file);
 };

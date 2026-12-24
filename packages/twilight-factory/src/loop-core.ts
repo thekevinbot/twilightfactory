@@ -169,10 +169,6 @@ export const loopCore = (
       return { number };
     },
     release: async (sha: string) => ({ message: await cutOffered(sha, await releaseOffer(cwd), await core.gitHub()) }),
-    settingChanged: async () => {
-      core.tickIssues();
-      return {};
-    },
     runAgent: async (name: string) => {
       const answer = await (await import('./scheduled-agents.js')).requestScheduledRun(cwd, name);
       void core.machines.scheduled();
