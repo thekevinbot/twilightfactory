@@ -1,5 +1,6 @@
 import { readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { runFile } from './run-file.js';
 
 // A git process killed without a chance to clean up, by SIGKILL or the OOM killer, leaves its ref lock behind, and
@@ -31,18 +32,26 @@ export const clearStaleRefLocks = async (cwd: string, now = Date.now()) => {
 // tf's own fetches and pushes take turns (serially, in worktrees.ts). Agents and Kevin run git in the same refs, and
 // git gives up when one of them holds or moves a ref the fetch updates.
 const FETCHES = 3;
-const refMoved = (error: unknown) => String((error as { stderr?: string }).stderr).includes('cannot lock ref');
+// git also gives up, before it changes anything, while another worktree is half made: its commondir is still empty.
+const LOOKS = 100;
+const LOOK_MS = 10;
 
-const again = async <T>(fetch: () => Promise<T>, left: number): Promise<T> => {
+const said = (error: unknown, text: RegExp) => text.test(String((error as { stderr?: string }).stderr));
+
+const again = async <T>(run: () => Promise<T>, fetches: number, looks: number): Promise<T> => {
   try {
-    return await fetch();
+    return await run();
   } catch (error) {
-    if (left > 1 && refMoved(error)) {
-      return again(fetch, left - 1);
+    if (looks > 1 && said(error, /failed to read .*commondir/)) {
+      await sleep(LOOK_MS);
+      return again(run, fetches, looks - 1);
+    }
+    if (fetches > 1 && said(error, /cannot lock ref/)) {
+      return again(run, fetches - 1, looks);
     }
     throw error;
   }
 };
 
-// Runs the git command `args` with `run`, a fetch up to three times.
-export const pastRefLocks = (args: string[], run: () => Promise<string>) => (args[0] === 'fetch' ? again(run, FETCHES) : run());
+// Runs the git command `args` with `run`: up to three times for a fetch, and for up to a second past a half-made worktree.
+export const pastRefLocks = (args: string[], run: () => Promise<string>) => again(run, args[0] === 'fetch' ? FETCHES : 1, LOOKS);

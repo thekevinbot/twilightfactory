@@ -76,7 +76,7 @@ export const ensureWorktree = async (cwd: string, dir: string, branch: string, f
       }
       return true;
     }
-    await git(cwd, 'worktree', 'add', '-q', '--no-track', dir, '-b', branch, start ?? `origin/${from}`);
+    await git(cwd, 'worktree', 'add', '-q', '--no-track', dir, '-B', branch, start ?? `origin/${from}`);
     await underConfigLock(() => git(cwd, 'branch', '-q', `--set-upstream-to=origin/${from}`, branch));
     return true;
   });
