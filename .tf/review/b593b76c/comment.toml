@@ -1,0 +1,14 @@
+target = "file"
+commit = "e709d1d0"
+file = "packages/twilight-factory/src/active-session.ts"
+line = 139
+column = 1
+level = 2
+comment = """
+Changed: The specs that checked the test helpers, the test image and the CI files are gone, with the part of tf that only they used: a way for one test loop to hand its port to the next.
+Why: They checked the harness, not tf (#2367).
+Risk: Two of your decisions no longer have a spec: CI runs no typecheck (#1830), and it runs no unit tests (#2361). Both hold today, but nothing fails if someone changes that.
+Check: Whether either of those two needs a spec back.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:03:49Z
