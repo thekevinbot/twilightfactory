@@ -1,0 +1,14 @@
+target = "file"
+commit = "862625be"
+file = "tests/specs/02-system/02-go/no-app-key.test.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: Nothing in tf. The spec now checks what the loop prints when the GitHub App's key is missing, where the old one read it on the Pi screen.
+Why: The Pi screen is gone, and the new pane doesn't show this error (#101).
+Risk: With a broken app config tf starts nothing, and neither the pane nor `tf status` says why. main has the same gap.
+Check: Whether the pane should show it under ERROR.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T00:57:44Z
