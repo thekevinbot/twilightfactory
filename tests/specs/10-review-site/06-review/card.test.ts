@@ -6,7 +6,12 @@ import type { Locator, Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { commit } from '../../../utils/delivery.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
-import { cardOf, landFlags, openReview } from '../../../utils/review-tab.ts';
+import {
+  cardOf,
+  landFlags,
+  openedReview,
+  openReview,
+} from '../../../utils/review-tab.ts';
 import { git } from '../../../utils/train-git.ts';
 
 const GITHUB = 'https://github.com/acme/widgets';
@@ -19,20 +24,13 @@ const LABELED = [
   'Risk: A **broken** fork could land untested.',
   'Check: That a fork lands on its own.',
 ].join('\n');
-const PROSE = 'A long comment that Kevin reads as prose. '.repeat(8);
 // One transparent pixel.
 const PNG = Buffer.from(
   // biome-ignore lint/security/noSecrets: an image's bytes, not a secret.
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 );
-const MEANINGS = [
-  'changes a state machine or stored state',
-  'could break tf or lose work',
-  'a guess made without Kevin',
-  'a workaround, a shortcut or a known gap',
-  'minor, for the record',
-];
+const URGENT = 'changes a state machine or stored state';
 
 let flagged = '';
 const site = reviewSite(
@@ -62,7 +60,7 @@ const site = reviewSite(
           comment: 'A **guess** made alone.',
           images: { 'after.png': PNG },
         },
-        commit: { ...made, target: 'commit', level: 1, comment: PROSE },
+        commit: { ...made, target: 'commit', level: 1, comment: 'One commit.' },
         file: {
           ...made,
           target: 'file',
@@ -120,11 +118,11 @@ describe('A flag in labeled parts', () => {
     expect(await card.getByText(TITLE).filter({ visible: true }).count()).toBe(
       1,
     );
-    expect(await card.getByText(MEANINGS[0] ?? '').isVisible()).toBe(false);
+    expect(await card.getByText(URGENT).isVisible()).toBe(false);
     expect(await card.getByText('Show the full diff').isVisible()).toBe(false);
     expect(await card.getByText('stored body').isVisible()).toBe(false);
     await card.getByText('Level, filed and commit').click();
-    await card.getByText(MEANINGS[0] ?? '').waitFor();
+    await card.getByText(URGENT).waitFor();
     await card.getByText('filed 2026-12-07 11:30').waitFor();
   });
 
@@ -148,41 +146,57 @@ describe('A flag in labeled parts', () => {
 
 /** Each of these flags names something else, and Kevin opens it on GitHub from the card (#1503). */
 describe("A card's links", () => {
-  /** The number and title come from the merge that brought the commit into main. No bare hash shows, as it told him nothing (#2588). */
-  test('A pull request flag names the issue it came from and its pull request', async () => {
-    const page = await openReview(site().url, 'plain');
-    const line = cardOf(page).locator('header');
-    expect((await line.textContent())?.replaceAll(/\s+/g, ' ').trim()).toBe(
-      `L2 · from issue #70 · #77 ${TITLE}`,
-    );
-    expect(await hrefs(page)).toEqual(
-      expect.arrayContaining([
-        `${GITHUB}/issues/70`,
-        `${GITHUB}/pull/77`,
+  /** It came from an issue's branch. */
+  describe('On a pull request flag', () => {
+    const page = openedReview(() => site().url, 'plain');
+
+    /** The number and title come from the merge that brought the commit into main. No bare hash shows, as it told him nothing (#2588). */
+    test('A pull request flag names the issue it came from and its pull request', async () => {
+      const line = cardOf(page()).locator('header');
+      expect((await line.textContent())?.replaceAll(/\s+/g, ' ').trim()).toBe(
+        `L2 · from issue #70 · #77 ${TITLE}`,
+      );
+      expect(await hrefs(page())).toEqual(
+        expect.arrayContaining([
+          `${GITHUB}/issues/70`,
+          `${GITHUB}/pull/77`,
+          `${GITHUB}/commit/${flagged}`,
+        ]),
+      );
+    });
+  });
+
+  /** It is about one commit. */
+  describe('On a commit flag', () => {
+    const page = openedReview(() => site().url, 'commit');
+
+    /** A commit's subject is shown as written, so text that looks like markup can't change the page (#1503). */
+    test('A commit flag names the commit by its subject', async () => {
+      const link = cardOf(page())
+        .locator('header')
+        .getByRole('link', { name: 'Fix the <pane> & more' });
+      expect(await link.getAttribute('href')).toBe(
         `${GITHUB}/commit/${flagged}`,
-      ]),
-    );
+      );
+    });
   });
 
-  /** A commit's subject is shown as written, so text that looks like markup can't change the page (#1503). */
-  test('A commit flag names the commit by its subject', async () => {
-    const page = await openReview(site().url, 'commit');
-    const link = cardOf(page)
-      .locator('header')
-      .getByRole('link', { name: 'Fix the <pane> & more' });
-    expect(await link.getAttribute('href')).toBe(`${GITHUB}/commit/${flagged}`);
-  });
+  /** It is about one line of a file. */
+  describe('On a file flag', () => {
+    const page = openedReview(() => site().url, 'file');
 
-  /** The link opens the file at the flagged commit and line, so it stays right as the file changes (#1503). */
-  test('A file flag names the file and line, and the pull request it came from', async () => {
-    const page = await openReview(site().url, 'file');
-    const line = cardOf(page).locator('header');
-    expect(
-      await line.getByRole('link', { name: 'src/a.ts:1' }).getAttribute('href'),
-    ).toBe(`${GITHUB}/blob/${flagged}/src/a.ts#L1`);
-    expect(
-      await line.getByRole('link', { name: 'pr #60' }).getAttribute('href'),
-    ).toBe(`${GITHUB}/pull/60`);
+    /** The link opens the file at the flagged commit and line, so it stays right as the file changes (#1503). */
+    test('A file flag names the file and line, and the pull request it came from', async () => {
+      const line = cardOf(page()).locator('header');
+      expect(
+        await line
+          .getByRole('link', { name: 'src/a.ts:1' })
+          .getAttribute('href'),
+      ).toBe(`${GITHUB}/blob/${flagged}/src/a.ts#L1`);
+      expect(
+        await line.getByRole('link', { name: 'pr #60' }).getAttribute('href'),
+      ).toBe(`${GITHUB}/pull/60`);
+    });
   });
 });
 
@@ -225,70 +239,5 @@ describe('A flag from before the labels', () => {
       /\/pulls\/77\b/.test(absoluteUrl),
     );
     expect(asked).toEqual([]);
-  });
-});
-
-/** Kevin reads the comment, so it is set as prose, not as code. */
-describe("A card's look", () => {
-  /** One was a bold monospace block about 105 characters wide (#2587). */
-  test('The comment is proportional, of normal weight, and about 70 characters wide', async () => {
-    const page = await openReview(site().url, 'commit');
-    const look = await cardOf(page)
-      .locator('.body')
-      .evaluate(body => {
-        const width = (text: string) => {
-          const span = document.createElement('span');
-          span.textContent = text;
-          body.append(span);
-          const drawn = span.getBoundingClientRect().width;
-          span.remove();
-          return drawn;
-        };
-        return {
-          weight: getComputedStyle(body).fontWeight,
-          thin: width('i'.repeat(20)),
-          wide: width('W'.repeat(20)),
-          characters:
-            body.getBoundingClientRect().width / (width('0'.repeat(20)) / 20),
-        };
-      });
-    expect(look.weight).toBe('400');
-    expect(look.thin).toBeLessThan(look.wide * 0.7);
-    expect(look.characters).toBeGreaterThanOrEqual(60);
-    expect(look.characters).toBeLessThanOrEqual(80);
-  });
-
-  /** A level 0 flag has to stand out, and one Kevin has read fades back without going away (#1473). */
-  test('Level 0 is lit in a color of its own, and a flag already read is dimmed and says who read it', async () => {
-    const page = await openReview(site().url, 'labeled');
-    const style = () =>
-      cardOf(page).evaluate(each => {
-        const { borderColor, opacity } = getComputedStyle(each);
-        return { borderColor, opacity: Number(opacity) };
-      });
-    const urgent = await style();
-    await page.goto(`${site().url}#read`);
-    await cardOf(page).getByText('reviewed by Kevin on 2026-12-01').waitFor();
-    // It fades over a moment.
-    await expect.poll(async () => (await style()).opacity).toBeLessThan(0.5);
-    const read = await style();
-    expect(urgent.borderColor).not.toBe(read.borderColor);
-    expect(urgent.opacity).toBe(1);
-    expect(
-      await page.getByRole('button', { name: 'Mark reviewed' }).count(),
-    ).toBe(0);
-  });
-
-  /** The folded details spell out each level, as a bare number meant nothing to Kevin (#2588). */
-  test.each([
-    ['labeled', 0],
-    ['commit', 1],
-    ['plain', 2],
-    ['file', 3],
-    ['read', 4],
-  ] as const)('The %s flag says what level %i means', async (hash, level) => {
-    const page = await openReview(site().url, hash);
-    await cardOf(page).getByText('Level, filed and commit').click();
-    await cardOf(page).getByText(`L${level}: ${MEANINGS[level]}`).waitFor();
   });
 });

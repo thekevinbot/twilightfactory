@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
+import { beforeEach } from 'vitest';
 import { openPage } from './browser.ts';
 import { SOON_MS } from './mod-tab.ts';
 import { git } from './train-git.ts';
@@ -63,4 +64,13 @@ export const openReview = async (url: string, hash = '') => {
   await cardOf(page).waitFor({ timeout: 20_000 });
   page.setDefaultTimeout(SOON_MS);
   return page;
+};
+
+// Opens the review tab at a card before each test, so its load doesn't count against the test's second.
+export const openedReview = (url: () => string, hash: string) => {
+  let page: Page;
+  beforeEach(async () => {
+    page = await openReview(url(), hash);
+  }, 60_000);
+  return () => page;
 };
