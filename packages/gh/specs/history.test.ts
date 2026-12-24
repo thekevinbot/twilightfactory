@@ -66,6 +66,40 @@ describe('history', () => {
     expect(await gh.file('runs/9.json')).toMatchObject({ jobs: [{ id: 90, conclusion: 'success' }] });
   });
 
+  /** The runs are listed again, and written again, while the history reads their jobs. Every run keeps its jobs (#3396). */
+  test('It keeps the jobs of old runs listed again meanwhile', async () => {
+    gh = await github();
+    const ids = Array.from({ length: 20 }, (_, index) => index + 1);
+    await gh.rest('GET', '/actions/runs/\\d+/jobs.*', { body: { jobs: [{ id: 90, name: 'tests', status: 'completed', conclusion: 'success' }] } });
+    await gh.rest('GET', '/actions/runs\\?.*', { body: { total_count: ids.length, workflow_runs: ids.map(id => run(id, { updated_at: LONG_AGO })) } });
+    gh.start({ intervalMs: 1 });
+    const without = async () => {
+      const files = await Promise.all(ids.map(id => gh.file(`runs/${id}.json`)));
+      return ids.filter((_, index) => !files[index]?.jobs);
+    };
+    await expect.poll(without, { timeout: 300, interval: 10 }).toEqual([]);
+  });
+
+  /**
+   * An old run is started again while the history waits for its jobs. The run stays the one in progress (#3396). Run 8's
+   * jobs come after run 9's, so they say when run 9's were handled.
+   */
+  test('It leaves a run that was started again meanwhile as it is', async () => {
+    gh = await github();
+    const old = { updated_at: LONG_AGO };
+    const list = (again: object) => gh.rest('GET', '/actions/runs\\?.*', { body: { total_count: 2, workflow_runs: [run(9, again), run(8, old)] } });
+    const jobs = (id: number, delayMs: number) => gh.rest('GET', `/actions/runs/${id}/jobs.*`, { body: { jobs: [] }, delayMs });
+    await jobs(9, 80);
+    await jobs(8, 120);
+    await list(old);
+    const sync = gh.start();
+    await until(async () => (await gh.file('sync.json')) !== undefined);
+    await list({ status: 'in_progress', conclusion: null, run_attempt: 2 });
+    await sync.cycle();
+    await until(async () => (await gh.file('runs/8.json'))?.jobs !== undefined);
+    expect(await gh.file('runs/9.json')).toMatchObject({ status: 'in_progress', attempt: 2 });
+  });
+
   /** A log cut off by the rate limit is read again later, so a failed run is never kept as one with no failing tests. */
   test('It keeps no failed run whose log the rate limit refused', async () => {
     gh = await github();
