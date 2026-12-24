@@ -60,7 +60,7 @@ describe('tf close', () => {
   test('waits for the first read of GitHub, so no pull request stays open', async () => {
     const { sha, seed } = tf();
     const closing = close('91');
-    await until(async () => (await closed()).length > 0, 400);
+    await until(async () => (await closed()).length > 0, 200);
     await seed({
       'pull-requests/93.json': openPull(repo, 93, 'issue-91', sha),
     });

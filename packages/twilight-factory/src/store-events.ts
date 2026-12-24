@@ -64,22 +64,7 @@ export const storeEvents = (cwd: string): StoreEvents => {
     }, COALESCE_MS);
     waiting.set(family, timer);
   };
-  let stopSync: (() => void) | undefined;
-  const firstSync = () =>
-    new Promise<void>(resolve => {
-      const check = async () => {
-        if (await storeSynced(cwd)) {
-          stopSync?.();
-          resolve();
-        }
-      };
-      stopSync = onRowChange(db, ({ table }) => {
-        if (table === 'sync') {
-          void check().catch(() => undefined);
-        }
-      });
-      void check().catch(() => undefined);
-    });
+  const sync = firstSync(cwd);
   let stopRows: (() => void) | undefined;
   const begin = () => {
     if (stopRows) {
@@ -115,14 +100,14 @@ export const storeEvents = (cwd: string): StoreEvents => {
       };
     }) as gh.Events['on'],
     replayed: async () => {
-      await firstSync();
+      await sync.ended();
       for (const family of FAMILIES) {
         later(() => reread(family));
       }
       await queue;
     },
     stop: async () => {
-      stopSync?.();
+      sync.stop();
       stopRows?.();
       stopRows = undefined;
       for (const timer of waiting.values()) {
@@ -181,6 +166,29 @@ export const storeSynced = async (cwd: string) => {
   await db.ready;
   const [row] = await db.query('SELECT synced_at FROM sync');
   return text(row?.synced_at) !== '';
+};
+
+// `ended` resolves once the sync's first full read of GitHub has ended, now or earlier.
+export const firstSync = (cwd: string) => {
+  let stop: (() => void) | undefined;
+  return {
+    ended: () =>
+      new Promise<void>(resolve => {
+        const check = async () => {
+          if (await storeSynced(cwd)) {
+            stop?.();
+            resolve();
+          }
+        };
+        stop = onRowChange(database(cwd), ({ table }) => {
+          if (table === 'sync') {
+            void check().catch(() => undefined);
+          }
+        });
+        void check().catch(() => undefined);
+      }),
+    stop: () => stop?.(),
+  };
 };
 
 // The 100 most recently updated pull requests, open or closed, from the sync's copy.
