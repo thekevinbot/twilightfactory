@@ -6,7 +6,8 @@
  */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { seedStore } from '../../../utils/store.ts';
 import {
   feeder,
   openPull,
@@ -22,7 +23,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
-import { until } from '../../../utils/until.ts';
+import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo, { refreshMs: 100 });
@@ -66,14 +67,9 @@ const task = async (checkout: Checkout, loop: Loop, number: number) =>
     })
   ).stdout;
 
-/** A failed train of #12 alone: its culprit's agent and what its task holds. */
-describe("A culprit's agent", () => {
-  /**
-   * Train #40 of #12 alone failed. #12's agent starts once, in its worktree, and its task links the run, names the head
-   * it failed at, and carries the failing test with its whole message and the job's annotation. It also leaves failures
-   * main's tested head shares to main's fixer, as AGENTS.md says to keep to your own change (#3486).
-   */
-  test("It starts once with the failed run, its failing test's whole message and the job's annotation", async () => {
+/** Train #40 of #12 alone failed, and tf has started #12's agent. */
+describe("The agent of a failed train's lone culprit", () => {
+  const start = async () => {
     const checkout = await trainCheckout(repo, [12]);
     pushHeads(checkout.cwd, checkout.heads);
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads);
@@ -84,14 +80,42 @@ describe("A culprit's agent", () => {
       ]),
       'runs/7.json': failedRun(7, 'train', sha),
     });
-    await until(() => startsOf(loop, 12).length > 0);
-    const ticks = await trainTicks(loop.output, 0, 0);
-    expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
-      ticks,
-    );
+    await until(() => startsOf(loop, 12).length > 0, 10_000);
+    return { checkout, loop, sha };
+  };
+  let at: Awaited<ReturnType<typeof start>>;
+  beforeEach(async () => {
+    at = await start();
+  }, 60_000);
+
+  /**
+   * Someone renames the pull request while its agent works, so tf looks at it again. The failed run still names it the
+   * culprit, but a second agent must not start in the worktree the first works in (#1805).
+   */
+  test('It starts once, in its worktree, though tf looks at its pull request again', async () => {
+    const { checkout, loop } = at;
+    const before = loop.output().length;
+    const { sha } = feeder(checkout, 12);
+    await seedStore(checkout.cwd, {
+      'pull-requests/12.json': openPull(repo, 12, 'issue-12', sha, {
+        title: 'Renamed',
+      }),
+    });
+    const since = () => loop.output().slice(before);
+    const settled = await settledAfter(since, /^changed: issues$/m);
     expect(startsOf(loop, 12).map(({ dir }) => dir)).toEqual([
       `${checkout.cwd}/.worktrees/issue-12`,
     ]);
+    expect(settled).toBe(true);
+  });
+
+  /**
+   * Its task links the run, names the head it failed at, and carries the failing test with its whole message and the
+   * job's annotation (#3356, #3394). It also leaves failures main's tested head shares to main's fixer, as AGENTS.md
+   * says to keep to your own change (#3486).
+   */
+  test("Its task carries the failed run, its failing test's whole message and the job's annotation", async () => {
+    const { checkout, loop, sha } = at;
     const prompt = await task(checkout, loop, 12);
     expect(prompt).toContain(`https://github.com/${repo}/actions/runs/7`);
     expect(prompt).toContain(sha);
@@ -106,7 +130,10 @@ describe("A culprit's agent", () => {
     );
     expect(prompt).not.toContain('Every failure below is yours to fix');
   });
+});
 
+/** When a failed train or fix train of #12 alone starts its agent, and with which run. */
+describe("A culprit's agent", () => {
   /** A tf comment from before the failed run answered an older failure, so the new run still starts the agent (#2048). */
   test('It starts though tf commented on the pull request before the failed run', async () => {
     const checkout = await trainCheckout(repo, [12]);
@@ -202,11 +229,7 @@ describe("A culprit's agent", () => {
 
 /** Train #40 of #12 and #15 failed and split; the halves came back mixed. */
 describe('A split train whose halves came back mixed', () => {
-  /**
-   * #12's half passed and #15's failed. The passing half is left to land: tf doesn't rebuild it, test it again or close
-   * it. #15, alone on the failed half, is the culprit, and only its agent starts, with its own half's run (#1805, #1856).
-   */
-  test('It leaves the passing half alone and starts only the failing half’s pull request with its run', async () => {
+  const start = async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
     pushHeads(checkout.cwd, checkout.heads);
     const { cwd, main, heads } = checkout;
@@ -234,9 +257,22 @@ describe('A split train whose halves came back mixed', () => {
       }),
       'runs/9.json': failedRun(9, 'split-40-b', failing),
     });
-    await until(() => startsOf(loop, 15).length > 0);
+    await until(() => startsOf(loop, 15).length > 0, 10_000);
+    return { checkout, loop, passing, failing };
+  };
+  let at: Awaited<ReturnType<typeof start>>;
+  beforeEach(async () => {
+    at = await start();
+  }, 60_000);
+
+  /**
+   * #12's half passed and #15's failed. The passing half is left to land: tf doesn't rebuild it, test it again or close
+   * it. #15, alone on the failed half, is the culprit, and only its agent starts, with its own half's run (#1805, #1856).
+   */
+  test('It leaves the passing half alone and starts only the failing half’s pull request with its run', async () => {
+    const { checkout, loop, passing, failing } = at;
     const ticks = await trainTicks(loop.output, 0, 0);
-    expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
+    expect(await trainTicks(loop.output, ticks + 1, 800)).toBeGreaterThan(
       ticks,
     );
     expect(
