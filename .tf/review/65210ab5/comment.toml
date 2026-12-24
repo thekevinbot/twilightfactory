@@ -1,0 +1,14 @@
+target = "file"
+commit = "77454210"
+file = "packages/twilight-factory/src/close.ts"
+line = 5
+column = 1
+level = 2
+comment = """
+Changed: In a new checkout, closing an issue now waits until tf has read all of GitHub once. After 30 seconds it gives up, closes nothing and says why.
+Why: Before that read ends, tf may not know the issue's pull request, so it closed the issue and left the pull request open (#3396).
+Risk: The 30 seconds were picked without Kevin. If a repository's first read takes longer, closing an issue fails until it ends.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T09:45:39Z
