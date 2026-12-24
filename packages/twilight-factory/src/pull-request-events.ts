@@ -31,7 +31,7 @@ const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions)
     };
     // Shown before the sweep: tf may exit on its new code as soon as after_pull ends (#1174).
     notify(pulled.lines);
-    const lines = [...pulled.lines, ...(recent ? await sweepWorktrees(cwd, closedBranches(recent)) : [])];
+    const lines = [...pulled.lines, ...(recent ? await sweepWorktrees(cwd, closedBranches(recent), pulled.fetched) : [])];
     notify(lines.slice(pulled.lines.length));
     shown = new Set(lines);
     if (pulled.built) {

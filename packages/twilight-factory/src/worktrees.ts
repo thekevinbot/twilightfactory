@@ -32,28 +32,38 @@ export const worktrees = async (cwd: string): Promise<Worktree[]> =>
     return { path: worktree, branch, prunable: lines.some(line => line.startsWith('prunable')) };
   });
 
+const processReason = (dir: string) =>
+  processIn(dir).then(
+    pid => (pid === undefined ? undefined : `a process is running in it (pid ${pid})`),
+    error => `process check failed: ${failure(error)}`,
+  );
+
+// The checks only read, so they run together: one git process after another adds up on a busy machine (#3396). The look
+// for processes ends before tf runs git in the worktree, or it would find that git.
 const reasonToKeep = async (main: string, { path: dir, branch, prunable }: Worktree & { branch: string }) => {
-  if (!prunable && (await git(dir, 'status', '--porcelain'))) {
+  const [unpushed, running, agent] = await Promise.all([
+    git(main, 'rev-list', '--count', `refs/heads/${branch}`, '--not', '--remotes'),
+    processReason(dir),
+    workingAgent(dir),
+  ]);
+  const [changes, quiet] = await Promise.all([
+    prunable ? '' : git(dir, 'status', '--porcelain'),
+    // A Claude Code subagent runs in its parent's process, so between commands only its changes show it is there (#687).
+    prunable || idle(dir),
+  ]);
+  if (changes) {
     return 'uncommitted changes';
   }
-  if ((await git(main, 'rev-list', '--count', `refs/heads/${branch}`, '--not', '--remotes')) !== '0') {
+  if (unpushed !== '0') {
     return 'unpushed commits';
   }
-  let pid: number | undefined;
-  try {
-    pid = await processIn(dir);
-  } catch (error) {
-    return `process check failed: ${failure(error)}`;
+  if (running) {
+    return running;
   }
-  if (pid !== undefined) {
-    return `a process is running in it (pid ${pid})`;
-  }
-  const agent = await workingAgent(dir);
   if (agent) {
     return `its agent is working (${agent})`;
   }
-  // A Claude Code subagent runs in its parent's process, so between commands only its changes show it is there (#687).
-  if (!(prunable || (await idle(dir)))) {
+  if (!quiet) {
     return `it changed in the last ${Math.round(hungMs() / 60_000)} min, so an agent may still be working in it`;
   }
 };
@@ -98,10 +108,11 @@ const done = async (main: string, branch: string, pr: ClosedPullRequest | undefi
   if (pr) {
     return { label: `#${pr.number} ${pr.merged ? 'merged' : 'closed'}`, merged: pr.merged };
   }
-  const pushed = await succeeds(main, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`);
   const inMain = (ref: string) => succeeds(main, 'merge-base', '--is-ancestor', ref, 'refs/remotes/origin/main');
   // A fresh local branch is always in main, so origin's must be too: someone else may have pushed to it (#2010).
-  if (pushed && (await inMain(`refs/heads/${branch}`)) && (await inMain(`refs/remotes/origin/${branch}`))) {
+  // With no branch on origin, git fails the second check.
+  const landed = await Promise.all([inMain(`refs/heads/${branch}`), inMain(`refs/remotes/origin/${branch}`)]);
+  if (landed.every(Boolean)) {
     return { label: `${branch} merged into main`, merged: true };
   }
 };
@@ -148,7 +159,8 @@ export const serially = <T>(task: () => Promise<T>): Promise<T> => {
 };
 
 // `closed` maps a branch to its newest pull request, when that one is closed. Branches with an open one are absent.
-export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullRequest>): Promise<string[]> =>
+// `fetched` says the pull just before fetched origin, so the sweep needn't.
+export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullRequest>, fetched: boolean): Promise<string[]> =>
   serially(async () => {
     const [main, ...all] = await worktrees(cwd);
     const root = path.join(main!.path, '.worktrees');
@@ -159,7 +171,9 @@ export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullReques
       return [];
     }
     // Brings in merges, so `git branch -d` sees a branch as merged into its upstream.
-    await git(main!.path, 'fetch', 'origin').catch(() => undefined);
+    if (!fetched) {
+      await git(main!.path, 'fetch', 'origin').catch(() => undefined);
+    }
     const lines: string[] = [];
     for (const worktree of rest) {
       const branch = worktree.branch!;
@@ -213,40 +227,43 @@ const afterPull = async (cwd: string): Promise<{ line: string; built: boolean } 
 };
 
 // Fast-forwards the checkout tf runs from. `lines` are the ones to show, none when main was already current.
-// `built` says after_pull ran and finished, so tf's code on disk is whole again (#464).
-export const pullMain = async (cwd: string): Promise<{ lines: string[]; built: boolean }> => {
-  const pull = await fastForwardMain(cwd);
-  if (!pull.pulled) {
-    return { lines: pull.lines, built: false };
+// `built` says after_pull ran and finished, so tf's code on disk is whole again (#464). `fetched` says origin was.
+export const pullMain = async (cwd: string): Promise<{ lines: string[]; built: boolean; fetched: boolean }> => {
+  const { lines, pulled, fetched = false } = await fastForwardMain(cwd);
+  if (!pulled) {
+    return { lines, built: false, fetched };
   }
   const ran = await afterPull(cwd);
-  return ran ? { lines: [pull.pulled, ran.line], built: ran.built } : { lines: [pull.pulled], built: false };
+  return ran ? { lines: [pulled, ran.line], built: ran.built, fetched } : { lines: [pulled], built: false, fetched };
 };
 
 // Only the git part of a pull holds the queue; after_pull runs once it is done (#2261).
-const fastForwardMain = (cwd: string): Promise<{ lines: string[]; pulled?: string }> =>
+const fastForwardMain = (cwd: string): Promise<{ lines: string[]; pulled?: string; fetched?: boolean }> =>
   serially(async () => {
     const branch = await git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD');
     if (branch !== 'main') {
       return { lines: [`did not pull main: the checkout is on ${branch}`] };
     }
     const before = await git(cwd, 'rev-parse', 'HEAD');
-    if (!(await git(cwd, 'config', 'branch.main.merge').catch(() => ''))) {
+    const tracking = (await git(cwd, 'config', '--get-regexp', String.raw`^branch\.main\.(merge|remote)$`).catch(() => '')).split('\n');
+    if (tracking.every(line => !line.startsWith('branch.main.merge '))) {
       return { lines: ['did not pull main: There is no tracking information for main'] };
     }
+    let fetched = false;
     // A local edit doesn't block the pull: git refuses only when the incoming commits touch an edited file (#1742).
     // Merges the upstream ref, not FETCH_HEAD, which overlapping fetches can fill with several heads (#732).
     try {
       await clearStaleRefLocks(cwd);
       await git(cwd, 'fetch', '--quiet', '--no-write-fetch-head');
+      fetched = tracking.includes('branch.main.remote origin');
       await git(cwd, 'merge', '--ff-only', '--quiet', '@{upstream}');
     } catch (error) {
-      return { lines: [`did not pull main: ${failure(error)}`] };
+      return { lines: [`did not pull main: ${failure(error)}`], fetched };
     }
     if ((await git(cwd, 'rev-parse', 'HEAD')) === before) {
-      return { lines: [] };
+      return { lines: [], fetched };
     }
-    return { lines: [], pulled: `pulled main to ${await git(cwd, 'rev-parse', '--short', 'HEAD')}` };
+    return { lines: [], pulled: `pulled main to ${await git(cwd, 'rev-parse', '--short', 'HEAD')}`, fetched };
   });
 
 // tf pulls main within a minute or two of a merge, so main still behind origin/main past this means the pull failed.

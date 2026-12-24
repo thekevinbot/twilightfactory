@@ -129,13 +129,16 @@ const mtime = (file: string) =>
 
 // The newest of its last commit, its index (written on add, commit and checkout) and its changed files.
 const lastActivity = async (dir: string) => {
-  const commit = Number(await git(dir, 'log', '-1', '--format=%ct')) * 1000;
-  const index = await indexOf(dir);
-  const files = (await git(dir, 'ls-files', '-m', '-o', '--exclude-standard'))
+  const [committed, index, changed] = await Promise.all([
+    git(dir, 'log', '-1', '--format=%ct'),
+    indexOf(dir),
+    git(dir, 'ls-files', '-m', '-o', '--exclude-standard'),
+  ]);
+  const files = changed
     .split('\n')
     .filter(Boolean)
     .map(file => path.join(dir, file));
-  return Math.max(commit, ...(await Promise.all([index, ...files].map(mtime))));
+  return Math.max(Number(committed) * 1000, ...(await Promise.all([index, ...files].map(mtime))));
 };
 
 export const idle = async (dir: string) => Date.now() - (await lastActivity(dir)) >= hungMs();
