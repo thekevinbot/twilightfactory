@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 import {
-  claudePool,
+  claudePerTest,
   gone,
   openIssue,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
 
 const ROW = '#91 Draw markdown';
@@ -23,8 +23,7 @@ const scroll = (term: Terminal, key: string) =>
 
 /** #91 is open in the pane, with its last line below the pane's edge. */
 describe('An issue longer than the pane', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     world: storedWorld(openIssue(91, 'Draw markdown', { body })),
   });
   beforeEach(async () => {

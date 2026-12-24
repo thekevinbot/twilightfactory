@@ -14,7 +14,7 @@ import {
   agentWorld,
   worktreeOf,
 } from '../../../utils/agent-world.ts';
-import { claudePool } from '../../../utils/claude-pool.ts';
+import { claudePerTest } from '../../../utils/claude.ts';
 
 // A detached process that idles until it is stopped, and whether it has exited.
 const idler = (cwd: string, ...args: string[]) => {
@@ -66,7 +66,7 @@ describe('Stopping an ended agent’s processes', () => {
 
 /** The same through Claude Code with tf's mod, which asks tf's loop to stop them. */
 describe('An agent that leaves a process running', () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
+  const claude = claudePerTest({ modelDelayMs: 0, world: agentWorld });
 
   beforeEach(() => agentAtWork(claude()), 60_000);
 

@@ -6,7 +6,7 @@
 import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { openIssue, repo } from '../../../utils/claude-pool.ts';
+import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab, rowOf } from '../../../utils/mod-tab.ts';
 import { openPull } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';

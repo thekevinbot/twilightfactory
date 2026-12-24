@@ -4,7 +4,7 @@
  */
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
-import { openIssue } from '../../../utils/claude-pool.ts';
+import { openIssue } from '../../../utils/claude.ts';
 import { modTab, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
 
 const closed = (stateReason: string) => ({

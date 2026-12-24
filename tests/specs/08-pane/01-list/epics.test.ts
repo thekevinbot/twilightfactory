@@ -2,12 +2,12 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   rung,
   shown,
   unrung,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { click, KEY, press, step, takeKeys } from '../../../utils/pane.ts';
 import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
@@ -16,8 +16,7 @@ const PLAIN = '#90 A plain issue';
 
 /** Epic #120 with #121 and #122 open and #123 closed, then plain issue #90. The ring starts on the epic. */
 describe('An epic with open and closed sub-issues', () => {
-  const claude = claudePool({
-    tests: 7,
+  const claude = claudePerTest({
     world: storedWorld({
       ...openIssue(120, 'Nest the pane', { body: 'What the epic is for' }),
       ...openIssue(121, 'First child', { parent: 120 }),

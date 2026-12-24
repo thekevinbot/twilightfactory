@@ -2,19 +2,18 @@
 import { describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { mainRun } from '../../../utils/store.ts';
 
 const FIXING = 'fixing #93';
 
 /** Main's newest run failed, and tf filed #93 for it. An older tf once asked Kevin a question there. */
 describe('Main fails and has its issue', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld({
       'runs/2.json': mainRun(2, 'a'.repeat(40), { conclusion: 'failure' }),
       ...openIssue(93, 'main fails', {
@@ -50,8 +49,7 @@ describe('Main fails and has its issue', () => {
 
 /** Main's newest run hit GitHub's time limit, and no issue is open for it. */
 describe('Main fails and has no issue', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld({
       'runs/2.json': mainRun(2, 'a'.repeat(40), { conclusion: 'timed_out' }),
     }),

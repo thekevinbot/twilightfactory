@@ -4,13 +4,12 @@ import {
   expect as expectTerminal,
 } from 'curtaincall-cli';
 import { createTerminalFactory } from 'curtaincall-cli/vitest';
-import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { FULL_WIDTH } from '../config.ts';
 import { startClaude } from './claude-code.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop, tfStatus } from './loop.ts';
 import { answeringModel } from './model.ts';
-import { normalPriority } from './priority.ts';
 import { checkout } from './repo.ts';
 import { mainRun, seedStore } from './store.ts';
 
@@ -86,10 +85,6 @@ interface World {
 type Term = Awaited<ReturnType<typeof startClaude>>;
 
 interface Options {
-  // How many tests take one, so none boots that no test uses.
-  tests: number;
-  // How many stand ready at once.
-  size?: number;
   env?: Record<string, string>;
   // The model answers after this many ms. Without it, no model answers.
   modelDelayMs?: number;
@@ -121,7 +116,7 @@ export const bootClaude = async ({
   gitHub,
   behindOlder = false,
   started = term => shown(term.getByText(/🟢\s+passing/), BOOT_MS / 2),
-}: Options) => {
+}: Options = {}) => {
   const { cwd, sha, files: extra }: World = await world();
   const github = await idleGitHub(repo, sha, gitHub);
   const terminals: Terminal[] = [];
@@ -171,54 +166,26 @@ export const bootClaude = async ({
   }
 };
 
-// Claude Codes with tf's mod drawn and its loop running, each in an idle checkout of its own, booted in hooks so a test's
-// second goes to what it checks. Each test takes one, which boots its replacement, and the used one is purged after it.
-// Call it inside a describe whose every test takes one.
-export const claudePool = (options: Options) => {
-  const { tests, size = 2 } = options;
-  const ready: ReturnType<typeof bootClaude>[] = [];
-  let left = tests;
-  let taken: Awaited<ReturnType<typeof bootClaude>> | undefined;
-  const fill = () => {
-    while (left > 0 && ready.length < size) {
-      left -= 1;
-      const next = bootClaude(options);
-      // Its error belongs to the hook that awaits it.
-      next.catch(() => undefined);
-      ready.push(next);
-    }
-  };
-  beforeAll(async () => {
-    fill();
-    await Promise.all(ready);
-  }, BOOT_MS);
+// One Claude Code per test, with tf's mod drawn and its loop running in an idle checkout of its own. It boots in a hook, so
+// a test's second goes to what it checks.
+export const claudePerTest = (options: Options = {}) => {
+  let claude: Awaited<ReturnType<typeof bootClaude>> | undefined;
   beforeEach(async () => {
-    const next = ready.shift() ?? bootClaude(options);
-    taken = await next;
-    await normalPriority(taken.env.XDG_RUNTIME_DIR);
-    fill();
+    claude = await bootClaude(options);
   }, BOOT_MS);
   afterEach(async ({ task }) => {
-    if (taken && task.result?.errors?.length) {
+    if (claude && task.result?.errors?.length) {
       process.stdout.write(
-        `The screen as "${task.name}" failed:\n${taken.term.toSnapshot()}\n`,
+        `The screen as "${task.name}" failed:\n${claude.term.toSnapshot()}\n`,
       );
     }
-    await taken?.purge();
-    taken = undefined;
-  }, BOOT_MS);
-  afterAll(async () => {
-    const spare = await Promise.allSettled(ready);
-    await Promise.all(
-      spare.map(each =>
-        each.status === 'fulfilled' ? each.value.purge() : undefined,
-      ),
-    );
+    await claude?.purge();
+    claude = undefined;
   }, BOOT_MS);
   return () => {
-    if (!taken) {
-      throw new Error('no Claude Code taken: claudePool runs in hooks');
+    if (!claude) {
+      throw new Error('no Claude Code yet: claudePerTest boots it in a hook');
     }
-    return taken;
+    return claude;
   };
 };

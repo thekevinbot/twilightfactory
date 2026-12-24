@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
-import { openIssue, repo } from '../../../utils/claude-pool.ts';
+import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab } from '../../../utils/mod-tab.ts';
 import { openPull } from '../../../utils/train.ts';
 

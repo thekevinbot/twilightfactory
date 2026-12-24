@@ -1,6 +1,6 @@
 /** Claude Code sessions that run with nobody looking at them, where tf's mod stays off. */
 import { beforeEach, describe, expect, test } from 'vitest';
-import { claudePool, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, shown } from '../../../utils/claude.ts';
 import { answerModel } from '../../../utils/model.ts';
 
 /**
@@ -9,8 +9,7 @@ import { answerModel } from '../../../utils/model.ts';
  * repository is the one that writes, so one of these could hold Kevin's own session read-only.
  */
 describe('A background Claude Code', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 0,
     launch: command =>
       `exec -a "claude bg-pty-host" bash -c "${command}; exit"`,

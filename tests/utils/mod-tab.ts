@@ -5,7 +5,7 @@ import type { Page } from 'playwright-core';
 import { beforeAll, beforeEach } from 'vitest';
 import { openPage } from './browser.ts';
 import { chatSession } from './chat-session.ts';
-import { repo } from './claude-pool.ts';
+import { repo } from './claude.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { checkout } from './repo.ts';

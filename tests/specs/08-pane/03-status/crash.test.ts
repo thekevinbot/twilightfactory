@@ -6,7 +6,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 import { until } from '../../../utils/until.ts';
 
 const START_MS = 15_000;
@@ -16,15 +16,14 @@ const world = storedWorld(openIssue(91, 'Newest issue'));
 const settled = (locator: Parameters<typeof shown>[0]) =>
   shown(locator, START_MS).catch(() => undefined);
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 const rowOf = ({ term }: Claude, text: string) =>
   term.getByText(text).cells[0]?.row ?? -1;
 
 /** tf's loop dies on start, as it does on a half-written build. */
 describe('A tf that crashes', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     world,
     plugin: modWithCli(
       `if (process.argv[2] === 'run') { throw new Error('boom mid-rebuild ' + 'x'.repeat(2000) + ' TAIL'); }`,
@@ -62,8 +61,7 @@ if (process.argv[2] === 'run' && existsSync(new URL('broken', import.meta.url)))
   const broken = path.join(plugin, '../dist/broken');
   writeFileSync(broken, '');
   let crashed = false;
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world,
     plugin,
     started: async term => {
@@ -87,8 +85,7 @@ if (process.argv[2] === 'run' && existsSync(new URL('broken', import.meta.url)))
 
 /** tf's loop runs and takes the pane's question, and never answers it. */
 describe('A tf that hangs', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world,
     env: { TF_STATE_TIMEOUT_MS: '1000' },
     plugin: modWithCli(
@@ -116,8 +113,7 @@ describe('A tf that hangs', () => {
 
 /** The process that reads GitHub dies on its first start; the loop beside it is fine. */
 describe('A tf whose reads of GitHub crashed', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world,
     env: { TF_REFRESH_MS: '500' },
     plugin: modWithCli(
@@ -142,8 +138,7 @@ if (process.argv[2] === 'sync' && !existsSync(crashed)) { writeFileSync(crashed,
 
 /** The process that reads GitHub dies on every start, as on a broken build of its part of tf. */
 describe('A tf whose reads of GitHub keep crashing', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world,
     plugin: modWithCli(
       `if (process.argv[2] === 'sync') { throw new Error('boom in the sync'); }`,

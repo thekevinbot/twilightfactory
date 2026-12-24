@@ -17,14 +17,10 @@ services:
       nowhere:
         aliases: [api.github.com, github.com, ghe.example.com, anthropic.test, llm.fixture]
   tests:
-    build: .
-    image: ${TF_TEST_IMAGE:-${COMPOSE_PROJECT_NAME}-tests}
+    image: ${TF_TEST_IMAGE}
     user: ${HOST_UID}:${HOST_GID}
     # PID 1 reaps the processes a spec's killed tf orphans. Without it their zombies filled the pids limit.
     init: true
-    # Lets a spec raise a process it started at a low priority back to normal (tests/utils/priority.ts).
-    ulimits:
-      nice: 20
     # It stays up, and each run is a `docker exec` in it (tests/docker/run.sh).
     command: sleep infinity
     labels:

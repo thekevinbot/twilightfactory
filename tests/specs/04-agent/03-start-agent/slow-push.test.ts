@@ -8,13 +8,13 @@ import { chmodSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { agentWorld, issue91, worktreeOf } from '../../../utils/agent-world.ts';
-import { claudePool } from '../../../utils/claude-pool.ts';
+import { claudePerTest } from '../../../utils/claude.ts';
 import { git } from '../../../utils/train-git.ts';
 
 /** A push still on its way to origin when the agent's leftovers are stopped. */
 describe('A slow push', () => {
   // Long enough that the agent is marked working before it answers, as every real one is.
-  const claude = claudePool({ tests: 1, modelDelayMs: 50, world: agentWorld });
+  const claude = claudePerTest({ modelDelayMs: 50, world: agentWorld });
 
   let accept = '';
 

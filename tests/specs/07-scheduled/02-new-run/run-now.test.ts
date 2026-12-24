@@ -9,12 +9,12 @@ import path from 'node:path';
 import type { Locator } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { questionTakesAnswer } from '../../../utils/claude-deaf.ts';
 
@@ -83,7 +83,7 @@ const gone = (locator: Locator, timeout: number) =>
     { timeout, interval: 10 },
   );
 
-type Term = ReturnType<ReturnType<typeof claudePool>>['term'];
+type Term = ReturnType<ReturnType<typeof claudePerTest>>['term'];
 
 // Puts the keyboard on the robot button.
 const toRobot = async (term: Term) => {
@@ -130,7 +130,7 @@ const nextRun = (hour: number) => {
 
 /** The robot button's list of scheduled agents. */
 describe('The scheduled agents list', () => {
-  const claude = claudePool({ tests: 2, world: () => world() });
+  const claude = claudePerTest({ world: () => world() });
 
   // Each test starts with the keyboard on the robot button.
   beforeEach(() => toRobot(claude().term), 60_000);
@@ -179,8 +179,7 @@ describe('The scheduled agents list', () => {
 /** An agent whose subagent still runs, which the loop can't tell from a state file that says complete (#2129). */
 describe('Run now on an agent that is running', () => {
   // qa is due from the start, and the model never answers its subagent.
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 600_000,
     world: () => world('qa'),
   });

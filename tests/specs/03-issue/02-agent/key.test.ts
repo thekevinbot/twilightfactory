@@ -12,10 +12,10 @@ import {
   storedWorld,
   worktreeOf,
 } from '../../../utils/agent-world.ts';
-import { claudePool, repo, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, repo, shown } from '../../../utils/claude.ts';
 import { openPull } from '../../../utils/train.ts';
 
-type Pool = ReturnType<typeof claudePool>;
+type Pool = ReturnType<typeof claudePerTest>;
 
 const HOOK_MS = 60_000;
 
@@ -43,7 +43,7 @@ const claimed = (claude: ReturnType<Pool>) =>
 
 /** `a` on issue #91, from its row in the list or from its view. */
 describe('Starting an agent from the pane', () => {
-  const claude = claudePool({ tests: 2, world: storedWorld(issue91()) });
+  const claude = claudePerTest({ world: storedWorld(issue91()) });
 
   beforeEach(() => onRow(claude()), HOOK_MS);
 
@@ -77,7 +77,7 @@ const finishedWorld = async () => {
 
 /** An open issue always gets an agent, so a finished one has no "done" to guard (#1250, #1463). */
 describe('Starting an agent on an issue whose agent finished', () => {
-  const claude = claudePool({ tests: 1, world: finishedWorld });
+  const claude = claudePerTest({ world: finishedWorld });
 
   beforeEach(() => onRow(claude()), HOOK_MS);
 
@@ -91,8 +91,7 @@ describe('Starting an agent on an issue whose agent finished', () => {
 
 /** Pull request #92 closes #91, so tf's agents for it work on that pull request and a new one would only duplicate it. */
 describe('An issue an open pull request closes', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld({
       ...issue91(),
       'pull-requests/92.json': openPull(repo, 92, 'fix-92', 'a'.repeat(40), {

@@ -2,7 +2,7 @@
 import type { Locator } from 'playwright-core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { claudePool, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, shown } from '../../../utils/claude.ts';
 import { answerModel } from '../../../utils/model.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 
@@ -10,7 +10,7 @@ const HOOK_MS = 60_000;
 
 /** The review page is open in a browser while Claude Code runs in a terminal, in the same checkout. */
 describe("The review site's chat", () => {
-  const claude = claudePool({ tests: 2, modelDelayMs: 0 });
+  const claude = claudePerTest({ modelDelayMs: 0 });
   let chat: Locator;
   let site: Awaited<ReturnType<typeof serveWebPane>>;
 

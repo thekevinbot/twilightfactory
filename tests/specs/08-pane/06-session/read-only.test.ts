@@ -4,12 +4,12 @@ import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   gone,
   openIssue,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { tfStatus } from '../../../utils/loop.ts';
 import { KEY, takeKeys } from '../../../utils/pane.ts';
 import { until } from '../../../utils/until.ts';
@@ -21,8 +21,7 @@ const QUESTION = '❯ 1. Release';
 
 /** An older session's loop runs, and this session has read it several times since it opened. */
 describe('A later session opened beside it', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     behindOlder: true,
     world: storedWorld(openIssue(91, 'Newest issue')),
     // Marks each start of a tf process of this session's. The older one isn't started by the mod.
@@ -76,8 +75,7 @@ describe('A later session opened beside it', () => {
 
 /** The older session closed, and its loop with it. */
 describe('A later session left alone', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     behindOlder: true,
     started: term => shown(term.getByText(READ_ONLY), 30_000),
   });
@@ -99,8 +97,7 @@ describe('A later session left alone', () => {
 
 /** An older session is open in the checkout. Main passes and is due a release, and the keyboard is on main's status. */
 describe('A later session', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     behindOlder: true,
     world: storedWorld(openIssue(91, 'Newest issue')),
     gitHub: {

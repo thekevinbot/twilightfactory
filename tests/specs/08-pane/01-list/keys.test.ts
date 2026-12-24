@@ -5,12 +5,12 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   rung,
   shown,
   unrung,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
 import { viewIsRead } from '../../../utils/claude-deaf.ts';
 
@@ -37,7 +37,7 @@ const epic = {
 
 /** Two plain issues, with the prompt holding the keys. */
 describe('The prompt and the pane', () => {
-  const claude = claudePool({ tests: 1, world: storedWorld(issues) });
+  const claude = claudePerTest({ world: storedWorld(issues) });
   beforeEach(() => shown(claude().term.getByText(NEWEST), 30_000), 60_000);
 
   /** Up rings the newest open issue. After Escape typed text lands in the prompt, so the pane never traps the keys. */
@@ -54,7 +54,7 @@ describe('The prompt and the pane', () => {
 
 /** The ring is on the second of two issues when a third is filed, whose row goes above both. */
 describe('An issue filed while the pane has the keys', () => {
-  const claude = claudePool({ tests: 1, world: storedWorld(issues) });
+  const claude = claudePerTest({ world: storedWorld(issues) });
   beforeEach(async () => {
     const { term } = claude();
     await shown(term.getByText(NEWEST), 30_000);
@@ -76,7 +76,7 @@ describe('An issue filed while the pane has the keys', () => {
 
 /** An opened issue takes the list's place in the pane. */
 describe('An issue opened from the list', () => {
-  const claude = claudePool({ tests: 2, world: storedWorld(issues) });
+  const claude = claudePerTest({ world: storedWorld(issues) });
   beforeEach(async () => {
     const { term } = claude();
     await shown(term.getByText(NEWEST), 30_000);
@@ -107,7 +107,7 @@ describe('An issue opened from the list', () => {
 
 /** An expanded epic, whose first row under it opens its closed sub-issues (#1834). */
 describe("Vim's keys and the arrows on an expanded epic", () => {
-  const claude = claudePool({ tests: 2, world: storedWorld(epic) });
+  const claude = claudePerTest({ world: storedWorld(epic) });
   beforeEach(async () => {
     const { term } = claude();
     await shown(term.getByText('#120 Nest the pane'), 30_000);
@@ -144,7 +144,7 @@ describe("Vim's keys and the arrows on an expanded epic", () => {
 
 /** With nothing open there is no row to ring, so the keys go to the status row above the list. */
 describe('The keys with no open issues', () => {
-  const claude = claudePool({ tests: 2 });
+  const claude = claudePerTest();
   const status = () => claude().term.getByText('passing');
 
   /** Before #1082 the keys stayed in the prompt. Enter on the status opens its run menu. */

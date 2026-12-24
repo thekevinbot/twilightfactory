@@ -5,11 +5,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 
 /** Epic #120 with one open sub-issue, #121. */
 describe("An epic's row", () => {
-  const claude = claudePool({ tests: 1 });
+  const claude = claudePerTest();
 
   /** The bar leaves `a start an agent` off an epic's row, and `a` there adds claim to the epic and makes no worktree. */
   test("It leaves a off the bar on an epic's row, and a there claims it and starts no agent", async () => {

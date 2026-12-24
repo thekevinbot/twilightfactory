@@ -1,7 +1,7 @@
 /** An issue that an open issue blocks sits under its blocker in the pane's list, as a sub-issue sits under its epic (#2170). */
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 
 const blocked = (number: number, ...blockers: number[]) =>
   openIssue(number, `title ${number}`, {
@@ -11,8 +11,7 @@ const blocked = (number: number, ...blockers: number[]) =>
 
 /** Issues in every kind of block: by one issue, by several, in a chain, in a circle, and by one the list leaves out. */
 describe('Blocked issues in the list', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld({
       ...blocked(152, 107),
       ...blocked(146, 106, 104),

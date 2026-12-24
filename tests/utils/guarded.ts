@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, vi } from 'vitest';
 import { type agentWorld, issue91 } from './agent-world.ts';
-import { bootClaude, shown } from './claude-pool.ts';
+import { bootClaude, shown } from './claude.ts';
 import { admin } from './github.ts';
 import { scriptModel } from './model.ts';
 
@@ -127,7 +127,6 @@ export const guarded = ({
   let results: Map<string, string>[] = [];
   beforeAll(async () => {
     claude = await bootClaude({
-      tests: 1,
       modelDelayMs: 0,
       env: { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', ...env },
       world: async () => {

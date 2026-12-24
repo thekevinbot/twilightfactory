@@ -1,7 +1,7 @@
 /** How tall a pane under the chat is: enough for every issue, each on one row. */
 import { describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 
 const BOOT_MS = 30_000;
 const LAST = 101;
@@ -29,8 +29,7 @@ const issues = Object.assign(
 
 /** The terminal is too narrow for a pane beside the chat, so the pane takes rows from it. #111's title is too long. */
 describe('A dozen issues in a pane under the chat', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: 100,
     rows: 60,
     world: storedWorld(issues),

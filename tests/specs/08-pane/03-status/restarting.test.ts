@@ -6,7 +6,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
-import { bootClaude, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { bootClaude, openIssue, shown } from '../../../utils/claude.ts';
 import { tfBuild } from '../../../utils/tf-build.ts';
 
 const ROW = '#91 Newest issue';
@@ -18,7 +18,6 @@ describe('A tf that was rebuilt', () => {
   beforeAll(async () => {
     const build = tfBuild();
     claude = await bootClaude({
-      tests: 1,
       plugin: build.mod,
       // Wide enough that the status row doesn't cut the label.
       columns: 220,

@@ -2,12 +2,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import {
-  bootClaude,
-  openIssue,
-  repo,
-  shown,
-} from '../../../utils/claude-pool.ts';
+import { bootClaude, openIssue, repo, shown } from '../../../utils/claude.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { tfBuild } from '../../../utils/tf-build.ts';
@@ -28,7 +23,6 @@ describe('A session whose worktree is gone', () => {
       ...openIssue(91, 'Newest issue'),
     });
     claude = await bootClaude({
-      tests: 1,
       plugin: build.mod,
       world: async () => ({ cwd: worktree, sha: main.sha }),
     });

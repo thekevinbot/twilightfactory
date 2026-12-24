@@ -6,7 +6,7 @@
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { openIssue } from '../../../utils/claude-pool.ts';
+import { openIssue } from '../../../utils/claude.ts';
 import { reviewSite, SOON_MS } from '../../../utils/mod-tab.ts';
 
 interface Tool {

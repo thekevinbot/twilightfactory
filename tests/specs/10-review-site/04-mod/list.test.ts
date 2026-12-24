@@ -5,7 +5,7 @@
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
 import { boxOf } from '../../../utils/chat-site.ts';
-import { openIssue, repo } from '../../../utils/claude-pool.ts';
+import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';

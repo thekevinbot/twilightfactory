@@ -1,19 +1,18 @@
 /** While tests run on main, the status row says how far the run has got and what has failed so far (#1027). */
 import { describe, expect, test } from 'vitest';
-import { claudePool, repo, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, repo, shown } from '../../../utils/claude.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun } from '../../../utils/store.ts';
 
 const WIDE = 260;
 const RUNNING = /tests running \(plain\)/;
 
-const started: Parameters<typeof claudePool>[0]['started'] = term =>
-  shown(term.getByText(RUNNING), 30_000);
+const started: NonNullable<Parameters<typeof claudePerTest>[0]>['started'] =
+  term => shown(term.getByText(RUNNING), 30_000);
 
 /** A run began a minute ago, 412 of its 840 tests are done and none has failed. The last one that passed took 5 minutes. */
 describe('A run with no failures', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: WIDE,
     started,
     gitHub: { running: { done: 412, total: 840, failed: [] } },
@@ -33,8 +32,7 @@ describe('A run with no failures', () => {
 
 /** Two of the 412 tests done have failed, one in each of the run's two shards, which report apart (#1024). */
 describe('A run with failures', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: WIDE,
     started,
     gitHub: {
@@ -56,8 +54,7 @@ describe('A run with failures', () => {
 
 /** A test has failed, and the pane beside the chat is about 40 columns, too few for the bar and the count (#1027). */
 describe('A run with a failure in a narrow pane', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: 110,
     started: async term => {
       await shown(term.getByText(/Claude Code v\d/), 30_000);
@@ -82,8 +79,7 @@ describe('A run with a failure in a narrow pane', () => {
  * terminal: beside the chat it is 90 columns at most, with no room for a name (#1027).
  */
 describe('A run whose first failure has a long name', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: 109,
     rows: 60,
     started: async term => {
@@ -110,8 +106,7 @@ describe('A run whose first failure has a long name', () => {
 
 /** A run began 6 minutes ago, and the last one that passed took 5. */
 describe('A run past its usual time', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: WIDE,
     started,
     world: async () => ({

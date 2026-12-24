@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { click, KEY, press, takeKeys } from '../../../utils/pane.ts';
 import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
@@ -16,8 +16,7 @@ const LAST = '#88 Issue 88';
 
 /** Four issues, so the menu opens over some rows and leaves the last in sight. Nothing is running on main. */
 describe("The status row's menu", () => {
-  const claude = claudePool({
-    tests: 4,
+  const claude = claudePerTest({
     world: storedWorld({
       ...openIssue(91, 'Newest issue'),
       ...openIssue(90, 'Issue 90', { createdAt: '2026-12-07T00:00:00Z' }),

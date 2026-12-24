@@ -8,12 +8,12 @@ import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   gone,
   openIssue,
   repo,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { openPull, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 import { answerModel } from '../../../utils/model.ts';
@@ -75,8 +75,7 @@ const pulledWorld = async () => {
 
 /** What an issue row shows about its agent. */
 describe("An issue row's agent", () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     modelDelayMs: 60_000,
     env: { TF_SPIN_FRAME: '0' },
     world: storedWorld(issues()),
@@ -147,8 +146,7 @@ describe("An issue row's agent", () => {
  * robot, but its dot spins while the pull request's agent works (#995). The spinner holds its first frame.
  */
 describe("An issue row whose pull request's agent works", () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     env: { TF_SPIN_FRAME: '0' },
     world: pulledWorld,
   });

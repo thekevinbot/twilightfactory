@@ -21,6 +21,7 @@ export default defineConfig({
   oxc: { tsconfig: false } as ViteUserConfig['oxc'],
   test: {
     include: suite ?? ['tests/specs/**/*.test.ts'],
+    globalSetup: ['tests/mock-claude/build.ts'],
     exclude: suite ? configDefaults.exclude : [...configDefaults.exclude, 'tests/specs/budget/**'],
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
     maxWorkers: '50%',

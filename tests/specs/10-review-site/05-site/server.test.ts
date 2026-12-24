@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { openIssue, repo } from '../../../utils/claude-pool.ts';
+import { openIssue, repo } from '../../../utils/claude.ts';
 import { reviewSite, rowOf } from '../../../utils/mod-tab.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { served } from '../../../utils/serve.ts';

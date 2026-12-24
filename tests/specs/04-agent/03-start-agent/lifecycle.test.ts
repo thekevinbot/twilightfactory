@@ -25,15 +25,15 @@ import {
   worktreeOf,
 } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { answerModel } from '../../../utils/model.ts';
 import { checkout } from '../../../utils/repo.ts';
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 const HOOK_MS = 60_000;
 
@@ -92,7 +92,7 @@ const startsOwn = async (claude: Claude, background: boolean) => {
  * in the session's folder, not the issue's worktree, so its answer must still mark that worktree done.
  */
 describe('An adopted subagent', () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
+  const claude = claudePerTest({ modelDelayMs: 0, world: agentWorld });
 
   // The subagent reads a file over and over until the model ends its turn.
   beforeEach(async () => {
@@ -137,8 +137,7 @@ describe("An agent's liveness", () => {
     ...openIssue(92, 'Quiet', { labels }),
     ...openIssue(93, 'Fresh', { labels }),
   });
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 60_000,
     world: async () => {
       const made = await agentWorld();
@@ -209,8 +208,7 @@ describe("An agent's liveness", () => {
 
 /** The a key treats a finished agent named for an issue as no agent on it (#1276). */
 describe('The a key over a finished agent', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     modelDelayMs: 0,
     world: async () => ({ ...(await checkout(repo)), files: issue91() }),
   });
@@ -253,8 +251,7 @@ describe('The a key over a finished agent', () => {
 /** The mod takes the loop's start requests from its output, so a pane read that never answers (#1209) does not block agent starts (#1218). */
 describe('A hung pane read', () => {
   const hung = (cwd: string) => path.join(cwd, '.git/hung');
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 0,
     world: agentWorld,
     plugin: modWithCli(`

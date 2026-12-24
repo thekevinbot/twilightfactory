@@ -4,14 +4,13 @@
  */
 import { describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 
 const LINE = /⚠ can't read GitHub since \d\d:\d\d/;
 
 /** GitHub takes the token no more, as when it was revoked. An issue was read before that. */
 describe('GitHub refuses every read', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     gitHub: { revoked: true },
     world: storedWorld(openIssue(91, 'Newest issue')),
     // Two reads fail, seconds apart. What never showed is left for the test to say.

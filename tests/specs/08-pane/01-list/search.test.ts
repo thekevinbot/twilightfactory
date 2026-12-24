@@ -1,13 +1,12 @@
 /** A search field over the issue list, hidden until / opens it, that narrows the list as Kevin types (#1648). */
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 import { KEY, takeKeys } from '../../../utils/pane.ts';
 
 /** Two issues, with the keys on the first. */
 describe('Searching the issue list', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld({
       ...openIssue(91, 'Open and in review'),
       ...openIssue(90, 'Open since last week', {

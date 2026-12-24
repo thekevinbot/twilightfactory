@@ -6,11 +6,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 
 /** Issue #91 is claimed, so its subagent starts, then it is iceboxed. */
 describe("Stopping an issue's subagent", () => {
-  const claude = claudePool({ tests: 1 });
+  const claude = claudePerTest();
 
   const pid = () => {
     const stateFile = path.join(

@@ -157,7 +157,8 @@ describe('A failed build with a failed pull after it', () => {
     git(cwd, 'remote', 'add', 'gone', '/tmp/tf-no-such-repo');
     git(cwd, 'config', 'branch.main.remote', 'gone');
     await seedStore(cwd, closedPull(checkout, 44, 'merged'));
-    await says('did not pull main: ');
+    // A pull that began on origin can fail first, for a reason of its own.
+    await says("did not pull main: fatal: '/tmp/tf-no-such-repo'");
   }, 60_000);
 
   /**
@@ -220,10 +221,11 @@ describe('A main tf cannot pull', () => {
     test('tf says main tracks no branch', async () => {
       const { checkout, cwd } = world;
       await seedStore(cwd, closedPull(checkout, 44, 'merged'));
-      await until(() => notices(output(), PULL).length > 1, WAIT_MS);
-      expect(notices(output(), PULL)).toContain(
-        'notice: did not pull main: There is no tracking information for main',
-      );
+      const told = () =>
+        notices(output(), PULL).includes(
+          'notice: did not pull main: There is no tracking information for main',
+        );
+      expect(await until(told, WAIT_MS)).toBe(true);
     });
   });
 

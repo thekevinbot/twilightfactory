@@ -3,7 +3,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 import { KEY, takeKeys } from '../../../utils/pane.ts';
 
 const ROW = '#91 Draw markdown';
@@ -11,7 +11,7 @@ const BODY = 'Last line of the body';
 const START_MS = 15_000;
 const world = storedWorld(openIssue(91, 'Draw markdown', { body: BODY }));
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 // Waits in the hook, and leaves saying what never showed to the test.
 const settled = (locator: Parameters<typeof shown>[0]) =>
@@ -26,8 +26,7 @@ const openCrashed = async ({ term }: Claude) => {
 
 /** The command crashes every time. */
 describe('An issue tf crashes on', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world,
     plugin: modWithCli(
       "if (process.argv[2] === 'issue') { throw new Error('boom on issue'); }",
@@ -55,8 +54,7 @@ if (process.argv[2] === 'issue' && existsSync(new URL('broken', import.meta.url)
   const broken = path.join(plugin, '../dist/broken');
   writeFileSync(broken, '');
   let crashed = false;
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world,
     env: { TF_REFRESH_MS: '500' },
     plugin,

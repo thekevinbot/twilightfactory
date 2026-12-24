@@ -7,11 +7,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { git } from '../../../utils/train-git.ts';
 
@@ -34,7 +34,7 @@ const world = async () => {
 
 /** An issue whose agent finished with commits tf hasn't delivered yet. */
 describe('An issue with undelivered commits', () => {
-  const claude = claudePool({ tests: 2, world });
+  const claude = claudePerTest({ world });
 
   /** The row says delivering, rather than showing neither an agent nor a pull request (#1316). */
   test('shows delivering on its row', async () => {

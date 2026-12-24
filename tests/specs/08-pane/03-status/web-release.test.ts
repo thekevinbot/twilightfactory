@@ -2,7 +2,7 @@
 import type { Dialog, Page } from 'playwright-core';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { repo } from '../../../utils/claude-pool.ts';
+import { repo } from '../../../utils/claude.ts';
 import { admin, idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';

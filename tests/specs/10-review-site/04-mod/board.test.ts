@@ -6,7 +6,7 @@
 import type { Page } from 'playwright-core';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { openIssue, repo } from '../../../utils/claude-pool.ts';
+import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab } from '../../../utils/mod-tab.ts';
 import {
   feeder,

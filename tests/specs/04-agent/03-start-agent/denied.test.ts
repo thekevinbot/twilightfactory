@@ -9,11 +9,11 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { git } from '../../../utils/train-git.ts';
 
@@ -61,7 +61,7 @@ const world = async () => {
 
 /** A start refused by the hook. */
 describe('A refused agent start', () => {
-  const claude = claudePool({ tests: 2, modelDelayMs: 0, world });
+  const claude = claudePerTest({ modelDelayMs: 0, world });
 
   /** Claude Code refused the agent on #1272 and the pane said only "denied" (#1285); `tf state --json` keeps the hook's text (#1293). */
   test('from the a key names a hook or permission rule on the pane', async () => {

@@ -3,12 +3,12 @@ import type { Terminal } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   gone,
   openIssue,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { KEY, takeKeys } from '../../../utils/pane.ts';
 import { mainRun } from '../../../utils/store.ts';
 
@@ -19,8 +19,7 @@ const released = { tag: TAG, commits: 3, files: ['src/index.ts'] };
 
 /** Main's head passed its tests and is 3 commits past the newest release. Enter on the release button has opened its question. */
 describe('The release button', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     world: storedWorld(openIssue(91, 'Newest issue')),
     gitHub: { released },
   });
@@ -91,8 +90,7 @@ describe('The release button', () => {
 
 /** The button says a release is due, as main is 3 commits of code past the newest one, until something changes. */
 describe('A release that is due', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     gitHub: { released },
     started: term => shown(term.getByText(DUE), 30_000),
   });

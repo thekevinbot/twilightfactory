@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { modWithCli } from '../../../utils/agent-world.ts';
-import { claudePool, repo, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, repo, shown } from '../../../utils/claude.ts';
 import { checkout } from '../../../utils/repo.ts';
 
 // Room for a warning beside the buttons.
@@ -34,8 +34,7 @@ const behind = (ahead: number, minutes: number) => async () => {
 
 /** GitHub's main gained 3 commits half an hour ago, and this checkout still lacks them. */
 describe('Main has been behind for a while', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: WIDE,
     world: behind(3, 30),
   });
@@ -52,7 +51,7 @@ describe('Main has been behind for a while', () => {
 
 /** GitHub's main gained a commit just now. */
 describe('Main fell behind just now', () => {
-  const claude = claudePool({ tests: 1, columns: WIDE, world: behind(1, 0) });
+  const claude = claudePerTest({ columns: WIDE, world: behind(1, 0) });
 
   /** It is normal until tf has had time to pull, so the row stays quiet (#706). */
   test('The row says nothing of it', () => {
@@ -72,8 +71,7 @@ const configured =
 
 /** `.twilightfactory.toml` sets `colour`, which tf doesn't know. */
 describe('A key tf does not know in its config', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: WIDE,
     world: configured('colour = "blue"\n'),
   });
@@ -90,8 +88,7 @@ describe('A key tf does not know in its config', () => {
 
 /** This machine's own config sets `poll_ms`, from when tf polled GitHub in several places. Now one sync reads it (#1474). */
 describe('A retired key in the local config', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: WIDE,
     world: configured('poll_ms = 50\n', '.twilightfactory.local.toml'),
   });
@@ -109,8 +106,7 @@ describe('A retired key in the local config', () => {
 
 /** The second line of `.twilightfactory.toml` is not TOML. */
 describe('A config tf cannot read', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: WIDE,
     world: configured('# settings\nthis is not toml\n'),
   });
@@ -127,8 +123,7 @@ describe('A config tf cannot read', () => {
 
 /** A loop whose clock says its newest state was built ten minutes ago, as when it is stuck. */
 describe('A loop that is stuck', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: WIDE,
     plugin: modWithCli(
       "if (process.argv[2] === 'run') { const now = Date.now; Date.now = () => now() + 600_000; }",

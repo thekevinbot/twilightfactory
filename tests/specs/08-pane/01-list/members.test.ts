@@ -1,12 +1,11 @@
 /** Which issues the pane's list holds (#1158). */
 import { describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
-import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 
 /** #90 is open. #91 is iceboxed, which parks it, and #89 closed days ago. */
 describe('Open, iceboxed and closed issues', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld({
       ...openIssue(91, 'Parked', { labels: ['icebox'] }),
       ...openIssue(90, 'Open'),

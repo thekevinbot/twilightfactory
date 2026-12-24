@@ -1,4 +1,5 @@
-FROM node:24-trixie-slim
+# `mock` runs the specs on the mock of Claude Code (tests/mock-claude). `real` is the same with Claude Code itself.
+FROM node:24-trixie-slim AS mock
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl fd-find g++ gh git just make python3 ripgrep \
   && ln -s /usr/bin/fdfind /usr/local/bin/fd \
@@ -25,12 +26,9 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 RUN HOME=/root pnpm dlx playwright-core@1.65.2 install --with-deps --only-shell chromium \
   && rm -rf /var/lib/apt/lists/* /root/.cache /root/.local \
   && chmod -R a+rX /opt/ms-playwright
-# Last, so a Claude Code bump rebuilds only these layers.
+RUN mkdir -p /tmp/home && chmod 777 /tmp/home
+
+FROM mock AS real
 RUN pnpm add -g @anthropic-ai/claude-code@2.1.334 --allow-build=@anthropic-ai/claude-code \
   && chmod -R a+rX /opt/pnpm \
   && chmod -R a+rwX /tmp/node-compile-cache
-# Claude Code starts at its prompt: no first-run screens, and the specs' repos under /tmp already trusted.
-# The auto mode notice grew mid-test and pushed the pane off screen (#3604).
-RUN mkdir -p /tmp/home && chmod 777 /tmp/home \
-  && echo '{"hasCompletedOnboarding":true,"hasSeenAutoDefaultNotice":true,"theme":"dark","projects":{"/tmp":{"hasTrustDialogAccepted":true}}}' > /tmp/home/.claude.json \
-  && chmod 666 /tmp/home/.claude.json

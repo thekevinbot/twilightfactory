@@ -6,7 +6,7 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { modWithCli } from '../../../utils/agent-world.ts';
-import { claudePool, repo, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, repo, shown } from '../../../utils/claude.ts';
 import { git, pushCommit, trainCheckout } from '../../../utils/train-git.ts';
 import {
   closedPull,
@@ -16,7 +16,7 @@ import {
 
 const START_MS = 30_000;
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
 const rowOf = ({ term }: Claude, text: string) =>
@@ -42,8 +42,7 @@ const merge = async ({ cwd, sha, seed }: Claude) =>
 /** Main moved on origin, and the build tf runs after pulling it has a type error. */
 describe('A failed rebuild', () => {
   const error = "a.ts(3,1): error TS2304: Cannot find name 'x'.";
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: world(({ cwd, main }) => {
       appendFileSync(
         path.join(cwd, '.twilightfactory.toml'),
@@ -69,8 +68,7 @@ describe('A failed rebuild', () => {
 /** Main tracks a remote that isn't there, as when GitHub can't be reached. */
 describe('A main tf cannot pull', () => {
   const LABEL = "couldn't pull main";
-  const claude = claudePool({
-    tests: 3,
+  const claude = claudePerTest({
     world: world(({ cwd, main }) => {
       git(cwd, 'remote', 'add', 'gone', '/tmp/GIT_SAYS_THIS');
       git(cwd, 'config', 'branch.main.remote', 'gone');
@@ -108,8 +106,7 @@ describe('A main tf cannot pull', () => {
 
 /** Two merged worktrees tf can't remove: git refuses one, which is locked, and tf itself keeps one with an unsaved edit. */
 describe('A merged worktree tf keeps', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     // Any worktree counts as idle.
     env: { TF_HUNG_MS: '1' },
     world: world(checkout => {
@@ -141,8 +138,7 @@ describe('A merged worktree tf keeps', () => {
 describe('A main that tracks nothing', () => {
   const NOTICE =
     'tf: did not pull main: There is no tracking information for main';
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     started: term => shown(term.getByText(NOTICE), START_MS),
   });
 
@@ -158,8 +154,7 @@ describe('A main that tracks nothing', () => {
 describe('A notice tf repeats after a restart', () => {
   const NOTICE =
     'issue-719 merged into main: kept .worktrees/issue-719: unpushed commits';
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: world(({ cwd, main }) =>
       pushCommit(cwd, main, 'refs/heads/main', 'new.txt'),
     ),
@@ -186,8 +181,7 @@ if (process.argv[2] === 'run') {
 
 /** tf's loop prints main's state and a notice about #91 before one about main. */
 describe('What tf says about one issue', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     plugin: modWithCli(
       `if (process.argv[2] === 'run') {
   console.log('main: STOP');

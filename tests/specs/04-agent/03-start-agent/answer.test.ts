@@ -9,11 +9,11 @@ import {
   agentAtWork,
   agentWorld,
 } from '../../../utils/agent-world.ts';
-import { claudePool } from '../../../utils/claude-pool.ts';
+import { claudePerTest } from '../../../utils/claude.ts';
 
 /** Issue #91 is claimed, so tf asks the mod for its agent. */
 describe("A claimed issue's subagent", () => {
-  const claude = claudePool({ tests: 2, modelDelayMs: 0, world: agentWorld });
+  const claude = claudePerTest({ modelDelayMs: 0, world: agentWorld });
 
   beforeEach(() => agentAtWork(claude()), 60_000);
 

@@ -5,10 +5,10 @@
  */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { agentAtWork, agentWorld, asked } from '../../../utils/agent-world.ts';
-import { claudePool, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, shown } from '../../../utils/claude.ts';
 import { answerModel } from '../../../utils/model.ts';
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 const HOOK_MS = 60_000;
 const SIGNED = '`Model: <provider>/<model id>`';
@@ -40,7 +40,7 @@ const says = async (claude: Claude, prompt: string, text = prompt) => {
 
 /** Which model filed an issue or wrote a commit can be read back from GitHub and git alone (#1359). */
 describe('The model behind the work', () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
+  const claude = claudePerTest({ modelDelayMs: 0, world: agentWorld });
 
   beforeEach(async () => {
     await agentAtWork(claude());
@@ -58,7 +58,7 @@ describe('The model behind the work', () => {
 
 /** An agent's report is a claim, not a fact, and the session may file or pass on what it says (#1244). */
 describe("An issue agent's report", () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
+  const claude = claudePerTest({ modelDelayMs: 0, world: agentWorld });
 
   beforeEach(async () => {
     const { github } = claude();

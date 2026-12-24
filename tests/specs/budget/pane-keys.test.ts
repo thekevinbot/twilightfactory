@@ -5,12 +5,12 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   gone,
   openIssue,
   rung,
   shown,
-} from '../../utils/claude-pool.ts';
+} from '../../utils/claude.ts';
 import { KEY, takeKeys } from '../../utils/pane.ts';
 import { viewTakesInput } from '../../utils/claude-deaf.ts';
 
@@ -25,8 +25,7 @@ const BODY = 'Last line of the body';
 
 /** One session, its keys pressed five times over. */
 describe('A key in the pane', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld({
       ...openIssue(91, 'Newest issue', { body: BODY }),
       ...openIssue(90, 'Older issue', { createdAt: '2026-12-07T00:00:00Z' }),

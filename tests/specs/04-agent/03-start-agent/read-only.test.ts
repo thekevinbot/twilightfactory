@@ -5,15 +5,15 @@
  */
 import { describe, expect, test } from 'vitest';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { admin } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 // How many model calls carry the prompt of an agent on issue #91.
 const prompts = async ({ github }: Claude) => {
@@ -37,8 +37,7 @@ const pressA = ({ term }: Claude) => {
 
 /** A session opened while an older one of the repository runs. */
 describe('A session that is not the active one', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 0,
     behindOlder: true,
     // On the board from the start: with no loop of its own, this session hears of no change.

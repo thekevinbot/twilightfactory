@@ -7,12 +7,12 @@ import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   gone,
   openIssue,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { KEY, press, step, takeKeys } from '../../../utils/pane.ts';
 import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
@@ -46,7 +46,7 @@ const world = (settings?: Record<string, unknown>) => async () => {
   return made;
 };
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 // Up from the first issue to the status, then right past review, release and the robot. Each key waits for the last one's
 // ring: on a busy box Claude Code drops arrows sent at a held key's pace.
@@ -72,7 +72,7 @@ const open = async (claude: Claude, first: string | RegExp) => {
 
 /** One setting saved, a text, and the ring on the button. */
 describe('The settings button', () => {
-  const claude = claudePool({ tests: 1, world: world({ theme: 'light' }) });
+  const claude = claudePerTest({ world: world({ theme: 'light' }) });
   beforeEach(() => ringButton(claude()), 60_000);
 
   /** The list must not jump under his eyes, as with the status menu (#950). Escape is the way out. */
@@ -93,7 +93,7 @@ describe('The settings button', () => {
 
 /** Auto-pickup, tf starting agents on open issues by itself, has never been set in this checkout. */
 describe('A setting that is on or off', () => {
-  const claude = claudePool({ tests: 1, world: world() });
+  const claude = claudePerTest({ world: world() });
   beforeEach(() => open(claude(), /(?<=━ )off/), 60_000);
 
   /** It is listed before it is ever set, or Kevin couldn't find it (#1084). The row covers the long title beneath, with the toggle at the right edge (#1452). */
@@ -108,7 +108,7 @@ describe('A setting that is on or off', () => {
 
 /** The popover is open on one text setting, with the keys in its field. */
 describe('A setting that is text', () => {
-  const claude = claudePool({ tests: 1, world: world({ theme: 'light' }) });
+  const claude = claudePerTest({ world: world({ theme: 'light' }) });
   beforeEach(async () => {
     await open(claude(), 'theme');
     await shown(claude().term.getByText('light'), 5000);

@@ -4,13 +4,12 @@
  */
 import { describe, expect, test, vi } from 'vitest';
 import { issue91, storedWorld } from '../../utils/agent-world.ts';
-import { claudePool } from '../../utils/claude-pool.ts';
+import { claudePerTest } from '../../utils/claude.ts';
 
 /** Claude Code watched from its first frame until the pane draws. */
 describe('Opening tf', () => {
   let crashed = false;
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld(issue91()),
     started: term =>
       vi.waitFor(

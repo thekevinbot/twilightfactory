@@ -13,12 +13,12 @@ import {
   storedWorld,
 } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   gone,
   openIssue,
   repo,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { takeKeys } from '../../../utils/pane.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
@@ -33,8 +33,7 @@ const SUGGESTION = 'b1b9f9';
 
 /** Tests run on main, tf has asked Kevin a question on #90, and #90 blocks #89 and #88, which has a pull request. */
 describe('The icon and dot of a waiting issue', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     env: { COLORTERM: 'truecolor' },
     world: storedWorld({
       'runs/2.json': mainRun(2, 'a'.repeat(40), {
@@ -84,8 +83,7 @@ describe('The icon and dot of a waiting issue', () => {
 
 /** #91's agent works on, with the spinning dot held on its first frame. */
 describe('The dot of an issue with an agent at work', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 0,
     env: { COLORTERM: 'truecolor', TF_SPIN_FRAME: '0' },
     world: agentWorld,
@@ -117,8 +115,7 @@ const closing = {
 
 /** #41 closes as completed and #40 as not planned, and their rows hold before they fade. */
 describe('An issue that closes', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     env: { TF_FADE_HOLD_MS: '60000' },
     world: storedWorld(closing),
   });
@@ -151,8 +148,7 @@ describe('An issue that closes', () => {
 
 /** The same, with a fade short enough to see end. */
 describe('The row of an issue that closed', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     env: { TF_FADE_HOLD_MS: '200', TF_FADE_MS: '100' },
     world: storedWorld(closing),
   });
@@ -175,8 +171,7 @@ const HELD = '.git/close-held';
 
 /** A `tf close` that waits for as long as the test holds it. */
 describe('A row whose issue is being closed', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     env: { COLORTERM: 'truecolor', TF_SPIN_FRAME: '0' },
     plugin: modWithCli(`
       import { existsSync } from 'node:fs';
@@ -216,8 +211,7 @@ describe('A row whose issue is being closed', () => {
 
 /** Epic #120 in 38 columns, too few for either sub-issue's title. There Claude Code only opens the pane when asked. */
 describe('Sub-issues in a narrow pane', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     columns: 38,
     world: storedWorld({
       ...openIssue(120, 'Nest the pane'),

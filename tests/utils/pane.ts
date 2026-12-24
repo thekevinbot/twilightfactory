@@ -1,5 +1,5 @@
 import type { Locator, Terminal } from 'curtaincall-cli';
-import { rung, shown } from './claude-pool.ts';
+import { rung, shown } from './claude.ts';
 
 export const KEY = {
   up: '\x1b[A',

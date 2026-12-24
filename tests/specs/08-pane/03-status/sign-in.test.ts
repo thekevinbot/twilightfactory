@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { claudePool, repo, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, repo, shown } from '../../../utils/claude.ts';
 import { admin } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { until } from '../../../utils/until.ts';
@@ -56,8 +56,7 @@ const waitingSignIn = () =>
 
 /** Neither the environment nor gh has a token, and tf has saved none. */
 describe('No GitHub token', () => {
-  const claude = claudePool({
-    tests: 3,
+  const claude = claudePerTest({
     env: {
       GH_TOKEN: '',
       GITHUB_TOKEN: '',

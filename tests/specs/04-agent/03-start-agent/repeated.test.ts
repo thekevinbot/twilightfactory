@@ -11,7 +11,7 @@ import {
   issue91,
   modWithCli,
 } from '../../../utils/agent-world.ts';
-import { claudePool, openIssue } from '../../../utils/claude-pool.ts';
+import { claudePerTest, openIssue } from '../../../utils/claude.ts';
 
 const HOOK_MS = 60_000;
 
@@ -30,8 +30,7 @@ describe('Repeated start requests', () => {
   const witness = (labels: string[] = []) =>
     openIssue(92, 'Fix another thing', { labels });
   // The loop asks again while the task's read is slow, and once more after the start.
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 60_000,
     world: async () => {
       const made = await agentWorld();

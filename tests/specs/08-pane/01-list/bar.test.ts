@@ -2,12 +2,12 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { asked, storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { KEY, step, takeKeys } from '../../../utils/pane.ts';
 import { openPull } from '../../../utils/train.ts';
 
@@ -16,8 +16,7 @@ const ASKING = '#90 Open since last week';
 
 /** #91, which pull request #92 closes, and #90, where tf asked Kevin a question. The ring starts on #91. */
 describe('The command bar', () => {
-  const claude = claudePool({
-    tests: 4,
+  const claude = claudePerTest({
     modelDelayMs: 0,
     world: storedWorld({
       ...openIssue(91, 'Open and in review'),

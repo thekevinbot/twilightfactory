@@ -18,11 +18,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { admin } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { git } from '../../../utils/train-git.ts';
@@ -53,7 +53,7 @@ const world = async (state?: object) => {
 const pressA = async ({
   seed,
   term,
-}: ReturnType<ReturnType<typeof claudePool>>) => {
+}: ReturnType<ReturnType<typeof claudePerTest>>) => {
   await seed(openIssue(91, 'Open and in review'));
   await shown(term.getByText(/#91 /));
   term.write('\x18');
@@ -87,8 +87,7 @@ const briefed = (token: string) =>
 
 /** `a` on #91's row, where an earlier start left its worktree and branch. */
 describe('The a key on an issue whose worktree exists', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 0,
     world: () => world(),
   });
@@ -115,7 +114,7 @@ const branchOnly = async () => {
 
 /** `a` on #91's row, where the issue's branch is left and its worktree is gone. */
 describe('The a key on an issue with only a branch', () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: branchOnly });
+  const claude = claudePerTest({ modelDelayMs: 0, world: branchOnly });
 
   /** git makes no branch that exists, so every press failed with a toast and the issue got no agent (#3396). */
   test('starts the agent in a new worktree on that branch', async () => {
@@ -131,8 +130,7 @@ describe('The a key on an issue with only a branch', () => {
 
 /** `a` on #91's row, where an earlier agent ended with no commits and left its state file complete. */
 describe('The a key on an issue whose earlier agent ended', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 60_000,
     world: () => world({ state: 'complete', tries: 1, pid: 1 }),
   });
@@ -154,7 +152,7 @@ describe('The a key on an issue whose earlier agent ended', () => {
 
 /** Claimed #91's agent, whose model never answers while the spec looks, so it stays in the list. */
 describe("Claude Code's agent list", () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 60_000 });
+  const claude = claudePerTest({ modelDelayMs: 60_000 });
 
   /** The list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on (#1719, #2046). */
   test('names the agent issue #91, not tf:tf-worker', async () => {
@@ -181,8 +179,7 @@ const modWithoutBrief = () => {
 
 /** `a` when the mod can't register its tf-worker agent type. */
 describe('The a key with no tf-worker type', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 0,
     plugin: modWithoutBrief(),
     world: () => world(),

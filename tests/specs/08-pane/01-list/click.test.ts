@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { click, KEY, takeKeys } from '../../../utils/pane.ts';
 import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
@@ -15,8 +15,7 @@ const OLDER = '#90 Older issue';
 
 /** Two issues, with the ring's first place on the newest. */
 describe('A click on an issue row', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     world: storedWorld({
       ...openIssue(91, 'Newest issue'),
       ...openIssue(90, 'Older issue', {

@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { FULL_WIDTH } from '../../../config.ts';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   rung,
   shown,
   unrung,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
 import { until } from '../../../utils/until.ts';
 
@@ -21,7 +21,7 @@ const RELEASE = 'release due';
 
 const ADDRESS = /http:\/\/localhost:\d+\//;
 
-type Term = ReturnType<ReturnType<typeof claudePool>>['term'];
+type Term = ReturnType<ReturnType<typeof claudePerTest>>['term'];
 
 const world = storedWorld({
   ...openIssue(91, 'Newest issue'),
@@ -30,7 +30,7 @@ const world = storedWorld({
 
 /** The pane sits beside the transcript, so its left edge moves with the terminal's width. */
 describe.each([FULL_WIDTH, 200])('At %i columns', columns => {
-  const claude = claudePool({ tests: 1, columns, world });
+  const claude = claudePerTest({ columns, world });
   beforeEach(async () => {
     const { term } = claude();
     await shown(term.getByText(OLDER), 30_000);
@@ -61,7 +61,7 @@ describe.each([FULL_WIDTH, 200])('At %i columns', columns => {
 
 /** The ring, the highlighted item the keys act on, starts on the newest issue. */
 describe('The keys on the status row', () => {
-  const claude = claudePool({ tests: 1, world });
+  const claude = claudePerTest({ world });
   beforeEach(async () => {
     const { term } = claude();
     await shown(term.getByText(OLDER), 30_000);
@@ -104,7 +104,7 @@ const openReview = async (term: Term) => {
 
 /** Enter on the review button has opened the review: the hook waits for the review site to start. */
 describe('The review button', () => {
-  const claude = claudePool({ tests: 3, world });
+  const claude = claudePerTest({ world });
   const address = () => addressIn(claude().term);
   beforeEach(() => openReview(claude().term), 60_000);
 
@@ -165,7 +165,7 @@ const answers = (url: string) =>
 
 /** The review site's server is killed under an open review, as a reload of the mod once did. */
 describe('A review server that dies', () => {
-  const claude = claudePool({ tests: 1, world });
+  const claude = claudePerTest({ world });
   let url = '';
   let killed: string | undefined;
   let down = false;

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { storedWorld } from '../../utils/agent-world.ts';
-import { claudePool, openIssue, repo, shown } from '../../utils/claude-pool.ts';
+import { claudePerTest, openIssue, repo, shown } from '../../utils/claude.ts';
 import { checkout } from '../../utils/repo.ts';
 
 const pkg = fileURLToPath(
@@ -23,7 +23,7 @@ const issues = {
 
 /** tf's Claude Code mod, which opens the pane and starts tf's loop (#543). */
 describe('oversight/tf-mod in a wide terminal', () => {
-  const claude = claudePool({ tests: 3, world: storedWorld(issues) });
+  const claude = claudePerTest({ world: storedWorld(issues) });
 
   /** On a wide terminal Claude Code docks tf's pane on the right by itself. */
   test('It docks the pane on the right', async () => {
@@ -52,8 +52,7 @@ describe('oversight/tf-mod in a wide terminal', () => {
 
 /** At 100 columns the pane opens only when asked. */
 describe('oversight/tf-mod in a thin terminal', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     world: storedWorld(issues),
     columns: 100,
     // Only tf's mod prints its loop's notices, and an idle checkout always gets this one, so the mod has loaded.

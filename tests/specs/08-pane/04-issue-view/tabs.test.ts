@@ -2,12 +2,12 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { click, KEY, press, takeKeys } from '../../../utils/pane.ts';
 import { openPull } from '../../../utils/train.ts';
 import { viewTakesInput } from '../../../utils/claude-deaf.ts';
@@ -59,7 +59,7 @@ const inReview = {
   }),
 };
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 // Opens #91 and waits for `loaded`, which `tf issue` takes a Node start to answer.
 const open = async ({ term }: Claude, loaded: string) => {
@@ -74,7 +74,7 @@ const rowOf = ({ term }: Claude, text: string) =>
 
 /** #91's pull request #95 is open and no agent is on it, so it has three tabs: the issue, the pull request and the diff. */
 describe('An issue with a pull request', () => {
-  const claude = claudePool({ tests: 4, world: storedWorld(inReview) });
+  const claude = claudePerTest({ world: storedWorld(inReview) });
   beforeEach(async () => {
     await open(claude(), BODY);
     await viewTakesInput();
@@ -158,7 +158,7 @@ describe('An issue with a pull request', () => {
 
 /** #91 has neither a pull request nor an agent. */
 describe('An issue nobody has started on', () => {
-  const claude = claudePool({ tests: 1, world: storedWorld(issue) });
+  const claude = claudePerTest({ world: storedWorld(issue) });
   beforeEach(() => open(claude(), BODY), 60_000);
 
   /** What Kevin most likely wants next is an agent, so one Enter starts it (#657). A pull request it lacks gets no tab (#937). */
@@ -173,8 +173,7 @@ describe('An issue nobody has started on', () => {
 
 /** `tf issue`, which reads one issue for the view, never answers. */
 describe('An issue still loading', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld(inReview),
     plugin: modWithCli(
       "if (process.argv[2] === 'issue') { await new Promise(resolve => setTimeout(resolve, 600_000)); }",

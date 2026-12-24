@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { repo } from '../../../utils/claude-pool.ts';
+import { repo } from '../../../utils/claude.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop, tfStatus } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';

@@ -3,12 +3,12 @@ import { expect as expectTerminal } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
 import { openPull } from '../../../utils/train.ts';
 
@@ -43,8 +43,7 @@ const pull = (
 
 /** #93 with pull request #97, #92 with none, and #91 whose pull request #96 conflicts. The ring starts on #93. */
 describe('The rows of the list', () => {
-  const claude = claudePool({
-    tests: 8,
+  const claude = claudePerTest({
     env: { COLORTERM: 'truecolor' },
     world: storedWorld({
       ...openIssue(93, 'In review', {

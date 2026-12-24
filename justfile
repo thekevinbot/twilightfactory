@@ -39,6 +39,11 @@ test-gh *args:
 test *args:
     just test-docker replay "$@"
 
+# The same on Claude Code itself rather than its mock, in a container of its own.
+[positional-arguments]
+test-real *args:
+    REAL_CLAUDE=1 just test "$@"
+
 # Run the tests in a container; see tests/docker/run.sh for the network modes.
 [positional-arguments]
 test-docker network="replay" *args:

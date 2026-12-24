@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
-import { type claudePool, openIssue, repo } from './claude-pool.ts';
+import { type claudePerTest, openIssue, repo } from './claude.ts';
 import { answerModel } from './model.ts';
 import { checkout } from './repo.ts';
 import { git } from './train-git.ts';
@@ -42,7 +42,7 @@ export const agentWorld = async () => {
   return { ...made, files: issue91() };
 };
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 // How many times the model was asked something with `text` in it.
 export const asked = async ({ github }: Claude, text: string) =>

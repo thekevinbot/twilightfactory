@@ -3,11 +3,11 @@ import type { Terminal } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   rung,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { KEY, step, takeKeys } from '../../../utils/pane.ts';
 
 // Newest first: #160 at the top, #101 at the bottom. No terminal here has 60 rows.
@@ -44,7 +44,7 @@ const walkToEdge = async (
 
 /** 60 issues in one pane, with the keys on the first. */
 describe('A list taller than the pane', () => {
-  const claude = claudePool({ tests: 3, world: storedWorld(issues) });
+  const claude = claudePerTest({ world: storedWorld(issues) });
   beforeEach(async () => {
     const { term } = claude();
     await shown(term.getByText(label(FIRST)), 30_000);

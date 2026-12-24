@@ -2,11 +2,11 @@
 import { describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
-  claudePool,
+  claudePerTest,
   openIssue,
   repo,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { openPull } from '../../../utils/train.ts';
 
 // 400 of each still draw with every row in the tree; 2000 don't.
@@ -29,8 +29,7 @@ const pulls = numbers.map(number => ({
 
 /** 2000 open issues, each with an open pull request. */
 describe('A list of thousands', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     world: storedWorld(Object.assign({}, ...issues, ...pulls)),
     started: term =>
       shown(term.getByText(`#${COUNT} Issue number ${COUNT}`), 45_000),

@@ -11,9 +11,9 @@ import {
   stateFileOf,
   storedWorld,
 } from '../../../utils/agent-world.ts';
-import { claudePool, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, shown } from '../../../utils/claude.ts';
 
-type Claude = ReturnType<ReturnType<typeof claudePool>>;
+type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 const stateOf = ({ cwd }: Claude) => {
   const file = stateFileOf(cwd, 91);
@@ -35,8 +35,7 @@ const starts = async (claude: Claude) => {
 
 /** An agent quiet past the limit, 100 ms here. */
 describe('A quiet agent', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 60_000,
     world: storedWorld(issue91()),
     env: { TF_HUNG_MS: '100' },
@@ -61,8 +60,7 @@ describe('A quiet agent', () => {
 
 /** An agent quiet for three quarters of the limit. tf asks only in the last quarter, so the limit is 400 ms to leave 100 for it. */
 describe('A quiet agent near the limit', () => {
-  const claude = claudePool({
-    tests: 1,
+  const claude = claudePerTest({
     modelDelayMs: 60_000,
     world: storedWorld(issue91()),
     env: { TF_HUNG_MS: '400' },

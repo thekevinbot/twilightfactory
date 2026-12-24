@@ -1,12 +1,12 @@
 /** What tf tells the model behind the chat, read from the request Claude Code sends when Kevin writes to it (#543). */
 import { describe, expect, test, vi } from 'vitest';
-import { claudePool, repo } from '../../../utils/claude-pool.ts';
+import { claudePerTest, repo } from '../../../utils/claude.ts';
 
 const QUESTION = "what's going on?";
 
 /** The chat of a repository where nothing is happening. */
 describe('A question in the chat', () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 0 });
+  const claude = claudePerTest({ modelDelayMs: 0 });
 
   /**
    * The model knows the repository and where to read tf's state and file issues, so Kevin never has to say. Nothing in tf

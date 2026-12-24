@@ -314,7 +314,8 @@
     },
     {
       // A fixed wait is too short on a slow runner and too long everywhere else (#3658). Budgets measure over a set time.
-      "includes": ["tests/**", "packages/gh/{specs,tests}/**", "!tests/specs/budget/**"],
+      // The mock of Claude Code is no spec: its waits are Claude Code's own.
+      "includes": ["tests/**", "packages/gh/{specs,tests}/**", "!tests/specs/budget/**", "!tests/mock-claude/**"],
       "plugins": ["./lint/no-fixed-waits.grit"]
     },
     {

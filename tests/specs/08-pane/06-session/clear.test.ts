@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import { openPage } from '../../../utils/browser.ts';
 import {
-  claudePool,
+  claudePerTest,
   gone,
   openIssue,
   shown,
-} from '../../../utils/claude-pool.ts';
+} from '../../../utils/claude.ts';
 import { answerModel } from '../../../utils/model.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 
@@ -18,8 +18,7 @@ const ROW = '#91 Newest issue';
 
 /** Kevin has said something in the chat, and the pane shows main and one issue. Nothing changes on GitHub. */
 describe('After /clear', () => {
-  const claude = claudePool({
-    tests: 2,
+  const claude = claudePerTest({
     modelDelayMs: 0,
     world: storedWorld(openIssue(91, 'Newest issue')),
   });
@@ -60,7 +59,7 @@ describe('After /clear', () => {
 
 /** The review page is open in a browser, showing what Kevin said in the terminal. */
 describe("After /clear, the review site's chat", () => {
-  const claude = claudePool({ tests: 2, modelDelayMs: 0 });
+  const claude = claudePerTest({ modelDelayMs: 0 });
   let chat: Locator;
   let site: Awaited<ReturnType<typeof serveWebPane>>;
   const said = (text: string) =>

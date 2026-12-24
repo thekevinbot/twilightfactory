@@ -1,14 +1,14 @@
 /** An issue opened from the pane's list while its agent works: the view shows the agent and leads to its session (#592). */
 import { beforeEach, describe, expect, test } from 'vitest';
 import { agentAtWork, agentWorld } from '../../../utils/agent-world.ts';
-import { claudePool, rung, shown } from '../../../utils/claude-pool.ts';
+import { claudePerTest, rung, shown } from '../../../utils/claude.ts';
 import { KEY, takeKeys } from '../../../utils/pane.ts';
 
 const ROW = '#91 Fix the thing';
 
 /** #91 is claimed and its agent is at work, reading a file over and over. */
 describe('An issue whose agent is at work', () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
+  const claude = claudePerTest({ modelDelayMs: 0, world: agentWorld });
   beforeEach(async () => {
     await agentAtWork(claude());
     const { term } = claude();
