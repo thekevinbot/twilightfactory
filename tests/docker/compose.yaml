@@ -10,6 +10,9 @@ services:
       - PKCS12
       - --async-response-enabled
       - "true"
+    environment:
+      # Unbounded, its heap grew to 2 GB over a few runs. On CI it runs once, too briefly to repay the slower compiler.
+      JAVA_OPTS: -Xmx1g -XX:TieredStopAtLevel=1 -XX:+UseSerialGC
     volumes:
       - ./wiremock.p12:/home/wiremock/keystore.p12:ro
       - ./mappings:/home/wiremock/mappings:ro
