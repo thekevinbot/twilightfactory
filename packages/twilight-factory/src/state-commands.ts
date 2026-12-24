@@ -1,5 +1,4 @@
 import { type Command, Option } from 'commander';
-import { registerPauseCommands } from './pause-commands.js';
 
 const needsJson = (command: Command) => {
   if (!command.optsWithGlobals().json) {
@@ -114,5 +113,4 @@ export const registerStateCommands = (program: Command) => {
     .action(async (name: string) => {
       process.stdout.write(`${JSON.stringify(await (await import('./loop-asks.js')).loopRunAgent(process.cwd(), name))}\n`);
     });
-  registerPauseCommands(program);
 };

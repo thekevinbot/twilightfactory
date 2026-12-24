@@ -57,7 +57,6 @@ export const pullRequestEvents = async (
   const closedPass = run(closedPullRequests(cwd, closed));
   const conflictsPass = conflicts ? run(entity(conflictPass(cwd, conflicts))) : undefined;
   const events = storeEvents(cwd);
-  const stops: (() => void)[] = [];
   return {
     // Main's inputs changed.
     pull: closedPass,
@@ -65,28 +64,20 @@ export const pullRequestEvents = async (
       closedPass();
       void events.replayed().then(closedPass).catch(onError);
       const machine = ({ data }: { data: { number: number } }) => onPullRequest(data.number);
-      stops.push(
-        events.on('pull_request.opened', machine),
-        events.on('pull_request.edited', machine),
-        events.on('pull_request.closed', machine),
-        events.on('issue_comment.created', ({ data }) => onPullRequest(data.issue)),
-      );
+      events.on('pull_request.opened', machine);
+      events.on('pull_request.edited', machine);
+      events.on('pull_request.closed', machine);
+      events.on('issue_comment.created', ({ data }) => onPullRequest(data.issue));
       // Every open pull request's machine reads the merge states, so a change runs them all once dirsql has it.
-      stops.push(onMergeStates(cwd, () => onPullRequest()));
+      onMergeStates(cwd, () => onPullRequest());
       if (facts) {
-        stops.push(events.on('pull_request_head', ({ data }) => addHead(facts, data)));
+        events.on('pull_request_head', ({ data }) => addHead(facts, data));
       }
-      stops.push(listen(cwd, { tables: ['pull_requests', 'main'] }, closedPass));
+      listen(cwd, { tables: ['pull_requests', 'main'] }, closedPass);
       if (conflictsPass) {
         conflictsPass();
-        stops.push(listen(cwd, { tables: ['pull_requests', 'merge_states', 'main'] }, conflictsPass));
+        listen(cwd, { tables: ['pull_requests', 'merge_states', 'main'] }, conflictsPass);
       }
-    },
-    stop: () => {
-      for (const stop of stops.splice(0)) {
-        stop();
-      }
-      void events.stop();
     },
   };
 };

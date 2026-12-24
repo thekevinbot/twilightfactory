@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { DirSQL, RowEvent } from 'dirsql';
 import { worktreesDir } from './agent-worktree.js';
-import { closeDatabase, database, onRowChange } from './dirsql.js';
+import { database, onRowChange } from './dirsql.js';
 
 export interface AgentRow {
   // The worktree's directory name under .worktrees/, which is its branch.
@@ -85,19 +85,4 @@ export const agentTable = (cwd: string) => {
     table.catch(() => tables.delete(cwd));
   }
   return table;
-};
-
-// Drops the listeners added through cwd's table; the table and its watch stay for the life of the process.
-export const closeAgentTable = (cwd: string) => {
-  void tables.get(cwd)?.then(
-    ({ close }) => close(),
-    () => undefined,
-  );
-};
-
-// A paused loop drops the table and the checkout's copy of its files, so its next read opens both afresh (#3669).
-export const dropCheckoutCopy = async (cwd: string) => {
-  closeAgentTable(cwd);
-  tables.delete(cwd);
-  closeDatabase(path.dirname(await worktreesDir(cwd)));
 };

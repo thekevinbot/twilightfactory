@@ -18,10 +18,6 @@ export const testWatch = (cwd: string) => {
       source ??= storeEvents(cwd);
       return source;
     },
-    stop: () => {
-      void source?.stop();
-      source = undefined;
-    },
   };
 };
 

@@ -1,0 +1,11 @@
+target = "pr"
+commit = "92fb5608b"
+level = 1
+comment = """
+Changed: `tf pause` and `tf resume` are gone, and so is all of the loop's code for stopping its machines.
+Why: They were added only so specs could share one loop and reset it (#3669). The rewritten specs don't use them, and anyone could have paused the real loop with them.
+Risk: The code that starts the issue, pull request and train machines was edited in the same pass. A listener lost there would leave a machine waiting for its next minute's tick.
+Check: Nothing, unless you used either command by hand.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T06:10:21Z

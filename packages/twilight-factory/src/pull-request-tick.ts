@@ -26,7 +26,6 @@ import { knownComments, latest, newComments } from './pull-request-comments.js';
 import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
 
 export type { TrainView } from './pull-request-train.js';
-export { stopAgentEndWatches } from './agent-end-watches.js';
 export { addHead, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
 
 export interface OpenPullRequest extends PullRequestRef {

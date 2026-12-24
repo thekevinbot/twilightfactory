@@ -5,7 +5,6 @@ import { watchCode } from './code-version.js';
 import { agentPrompt } from './agent-prompt.js';
 import { journalRequests } from './agent-requests.js';
 import { tfCore } from './core.js';
-import { pauseControl } from './loop-pause.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
 import { storedQueue } from './pull-request-files.js';
@@ -89,44 +88,38 @@ export const loopCore = (
       ran();
     }
   });
-  const newCore = () =>
-    tfCore({
-      cwd,
-      agentRequests: journalRequests(line => process.stdout.write(line)),
-      ...tickLines(ticks),
-      // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
-      releasesChanged: () => process.stdout.write('changed: releases\n'),
-      screen: {
-        signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
-        state: (text, running) => {
-          if (text.startsWith(PAUSED) && !last.get('main')?.startsWith(PAUSED)) {
-            void logCalls('at rate limit', onError);
-          }
-          print('main', running ? `${text} (${running} run in progress)` : text);
-        },
-        warn: warning => print('warning', warning),
-        notify: text => process.stdout.write(`${text}\n`),
+  const core = tfCore({
+    cwd,
+    agentRequests: journalRequests(line => process.stdout.write(line)),
+    ...tickLines(ticks),
+    // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
+    releasesChanged: () => process.stdout.write('changed: releases\n'),
+    screen: {
+      signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
+      state: (text, running) => {
+        if (text.startsWith(PAUSED) && !last.get('main')?.startsWith(PAUSED)) {
+          void logCalls('at rate limit', onError);
+        }
+        print('main', running ? `${text} (${running} run in progress)` : text);
       },
-      agents: {
-        tend: async (token, repo) => {
-          const found = await agentIssues(cwd).catch((error: unknown) => {
-            onError(error);
-            return [];
-          });
-          await closeSuperseded(
-            cwd,
-            gh.client(token, {}, { background: true }),
-            repo,
-            found.map(({ issue }) => issue),
-          ).catch(onError);
-        },
+      warn: warning => print('warning', warning),
+      notify: text => process.stdout.write(`${text}\n`),
+    },
+    agents: {
+      tend: async (token, repo) => {
+        const found = await agentIssues(cwd).catch((error: unknown) => {
+          onError(error);
+          return [];
+        });
+        await closeSuperseded(
+          cwd,
+          gh.client(token, {}, { background: true }),
+          repo,
+          found.map(({ issue }) => issue),
+        ).catch(onError);
       },
-    });
-  let core = newCore();
-  const startCore = () => {
-    void core.show();
-    void core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError });
-  };
+    },
+  });
   const reads = {
     state: async () => (await import('./store-snapshot.js')).storeSnapshot(cwd, await githubRepo(cwd)),
     status: async () => report(await core.gitHub(), cwd),
@@ -225,15 +218,6 @@ export const loopCore = (
         filed: issues,
       };
     },
-    ...pauseControl({
-      cwd,
-      stop: () => core.stop(),
-      start: () => {
-        core = newCore();
-        startCore();
-      },
-      forgetPrinted: () => last.clear(),
-    }),
   };
   setInterval(() => void logCalls('last hour', onError), HOUR).unref();
   // The loop exits on new code, and the mod starts it again.
@@ -249,6 +233,7 @@ export const loopCore = (
     // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
     process.exit(0);
   });
-  startCore();
+  void core.show();
+  void core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError });
   return reads;
 };

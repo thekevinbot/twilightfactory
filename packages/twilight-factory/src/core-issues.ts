@@ -5,7 +5,6 @@ import { issueMachines } from './issue-machines.js';
 import { message } from './messages.js';
 import { unlessRateLimit } from './rate-limit.js';
 import { storedLinkedPullRequests, storeEvents } from './store-events.js';
-import { whileWatched } from './while-watched.js';
 
 interface IssueRunOptions {
   cwd: string;
@@ -14,29 +13,23 @@ interface IssueRunOptions {
   clientFor: (token: string) => ReturnType<typeof gh.client>;
   signedIn: () => Promise<{ token: string; repo: string }>;
   firstSignIn: Promise<void>;
-  stopped: () => boolean;
-  track: (run: Promise<unknown>) => Promise<unknown>;
   notify: (text: string) => void;
   // Called once the first full read of GitHub is in and has reached the maps below.
   firstRead: () => void;
 }
 
 // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
-export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, firstSignIn, stopped, track, notify, firstRead }: IssueRunOptions) => {
-  let stopIssues: (() => void) | undefined;
+export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, firstSignIn, notify, firstRead }: IssueRunOptions) => {
   let tickIssues: (() => void) | undefined;
   let read = false;
   // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
-  const pullRequestMap = whileWatched<gh.IssuePullRequestMap>();
+  let pullRequestMap: gh.IssuePullRequestMap | undefined;
   // From the same GH: each open issue's open blockers, which the pane nests it under (#2183), and what each running
   // train run is doing, which the system tab shows (#2595).
-  const blockerMap = whileWatched<gh.IssueBlockers>();
-  const trainRuns = whileWatched<gh.TrainActivity>();
+  let blockers: gh.IssueBlockers | undefined;
+  let trainRuns: gh.TrainActivity | undefined;
   const run = async (refresh: number): Promise<void> => {
     const found = await signedIn().catch(() => undefined);
-    if (stopped()) {
-      return;
-    }
     if (!found) {
       let retried = false;
       const again = () => {
@@ -48,23 +41,18 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, fir
       };
       const retry = setTimeout(again, refresh);
       void firstSignIn.then(again);
-      stopIssues = () => {
-        retried = true;
-        clearTimeout(retry);
-      };
       return;
     }
     const { token, repo } = found;
     const failed = unlessRateLimit(error => notify(`tf: issues: ${message(error)}`));
     const client = clientFor(token);
-    const events = storeEvents(cwd);
     // With no agents, no issue machine runs; the pane reads epics' sub-issues from the sync's copy (#3399).
     if (!agentRequests) {
-      stopIssues = () => void events.stop();
       return;
     }
-    const stopBlockers = blockerMap.keep(gh.issueBlockers(events));
-    const stopTrainRuns = trainRuns.keep(gh.trainActivity(events));
+    const events = storeEvents(cwd);
+    blockers = gh.issueBlockers(events);
+    trainRuns = gh.trainActivity(events);
     const issues = issueMachines({
       events,
       github: client,
@@ -76,36 +64,22 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, fir
       onError: failed,
       config,
     });
-    const stopPullRequestMap = pullRequestMap.keep(gh.linkedPullRequestMap(events, () => storedLinkedPullRequests(cwd)));
-    let issuesStopped = false;
+    pullRequestMap = gh.linkedPullRequestMap(events, () => storedLinkedPullRequests(cwd));
     // An issue claimed while tf was down starts its agent once the store is read, not a refresh later.
     void events.replayed().then(() => {
-      if (!issuesStopped) {
-        read = true;
-        firstRead();
-        void track(issues.tick());
-      }
+      read = true;
+      firstRead();
+      void issues.tick();
     });
-    tickIssues = () => void track(issues.tick());
-    const timer = setInterval(tickIssues, refresh);
-    stopIssues = () => {
-      issuesStopped = true;
-      tickIssues = undefined;
-      clearInterval(timer);
-      issues.stop();
-      stopBlockers();
-      stopTrainRuns();
-      stopPullRequestMap();
-      void events.stop();
-    };
+    tickIssues = () => void issues.tick();
+    setInterval(tickIssues, refresh);
   };
   return {
     run,
-    stop: () => stopIssues?.(),
     tick: () => tickIssues?.(),
     // Undefined until the first read, as an empty map would say no pull request is open.
-    pullRequests: () => (read ? pullRequestMap.get() : undefined),
-    blockers: (issue: number) => blockerMap.get()?.of(issue),
-    trainRun: (runId: number) => trainRuns.get()?.of(runId),
+    pullRequests: () => (read ? pullRequestMap : undefined),
+    blockers: (issue: number) => blockers?.of(issue),
+    trainRun: (runId: number) => trainRuns?.of(runId),
   };
 };

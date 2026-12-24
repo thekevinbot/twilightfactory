@@ -1,13 +1,8 @@
 import type * as gh from 'twilight-gh';
 import { type Input, type MainInputs, mainInputs } from './current-state.js';
 
-interface Hooks {
-  stopped: () => boolean;
-  changed: () => void;
-}
-
 // Main's one store reader, which reruns main and the state read on each change (#1390); a new sign-in or repo gets a new one.
-export const mainSources = (cwd: string, clientFor: (token: string) => ReturnType<typeof gh.client>, { stopped, changed }: Hooks) => {
+export const mainSources = (cwd: string, clientFor: (token: string) => ReturnType<typeof gh.client>, changed: () => void) => {
   let mainSource: { client: ReturnType<typeof gh.client>; repo: string; inputs: Promise<MainInputs> } | undefined;
   const inputsFor = (token: string, repo: string) => {
     const client = clientFor(token);
@@ -18,7 +13,7 @@ export const mainSources = (cwd: string, clientFor: (token: string) => ReturnTyp
       old => old.stop(),
       () => undefined,
     );
-    const inputs = stopped() ? Promise.reject(new Error('tf stopped')) : Promise.resolve(mainInputs(client, repo, changed, cwd));
+    const inputs = Promise.resolve(mainInputs(client, repo, changed, cwd));
     inputs.catch(() => {
       if (mainSource?.inputs === inputs) {
         mainSource = undefined;
@@ -34,12 +29,5 @@ export const mainSources = (cwd: string, clientFor: (token: string) => ReturnTyp
       const { first } = await inputsFor(token, repo);
       return first(type);
     };
-  const stop = () => {
-    void mainSource?.inputs.then(
-      old => old.stop(),
-      () => undefined,
-    );
-    mainSource = undefined;
-  };
-  return { inputsFor, inputFor, stop };
+  return { inputsFor, inputFor };
 };

@@ -138,8 +138,6 @@ export const issueMachines = ({
   };
 
   // Runs the issue's machine once its agent's state file says complete. Without the table, the tick still delivers.
-  let stopEnds: (() => void) | undefined;
-  let stopped = false;
   const rerun = (number: number) => {
     const entry = tracked.get(number);
     if (!entry) {
@@ -150,10 +148,7 @@ export const issueMachines = ({
   };
   agentTable(cwd).then(
     ({ onEnd }) => {
-      if (stopped) {
-        return;
-      }
-      stopEnds = onEnd(({ worktree, kind }) => {
+      onEnd(({ worktree, kind }) => {
         const number = branchIssue(worktree);
         if (kind === 'agent' && number) {
           void rerun(number);
@@ -231,30 +226,28 @@ export const issueMachines = ({
     return entry;
   };
 
-  const stops = [
-    ...watchRuns(runs, github, repo, cwd, onError),
-    events.on('issues', ({ type, data }) => {
-      const entry = track(data.number);
-      if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {
-        entry.claimed = type === 'issues.labeled';
-      }
-      entry.issue = data;
-      entry.inputs.issue.push(data.state);
-      entry.inputs.labels.push(data.labels);
-      entry.inputs.blocked.push((data.blockedBy ?? 0) > 0);
-    }),
-    events.on('sub_issues', ({ type, data }) => {
-      if (type !== 'sub_issues.sub_issue_removed') {
-        epicOf.set(data.sub, data.parent);
-      } else if (epicOf.get(data.sub) === data.parent) {
-        epicOf.delete(data.sub);
-      }
-      track(data.parent).inputs.subIssues.push(data.subIssues);
-    }),
-    events.on('issue_comment.created', ({ data }) => {
-      tracked.get(data.issue)?.comments.push(data);
-    }),
-  ];
+  watchRuns(runs, github, repo, cwd, onError);
+  events.on('issues', ({ type, data }) => {
+    const entry = track(data.number);
+    if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {
+      entry.claimed = type === 'issues.labeled';
+    }
+    entry.issue = data;
+    entry.inputs.issue.push(data.state);
+    entry.inputs.labels.push(data.labels);
+    entry.inputs.blocked.push((data.blockedBy ?? 0) > 0);
+  });
+  events.on('sub_issues', ({ type, data }) => {
+    if (type !== 'sub_issues.sub_issue_removed') {
+      epicOf.set(data.sub, data.parent);
+    } else if (epicOf.get(data.sub) === data.parent) {
+      epicOf.delete(data.sub);
+    }
+    track(data.parent).inputs.subIssues.push(data.subIssues);
+  });
+  events.on('issue_comment.created', ({ data }) => {
+    tracked.get(data.issue)?.comments.push(data);
+  });
 
   return {
     // Its parent epic is open and labeled claim. #1130 feeds it to the issue machine.
@@ -271,20 +264,6 @@ export const issueMachines = ({
           return entry.run().catch(onError);
         }),
       ).then(() => undefined);
-    },
-    stop: () => {
-      stopped = true;
-      stopEnds?.();
-      for (const stop of stops) {
-        stop();
-      }
-      for (const { inputs } of tracked.values()) {
-        for (const input of Object.values(inputs)) {
-          input.end();
-        }
-      }
-      tracked.clear();
-      epicOf.clear();
     },
   };
 };

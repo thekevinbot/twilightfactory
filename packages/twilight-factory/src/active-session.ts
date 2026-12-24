@@ -145,18 +145,6 @@ const addStopProcesses = (postsAt: Map<string, (url: URL) => Promise<object>>, s
   }
 };
 
-// `tf pause` and `tf resume`, which specs reset a shared loop with (#3669).
-const addPause = (postsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
-  for (const [at, change] of [
-    ['/pause', reads?.pause],
-    ['/resume', reads?.resume],
-  ] as const) {
-    if (change) {
-      postsAt.set(at, change);
-    }
-  }
-};
-
 // The review site's system tab (#1926) and analytics tab (#2866).
 const addTabs = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
   for (const [at, read] of [
@@ -266,7 +254,6 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
   }
   addDispatch(postsAt, reads?.dispatch);
   addClaim(postsAt, reads?.start);
-  addPause(postsAt, reads);
   addStopProcesses(postsAt, reads?.stopProcesses);
   const reviews = reads?.reviews;
   if (reviews) {

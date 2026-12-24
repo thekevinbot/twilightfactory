@@ -28,14 +28,9 @@ const listeners = (db: DirSQL) => {
   return all;
 };
 
-// `changed` hears each new copy the sync writes, once dirsql holds it.
+// `changed` hears each new copy the sync writes, once dirsql holds it: the release check reruns on it (#3397).
 export const releaseFiles = (cwd: string, changed: () => void) => {
-  const all = listeners(database(cwd));
-  const listener = () => changed();
-  all.add(listener);
-  return () => {
-    all.delete(listener);
-  };
+  listeners(database(cwd)).add(changed);
 };
 
 // The latest release's tag, null when the repository has none. Undefined until the sync has copied the releases once, so
@@ -57,18 +52,4 @@ export const sinceRelease = async (cwd: string, tag: string, sha: string): Promi
   await db.ready;
   const [row] = await db.query('SELECT commits, files FROM release_since WHERE tag = ? AND sha = ?', [tag, sha]);
   return row && { commits: Number(row.commits), files: JSON.parse(String(row.files)) };
-};
-
-// The release check reruns on each new copy of GitHub's releases (#3397), which the sync writes.
-export const releaseCopy = (cwd: string, changed: () => void) => {
-  let stopCopy: (() => void) | undefined;
-  return {
-    start: () => {
-      stopCopy ??= releaseFiles(cwd, changed);
-    },
-    stop: () => {
-      stopCopy?.();
-      stopCopy = undefined;
-    },
-  };
 };
