@@ -3,6 +3,7 @@
  * should load in < .5s" (#2315). Each was slow once: the review tab with hundreds of flags (#2246), the pane beside a
  * long chat (#2247), the board (#2874) and the system tab over a week of agents (#3327).
  */
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Page } from 'playwright-core';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { browser } from '../../utils/browser.ts';
@@ -16,6 +17,8 @@ import { whenDone } from '../../utils/when-done.ts';
 const BUDGET_MS = 500;
 const HOOK_MS = 60_000;
 const TURNS = 800;
+// Long enough for a tab, which reads tf every 3 s, to do so again.
+const OPEN_MS = 4000;
 const repo = 'acme/widgets';
 // The row of the newest open issue.
 const NEWEST = `.issue-row[data-number="${3040}"]`;
@@ -115,7 +118,10 @@ describe('A page opened at a tab', () => {
   ])('%s', (_name, tab, selector) => {
     let ms = 0;
     let turns = 0;
+    let asked: string[] = [];
     beforeAll(async () => {
+      const { github } = tf();
+      const before = (await github.requests()).length;
       const first = await opened(tab, selector);
       ({ ms } = first);
       const last = first.page
@@ -123,12 +129,21 @@ describe('A page opened at a tab', () => {
         .filter({ hasText: new RegExp(`^${TURNS - 1} `) });
       await last.waitFor({ state: 'attached' });
       turns = await last.count();
+      await sleep(OPEN_MS);
+      asked = (await github.requests())
+        .slice(before)
+        .map(({ method, absoluteUrl }) => `${method} ${absoluteUrl}`);
     }, HOOK_MS);
 
     /** The chat's turns did arrive, so the page was busy with them. */
     test(`draws ${selector} within ${BUDGET_MS} ms`, () => {
       expect(turns).toBe(1);
       expect(ms).toBeLessThan(BUDGET_MS);
+    });
+
+    /** Every open tab shares one token with tf and its agents, and a train in flight once cost calls of its own (#2268). */
+    test('asks GitHub nothing while it stays open', () => {
+      expect(asked).toEqual([]);
     });
   });
 });

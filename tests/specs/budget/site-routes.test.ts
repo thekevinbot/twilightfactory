@@ -99,7 +99,10 @@ const measure = async (route: string, init?: RequestInit) => {
 
 /** What the page reads: the pane, the tabs, the review cards, the files and the chat. */
 describe('A route that reads', () => {
-  /** Each on its own, so a slow one names itself. */
+  /**
+   * Each on its own, so a slow one names itself. None asks GitHub: an open page repeats these every few seconds on the
+   * one token tf and its agents share (#2268), and the sync is GitHub's one reader.
+   */
   // biome-ignore-start lint/security/noSecrets: routes, not secrets.
   test.each([
     ['state'],
@@ -131,8 +134,12 @@ describe('A route that reads', () => {
     // biome-ignore-end lint/security/noSecrets: routes, not secrets.
     'GET /api/%s',
     async route => {
+      const { github } = tf();
+      const before = (await github.requests()).length;
       const { ms, statuses } = await measure(route);
       expect(statuses).toEqual([200]);
+      const asked = (await github.requests()).slice(before);
+      expect(asked.map(({ absoluteUrl }) => absoluteUrl)).toEqual([]);
       expect(ms).toBeLessThan(BUDGET_MS);
     },
   );
