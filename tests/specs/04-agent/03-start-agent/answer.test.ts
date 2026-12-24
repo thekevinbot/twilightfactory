@@ -13,7 +13,7 @@ import { claudePool } from '../../../utils/claude-pool.ts';
 
 /** Issue #91 is claimed, so tf asks the mod for its agent. */
 describe("A claimed issue's subagent", () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: agentWorld });
+  const claude = claudePool({ tests: 2, modelDelayMs: 0, world: agentWorld });
 
   beforeEach(() => agentAtWork(claude()), 60_000);
 
@@ -42,5 +42,26 @@ describe("A claimed issue's subagent", () => {
     expect(prompts[0]).toContain(
       "You are one of twilight factory's (tf's) agents.",
     );
+  });
+
+  /**
+   * It codes, and starts subagents of its own for independent parts (#1642). It has no tool that asks Kevin or that
+   * leaves its worktree, as tf does everything outside it (#805).
+   */
+  test('has only the coding tools and the one that starts subagents', async () => {
+    const { github } = claude();
+    const [request] = (await github.requests()).filter(
+      ({ absoluteUrl, body }) =>
+        absoluteUrl.includes('/v1/messages') &&
+        body.includes('Work on issue #91'),
+    );
+    const tools: { name: string }[] = JSON.parse(request?.body ?? '{}').tools;
+    const names = tools.map(({ name }) => name);
+    expect(names).toEqual(
+      expect.arrayContaining(['Agent', 'Bash', 'Edit', 'Read', 'Write']),
+    );
+    // Some versions of Claude Code search through Bash and have no Glob or Grep.
+    const coding = 'Agent Bash Edit Glob Grep Read Write'.split(' ');
+    expect(names.filter(name => !coding.includes(name))).toEqual([]);
   });
 });
