@@ -1,6 +1,7 @@
 /** Event Streams: the sync follows each open pull request through `gh event listen`, and an event makes it read that pull request now. */
 import { afterEach, describe, expect, test } from 'vitest';
-import { fakeGh, github, pullNode, until } from './github.ts';
+import { fakeGh } from './gh-cli.ts';
+import { github, pullNode, until } from './github.ts';
 
 let gh: Awaited<ReturnType<typeof github>>;
 afterEach(() => gh?.stop());

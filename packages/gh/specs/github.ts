@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startSync, type Sync } from '../src/sync/sync.ts';
@@ -24,6 +24,7 @@ export interface Logged {
   url: string;
   body: string;
   status: number;
+  version: string | undefined;
 }
 
 interface Answer {
@@ -31,6 +32,8 @@ interface Answer {
   body?: unknown;
   text?: string;
   headers?: Record<string, string>;
+  // How long GitHub holds the answer back.
+  delayMs?: number;
 }
 
 const LOGGED = 500;
@@ -128,6 +131,7 @@ export const github = async () => {
       status: answer.status ?? 200,
       ...(answer.text === undefined ? { jsonBody: answer.body ?? {} } : { body: answer.text }),
       headers: { 'content-type': 'application/json', ...answer.headers },
+      ...(answer.delayMs === undefined ? {} : { fixedDelayMilliseconds: answer.delayMs }),
     },
   });
 
@@ -185,7 +189,13 @@ export const github = async () => {
     };
     return logged
       .filter(({ request }) => request.headers.Authorization?.includes(token))
-      .map(({ request, response }) => ({ method: request.method, url: request.url, body: request.body, status: response.status }))
+      .map(({ request, response }) => ({
+        method: request.method,
+        url: request.url,
+        body: request.body,
+        status: response.status,
+        version: Object.entries(request.headers).find(([name]) => name.toLowerCase() === 'x-github-api-version')?.[1],
+      }))
       .reverse();
   };
 
@@ -225,7 +235,7 @@ export const github = async () => {
       await rest('GET', '/git/ref/heads/main', { body: { object: { sha } } });
       await graphql();
     },
-    start: (options: { gh?: string; intervalMs?: number; slowMs?: number; socket?: string } = {}) => {
+    start: (options: { gh?: string; intervalMs?: number; slowMs?: number; stallMs?: number; socket?: string } = {}) => {
       const sync = startSync({
         dir,
         repo: REPO,
@@ -233,6 +243,7 @@ export const github = async () => {
         base: process.env.WIREMOCK_URL,
         intervalMs: options.intervalMs ?? 60_000,
         ...(options.slowMs === undefined ? {} : { slowMs: options.slowMs }),
+        ...(options.stallMs === undefined ? {} : { stallMs: options.stallMs }),
         onError: (family, error) => {
           errors.push(`${family}: ${error instanceof Error ? error.message : String(error)}`);
         },
@@ -262,30 +273,6 @@ export const github = async () => {
       }
       await admin('mappings/remove-by-metadata', { matchesJsonPath: { expression: '$.token', equalTo: token } });
     },
-  };
-};
-
-// A stand-in for the gh CLI's Event Streams: `subscription create` answers one subscription, and `listen` prints each
-// line appended to `<dir>/events-<number>` as it arrives. A shell script, since a node one takes too long to start.
-export const fakeGh = async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'gh-cli-'));
-  const bin = path.join(dir, 'gh');
-  await writeFile(
-    bin,
-    `#!/bin/sh
-dir=${JSON.stringify(dir)}
-echo "$*" >> "$dir/calls"
-case "$1 $2 $3" in
-  'event subscription create') echo "{\\"id\\":\\"sub-\${5##*/}\\",\\"expiresAt\\":\\"2099-01-01T00:00:00Z\\"}" ;;
-  'event listen '*) touch "$dir/events-\${4#sub-}"; exec tail -s 0.01 -n +1 -f "$dir/events-\${4#sub-}" ;;
-esac
-`,
-  );
-  await chmod(bin, 0o755);
-  return {
-    bin,
-    calls: async () => (await readFile(path.join(dir, 'calls'), 'utf8').catch(() => '')).split('\n').filter(Boolean),
-    emit: (number: number, type: string) => writeFile(path.join(dir, `events-${number}`), `${JSON.stringify({ type, data: {} })}\n`, { flag: 'a' }),
   };
 };
 
