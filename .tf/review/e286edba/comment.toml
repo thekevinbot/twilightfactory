@@ -1,0 +1,14 @@
+target = "file"
+commit = "c183e901"
+file = "packages/gh/src/sync/backoff.ts"
+line = 23
+column = 5
+level = 0
+comment = """
+Changed: When GitHub fails tf's reads twice in a row, the top row says "can't read GitHub since 14:02" in place of main's state, and GitHub's own words show under ERROR.
+Why: With a revoked token the pane still said "passing" and showed the last list it had read, with nothing to say it was old. This branch's single reader of GitHub caused that (#3396).
+Risk: tf now also stores since when and why reads fail, in the same file that holds the rate limit's pause. Two failures in a row was picked without Kevin; a short outage of about ten seconds will show.
+Check: That the line doesn't come and go on a normal day.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T16:00:48Z
