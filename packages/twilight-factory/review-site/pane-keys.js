@@ -284,6 +284,7 @@ export const mountPane = (section, { statusCell, pollMs = 3000 }) => {
   const load = async () => {
     const { snapshot: next, closed, body } = await readPane(snapshot, justClosed);
     snapshot = next;
+    section.removeAttribute('aria-busy');
     justClosed = [...justClosed, ...closed];
     if (body) {
       live = liveOf(body);

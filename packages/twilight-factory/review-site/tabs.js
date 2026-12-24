@@ -1,5 +1,6 @@
 import { mountAnalytics } from './analytics.js';
 import { mountSystem } from './system.js';
+import { whenQuiet } from './when-quiet.js';
 
 // Every tab is a panel of index.html, so switching shows one and hides the rest, and the chat keeps its turns,
 // scroll, draft and connection (#2224). The URL names the tab: /mod/, / for review, /files/<path>, /trains/ (#2182) and /system/ (#2866), renamed from system and analytics in #3238.
@@ -27,22 +28,7 @@ const startFiles = () => {
   return import(/* @vite-ignore */ WORKBENCH);
 };
 
-// VS Code loads in the background a second after the page loads, once the open pane has shown its content (#2315), so
-// the files tab is ready when clicked without slowing that pane (#2557).
-const PRELOAD_AFTER_MS = 1000;
-// Chromium sometimes never calls back on a quiet page unless it is told how long to wait.
-const IDLE_WAIT_MS = 1000;
-const afterLoad = start => {
-  const idle = globalThis.requestIdleCallback ?? (callback => callback());
-  const later = () => setTimeout(() => idle(start, { timeout: IDLE_WAIT_MS }), PRELOAD_AFTER_MS);
-  if (document.readyState === 'complete') {
-    later();
-  } else {
-    globalThis.addEventListener('load', later, { once: true });
-  }
-};
-
-// Trains and system start on their first visit; files on its first visit or once the page has loaded.
+// Trains and system start on their first visit; files on its first visit or once the page is quiet (#2557).
 const STARTS = {
   files: startFiles,
   trains: () => mountSystem(document.querySelector('#trains')),
@@ -105,5 +91,5 @@ export const mountTabs = () => {
     }
   });
   open(tabOf(location.pathname));
-  afterLoad(() => start('files'));
+  whenQuiet(() => start('files'));
 };
