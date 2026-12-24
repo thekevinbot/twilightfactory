@@ -16,7 +16,7 @@ const PLAIN = '#90 A plain issue';
 /** Epic #120 with #121 and #122 open and #123 closed, then plain issue #90. The ring starts on the epic. */
 describe('An epic with open and closed sub-issues', () => {
   const claude = claudePool({
-    tests: 5,
+    tests: 6,
     world: storedWorld({
       ...openIssue(120, 'Nest the pane', { body: 'What the epic is for' }),
       ...openIssue(121, 'First child', { parent: 120 }),
@@ -51,6 +51,18 @@ describe('An epic with open and closed sub-issues', () => {
     await shown(term.getByText('e expand'));
     await shown(term.getByText(/▸ .*#120 Nest the pane/));
     expect(at('#121')).toBeUndefined();
+  });
+
+  /** Handed on to Claude Code, Left puts the session in the background and the pane goes with it (#947). */
+  test('Left on the epic or a sub-issue leaves the ring there', async () => {
+    const { term } = claude();
+    await press(term, KEY.left, 'e');
+    await shown(term.getByText('#121 First child'));
+    await press(term, 'j', 'j');
+    await rung(term.getByText('#121 First child'));
+    // Only a ring still on #121, in a pane with the keys, moves down to #122.
+    await press(term, KEY.left, 'j');
+    await rung(term.getByText('#122 Second child'));
   });
 
   /** The order and the two-cell indent say what belongs to the epic (#570, #2163). */

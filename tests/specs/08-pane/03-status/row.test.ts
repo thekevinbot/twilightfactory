@@ -85,7 +85,7 @@ describe('The keys on the status row', () => {
 
 /** Enter on the review button has opened the review: the hook waits for the review site to start. */
 describe('The review button', () => {
-  const claude = claudePool({ tests: 1, world });
+  const claude = claudePool({ tests: 2, world });
   const address = () => claude().term.getByText(/http:\/\/localhost:\d+\//);
   beforeEach(async () => {
     const { term } = claude();
@@ -105,5 +105,15 @@ describe('The review button', () => {
     term.write(KEY.enter);
     await shown(term.getByText(NEWEST));
     expect(address().cells).toEqual([]);
+  });
+
+  /** Left means back in an issue, but here it would lose the address, or the whole pane had Claude Code got it (#947). */
+  test('Left leaves the review open, with the ring still on the way back', async () => {
+    const { term } = claude();
+    // Enter goes back only from an open review, and Down then rings the newest issue. Had Left closed it, Enter would open it again.
+    await press(term, KEY.left, KEY.enter);
+    await shown(term.getByText(NEWEST));
+    term.write(KEY.down);
+    await rung(term.getByText(NEWEST));
   });
 });
