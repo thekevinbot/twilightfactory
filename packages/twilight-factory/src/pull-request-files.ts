@@ -1,5 +1,6 @@
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import * as gh from 'twilight-gh';
 import { database, SETTINGS_DIR } from './dirsql.js';
 
 // The sync's copy of GitHub's pull requests (#2694, #3396).
@@ -117,4 +118,26 @@ export const storedPullThread = async (cwd: string, number: number) => {
     base: String(row.base),
     comments: comments.map(({ body, createdAt }) => ({ body, createdAt })),
   };
+};
+
+export interface QueuePull {
+  openedAt: string;
+  closedAt: string | null;
+  mergedAt: string | null;
+}
+
+interface StoredSpan extends QueuePull {
+  head: string | null;
+}
+
+// The pull requests open at any time since `since`, for the analytics tab's queue chart (#3245), from the sync's copy.
+// tf's own train, split and fork branches are no part of the queue.
+export const storedQueue = async (cwd: string, since: string): Promise<QueuePull[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const rows = (await db.query(
+    'SELECT head, created_at AS openedAt, closed_at AS closedAt, merged_at AS mergedAt FROM pull_requests WHERE created_at IS NOT NULL AND (closed_at IS NULL OR closed_at >= ?)',
+    [since],
+  )) as unknown as StoredSpan[];
+  return rows.filter(({ head }) => !gh.isTrainBranch(head ?? '')).map(({ openedAt, closedAt, mergedAt }) => ({ openedAt, closedAt, mergedAt }));
 };

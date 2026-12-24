@@ -17,12 +17,12 @@ const nextMidnight = (at: number) => {
   return date.getTime();
 };
 
-// The instant a local day starts, as GitHub's run filter takes it.
+// The instant a local day starts, written as GitHub writes a run's times.
 export const dayStart = (day: string) => new Date(midnight(day)).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 const finished = (run: Run) => run.updatedAt ?? run.createdAt;
 
-// Main fails from its first failed run to the next passing one (#3218). `runs` are oldest first, as mainVerdicts gives them.
+// Main fails from its first failed run to the next passing one (#3218). `runs` are oldest first, as storedMainVerdicts gives them.
 export const failingSpells = (runs: Run[], day: string, now = Date.now()): Spell[] => {
   const start = midnight(day);
   const spells: Spell[] = [];

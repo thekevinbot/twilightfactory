@@ -1,0 +1,14 @@
+target = "file"
+commit = "64e7d439a"
+file = "packages/twilight-factory/src/loop-core.ts"
+line = 189
+column = 1
+level = 2
+comment = """
+Changed: `tf throughput`'s time failing and the web page's queue chart now come from tf's own copy of GitHub. They used to ask GitHub each time.
+Why: Only one sync reads GitHub, and everything else reads its copy (#3396).
+Risk: On a repository tf has just started on, both numbers cover only the history copied so far, so older days read too low until the copy is complete.
+Check: That the queue chart and the time failing look right for the past week.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T21:00:00Z

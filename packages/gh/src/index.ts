@@ -67,7 +67,6 @@ export {
   openRedIssues,
   PR_WORKFLOW,
   type Run,
-  mainVerdicts,
   recentRuns,
   TRAIN_WORKFLOW,
   trainRuns,

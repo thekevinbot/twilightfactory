@@ -8,7 +8,8 @@ import { tfCore } from './core.js';
 import { pauseControl } from './loop-pause.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { orMissing } from './missing.js';
-import { queueReader } from './queue.js';
+import { storedQueue } from './pull-request-files.js';
+import { storedMainVerdicts } from './actions-runs.js';
 import { PAUSED } from './rate-limit.js';
 import { cutOffered, dispatch, report } from './state.js';
 import { database, onRowChange } from './dirsql.js';
@@ -126,7 +127,6 @@ export const loopCore = (
     void core.show();
     void core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError });
   };
-  const readQueue = queueReader(async () => core.gitHub());
   const reads = {
     state: async () => (await import('./store-snapshot.js')).storeSnapshot(cwd, await githubRepo(cwd)),
     status: async () => report(await core.gitHub(), cwd),
@@ -187,8 +187,8 @@ export const loopCore = (
       return (await import('./system-view.js')).systemView(cwd, main, trainRun, issues);
     },
     failing: async (since: string) => {
-      const [{ github, repo }, { dayStart, failingSpells }] = await Promise.all([core.gitHub(), import('./failing.js')]);
-      return failingSpells(await gh.mainVerdicts(github, repo, dayStart(since)), since);
+      const { dayStart, failingSpells } = await import('./failing.js');
+      return failingSpells(await storedMainVerdicts(cwd, dayStart(since)), since);
     },
     analytics: async () => {
       // Four weeks of merges at their own minute, so the charts zoom out to weeks; the tables and agent starts keep their week (#3214, #3219).
@@ -198,7 +198,7 @@ export const loopCore = (
         Promise.all([issueOpenings(cwd).catch(() => ({})), bugIssues(cwd)]).then(([openings, found]) =>
           throughput(cwd, daysAgo(27), openings, found, daysAgo(6)),
         ),
-        readQueue(new Date(`${daysAgo(27)}T00:00:00`).toISOString()).catch((error: unknown) => {
+        storedQueue(cwd, new Date(`${daysAgo(27)}T00:00:00`).toISOString()).catch((error: unknown) => {
           onError(error);
           return [];
         }),
