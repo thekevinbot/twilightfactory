@@ -7,6 +7,7 @@ import type { TerminalFactory } from 'curtaincall-cli/vitest';
 import { vi } from 'vitest';
 import { REAL_CLAUDE } from '../config.ts';
 import { MOCK } from '../mock-claude/build.ts';
+import { runtimeDir } from './runtime-dir.ts';
 
 const mod = fileURLToPath(
   new URL('../../packages/twilight-factory/mod', import.meta.url),
@@ -144,7 +145,7 @@ export const startClaude = async (
     }),
   );
   // tf's loop listens on a socket named for the repo, so specs on the same repo name would share one.
-  const runtime = await mkdtemp(path.join(tmpdir(), 'tf-run-'));
+  const runtime = runtimeDir();
   const program = REAL_CLAUDE ? 'claude' : `node ${MOCK}`;
   const claude = `${program} --plugin-dir ${plugin}`;
   const command = launch ? `bash -c '${launch(claude)}'` : claude;

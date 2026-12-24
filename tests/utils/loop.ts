@@ -1,9 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { promisify } from 'node:util';
+import { runtimeDir } from './runtime-dir.ts';
 import { retried } from './until.ts';
 import { printedOnFailure } from './when-done.ts';
 
@@ -16,9 +14,7 @@ export const runLoop = async (
 ) => {
   const runtime = {
     ...env,
-    XDG_RUNTIME_DIR:
-      env.XDG_RUNTIME_DIR ??
-      (await mkdtemp(path.join(tmpdir(), 'tf-runtime-'))),
+    XDG_RUNTIME_DIR: env.XDG_RUNTIME_DIR ?? runtimeDir(),
   };
   const [command, ...args] = cli ? ['node', cli] : ['tf'];
   const loop = spawn(command, [...args, 'run', '--ticks'], {

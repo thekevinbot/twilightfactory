@@ -63,6 +63,7 @@ describe("With the loop's port held by another program", () => {
     const site = await serveWebPane({ cwd, env: loop.env });
     whenDone(site.stop);
     ({ url } = site);
+    await until(async () => (await fetch(new URL('api/pane', url))).ok, 20_000);
   }, 60_000);
 
   /** Kevin reads his own repository's issues there, whatever else runs on the machine (#3396). */

@@ -4,14 +4,12 @@
  * review site's /api; the train is built the way tf builds any other. Read from the sync's copy of GitHub (#3396),
  * against a bare origin on disk.
  */
-import { appendFile, mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { browser } from '../../../utils/browser.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
+import { runtimeDir } from '../../../utils/runtime-dir.ts';
 import { seedStore } from '../../../utils/store.ts';
 import { feeder, trainRun, trainStore } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
@@ -37,10 +35,6 @@ const contains = (origin: string, sha: string, ref: string) => {
 // site up and its trains tab open. The site starts first when `siteFirst`, else beside the loop.
 const waiting = async (pulls: number[], siteFirst = false) => {
   const checkout = await trainCheckout(repo, [12, 13, 14, ...pulls]);
-  await appendFile(
-    path.join(checkout.cwd, '.twilightfactory.toml'),
-    '\n[review.server]\nport = 0\n',
-  );
   const train = pushTrain(
     checkout.cwd,
     checkout.main,
@@ -57,12 +51,11 @@ const waiting = async (pulls: number[], siteFirst = false) => {
       conclusion: null,
     }),
   });
-  const [runtime, github] = await Promise.all([
-    mkdtemp(path.join(tmpdir(), 'tf-runtime-')),
+  const [github] = await Promise.all([
     idleGitHub(repo, checkout.main),
     seedStore(checkout.cwd, store()),
   ]);
-  const env = { XDG_RUNTIME_DIR: runtime };
+  const env = { XDG_RUNTIME_DIR: runtimeDir() };
   const serve = () => serveWebPane({ cwd: checkout.cwd, env });
   const loop = () => runLoop(checkout.cwd, { ...github.env, ...env });
   const [site, running] = siteFirst
