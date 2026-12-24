@@ -34,11 +34,15 @@ export const splitFailedTrain = async (
     ...(run === undefined ? {} : { parentRun: run }),
   };
   const onto = await baseOf(cwd, failed.branch, failed.headSha);
-  let started = false;
-  for (const [index, half] of splitTrain(pulls).entries()) {
-    if (half.length > 0) {
-      started = (await startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin, onto)) || started;
-    }
+  // Side by side: each has a worktree of its own, and one that fails must not hold back the other.
+  const halves = await Promise.allSettled(
+    splitTrain(pulls).map((half, index) =>
+      half.length > 0 ? startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin, onto) : false,
+    ),
+  );
+  const lost = halves.find(half => half.status === 'rejected');
+  if (lost) {
+    throw lost.reason;
   }
-  return started;
+  return halves.some(half => half.status === 'fulfilled' && half.value);
 };

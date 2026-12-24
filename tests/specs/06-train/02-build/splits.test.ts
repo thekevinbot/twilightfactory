@@ -97,6 +97,7 @@ describe('A failed train splits', () => {
       [12, 15, 18, 21],
       ['split-40-a', 'split-40-b'],
     );
+    // tf builds them side by side, so either may open first.
     const opened = async () =>
       (await github.requests())
         .filter(
@@ -107,11 +108,13 @@ describe('A failed train splits', () => {
     await expect
       .poll(
         async () =>
-          (await opened()).map(({ head, title, body }) => [
-            head,
-            title,
-            body?.match(/^- #\d+$/gm),
-          ]),
+          (await opened())
+            .toSorted((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
+            .map(({ head, title, body }) => [
+              head,
+              title,
+              body?.match(/^- #\d+$/gm),
+            ]),
         { timeout: 400, interval: 25 },
       )
       .toEqual([
@@ -248,7 +251,8 @@ describe('A failed train splits', () => {
         )
         .map(({ body }) => String(JSON.parse(body).head));
     await expect.poll(opened, { timeout: 800, interval: 25 }).toHaveLength(2);
-    const second = await opened();
+    // tf builds them side by side, so either may open first.
+    const second = (await opened()).toSorted();
     expect(
       second.map(head => [
         holds(checkout.origin, head, heads.get(18) ?? ''),

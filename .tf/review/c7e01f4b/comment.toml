@@ -1,0 +1,14 @@
+target = "file"
+commit = "dd98e81e"
+file = "packages/twilight-factory/src/split-train.ts"
+line = 37
+column = 1
+level = 1
+comment = """
+Changed: When a train fails, tf builds and opens its two halves at the same time. It used to finish the first before starting the second.
+Why: The second half waited on the first, and a spec of a second split ran out of its second on Actions (#1805, #2722).
+Risk: It changes how branches are pushed and pull requests opened. If building one half fails, the other is now still opened, where a failure of the first used to stop both. If both fail, only the first error is reported.
+Check: That failed trains still split into two pull requests with different members.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T00:43:29Z
