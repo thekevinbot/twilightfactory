@@ -7,11 +7,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 // tf's loop in `cwd`, printing its ticks. `env` carries its runtime folder, so a tf started with it finds this loop.
-// Each agent start is answered as the mod answers it, its state file saying working, unless `answers` is false.
+// Each agent start is answered as the mod answers it, its state file saying working, unless `answers` is false. `cli` is another build's.
 export const runLoop = async (
   cwd: string,
   env: Record<string, string>,
-  { answers = true } = {},
+  { answers = true, cli }: { answers?: boolean; cli?: string } = {},
 ) => {
   const runtime = {
     ...env,
@@ -19,9 +19,13 @@ export const runLoop = async (
       env.XDG_RUNTIME_DIR ??
       (await mkdtemp(path.join(tmpdir(), 'tf-runtime-'))),
   };
-  const loop = spawn('tf', ['run', '--ticks'], {
+  const [command, ...args] = cli ? ['node', cli] : ['tf'];
+  const loop = spawn(command, [...args, 'run', '--ticks'], {
     cwd,
     env: { ...process.env, ...runtime },
+  });
+  const exited = new Promise<number | null>(resolve => {
+    loop.on('exit', resolve);
   });
   let output = '';
   let answered = 0;
@@ -60,6 +64,8 @@ export const runLoop = async (
   return {
     env: runtime,
     pid: loop.pid ?? 0,
+    // Its exit code, once it has ended by itself.
+    exited,
     output: () => output,
     // The agents tf asked the mod to start, in order.
     starts: () =>
