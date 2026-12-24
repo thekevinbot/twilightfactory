@@ -1,0 +1,14 @@
+target = "file"
+commit = "081ef00d7"
+file = "tests/vitest.config.ts"
+line = 27
+column = 1
+level = 3
+comment = """
+Changed: Specs share more than they did: one test process runs many spec files, and the pages of its specs come from one review site server.
+Why: Starting each of those for every file was most of the suite's time (#3396).
+Risk: A spec that leaves something behind can now make a later one fail, and which one depends on the order.
+Check: Nothing, for the record. The suite passes in shuffled order, under load, many times over.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T21:18:31Z

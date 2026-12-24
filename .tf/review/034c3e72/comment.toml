@@ -1,0 +1,14 @@
+target = "file"
+commit = "a5d9f7f76"
+file = "packages/twilight-factory/src/cli.ts"
+line = 12
+column = 1
+level = 3
+comment = """
+Changed: tf's loop, its GitHub reader and the review site's server start faster. The loop keeps its compiled code in a folder of its own, and all three save theirs a moment after they start.
+Why: The loop's start setting made Node throw the shared copy away, so it compiled all of tf again on every start (#3396).
+Risk: Small. If it is wrong, tf starts slower, or the cache folder grows.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T21:18:31Z

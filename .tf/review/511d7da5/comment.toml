@@ -1,0 +1,14 @@
+target = "file"
+commit = "45cf66354"
+file = ".github/workflows/train-tests.yml"
+line = 76
+column = 1
+level = 1
+comment = """
+Changed: Every train and every run on main has a second, short job beside the suite. It runs five specs on Claude Code itself, while the suite runs on the mock of it. A train can't land when that job fails: the last step of "Train tests" waits for it and fails with it.
+Why: Kevin asked for two CI jobs, the second a few checks on the real thing with a short timeout, to keep the mock honest (#3396).
+Risk: This decides what lands. It uses two runners for each train, where #2359 kept it to one. If GitHub is slow to give the second job a runner, the train waits up to ten minutes for it and then fails.
+Check: That the first few trains show both jobs, and that "Train tests" doesn't sit long in its last step.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T21:18:31Z
