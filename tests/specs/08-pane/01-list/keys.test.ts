@@ -52,6 +52,28 @@ describe('The prompt and the pane', () => {
   });
 });
 
+/** The ring is on the second of two issues when a third is filed, whose row goes above both. */
+describe('An issue filed while the pane has the keys', () => {
+  const claude = claudePool({ tests: 1, world: storedWorld(issues) });
+  beforeEach(async () => {
+    const { term } = claude();
+    await shown(term.getByText(NEWEST), 30_000);
+    await takeKeys(term, NEWEST);
+    term.write('j');
+    await rung(term.getByText('#90 Older issue'));
+  }, 60_000);
+
+  /** Every row moves down one. A ring that kept its place on the screen would put the next key, such as x, on another issue (#3396). */
+  test('The ring stays on its issue, and k goes to the row above it', async () => {
+    const { seed, term } = claude();
+    await seed(openIssue(92, 'Filed just now'));
+    await shown(term.getByText('#92 Filed just now'));
+    await rung(term.getByText('#90 Older issue'));
+    term.write('k');
+    await rung(term.getByText(NEWEST));
+  });
+});
+
 /** An opened issue takes the list's place in the pane. */
 describe('An issue opened from the list', () => {
   const claude = claudePool({ tests: 2, world: storedWorld(issues) });
