@@ -1,4 +1,5 @@
 import * as gh from 'twilight-gh';
+import { TRAIN_CHECK } from './train-refs.js';
 
 const minutes = (ms: number) => {
   const whole = Math.max(0, Math.floor(ms / 60_000));
@@ -11,14 +12,18 @@ const specs = (progress: gh.TestsProgress) => {
 };
 
 // The step names are train-tests.yml's; any other step before them is setup.
+const STEPS: Record<string, string> = {
+  'GitHub sync specs': 'running GitHub sync specs',
+  'Timing budgets': 'running timing budgets',
+  'Spec prose': 'running spec prose',
+  'Real Claude Code': 'waiting for the specs on real Claude Code',
+};
+
 const stepDoing = (step: string, progress: gh.TestsProgress | undefined) => {
   if (step === 'Specs') {
     return progress ? specs(progress) : 'running specs';
   }
-  if (step === 'Timing budgets' || step === 'Spec prose') {
-    return `running ${step.toLowerCase()}`;
-  }
-  return step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up';
+  return STEPS[step] ?? (step.startsWith('Post ') || step === 'Complete job' ? 'finishing' : 'setting up');
 };
 
 // How long it has run, and when it should end against recent green train runs (#2725), drawn as the clock (#2952).
@@ -34,9 +39,11 @@ const timing = (run: gh.Run, typicalMs: number | undefined, now: number): { elap
 // From the sync's copy, so the tab sends no read of its own (#2595).
 const doing = (run: gh.Run, activity: gh.TrainRun | undefined) => {
   const { jobs = [], progress, typicalMs } = activity ?? {};
-  const job = jobs.find(({ status }) => status === 'in_progress');
+  // The job with the suite, and not the short one beside it on Claude Code itself.
+  const main = jobs.find(({ name }) => name === TRAIN_CHECK);
+  const job = main?.status === 'in_progress' ? main : undefined;
   let now = 'running';
-  if (gh.waitingForRunner(run) || (!job && jobs.some(({ status }) => gh.waitingForRunner({ status })))) {
+  if (gh.waitingForRunner(run) || (main && gh.waitingForRunner(main))) {
     now = 'waiting for a runner';
   } else if (job?.step) {
     now = stepDoing(job.step, progress);
