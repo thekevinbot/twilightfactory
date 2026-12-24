@@ -25,7 +25,7 @@ This repository merges by train. tf tests `main` too, one run at a time (#2463),
 - `.state/runs/<run id>/jobs.json` lists each run's jobs with their steps, each with its start and end, so its duration. The specs and the timing budgets are two steps of the one `tests` job.
 - `.state/runs/<run id>/<job id>.log` is each job's log. It has vitest's report, with each spec file's duration.
 - No CI job reports the median spec time anymore (#2454). `.github/scripts/median.mjs` computes it from vitest JSON reports, for the whole suite and for the specs that start tf, against the 1 s target.
-- The timing budgets step runs `tests/specs/budget/startup.test.ts` among the budgets. Its log has a `tf start-up in ms:` line: first status and ready, against the limits in that file.
+- The timing budgets step runs `tests/specs/budget/`, whose `README.md` says what each file measures. `loop-start.test.ts` is tf's start-up. The log shows a measured number only when it is over its limit.
 
 Compare a few runs, so one slow runner doesn't read as a trend.
 
@@ -41,8 +41,7 @@ Read the slow specs and what they share: `tests/vitest.config.ts`, the test harn
 - harness waits that run to their timeout, such as a loop hand-over waiting for a loop that is gone;
 - setup repeated per test that could run once per file;
 - workers out of balance, where one slow file holds the run up at its end;
-- work tf does at start-up before it draws its first row;
-- start-up limits in `tests/specs/budget/startup.test.ts` that CI now beats by a wide margin, and could be ratcheted down.
+- work tf does at start-up before it draws its first row.
 
 Specs are black box (#2367). A speed-up that has a spec call a package's function instead of driving tf from outside is not a finding.
 
