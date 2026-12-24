@@ -34,6 +34,8 @@ interface Answer {
   headers?: Record<string, string>;
   // How long GitHub holds the answer back.
   delayMs?: number;
+  // Answers one request; the next gets the answer added before it.
+  once?: boolean;
 }
 
 const LOGGED = 500;
@@ -126,6 +128,7 @@ export const github = async () => {
   const mapping = (priority: number, request: Record<string, unknown>, answer: Answer) => ({
     priority,
     metadata: { token },
+    ...(answer.once ? { scenarioName: randomUUID(), requiredScenarioState: 'Started', newScenarioState: 'Answered' } : {}),
     request: { ...request, headers: { ...(request.headers as object), Authorization: { contains: token } } },
     response: {
       status: answer.status ?? 200,

@@ -83,12 +83,23 @@ describe('a read that fails', () => {
 
 /** GitHub sometimes holds an answer back for minutes, and everything behind it once waited (#836). */
 describe('a read that stalls', () => {
-  /** The list of runs stalls. The sync asks once more, gives up, and the cycle ends with everything else written. */
-  test('It asks once more, then goes on without it', async () => {
+  const NONE = { total_count: 0, workflow_runs: [] };
+
+  /** The first answer stalls and the second comes at once, so nothing fails and the runs are written. */
+  test('It asks once more', async () => {
     gh = await github();
-    await gh.rest('GET', RUNS, { body: { total_count: 0, workflow_runs: [] }, delayMs: 5000 });
+    await gh.rest('GET', RUNS, { body: { total_count: 1, workflow_runs: [run(9)] } });
+    await gh.rest('GET', RUNS, { body: NONE, delayMs: 5000, once: true });
+    await gh.start({ stallMs: 60 }).cycle();
+    expect((await gh.file('runs/9.json'))?.id).toBe(9);
+  });
+
+  /** Every answer stalls. The sync gives up, and the cycle ends with everything else written. */
+  test('It goes on without a read that stalls again', async () => {
+    gh = await github();
+    await gh.rest('GET', RUNS, { body: NONE, delayMs: 5000 });
     await gh.start({ stallMs: 40 }).cycle();
-    expect(gh.errors).toEqual([expect.stringMatching(/^runs: .*(?:timeout|aborted)/i)]);
+    expect(new Set(gh.errors)).toEqual(new Set([expect.stringMatching(/^runs: .*timeout/i)]));
     gh.errors.length = 0;
     expect((await gh.file('main.json'))?.sha).toBe('main1');
   });

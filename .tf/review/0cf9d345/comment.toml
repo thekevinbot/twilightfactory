@@ -1,0 +1,14 @@
+target = "file"
+commit = "51c3d8e5"
+file = "packages/twilight-factory/src/loop-core.ts"
+line = 23
+column = 1
+level = 3
+comment = """
+Changed: The hourly count of GitHub requests in tf's log now covers only what tf writes, since a separate process does all the reading.
+Why: The mod throws that process's output away, so a count printed there would reach nobody (#1114, #2954).
+Risk: If tf ever uses up the shared limit again, the log won't say which reads did it.
+Check: Whether the count is still wanted; if so, it needs somewhere to be shown.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T00:55:02Z

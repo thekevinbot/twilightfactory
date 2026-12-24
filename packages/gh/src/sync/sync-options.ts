@@ -6,6 +6,8 @@ export interface SyncOptions {
   base?: string;
   intervalMs?: number;
   slowMs?: number;
+  // How long GitHub gets for one answer.
+  stallMs?: number;
   // How far back the first read of an empty store takes closed issues and pull requests; the history reads the rest.
   historyDays?: number;
   // The gh CLI, for Event Streams. Without it the sync only polls.

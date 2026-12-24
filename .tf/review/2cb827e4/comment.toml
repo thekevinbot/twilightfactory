@@ -1,0 +1,14 @@
+target = "file"
+commit = "51c3d8e5"
+file = "packages/gh/src/sync/sync.ts"
+line = 1
+column = 1
+level = 1
+comment = """
+Changed: When GitHub fails, stalls or runs short of requests, tf's one GitHub reader no longer loses changes or keeps asking at full speed. It gives up on an answer after 30 seconds and asks once more, waits twice as long after each failure up to 5 minutes, and slows down once less than a fifth of the hourly limit is left.
+Why: The old readers did this (#409, #836, #2378) and the rewrite to one reader had dropped it.
+Risk: The 5 minutes was picked without Kevin; the old readers waited up to 15. While requests are short, a change made on GitHub can take minutes to show, though what tf writes itself is still read at once.
+Check: That the pane still keeps up with GitHub in a busy hour.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T00:55:02Z

@@ -1,6 +1,6 @@
-// Runs `once` every `intervalMs`. A cycle asked for while one runs waits for a whole cycle after it, so its caller sees
+// Runs `once` again after each `wait`; `timed` tells such a cycle from one asked for. A cycle asked for while one runs waits for a whole cycle after it, so its caller sees
 // what it just wrote.
-export const scheduler = (once: () => Promise<void>, intervalMs: number) => {
+export const scheduler = (once: (timed: boolean) => Promise<void>, wait: () => number) => {
   let running: Promise<void> | undefined;
   let queued: Promise<void> | undefined;
   let timer: NodeJS.Timeout | undefined;
@@ -9,13 +9,13 @@ export const scheduler = (once: () => Promise<void>, intervalMs: number) => {
   const done = () => {
     running = undefined;
     if (!(stopped || queued)) {
-      timer = setTimeout(() => void cycle(), intervalMs);
+      timer = setTimeout(() => void begin(true), wait());
     }
   };
 
-  const begin = () => {
+  const begin = (timed = false): Promise<void> => {
     clearTimeout(timer);
-    running = once().then(done, done);
+    running = once(timed).then(done, done);
     return running;
   };
 

@@ -1,4 +1,5 @@
 import { ApiError } from './api-error.js';
+import { timed } from '../timed-fetch.js';
 import { RateLimited } from './rate-limited.js';
 import { room } from './room.js';
 
@@ -14,8 +15,8 @@ export interface Got<T> {
 }
 
 export interface Api {
-  // Whether at least half the rate limit is left.
-  room: () => boolean;
+  // How much of the rate limit is left.
+  limits: Omit<ReturnType<typeof room>, 'note'>;
   // An answer is kept, so asking again costs nothing while it is unchanged. `once` keeps none, for what is read once.
   get: <T>(path: string, once?: 'once') => Promise<Got<T>>;
   pages: <T>(path: string, once?: 'once') => Promise<Got<T[]>>;
@@ -26,7 +27,11 @@ export interface Api {
 
 const NEXT = /<(?<url>[^>]+)>;\s*rel="next"/;
 
-export const api = (token: string, base = 'https://api.github.com'): Api => {
+const STALL_MS = 30_000;
+
+export const api = (token: string, base = 'https://api.github.com', stallMs = STALL_MS): Api => {
+  // GitHub sometimes stalls an answer, and fetch alone waits five minutes for it (#836).
+  const fetch = timed(globalThis.fetch, stallMs);
   const cached = new Map<string, { etag: string; data: unknown; next: string | undefined }>();
   const limits = room();
   const headers = (extra: Record<string, string> = {}) => ({
@@ -124,5 +129,5 @@ export const api = (token: string, base = 'https://api.github.com'): Api => {
     return (raw ? JSON.parse(raw) : undefined) as T;
   };
 
-  return { room: limits.half, get, pages, text, graphql, send };
+  return { limits, get, pages, text, graphql, send };
 };

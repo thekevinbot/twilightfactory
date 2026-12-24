@@ -1,4 +1,6 @@
 import { type Api, api as makeApi, RateLimited } from './api.js';
+import { backoff } from './backoff.js';
+import { changes } from './changes.js';
 import * as shape from './shapes.js';
 import { blockedTimes } from './blocked-times.js';
 import { families } from './families.js';
@@ -6,6 +8,7 @@ import { history } from './history.js';
 import { scheduler } from './cycle.js';
 import { itemFiles } from './item-files.js';
 import { runJobs } from './run-jobs.js';
+import { runList } from './run-list.js';
 import { store as makeStore } from './store.js';
 import { serveSync } from './socket.js';
 import type { SyncOptions } from './sync-options.js';
@@ -19,27 +22,20 @@ export interface Sync {
 
 const CHUNK = 50;
 const OVERLAP_MS = 60_000;
-const TESTS = 'tests.yml';
-
-interface Listed {
-  number: number;
-  updated_at: string;
-}
 
 const chunks = <T>(items: T[]) => Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, index) => items.slice(index * CHUNK, (index + 1) * CHUNK));
 
 export const startSync = (options: SyncOptions): Sync => {
   const { repo, dir, intervalMs = 5000, slowMs = 60_000, historyDays = 30, onError = () => undefined } = options;
   const [owner = '', name = ''] = repo.split('/');
-  const github: Api = makeApi(options.token, options.base);
+  const github: Api = makeApi(options.token, options.base, options.stallMs);
   const files = makeStore(dir);
   const at = `/repos/${repo}`;
   const runFiles = runJobs(github, files, at);
   const writeItems = itemFiles(github, files, at);
   const read = families(github, files, at);
-  const { statuses, checkRuns } = read;
 
-  const pending = new Set<number>();
+  const changed = changes(github, at, historyDays);
   let cursor: string | undefined;
   // When the first full read ended, so tf tells an empty store from one not yet read.
   let syncedAt: string | undefined;
@@ -51,10 +47,13 @@ export const startSync = (options: SyncOptions): Sync => {
   let compareDue = true;
   let pausedUntil = 0;
   let started = false;
+  // An empty store is told from one not yet read by this (#3396).
+  let itemsRead = false;
+  // Whether the timer started this cycle. One asked for reads what is waiting after a failure too.
+  let byTimer = false;
+  const failures = backoff(intervalMs);
   // Whether GitHub's rate limit cut this cycle short, so an empty store it left isn't taken for a read one.
   let refused = false;
-  // How many runs GitHub has.
-  let total = 0;
   let past: Promise<void> | undefined;
   let stopped = false;
 
@@ -66,18 +65,25 @@ export const startSync = (options: SyncOptions): Sync => {
         gh: options.gh,
         repo,
         onEvent: (number, type) => {
-          pending.add(number);
+          changed.add([number]);
           if (type.includes('merge_conflict') || type.includes('head.changed')) {
             openDue = true;
           }
-          void cycle();
+          // Short of calls, the next cycle reads it.
+          if (!github.limits.short()) {
+            void cycle();
+          }
         },
       })
     : undefined;
 
   const guard = async (family: string, work: () => Promise<void>) => {
+    if (byTimer && failures.waits(family)) {
+      return;
+    }
     try {
       await work();
+      failures.worked(family);
     } catch (error) {
       if (error instanceof RateLimited) {
         refused = true;
@@ -85,23 +91,11 @@ export const startSync = (options: SyncOptions): Sync => {
           pausedUntil = error.reset.getTime();
           await save();
         }
+      } else {
+        failures.failed(family);
       }
       onError(family, error);
     }
-  };
-
-  const changedNumbers = async () => {
-    const since = cursor ?? new Date(Date.now() - historyDays * 86_400_000).toISOString();
-    const lists = [github.pages<Listed>(`${at}/issues?state=all&sort=updated&direction=desc&per_page=100&since=${encodeURIComponent(since)}`)];
-    if (!cursor) {
-      lists.push(github.pages<Listed>(`${at}/issues?state=open&per_page=100`));
-    }
-    const found = (await Promise.all(lists)).flatMap(list => (list.changed ? list.data : []));
-    const newest = found
-      .map(item => item.updated_at)
-      .sort()
-      .at(-1);
-    return { numbers: found.map(item => item.number), newest };
   };
 
   const writeOpen = async (open: shape.OpenPullNode[]) => {
@@ -166,14 +160,13 @@ export const startSync = (options: SyncOptions): Sync => {
   };
 
   const items = async () => {
-    const { numbers, newest } = await changedNumbers();
-    const asked = [...new Set([...numbers, ...pending])];
-    pending.clear();
-    if (asked.length > 0 || openDue || !started) {
-      const withOpen = openDue || !started;
-      openDue = false;
-      await readItems(asked, withOpen);
-    }
+    const newest = await changed.list(cursor);
+    await changed.take(async numbers => {
+      if (numbers.length > 0 || openDue || !started) {
+        await readItems(numbers, openDue || !started);
+      }
+    });
+    itemsRead = true;
     if (newest) {
       const next = new Date(Date.parse(newest) - OVERLAP_MS).toISOString();
       if (!cursor || next > cursor) {
@@ -190,21 +183,7 @@ export const startSync = (options: SyncOptions): Sync => {
     }
   };
 
-  const runs = async () => {
-    const listed = await github.get<{ total_count?: number; workflow_runs: shape.ListedRun[] }>(`${at}/actions/runs?per_page=100`);
-    total = listed.data.total_count ?? 0;
-    const all = listed.data.workflow_runs;
-    const live = all.filter(run => run.status !== 'completed');
-    await Promise.all(live.map(run => checkRuns(run.head_sha)));
-    const failedMain = all.find(run => run.path.endsWith(TESTS) && run.head_branch === (branch ?? 'main') && run.status === 'completed');
-    if (failedMain && failedMain.conclusion !== 'success' && failedMain.head_sha !== mainSha) {
-      await statuses(failedMain.head_sha);
-    }
-    if (!listed.changed) {
-      return;
-    }
-    await Promise.all(all.map(run => runFiles.write(run)));
-  };
+  const runs = runList({ github, at, main: () => ({ branch, sha: mainSha }), write: runFiles.write, ...read });
 
   const readPast = history({
     github,
@@ -215,7 +194,7 @@ export const startSync = (options: SyncOptions): Sync => {
     },
     run: runFiles.write,
     jobs: runFiles.details,
-    total: () => total,
+    total: runs.total,
     stopped: () => stopped,
     onError: error => onError('history', error),
   });
@@ -231,18 +210,20 @@ export const startSync = (options: SyncOptions): Sync => {
 
   // Beside the cycles, so a write never waits for old runs.
   const fillPast = () => {
-    if (!(past || stopped) && github.room()) {
+    if (!(past || stopped) && github.limits.half()) {
       past = guard('history', readPast).finally(() => {
         past = undefined;
       });
     }
   };
 
-  const once = async () => {
+  const once = async (timed: boolean) => {
     if (Date.now() < pausedUntil) {
       return;
     }
     refused = false;
+    byTimer = timed;
+    github.limits.begin();
     if (!started) {
       const known = await files.read<{ cursor?: string; syncedAt?: string }>('sync.json');
       cursor = known?.cursor;
@@ -252,14 +233,14 @@ export const startSync = (options: SyncOptions): Sync => {
       mainSha = main?.sha;
     }
     // A new head on main changes every open pull request's merge state, so the items read must see it.
-    await Promise.all([guard('main', mainRef).then(() => guard('items', items)), guard('runs', runs), slow()]);
+    await Promise.all([guard('main', mainRef).then(() => guard('items', items)), guard('runs', runs.read), slow()]);
     if (mainSha) {
       const sha = mainSha;
       const compare = compareDue;
       compareDue = false;
-      await Promise.all([guard('statuses', () => statuses(sha)), compare ? guard('since release', () => read.sinceRelease(sha)) : undefined]);
+      await Promise.all([guard('statuses', () => read.statuses(sha)), compare ? guard('since release', () => read.sinceRelease(sha)) : undefined]);
     }
-    if (refused) {
+    if (refused || !itemsRead) {
       return;
     }
     if (!started) {
@@ -271,15 +252,13 @@ export const startSync = (options: SyncOptions): Sync => {
     fillPast();
   };
 
-  const { cycle, stop } = scheduler(once, intervalMs);
+  const { cycle, stop } = scheduler(once, () => Math.max(intervalMs, github.limits.spacing()));
 
   void cycle();
 
   const closing = options.socket
     ? serveSync(options.socket, numbers => {
-        for (const number of numbers) {
-          pending.add(number);
-        }
+        changed.add(numbers);
         // A write to no item may have cut a release.
         if (numbers.length === 0) {
           slowAt = 0;
