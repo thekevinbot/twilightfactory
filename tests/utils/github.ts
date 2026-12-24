@@ -106,7 +106,7 @@ export const idleGitHub = async (
           total_count: 0,
           jobs: [],
         }),
-        stub(1, 'GET', `${base}/commits/[^/]+`, { sha }),
+        stub(1, 'GET', `${base}/git/ref/heads/main`, { object: { sha } }),
         stub(
           1,
           'GET',
