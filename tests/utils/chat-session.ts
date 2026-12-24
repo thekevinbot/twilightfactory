@@ -35,6 +35,9 @@ export const chatSession = (
     'session.jsonl',
   );
   writeFileSync(transcript, opening);
+  // Claude Code keeps long tool output here, so the session's folder is often there before its first subagent.
+  const own = transcript.replace(/\.jsonl$/, '');
+  mkdirSync(path.join(own, 'tool-results'), { recursive: true });
   const relay = spawn(
     'tf',
     [
@@ -59,7 +62,7 @@ export const chatSession = (
   });
   // A running subagent beside the transcript, where Claude Code keeps it.
   const subagent = (id: string, description: string, opens: string) => {
-    const folder = path.join(transcript.replace(/\.jsonl$/, ''), 'subagents');
+    const folder = path.join(own, 'subagents');
     mkdirSync(folder, { recursive: true });
     const meta = (extra: object = {}) =>
       writeFileSync(
