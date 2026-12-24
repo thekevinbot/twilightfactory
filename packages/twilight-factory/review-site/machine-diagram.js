@@ -22,6 +22,16 @@ const lit = (source, state) => {
   return id ? `${source}\n    ${LIT}\n    class ${id} current` : source;
 };
 
+// mermaid measures its drawing in the page, by default at the end of the body, where it takes width from the chat and the tab.
+let sheet;
+const drawingSheet = () => {
+  if (!sheet) {
+    sheet = Object.assign(document.createElement('div'), { className: 'drawing-sheet' });
+    document.body.append(sheet);
+  }
+  return sheet;
+};
+
 const drawn = new Map();
 let count = 0;
 
@@ -34,7 +44,7 @@ export const diagramHtml = (source, state, ready) => {
     count += 1;
     const id = `tf-machine-${count}`;
     mermaid()
-      .then(library => library.render(id, text))
+      .then(library => library.render(id, text, drawingSheet()))
       .then(
         ({ svg }) => {
           drawn.set(text, svg);

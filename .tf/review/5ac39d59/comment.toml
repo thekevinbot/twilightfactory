@@ -1,0 +1,14 @@
+target = "file"
+commit = "5e81c3da"
+file = "packages/twilight-factory/review-site/machine-diagram.js"
+line = 36
+column = 1
+level = 4
+comment = """
+Changed: Opening the system tab no longer squeezes the chat and the tab by 300 pixels while the machines' diagrams draw.
+Why: The diagram library drew each one at the end of the page, beside the chat. Porting the chat specs showed it (#3396).
+Risk: Diagrams are now drawn in an unseen box over the page. If it is wrong, a diagram could come out at another size.
+Check: That the diagrams on the system tab look as they did.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T02:18:27Z

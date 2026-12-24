@@ -60,6 +60,13 @@
     background: rgb(255 181 71 / 30%);
   }
 
+  .drawing-sheet {
+    position: fixed;
+    inset: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   .machine .diagram {
     overflow-x: auto;
   }
