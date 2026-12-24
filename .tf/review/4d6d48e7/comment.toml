@@ -1,0 +1,14 @@
+target = "file"
+commit = "bf8b810f"
+file = "packages/twilight-factory/src/issue-machines.ts"
+line = 237
+column = 5
+level = 2
+comment = """
+Changed: An issue filed with the claim label already on it gets its agent at once. It used to wait for tf's next look, up to a minute.
+Why: Adding the label already started the agent at once (#1333). tf files the fixer for a failing main with the label on, so each fixer lost up to a minute.
+Risk: Nobody asked for this; it was found while working on the specs. If someone files an issue with claim and links what blocks it a moment later, its agent may start before the link shows.
+Check: That an issue you file with claim and a blocker is one you are happy to see start before the blocker is linked.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T15:29:10Z
