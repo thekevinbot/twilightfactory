@@ -1,10 +1,4 @@
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  writeFileSync,
-} from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openPull } from './train.ts';
 import { git, land, pushCommit, type trainCheckout } from './train-git.ts';
@@ -60,13 +54,18 @@ export const agentState = (dir: string, file: string, state: object) => {
 };
 
 // The worktrees and branches left in the checkout, main aside.
-export const left = (cwd: string) => ({
-  folders: readdirSync(path.join(cwd, '.worktrees')).toSorted(),
-  branches: git(cwd, 'branch', '--format=%(refname:short)')
+export const left = (cwd: string) => {
+  const folders = readdirSync(path.join(cwd, '.worktrees')).toSorted();
+  const branches = git(cwd, 'branch', '--format=%(refname:short)')
     .split('\n')
-    .filter(branch => branch !== 'main'),
-  exists: (branch: string) => existsSync(path.join(cwd, '.worktrees', branch)),
-});
+    .filter(branch => branch !== 'main');
+  return {
+    folders,
+    branches,
+    // The folder goes a moment before the branch.
+    exists: (name: string) => folders.includes(name) || branches.includes(name),
+  };
+};
 
 // What tf printed about its worktrees and its pull of main, in order of the text.
 export const notices = (output: string, about: RegExp) =>
