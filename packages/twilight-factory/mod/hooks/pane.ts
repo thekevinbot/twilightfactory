@@ -72,6 +72,8 @@ export const session = {
   drawn: [] as string[],
   // The key event doesn't say which row holds the ring, so the focus hook, the key moves and a row's press record it.
   ringed: undefined as string | undefined,
+  // Whether the command bar was last drawn for another row than the ringed one; register.tsx sets it.
+  barStale: (): boolean => false,
   // How many times a key has moved the ring, so a move the engine makes on a redraw is told from the person's.
   keyMoves: 0,
   // Where the latest key move put the ring.
@@ -157,6 +159,10 @@ export function focusForKey($: EngineInterface, key: string, then?: () => void) 
   $.clock.after(0, async () => {
     if ((await moved).deny === undefined) {
       then?.();
+      // The redraw asked in the ui.focus hook can be lost with its dispatch too, which left the last row's bar up.
+      if (session.barStale()) {
+        $.ui.invalidate('ui.render');
+      }
       return;
     }
     if (session.asked !== asked) {

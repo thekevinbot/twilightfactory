@@ -113,6 +113,7 @@ export const register: Register = on => {
   const barStale = () =>
     barFor !== session.ringed &&
     !(barFor !== undefined && drawn.includes(barFor) && drawn.includes(session.ringed ?? '') && sameBar(lastShown, barFor, session.ringed));
+  session.barStale = barStale;
   // Whether the last render in flight ended with the bar behind the ring.
   const rendered = () => {
     rendering -= 1;
