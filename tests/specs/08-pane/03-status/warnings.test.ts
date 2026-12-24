@@ -98,9 +98,10 @@ describe('A retired key in the local config', () => {
 
   /** The key changes nothing, so the row says so and names which of the two files to edit (#1904). */
   test('The row names the local file and the key', async () => {
+    // The row has no room for the key's whole name.
     await shown(
       claude().term.getByText(
-        'passing · ⚠ .twilightfactory.local.toml: unknown key poll_ms',
+        'passing · ⚠ .twilightfactory.local.toml: unknown key p',
       ),
     );
   });

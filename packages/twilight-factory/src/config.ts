@@ -7,10 +7,7 @@ export const CONFIG_FILE = '.twilightfactory.toml';
 export const LOCAL_CONFIG_FILE = '.twilightfactory.local.toml';
 
 export interface Config {
-  poll_ms?: number;
   refresh_ms?: number;
-  // How often tf polls each GitHub input of its machines; a change reruns only the machines that read it (#448).
-  watch_ms?: number;
   // A shell command run at the repo root each time tf fast-forwards main, e.g. to rebuild tf itself.
   after_pull?: string;
   // "train" lands pull requests through the train branch and its one pull request; "main", the default, one by one (#1798).
@@ -26,9 +23,7 @@ export interface Config {
 const positiveInt = (value: unknown) => (Number.isInteger(value) && (value as number) > 0 ? undefined : 'expected a positive integer');
 const string = (value: unknown) => (typeof value === 'string' ? undefined : 'expected a string');
 const KEYS: Record<string, (value: unknown) => string | undefined> = {
-  poll_ms: positiveInt,
   refresh_ms: positiveInt,
-  watch_ms: positiveInt,
   after_pull: string,
   merge: value => (value === 'main' || value === 'train' ? undefined : 'expected "main" or "train"'),
   worktree_setup: string,
@@ -96,15 +91,9 @@ export const loadConfig = async (cwd: string): Promise<Config> => {
 };
 
 const MINUTE = 60 * 1000;
-// An unchanged read answers 304, which costs no rate limit, so the watch can run often.
-const WATCH = 5 * 1000;
 
-// The env vars let specs run in milliseconds. A broken config shows in the status; until it is fixed, tf keeps the defaults.
-export const timing = async (cwd: string) => {
+// The env var lets specs run in milliseconds. A broken config shows in the status; until it is fixed, tf keeps the defaults.
+export const refreshMs = async (cwd: string) => {
   const config = await loadConfig(cwd).catch(() => undefined);
-  return {
-    poll: Number(process.env.TF_POLL_MS) || config?.poll_ms || MINUTE,
-    refresh: Number(process.env.TF_REFRESH_MS) || config?.refresh_ms || MINUTE,
-    watch: Number(process.env.TF_WATCH_MS) || config?.watch_ms || WATCH,
-  };
+  return Number(process.env.TF_REFRESH_MS) || config?.refresh_ms || MINUTE;
 };

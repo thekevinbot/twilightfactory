@@ -65,9 +65,7 @@ binary, and Node's compile cache under `$XDG_CACHE_HOME/twilightfactory/`.
 file tf runs on the defaults.
 
 ```toml
-poll_ms = 60000                  # how often tf checks open pull requests for conflicts
 refresh_ms = 60000               # how often tf reruns main and the issue agents on a timer
-watch_ms = 5000                  # how often tf polls each GitHub input of its machines
 after_pull = "pnpm --dir packages/twilight-factory run build"  # run at the repo root after tf fast-forwards main
 worktree_setup = "just install"  # run in each agent worktree tf creates, before the agent starts
 merge = "main"                   # "train" lands pull requests through the train branch (state-machines/train)
@@ -84,9 +82,8 @@ gitignored. Values that belong to one machine, like the review server's
 between 30000 and 30999, unless it sets `port`. `port = 0` takes any free port and prints it; each
 `tf review-server` then starts its own server rather than reusing one.
 
-`poll_ms`, `refresh_ms` and `watch_ms` are read when tf starts. The other keys
-are read again each time they are used. `TF_POLL_MS`, `TF_REFRESH_MS`
-and `TF_WATCH_MS` override `poll_ms`, `refresh_ms` and `watch_ms`.
+`refresh_ms` is read when tf starts, and `TF_REFRESH_MS` overrides it. The other
+keys are read again each time they are used.
 
 A file that is not TOML, or a key with a value of the wrong type, shows as an
 error in the status and holds tf back until it is fixed. An unknown key only

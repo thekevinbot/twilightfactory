@@ -57,7 +57,7 @@ time only when the spec fails.
 
 ## Cheaper option
 
-The env knobs tf already reads (`TF_REFRESH_MS`, `TF_POLL_MS`, `TF_FADE_MS`, `TF_FADE_HOLD_MS`, `TF_HUNG_MS`, ...)
+The env knobs tf already reads (`TF_REFRESH_MS`, `TF_FADE_MS`, `TF_FADE_HOLD_MS`, `TF_HUNG_MS`, ...)
 cover most of what a fake clock would buy, with none of the risks above. `rate-limit.test.ts` could cut its reset to
 about 4s with the same assertions. A fake clock earns its cost only for a wait that no knob can shrink, such as a
 reset GitHub sets in the future or a deadline measured in hours.

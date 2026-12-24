@@ -1,0 +1,14 @@
+target = "file"
+commit = "5659827f"
+file = "packages/twilight-factory/src/config.ts"
+line = 11
+column = 1
+level = 2
+comment = """
+Changed: `poll_ms` and `watch_ms` are no longer settings. A config that sets one gets the unknown-key warning on the status row, and tf runs on.
+Why: They set how often tf polled GitHub in several places. One sync reads GitHub now (#1474), and nothing read either key.
+Risk: A repository that still sets one sees a warning it didn't have before.
+Check: That no setting for how often the sync reads GitHub is wanted in their place.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T00:39:39Z

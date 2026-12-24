@@ -1,5 +1,5 @@
 import * as gh from 'twilight-gh';
-import { loadConfig, timing } from './config.js';
+import { loadConfig, refreshMs } from './config.js';
 import { currentState, mainFailing } from './current-state.js';
 import { requestAgent } from './agent-requests.js';
 import { closeAgentTable } from './agent-table.js';
@@ -155,8 +155,8 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
 
   const start = ({ conflicts, closed, onError }: Reactions) =>
-    timing(cwd)
-      .then(({ refresh }) => {
+    refreshMs(cwd)
+      .then(refresh => {
         // Stopped while the config loaded.
         if (stopped) {
           return;
