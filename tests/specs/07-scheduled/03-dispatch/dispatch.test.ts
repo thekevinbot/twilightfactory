@@ -4,16 +4,25 @@
  * run has started or finished in the last 30 minutes, so it never competes with real work. Both times come from the
  * sync's copy of the runs, so tf lists no runs itself (#2652, #3396).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { agentsOnMain } from '../../../utils/scheduled.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
-import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { trainCheckout } from '../../../utils/train-git.ts';
 import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
+warmTrain(repo, {
+  onMain: agentsOnMain({
+    'tests-flaky': {
+      label: 'flaky',
+      runs: 1,
+      workflow: 'flaky.yml',
+      dispatch: { n: 10 },
+    },
+    witness: { cron: '0 0 1 1 *' },
+  }),
+});
 const HOUR_MS = 60 * 60_000;
 const MINUTE_MS = 60_000;
 
@@ -34,43 +43,15 @@ const run = (id: number, sha: string, workflow: string, at: string) =>
 // the last CI run, a train's, each that long ago.
 const loop = async ({ flaky, ci }: { flaky: number; ci: number }) => {
   const checkout = await trainCheckout(repo, []);
-  const { cwd } = checkout;
-  const agents = {
-    'tests-flaky': {
-      label: 'flaky',
-      runs: 1,
-      workflow: 'flaky.yml',
-      dispatch: { n: 10 },
+  const { main } = checkout;
+  const started = await startTrain(checkout, {
+    ...trainStore(checkout, []),
+    'runs/9.json': run(9, main, 'flaky.yml', ago(flaky)),
+    'runs/12.json': {
+      ...run(12, main, 'train-tests.yml', ago(ci)),
+      branch: 'train',
     },
-    witness: { label: 'witness', cron: '0 0 1 1 *' },
-  };
-  for (const [name, config] of Object.entries(agents)) {
-    mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
-    writeFileSync(
-      path.join(cwd, 'agents', name, 'agent.json'),
-      JSON.stringify({ name, ...config }),
-    );
-    writeFileSync(
-      path.join(cwd, 'agents', name, 'system.md'),
-      `The ${name} agent.\n`,
-    );
-  }
-  git(cwd, 'add', 'agents');
-  git(cwd, 'commit', '-q', '-m', 'agents');
-  git(cwd, 'push', '-q', 'origin', 'HEAD:main');
-  git(cwd, 'fetch', '-q', 'origin');
-  const main = git(cwd, 'rev-parse', 'HEAD');
-  const started = await startTrain(
-    { ...checkout, main },
-    {
-      ...trainStore({ ...checkout, main }, []),
-      'runs/9.json': run(9, main, 'flaky.yml', ago(flaky)),
-      'runs/12.json': {
-        ...run(12, main, 'train-tests.yml', ago(ci)),
-        branch: 'train',
-      },
-    },
-  );
+  });
   const requests = () => started.github.requests();
   return {
     witnessed: () =>

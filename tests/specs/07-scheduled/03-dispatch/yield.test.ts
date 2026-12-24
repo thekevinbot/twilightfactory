@@ -7,13 +7,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { agentsOnMain } from '../../../utils/scheduled.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
 const MINUTE_MS = 60_000;
 const WAIT_MS = 800;
 
@@ -47,28 +47,15 @@ const AGENTS = {
     dispatch: { n: 10 },
   },
   // Due, so its start shows tf has acted on the runs' first sync.
-  witness: { label: 'witness', cron: '0 0 1 1 *' },
+  witness: { cron: '0 0 1 1 *' },
 };
+warmTrain(repo, { onMain: agentsOnMain(AGENTS) });
 
 // tf's loop on a repo whose tests-flaky agent has flaky.yml dispatched for it. tf dispatched it an hour ago, when run 8
 // was the newest, so run 9 is the one it asked for. Run 12 is a train's.
 const loop = async ({ flaky, train }: { flaky: Run; train: Run }) => {
   const checkout = await trainCheckout(repo, []);
-  const { cwd } = checkout;
-  for (const [name, config] of Object.entries(AGENTS)) {
-    const dir = path.join(cwd, 'agents', name);
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      path.join(dir, 'agent.json'),
-      JSON.stringify({ name, ...config }),
-    );
-    writeFileSync(path.join(dir, 'system.md'), `The ${name} agent.\n`);
-  }
-  git(cwd, 'add', 'agents');
-  git(cwd, 'commit', '-q', '-m', 'agents');
-  git(cwd, 'push', '-q', 'origin', 'HEAD:main');
-  git(cwd, 'fetch', '-q', 'origin');
-  const main = git(cwd, 'rev-parse', 'HEAD');
+  const { cwd, main } = checkout;
   const worktree = path.join(cwd, '.worktrees/agent-tests-flaky');
   git(cwd, 'worktree', 'add', '-q', worktree, '-b', 'agent-tests-flaky');
   const state = path.join(worktree, '.state/scheduled');
@@ -78,17 +65,14 @@ const loop = async ({ flaky, train }: { flaky: Run; train: Run }) => {
     path.join(state, 'agent.json'),
     JSON.stringify({ state: 'complete', tries: 0, due: ago(60), run: 8 }),
   );
-  const started = await startTrain(
-    { ...checkout, main },
-    {
-      ...trainStore({ ...checkout, main }, []),
-      'runs/9.json': run(9, main, 'flaky.yml', flaky),
-      'runs/12.json': {
-        ...run(12, main, 'train-tests.yml', train),
-        branch: 'train',
-      },
+  const started = await startTrain(checkout, {
+    ...trainStore(checkout, []),
+    'runs/9.json': run(9, main, 'flaky.yml', flaky),
+    'runs/12.json': {
+      ...run(12, main, 'train-tests.yml', train),
+      branch: 'train',
     },
-  );
+  });
   const posted = async (route: string) =>
     (await started.github.requests()).filter(
       ({ method, absoluteUrl }) =>

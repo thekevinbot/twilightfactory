@@ -7,13 +7,13 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { agentsOnMain } from '../../../utils/scheduled.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
 const STATE_FILE = '.state/scheduled/agent.json';
 // Fires once a year, so a spec knows the fire a new run answers.
 const YEARLY = '0 0 1 1 *';
@@ -21,27 +21,9 @@ const YEAR = new Date().getUTCFullYear();
 const DUE = `${YEAR}-01-01T00:00:00.000Z`;
 const LAST_YEAR = `${YEAR - 1}-01-01T00:00:00.000Z`;
 
-// A checkout whose origin/main holds each agent's folder.
-const repoWith = async (agents: Record<string, object>) => {
-  const checkout = await trainCheckout(repo, []);
-  const { cwd } = checkout;
-  for (const [name, config] of Object.entries(agents)) {
-    mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
-    writeFileSync(
-      path.join(cwd, 'agents', name, 'agent.json'),
-      JSON.stringify({ name, label: name, ...config }),
-    );
-    writeFileSync(
-      path.join(cwd, 'agents', name, 'system.md'),
-      `The ${name} agent.\n`,
-    );
-  }
-  git(cwd, 'add', 'agents');
-  git(cwd, 'commit', '-q', '-m', 'agents');
-  git(cwd, 'push', '-q', 'origin', 'HEAD:main');
-  git(cwd, 'fetch', '-q', 'origin');
-  return { ...checkout, main: git(cwd, 'rev-parse', 'HEAD') };
-};
+// Before each test, tf waits in a checkout whose origin/main holds each agent's folder.
+const withAgents = (agents: Record<string, object>) =>
+  warmTrain(repo, { onMain: agentsOnMain(agents) });
 
 const worktree = (cwd: string, name: string) =>
   path.join(cwd, '.worktrees', `agent-${name}`);
@@ -90,17 +72,16 @@ const ranBefore = (cwd: string, name: string, state: object) => {
   writeFileSync(path.join(dir, STATE_FILE), JSON.stringify(state));
 };
 
-/** Agents on origin/main with a yearly cron, so their first run answers this year's 1 January fire. */
-describe('A scheduled agent’s new run', () => {
+/** Two agents on origin/main with a yearly cron, so their first run answers this year's 1 January fire. One is disabled (#1125). */
+describe('A new scheduled agent', () => {
+  withAgents({ qa: { cron: YEARLY }, off: { cron: YEARLY, disabled: true } });
+
   /**
    * Each run gets its own worktree and branch, and the state file records which cron fire it answers, so that fire isn't
    * run twice. `disabled` lets an agent stay in the repo without running: it must not reach the schedule at all.
    */
   test('A new agent starts a run on agent-<name> from main with the fire it answers, and a disabled agent gets none', async () => {
-    const checkout = await repoWith({
-      qa: { cron: YEARLY },
-      off: { cron: YEARLY, disabled: true },
-    });
+    const checkout = await trainCheckout(repo, []);
     const loop = await startTrain(checkout, trainStore(checkout, []));
     const { cwd } = checkout;
     expect(
@@ -116,10 +97,15 @@ describe('A scheduled agent’s new run', () => {
     expect(await polled(() => started(loop, 'qa'), Boolean)).toBe(true);
     expect(existsSync(worktree(cwd, 'off'))).toBe(false);
   });
+});
+
+/** An agent on origin/main with a yearly cron, so this year's 1 January fire is due (#1125). */
+describe('A scheduled agent’s due fire', () => {
+  withAgents({ qa: { cron: YEARLY } });
 
   /** A new fire moves the worktree to the latest main, so each run sees current code and not the last run's base. */
   test('A fire since the last run starts a new run from the latest main', async () => {
-    const checkout = await repoWith({ qa: { cron: YEARLY } });
+    const checkout = await trainCheckout(repo, []);
     const { cwd } = checkout;
     ranBefore(cwd, 'qa', { state: 'complete', tries: 1, due: LAST_YEAR });
     git(cwd, 'commit', '-q', '--allow-empty', '-m', 'later');
@@ -138,7 +124,7 @@ describe('A scheduled agent’s new run', () => {
 
   /** Under trains tf runs no tests on main (#1924), so its last run is stale and main counts as passing (#1956). */
   test("Under trains, a fire runs even when main's last tests run failed", async () => {
-    const checkout = await repoWith({ qa: { cron: YEARLY } });
+    const checkout = await trainCheckout(repo, []);
     await startTrain(checkout, {
       ...trainStore(checkout, []),
       'runs/1.json': mainRun(1, checkout.main, { conclusion: 'failure' }),
@@ -150,6 +136,11 @@ describe('A scheduled agent’s new run', () => {
       ),
     ).toMatchObject({ due: DUE });
   });
+});
+
+/** Two agents on origin/main, one with a cron that doesn't parse (#1598). */
+describe('A scheduled agent with a broken cron', () => {
+  withAgents({ bad: { cron: 'not a cron' }, good: { cron: '0 * * * *' } });
 
   /**
    * One scheduled agent whose step fails, here on a cron that doesn't parse, leaves the others to run (#1598). The bad
@@ -157,10 +148,7 @@ describe('A scheduled agent’s new run', () => {
    * stop every schedule.
    */
   test('A scheduled agent whose step fails leaves the other scheduled agents to run', async () => {
-    const checkout = await repoWith({
-      bad: { cron: 'not a cron' },
-      good: { cron: '0 * * * *' },
-    });
+    const checkout = await trainCheckout(repo, []);
     const loop = await startTrain(checkout, trainStore(checkout, []));
     const { cwd } = checkout;
     expect(
@@ -184,13 +172,18 @@ describe('A scheduled agent’s new run', () => {
     expect(errors.size).toBe(1);
     expect(existsSync(worktree(cwd, 'bad'))).toBe(false);
   });
+});
+
+/** An agent whose cron is off, though its fire is due (#2347). */
+describe('An inactive scheduled agent', () => {
+  withAgents({ qa: { cron: YEARLY, active: false } });
 
   /**
    * `tf run-agent` still runs an inactive agent once, so Kevin can watch one run without turning its cron on (#2347). An
    * agent that never ran gets its worktree and its run.
    */
   test('Run now starts one run of an inactive agent, even one that never ran', async () => {
-    const checkout = await repoWith({ qa: { cron: YEARLY, active: false } });
+    const checkout = await trainCheckout(repo, []);
     const loop = await startTrain(checkout, trainStore(checkout, []));
     const { cwd } = checkout;
     const runAgent = () => askToRun(cwd, loop.env, 'qa');
@@ -206,13 +199,18 @@ describe('A scheduled agent’s new run', () => {
     ).toMatchObject({ due: DUE });
     expect(await polled(() => started(loop, 'qa'), Boolean)).toBe(true);
   });
+});
+
+/** An agent whose last run answered its latest fire, so only a request starts another (#1125). */
+describe('A scheduled agent between fires', () => {
+  withAgents({ nightly: { cron: '0 3 * * *' } });
 
   /**
    * The loop clears the agent's `due` and its scheduled machine starts the run, and the command prints the loop's answer
    * for the mod's toast. A name with no agent changes nothing and says so.
    */
   test("tf run-agent runs an agent that already ran, and prints the loop's answer", async () => {
-    const checkout = await repoWith({ nightly: { cron: '0 3 * * *' } });
+    const checkout = await trainCheckout(repo, []);
     const { cwd } = checkout;
     const NEXT = `${YEAR + 1}-12-01T03:00:00.000Z`;
     ranBefore(cwd, 'nightly', { state: 'complete', tries: 1, due: NEXT });
