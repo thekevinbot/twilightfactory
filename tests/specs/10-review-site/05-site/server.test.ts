@@ -15,7 +15,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { repo } from '../../../utils/claude-pool.ts';
+import { openIssue, repo } from '../../../utils/claude-pool.ts';
+import { reviewSite, rowOf } from '../../../utils/mod-tab.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { served } from '../../../utils/serve.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
@@ -105,44 +106,35 @@ describe('With a port in the shared config and a host in the local one', () => {
   });
 });
 
-/** Sites run side by side: one per checkout, and tf's own specs start many. They share the page's built libraries, one set for each NODE_ENV. */
+/**
+ * Sites run side by side: one per checkout, and tf's own specs start many. They share the page's built libraries, one
+ * set for each NODE_ENV. The page loads the largest of them, which draws a machine, only once it draws one.
+ */
 describe('A site with others starting beside it', () => {
-  const drawn: string[] = [];
-  const draws = async (url: string) => {
-    const { page } = await openPage(new URL('mod/', url).href);
-    return page
-      .locator('.mod-pane .failure-rows')
-      .waitFor({ timeout: 5000 })
+  const site = reviewSite(openIssue(7, 'Fix the retry loop'));
+  let drawn = '';
+  beforeAll(async () => {
+    const cwd = await configured('[review.server]\nport = 0\n');
+    const other = serveIn(cwd, {
+      NODE_ENV:
+        process.env.NODE_ENV === 'production' ? 'development' : 'production',
+    });
+    // Opening a page takes less time than a site takes to start, so the machine is asked for while the other builds.
+    const { page } = await openPage(new URL('mod/', site().url).href);
+    await rowOf(page, 7).locator('.title').click({ timeout: 20_000 });
+    drawn = await page
+      .locator('.issue-view .machine .diagram svg')
+      .waitFor({ timeout: 10_000 })
       .then(
         () => 'drawn',
         () => 'blank',
       );
-  };
-  beforeAll(async () => {
-    const own = await configured('[review.server]\nport = 0\n');
-    const first = await serveIn(own);
-    const mine = process.env.NODE_ENV ?? '';
-    // Pages open for as long as the others take to start.
-    for (const NODE_ENV of [
-      mine,
-      mine === 'production' ? 'development' : 'production',
-    ]) {
-      const drawing = { done: false };
-      const other = serveIn(await configured('[review.server]\nport = 0\n'), {
-        NODE_ENV,
-      }).finally(() => {
-        drawing.done = true;
-      });
-      do {
-        drawn.push(await draws(first));
-      } while (!drawing.done);
-      drawn.push(await draws(await other));
-    }
+    await other;
   }, 60_000);
 
   /** One site rebuilt the libraries under another's page, which then never drew (#3278, #3454). */
-  test('Every page draws', () => {
-    expect(drawn).toEqual(drawn.map(() => 'drawn'));
+  test('A machine opened meanwhile draws', () => {
+    expect(drawn).toBe('drawn');
   });
 });
 
