@@ -1,0 +1,14 @@
+target = "commit"
+commit = "efafb128f"
+file = "packages/twilight-factory/mod/hooks/session-hooks.ts"
+line = 1
+column = 1
+level = 1
+comment = """
+Changed: When tf crashes it starts again after a quarter of a second, not five. A second Claude Code session shows each change as soon as the first does, and takes over as soon as the first one closes.
+Why: The five-second waits made a second pane lag behind the first, and left a pane broken longer than the crash (#3396).
+Risk: The waits were picked without Kevin: a quarter of a second, doubling up to five. If a session closes and another takes over within a moment, a loop restarting on new code could move to the other session, which was already possible before.
+Check: With two sessions open, that the one opened first is still the one that writes after tf restarts on new code.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T19:25:46Z

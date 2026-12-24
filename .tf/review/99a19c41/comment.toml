@@ -1,0 +1,14 @@
+target = "commit"
+commit = "081063531"
+file = "package.json"
+line = 5
+column = 1
+level = 0
+comment = """
+Changed: The specs now run in a small stand-in for Claude Code, and `just test-real` runs the same specs in the real one. The stand-in adds four development packages to the repository: ink and react to draw the pane, react's types, and esbuild to build it.
+Why: A real Claude Code took seconds to start, so tests shared sessions and still missed their one second (#3396).
+Risk: The stand-in could drift from the real Claude Code, and a spec would then pass on something Kevin never sees. All 780 specs passed in both on the day it was made.
+Check: Nothing in tf itself depends on the four packages. They are never shipped.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T19:20:06Z
