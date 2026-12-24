@@ -74,6 +74,10 @@ describe.each([
     ({ page } = await openPage(new URL(`${name}/`, site().url).href));
     await bar(page).getByText('🟢').waitFor({ timeout: 20_000 });
     await page.locator(content).waitFor({ timeout: 20_000 });
+    // The files tab loads behind whichever tab is open, and holds up a click made meanwhile.
+    await page
+      .locator('.explorer-folders-view')
+      .waitFor({ state: 'attached', timeout: 20_000 });
     page.setDefaultTimeout(SOON_MS);
   }, 60_000);
 
