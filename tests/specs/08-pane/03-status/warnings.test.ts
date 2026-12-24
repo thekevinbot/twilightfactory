@@ -62,11 +62,13 @@ describe('Main fell behind just now', () => {
   });
 });
 
-const configured = (toml: string) => async () => {
-  const made = await checkout(repo);
-  await writeFile(path.join(made.cwd, '.twilightfactory.toml'), toml);
-  return made;
-};
+const configured =
+  (toml: string, file = '.twilightfactory.toml') =>
+  async () => {
+    const made = await checkout(repo);
+    await writeFile(path.join(made.cwd, file), toml);
+    return made;
+  };
 
 /** `.twilightfactory.toml` sets `colour`, which tf doesn't know. */
 describe('A key tf does not know in its config', () => {
@@ -81,6 +83,24 @@ describe('A key tf does not know in its config', () => {
     await shown(
       claude().term.getByText(
         'passing · ⚠ .twilightfactory.toml: unknown key colour',
+      ),
+    );
+  });
+});
+
+/** This machine's own config sets `poll_ms`, from when tf polled GitHub in several places. Now one sync reads it (#1474). */
+describe('A retired key in the local config', () => {
+  const claude = claudePool({
+    tests: 1,
+    columns: WIDE,
+    world: configured('poll_ms = 50\n', '.twilightfactory.local.toml'),
+  });
+
+  /** The key changes nothing, so the row says so and names which of the two files to edit (#1904). */
+  test('The row names the local file and the key', async () => {
+    await shown(
+      claude().term.getByText(
+        'passing · ⚠ .twilightfactory.local.toml: unknown key poll_ms',
       ),
     );
   });
