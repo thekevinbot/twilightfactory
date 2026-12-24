@@ -106,7 +106,8 @@ interface Options {
   started?: (term: Term) => Promise<unknown>;
 }
 
-const boot = async ({
+// One Claude Code, for a spec whose tests all read what a single session did. The caller purges it.
+export const bootClaude = async ({
   env,
   modelDelayMs,
   plugin,
@@ -172,13 +173,13 @@ const boot = async ({
 // Call it inside a describe whose every test takes one.
 export const claudePool = (options: Options) => {
   const { tests, size = 2 } = options;
-  const ready: ReturnType<typeof boot>[] = [];
+  const ready: ReturnType<typeof bootClaude>[] = [];
   let left = tests;
-  let taken: Awaited<ReturnType<typeof boot>> | undefined;
+  let taken: Awaited<ReturnType<typeof bootClaude>> | undefined;
   const fill = () => {
     while (left > 0 && ready.length < size) {
       left -= 1;
-      const next = boot(options);
+      const next = bootClaude(options);
       // Its error belongs to the hook that awaits it.
       next.catch(() => undefined);
       ready.push(next);
@@ -189,7 +190,7 @@ export const claudePool = (options: Options) => {
     await Promise.all(ready);
   }, BOOT_MS);
   beforeEach(async () => {
-    const next = ready.shift() ?? boot(options);
+    const next = ready.shift() ?? bootClaude(options);
     taken = await next;
     await normalPriority(taken.env.XDG_RUNTIME_DIR);
     fill();
