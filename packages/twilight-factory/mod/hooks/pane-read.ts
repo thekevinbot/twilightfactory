@@ -23,20 +23,12 @@ const partError = (part: unknown) =>
 
 // The loop's socket, as src/loop-socket.ts names it: asked here, not through a `tf pane` process, which cost a node
 // start on every read.
-const repos = new Map<string, Promise<string | undefined>>();
-
 async function socketOf($: EngineInterface, cwd: string | undefined, suffix = '') {
   if (cwd === undefined) {
     throw new Error('no checkout yet');
   }
-  let named = repos.get(cwd);
-  if (!named) {
-    named = originRepo($, cwd).catch(() => undefined);
-    repos.set(cwd, named);
-  }
-  const repo = await named;
+  const repo = await originRepo($, cwd).catch(() => undefined);
   if (!repo) {
-    repos.delete(cwd);
     throw new Error('no GitHub origin');
   }
   const dir = (await $.env.get('XDG_RUNTIME_DIR')) || (await $.env.get('TMPDIR')) || '/tmp';

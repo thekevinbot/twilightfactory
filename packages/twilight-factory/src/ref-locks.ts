@@ -1,7 +1,7 @@
 import { readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { runFile } from './run-file.js';
+import { gitCommonDir } from './github-repo.js';
 
 // A git process killed without a chance to clean up, by SIGKILL or the OOM killer, leaves its ref lock behind, and
 // every later fetch that updates that ref fails on it (#3633). A live update holds its lock for well under a second.
@@ -13,7 +13,7 @@ const lockFiles = async (gitDir: string) => {
 };
 
 export const clearStaleRefLocks = async (cwd: string, now = Date.now()) => {
-  const gitDir = (await runFile('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd }).catch(() => ({ stdout: '' }))).stdout.trim();
+  const gitDir = await gitCommonDir(cwd).catch(() => undefined);
   if (!gitDir) {
     return;
   }

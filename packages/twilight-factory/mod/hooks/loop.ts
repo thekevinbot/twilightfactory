@@ -4,10 +4,21 @@ import { stderrLine } from './failure';
 import { run, spawn } from './home';
 import { eachLine } from './notices';
 
+// Kept once read, as the pane asks on every refresh.
+const repos = new Map<string, string>();
+
 // The repository as tf names it, read from git so the loop starts even when `tf state` doesn't answer (#724).
 export async function originRepo($: EngineInterface, cwd: string) {
+  const known = repos.get(cwd);
+  if (known) {
+    return known;
+  }
   const origin = await run($, ['git', 'remote', 'get-url', 'origin'], { cwd });
-  return /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(origin.stdout.trim())?.groups?.name;
+  const name = /github\.com[:/](?<name>.+?)(?:\.git)?$/.exec(origin.stdout.trim())?.groups?.name;
+  if (name) {
+    repos.set(cwd, name);
+  }
+  return name;
 }
 
 // This session's Claude Code process, which `tf state` names so its answer says whether this session may write (#1281).

@@ -162,7 +162,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       } else if (!looping) {
         void watch();
       }
-      claude = (await claudeProcess($).catch(() => undefined)) ?? claude;
+      claude ??= await claudeProcess($).catch(() => undefined);
     };
     const nextTry = (worked: boolean) => {
       if (!worked) {

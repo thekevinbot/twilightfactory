@@ -12,6 +12,9 @@ const readRepo = async (cwd: string): Promise<string> => {
 
 const readToplevel = async (cwd: string): Promise<string> => (await runFile('git', ['rev-parse', '--show-toplevel'], { cwd })).stdout.trim();
 
+const readCommonDir = async (cwd: string): Promise<string> =>
+  (await runFile('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd })).stdout.trim();
+
 // One git call per directory. A failure is not kept, so the next call tries again.
 const perDirectory = (read: (cwd: string) => Promise<string>) => {
   const known = new Map<string, Promise<string>>();
@@ -30,3 +33,6 @@ export const githubRepo = perDirectory(readRepo);
 
 // A command's answer must not wait on git, and a directory's checkout never moves (#3679).
 export const gitToplevel = perDirectory(readToplevel);
+
+// The main checkout's `.git`, which every worktree of it shares.
+export const gitCommonDir = perDirectory(readCommonDir);

@@ -2,9 +2,9 @@ import { readdirSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { gitCommonDir } from './github-repo.js';
 import { inBatches } from './in-batches.js';
 import { localDay } from './local-day.js';
-import { runFile } from './run-file.js';
 
 export interface Spent {
   input: number;
@@ -126,9 +126,8 @@ const turnsIn = async (file: string, since: number) => {
 // tf's agents are subagents of the Claude Code session in the main checkout, so their transcripts sit in its project
 // folder, at <session>/subagents/agent-<id>.jsonl, with agent-<id>.meta.json naming the agent.
 const transcriptsOf = async (cwd: string) => {
-  const { stdout } = await runFile('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' });
   const config = process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude');
-  const project = path.join(config, 'projects', path.dirname(stdout.trim()).replace(/[^a-zA-Z0-9]/g, '-'));
+  const project = path.join(config, 'projects', path.dirname(await gitCommonDir(cwd)).replace(/[^a-zA-Z0-9]/g, '-'));
   const list = (folder: string) => {
     try {
       return readdirSync(folder, { withFileTypes: true });

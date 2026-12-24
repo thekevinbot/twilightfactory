@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { gitCommonDir } from './github-repo.js';
 
 export interface SimilarIssue {
   number: number;
@@ -22,8 +23,7 @@ const run = promisify(execFile);
 const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
 // The copies live in the main checkout, which a worktree's agent reaches through git's common dir.
-const checkout = async (cwd: string) =>
-  path.dirname((await run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' })).stdout.trim());
+const checkout = async (cwd: string) => path.dirname(await gitCommonDir(cwd));
 
 // The issues nearest the new one, under the threshold.
 const similarIssues = async (cwd: string, title: string, body: string): Promise<SimilarIssue[]> => {

@@ -1,7 +1,9 @@
+import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { hungMs, idle, issueBranch, SCHEDULED_BRANCH_PREFIX } from './agent-worktree.js';
 import { loadConfig } from './config.js';
+import { gitCommonDir } from './github-repo.js';
 import { clearStaleRefLocks, pastRefLocks } from './ref-locks.js';
 import { inside, processIn, workingAgent } from './worktree-processes.js';
 import { runFile } from './run-file.js';
@@ -23,14 +25,20 @@ interface Worktree {
   prunable?: boolean;
 }
 
-// The main checkout is always listed first.
-export const worktrees = async (cwd: string): Promise<Worktree[]> =>
-  (await git(cwd, 'worktree', 'list', '--porcelain')).split('\n\n').map(block => {
+// The main checkout is always listed first. Git keeps a `worktrees` folder while there is any other, so tf, which asks
+// on every tick, starts git only then.
+export const worktrees = async (cwd: string): Promise<Worktree[]> => {
+  const common = await gitCommonDir(cwd);
+  if (!existsSync(path.join(common, 'worktrees'))) {
+    return [{ path: path.dirname(common) }];
+  }
+  return (await git(cwd, 'worktree', 'list', '--porcelain')).split('\n\n').map(block => {
     const lines = block.split('\n');
     const worktree = lines.find(line => line.startsWith('worktree '))!.slice('worktree '.length);
     const branch = lines.find(line => line.startsWith('branch refs/heads/'))?.slice('branch refs/heads/'.length);
     return { path: worktree, branch, prunable: lines.some(line => line.startsWith('prunable')) };
   });
+};
 
 const processReason = (dir: string) =>
   processIn(dir).then(
@@ -236,16 +244,22 @@ export const pullMain = async (cwd: string): Promise<{ lines: string[]; built: b
   return ran ? { lines: [pulled, ran.line], built: ran.built, fetched } : { lines: [pulled], built: false, fetched };
 };
 
+// The local main in one git process: whether it is checked out, its head and what it tracks.
+const localMain = async (cwd: string) => {
+  // biome-ignore lint/security/noSecrets: a git format, not a secret.
+  const listed = await git(cwd, 'for-each-ref', '--format=%(HEAD)|%(objectname)|%(upstream)|%(upstream:remotename)', 'refs/heads/main');
+  const [current, head, upstream, remote] = listed.split('|');
+  return { current: current === '*', head, upstream, remote };
+};
+
 // Only the git part of a pull holds the queue; after_pull runs once it is done (#2261).
 const fastForwardMain = (cwd: string): Promise<{ lines: string[]; pulled?: string; fetched?: boolean }> =>
   serially(async () => {
-    const branch = await git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD');
-    if (branch !== 'main') {
-      return { lines: [`did not pull main: the checkout is on ${branch}`] };
+    const main = await localMain(cwd);
+    if (!main.current) {
+      return { lines: [`did not pull main: the checkout is on ${await git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD')}`] };
     }
-    const before = await git(cwd, 'rev-parse', 'HEAD');
-    const tracking = (await git(cwd, 'config', '--get-regexp', String.raw`^branch\.main\.(merge|remote)$`).catch(() => '')).split('\n');
-    if (tracking.every(line => !line.startsWith('branch.main.merge '))) {
+    if (!main.upstream) {
       return { lines: ['did not pull main: There is no tracking information for main'] };
     }
     let fetched = false;
@@ -254,12 +268,12 @@ const fastForwardMain = (cwd: string): Promise<{ lines: string[]; pulled?: strin
     try {
       await clearStaleRefLocks(cwd);
       await git(cwd, 'fetch', '--quiet', '--no-write-fetch-head');
-      fetched = tracking.includes('branch.main.remote origin');
+      fetched = main.remote === 'origin';
       await git(cwd, 'merge', '--ff-only', '--quiet', '@{upstream}');
     } catch (error) {
       return { lines: [`did not pull main: ${failure(error)}`], fetched };
     }
-    if ((await git(cwd, 'rev-parse', 'HEAD')) === before) {
+    if ((await git(cwd, 'rev-parse', 'HEAD')) === main.head) {
       return { lines: [], fetched };
     }
     return { lines: [], pulled: `pulled main to ${await git(cwd, 'rev-parse', '--short', 'HEAD')}`, fetched };

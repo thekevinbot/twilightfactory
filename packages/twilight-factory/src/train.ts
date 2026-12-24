@@ -7,6 +7,7 @@ import { storedHeadRun, storedMainPasses } from './actions-runs.js';
 import { storedOpenPulls, storedPullBody } from './pull-request-files.js';
 import { storedRedCommits } from './issue-files.js';
 import { type Config, loadConfig } from './config.js';
+import { commitGit } from './commit-git.js';
 import { storedMergeStates } from './merge-states.js';
 import { storeSynced } from './store-events.js';
 import { buildFixTrain, fixTrainState, forkBranch, identity, nextTrainBranch, relistRebuilt, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
@@ -356,7 +357,7 @@ export const trainTick = async ({
         head: headSha,
         merged: await isAncestor(cwd, headSha, MAIN),
         conflicting: conflicting.has(number) || held.has(number),
-        waited: Date.now() - Number(await git(cwd, 'log', '-1', '--format=%ct', headSha)) * 1000,
+        waited: Date.now() - Number(await commitGit(cwd, 'log', '-1', '--format=%ct', headSha)) * 1000,
       })),
   );
   const train =

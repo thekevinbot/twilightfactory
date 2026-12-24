@@ -1,3 +1,4 @@
+import { commitGit } from './commit-git.js';
 import { git, lines, MAIN } from './train-refs.js';
 
 // A pull request that touches paths others keep adding to, as a move does, conflicts again each time a train lands one
@@ -15,7 +16,7 @@ export const HOLD_FOR_MS = 24 * 60 * 60_000;
 
 const mergedMainIn = async (cwd: string, head: string) => lines(await git(cwd, 'rev-list', '--merges', '-1', head, '--not', MAIN)).length > 0;
 
-const committedAt = async (cwd: string, head: string) => Number(await git(cwd, 'log', '-1', '--format=%ct', head)) * 1000;
+const committedAt = async (cwd: string, head: string) => Number(await commitGit(cwd, 'log', '-1', '--format=%ct', head)) * 1000;
 
 // Applies only the pull request's own changes, from where it left main, onto the holder's head.
 const clashes = async (cwd: string, holder: string, head: string) => {
