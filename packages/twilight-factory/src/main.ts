@@ -182,7 +182,10 @@ program
 program
   .command('run')
   .description("run tf's loop with no screen, printing what it does")
-  .option('--ticks', 'also print tick: <machine> <n> each time a machine finishes a tick, watching: lines and settled: lines, for specs to wait on')
+  .option(
+    '--ticks',
+    'also print tick: <machine> <n> each time a machine finishes a tick, unsynced: lines, watching: lines and settled: lines, for specs to wait on',
+  )
   .option('--pane', "wait for the mod's pane to read before loading the machines, so it draws first")
   .action(async ({ ticks, pane }: { ticks?: boolean; pane?: boolean }) => (await import('./run.js')).run(process.cwd(), { ticks, pane }));
 

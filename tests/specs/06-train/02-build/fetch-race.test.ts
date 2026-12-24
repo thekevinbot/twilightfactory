@@ -7,6 +7,7 @@ import path from 'node:path';
 import { expect, test } from 'vitest';
 import {
   feeder,
+  LOOKED,
   startTrain,
   trainStore,
   warmTrain,
@@ -49,6 +50,6 @@ test('The train is built, with no error shown, though another git process holds 
     trainStore(checkout, [feeder(checkout, 12)]),
   );
   expect(await checkout.pushed('train', 800)).not.toBe('');
-  expect(await settledAfter(output, 0)).toBe(true);
+  expect(await settledAfter(output, LOOKED)).toBe(true);
   expect(output()).not.toContain('cannot lock ref');
 });

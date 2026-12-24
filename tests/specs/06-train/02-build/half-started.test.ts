@@ -6,6 +6,7 @@
 import { expect, test } from 'vitest';
 import {
   feeder,
+  LOOKED,
   startTrain,
   trainRun,
   trainStore,
@@ -39,7 +40,7 @@ test('It starts a fix train for #21 alone once #18 of failed train #40 is on spl
     }),
   });
   expect(await checkout.pushed('split-40-2-a', 700)).not.toBe('');
-  expect(await settledAfter(output, 0)).toBe(true);
+  expect(await settledAfter(output, LOOKED)).toBe(true);
   const opened = (await github.requests())
     .filter(
       ({ method, absoluteUrl }) =>

@@ -27,6 +27,8 @@ export interface Host {
   agentRequests?: AgentRequests;
   // Each machine's finished ticks, counted from 1, so a spec can wait on one ending (#2757).
   ticked?: (machine: string, count: number) => void;
+  // A train tick did nothing, as the first sync hasn't ended, so a spec doesn't take it for one that looked (#3396).
+  trainUnsynced?: () => void;
   // A pull request tick watches its agent's end, so a spec knows ending the agent will be seen (#3681).
   endWatched?: (number: number) => void;
   // The loop's copy of GitHub's releases changed (#3397).

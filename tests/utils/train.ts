@@ -91,15 +91,29 @@ export const trainRun = (
   ...fields,
 });
 
-// Resolves once the loop has printed `count` train ticks, or after `ms`.
-export const trainTicks = async (
-  output: () => string,
-  count: number,
-  ms: number,
-) => {
-  const ticks = () => output().match(/^tick: train \d+$/gm)?.length ?? 0;
-  return polled(ticks, seen => seen >= count, ms);
-};
+const lines = (output: () => string, line: RegExp) =>
+  output().match(line)?.length ?? 0;
+const looks = (output: () => string) => lines(output, /^tick: train \d+$/gm);
+
+// Resolves once the loop has printed `count` train ticks, or after `ms`, those that did nothing before the first sync
+// among them.
+export const trainLooks = (output: () => string, count: number, ms: number) =>
+  polled(
+    () => looks(output),
+    seen => seen >= count,
+    ms,
+  );
+
+// The line of the first tick that had a synced store to look at.
+export const LOOKED = /(?<!^unsynced: train\n)^tick: train \d+$/m;
+
+// The same for ticks after the first sync. A store seeded file by file sets off one before its sync.json is in.
+export const trainTicks = (output: () => string, count: number, ms: number) =>
+  polled(
+    () => looks(output) - lines(output, /^unsynced: train$/gm),
+    seen => seen >= count,
+    ms,
+  );
 
 // Resolves once the loop has said how its first pull of main went, or after `ms`.
 const pulled = async (output: () => string, ms: number) => {
@@ -219,7 +233,7 @@ export const warmTrain = (
     warmLoops.set(checkout.cwd, { ...booted, merge, refreshMs });
     waiting = { cwd: checkout.cwd, env: booted.loop.env };
     // Its first tick finds no sync and does nothing.
-    await trainTicks(booted.loop.output, 1, 30_000);
+    await trainLooks(booted.loop.output, 1, 30_000);
     // Its first pull of main, which finds none to track here, would otherwise land in the test's own checkout setup.
     await pulled(booted.loop.output, 30_000);
   }, 60_000);

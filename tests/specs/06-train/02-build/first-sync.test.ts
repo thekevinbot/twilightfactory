@@ -7,9 +7,9 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import {
   feeder,
   startTrain,
+  trainLooks,
   trainRun,
   trainStore,
-  trainTicks,
   warmTrain,
 } from '../../../utils/train.ts';
 import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
@@ -34,8 +34,8 @@ describe('While tf still reads GitHub for the first time', () => {
       'sync.json': { syncedAt: null },
     });
     // Two ticks, so at least one began with the fix train stored.
-    const next = (await trainTicks(loop.output, 0, 0)) + 2;
-    if ((await trainTicks(loop.output, next, 30_000)) < next) {
+    const next = (await trainLooks(loop.output, 0, 0)) + 2;
+    if ((await trainLooks(loop.output, next, 30_000)) < next) {
       throw new Error('tf did not look at the trains');
     }
   }, 60_000);

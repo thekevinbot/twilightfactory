@@ -7,6 +7,7 @@ export const tickLines = (ticks: boolean) =>
   ticks
     ? {
         ticked: (machine: string, count: number) => write(`tick: ${machine} ${count}`),
+        trainUnsynced: () => write('unsynced: train'),
         endWatched: (number: number) => write(`watching: agent end of pull request #${number}`),
       }
     : {};

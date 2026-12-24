@@ -282,6 +282,8 @@ export interface TrainTick extends Context {
   config?: () => Promise<Config>;
   // A failure to set up main's train rules, reported without stopping the tick.
   onRulesError?: (error: unknown) => void;
+  // The tick did nothing, as the first full read of GitHub hasn't ended.
+  onUnsynced?: (() => void) | undefined;
 }
 
 export const trainTick = async ({
@@ -290,6 +292,7 @@ export const trainTick = async ({
   repo,
   config = () => loadConfig(cwd),
   onRulesError = () => undefined,
+  onUnsynced,
   onFixTrainError,
 }: TrainTick): Promise<boolean> => {
   const context = { cwd, github, repo, ...(onFixTrainError ? { onFixTrainError } : {}) };
@@ -299,6 +302,7 @@ export const trainTick = async ({
   }
   // Until the first full read has ended, a fix train can be stored without its members and would be deleted as empty (#3396).
   if (!(await storeSynced(cwd))) {
+    onUnsynced?.();
     return false;
   }
   // Without the rules, a pull request can land on main beside the train (#1877).

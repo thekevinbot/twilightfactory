@@ -20,7 +20,18 @@ import { pullRequestRuns } from './pull-request-runs.js';
 import { releaseFiles } from './release-files.js';
 import { changesOnly, message } from './messages.js';
 
-export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, afterState, agentRequests, ticked, endWatched, releasesChanged }: Host) => {
+export const tfCore = ({
+  cwd,
+  config = () => loadConfig(cwd),
+  screen,
+  agents,
+  afterState,
+  agentRequests,
+  ticked,
+  trainUnsynced,
+  endWatched,
+  releasesChanged,
+}: Host) => {
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
   // Resolves on the first sign-in, so a machine that found none starts then rather than a refresh later (#1384).
@@ -124,6 +135,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
               github: guardLate(clientFor(token)),
               repo,
               config,
+              onUnsynced: trainUnsynced,
               onRulesError: unlessLate(unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`))),
               onFixTrainError: unlessLate(error => screen.notify(`tf: train: ${message(error)}`)),
             })
