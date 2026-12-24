@@ -1,0 +1,14 @@
+target = "file"
+commit = "1ed564904"
+file = "packages/twilight-factory/mod/hooks/session-hooks.ts"
+line = 133
+column = 1
+level = 1
+comment = """
+Changed: A second Claude Code session in the repository no longer starts a tf loop and a GitHub reader every few seconds only for them to find the first session's and stop. It asks the first one instead.
+Why: Each open session cost repeated process starts on a machine that runs short of memory (#3396).
+Risk: It changes how a session decides to take over. If something answers in the loop's place without being tf's loop, no session would start one and tf would stop.
+Check: That after closing the first session, the second one drops its "read-only" warning within a few seconds.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T16:39:03Z
