@@ -106,18 +106,18 @@ export const closedBranches = (recent: RecentPullRequest[]) => {
 // A branch never pushed is someone's new work, even when it still points at main.
 const done = async (main: string, branch: string, pr: ClosedPullRequest | undefined) => {
   if (pr) {
-    return { label: `#${pr.number} ${pr.merged ? 'merged' : 'closed'}`, merged: pr.merged };
+    return `#${pr.number} ${pr.merged ? 'merged' : 'closed'}`;
   }
   const inMain = (ref: string) => succeeds(main, 'merge-base', '--is-ancestor', ref, 'refs/remotes/origin/main');
   // A fresh local branch is always in main, so origin's must be too: someone else may have pushed to it (#2010).
   // With no branch on origin, git fails the second check.
   const landed = await Promise.all([inMain(`refs/heads/${branch}`), inMain(`refs/remotes/origin/${branch}`)]);
   if (landed.every(Boolean)) {
-    return { label: `${branch} merged into main`, merged: true };
+    return `${branch} merged into main`;
   }
 };
 
-const remove = async (main: string, worktree: Worktree & { branch: string }, merged: boolean) => {
+const remove = async (main: string, worktree: Worktree & { branch: string }) => {
   const name = path.relative(main, worktree.path);
   const reason = await reasonToKeep(main, worktree);
   if (reason) {
@@ -135,8 +135,8 @@ const remove = async (main: string, worktree: Worktree & { branch: string }, mer
     return `kept ${name}: ${gitFailed(error)}`;
   }
   try {
-    // reasonToKeep has checked that every commit is on the remote, so a closed branch can go unmerged.
-    await git(main, 'branch', merged ? '-d' : '-D', worktree.branch);
+    // reasonToKeep has checked that every commit is on the remote. `-d` would ask for them in the local main, which may not be pulled yet.
+    await git(main, 'branch', '-D', worktree.branch);
   } catch (error) {
     return `removed ${name}, kept branch ${worktree.branch}: ${gitFailed(error)}`;
   }
@@ -170,7 +170,7 @@ export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullReques
     if (rest.length === 0) {
       return [];
     }
-    // Brings in merges, so `git branch -d` sees a branch as merged into its upstream.
+    // Brings in merges, so `done` sees which branches origin's main has.
     if (!fetched) {
       await git(main!.path, 'fetch', 'origin').catch(() => undefined);
     }
@@ -179,9 +179,8 @@ export const sweepWorktrees = (cwd: string, closed: Map<string, ClosedPullReques
       const branch = worktree.branch!;
       const parent = parentBranch(branch);
       const why = await done(main!.path, branch, closed.get(branch) ?? (parent ? closed.get(parent) : undefined));
-      // Merged into its parent's branch, not main, so `git branch -d` would refuse it; reasonToKeep has checked it is pushed.
       if (why) {
-        lines.push(`${why.label}: ${await remove(main!.path, { ...worktree, branch }, why.merged && !parent)}`);
+        lines.push(`${why}: ${await remove(main!.path, { ...worktree, branch })}`);
       }
     }
     return lines;
