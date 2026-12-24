@@ -48,7 +48,9 @@ describe('The model behind the work', () => {
   }, HOOK_MS);
 
   /** The session is told to end each issue it files with its model, and an agent to end each commit message with its own. */
-  test('Is named on each issue the session files and each commit an agent makes', async () => {
+  test('Is named on each issue the session files and each commit an agent makes', {
+    tags: ['real'],
+  }, async () => {
     const [session] = await calls(claude(), 'the widget is broken');
     expect(session).toContain(`End every issue you file with a line ${SIGNED}`);
     const [agent] = await calls(claude(), 'Work on issue #91');

@@ -77,11 +77,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-tests
+        with:
+          claude: ${{ matrix.claude }}
       - name: Tests
         timeout-minutes: 10
         env:
           ARGS: ${{ matrix.args }}
           SUITE: ${{ matrix.suite }}
+          REAL_CLAUDE: ${{ matrix.claude == 'real' && '1' || '' }}
         # An array, so a test name with spaces stays one arg.
         run: |
           readarray -t args < <(node -e 'for (const arg of JSON.parse(process.env.ARGS)) console.log(arg)')

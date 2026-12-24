@@ -35,6 +35,13 @@ just test tests/specs/09-commands/context.test.ts
 
 To run specs off this box, which we recommend, `tf test` takes the same args. tf's loop pushes HEAD to a throwaway `tf-test/` ref, runs them there with `pr-tests.yml`, prints each failure and deletes the ref. It exits 1 when anything failed. These runs never count as runs on `main`.
 
+The specs run on a mock of Claude Code (`tests/mock-claude/README.md`), which starts in a fraction of the time. To keep the mock honest, a few specs tagged `real` also run on Claude Code itself, in the "Real Claude Code" job of every train (#3396). Tag a spec with `{ tags: ['real'] }` as its second argument, and keep them to five. `just test-real` runs any spec on the real one locally, and `tf test --real` does on Actions:
+
+```sh
+just test-real tests/specs/01-sanity/cc.test.ts
+tf test --real tests/specs/01-sanity/cc.test.ts
+```
+
 Timing budgets live in `tests/specs/budget/` and run only with `SUITE=budget just test`. CI runs them in the one tests job, in a step after the other specs, so their load doesn't move the budgets' numbers (#268, #2453).
 
 Lint and typecheck locally are fine.

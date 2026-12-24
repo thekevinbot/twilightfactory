@@ -2,7 +2,8 @@ name: Train tests
 
 # Runs the suite on pull requests from train, train-<N>, split-*, fork-* and the old train-fix-* into main, and reports the "Train tests" check
 # main's branch rules require. GitHub can't filter pull_request by head branch, so feeders skip the job (#1800).
-# One runner job per train run (#2359): a reused tests.yml would start a job of its own plus one for the check.
+# One runner job per train run (#2359), and a short one beside it on real Claude Code: a reused tests.yml would start two of
+# its own plus one for the check.
 # Keep the suite step the same as tests.yml's, RETRY and PROGRESS_SHA aside.
 on:
   pull_request:
@@ -26,6 +27,8 @@ jobs:
       contents: read
       # The progress check run (#1025).
       checks: write
+      # The other job's result.
+      actions: read
     env:
       pnpm_config_frozen_lockfile: "false"
     steps:
@@ -69,3 +72,40 @@ jobs:
         env:
           SUITE: prose
         run: tests/docker/run.sh replay
+      # "Train tests" is the one check main requires, so it answers for the other job too. That job is long done by now.
+      - name: Real Claude Code
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs
+        run: |
+          result=
+          while [ -z "$result" ]; do
+            result=$(gh api "$JOBS" --jq '.jobs[] | select(.name == "Real Claude Code") | .conclusion // empty') || true
+            [ -n "$result" ] || sleep 5
+          done
+          echo "The specs on real Claude Code: $result"
+          [ "$result" = success ]
+
+  # A few specs on Claude Code itself. Every other spec runs on a mock of it, and these keep the mock honest.
+  real:
+    name: Real Claude Code
+    if: github.head_ref == 'train' || startsWith(github.head_ref, 'train-') || startsWith(github.head_ref, 'split-') || startsWith(github.head_ref, 'fork-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      pnpm_config_frozen_lockfile: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-tests
+        with:
+          claude: real
+      - name: Specs on real Claude Code
+        timeout-minutes: 3
+        env:
+          REAL_CLAUDE: "1"
+        run: tests/docker/run.sh replay --tags-filter=real --maxWorkers=1

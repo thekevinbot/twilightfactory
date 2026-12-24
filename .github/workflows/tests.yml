@@ -81,3 +81,25 @@ jobs:
         with:
           path: .cache/pnpm-store
           key: ${{ env.PNPM_STORE_KEY }}
+
+  # A few specs on Claude Code itself. Every other spec runs on a mock of it, and these keep the mock honest.
+  # A job of its own, as its image differs. tf reads this run whole, so a failure here fails main's run.
+  real:
+    name: Real Claude Code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      pnpm_config_frozen_lockfile: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-tests
+        with:
+          claude: real
+      - name: Specs on real Claude Code
+        timeout-minutes: 3
+        env:
+          REAL_CLAUDE: "1"
+        run: tests/docker/run.sh replay --tags-filter=real --maxWorkers=1

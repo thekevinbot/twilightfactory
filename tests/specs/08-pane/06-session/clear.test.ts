@@ -36,7 +36,9 @@ describe('After /clear', () => {
   }, HOOK_MS);
 
   /** No change on GitHub brings the pane back by itself, so the mod has to ask tf for its state again (#927, #1714). */
-  test('the pane still shows main and the issues', async () => {
+  test('the pane still shows main and the issues', {
+    tags: ['real'],
+  }, async () => {
     const { term } = claude();
     term.submit('/clear');
     await gone(term, 'Heard you.');

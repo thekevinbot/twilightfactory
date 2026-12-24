@@ -125,7 +125,9 @@ describe('An adopted subagent', () => {
   }, HOOK_MS);
 
   /** The claim has tf take the running `issue #91` subagent over rather than start another, and its answer has tf open the pull request (#1990). */
-  test('is taken over by the claim, and its answer has tf open the pull request', async () => {
+  test('is taken over by the claim, and its answer has tf open the pull request', {
+    tags: ['real'],
+  }, async () => {
     expect(await pulls(claude())).toHaveLength(1);
     expect(await asked(claude(), 'Work on issue #91')).toBe(0);
   });

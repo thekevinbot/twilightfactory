@@ -150,18 +150,23 @@ export const shards = ({ mode, specs, budget = false }) => {
 };
 
 // Flags whose next arg is a value, never a spec path.
-const VALUE_FLAGS = new Set(['-t', '--testNamePattern', '--shard', '--repeats', '--project']);
+const VALUE_FLAGS = new Set(['-t', '--testNamePattern', '--shard', '--repeats', '--project', '--tags-filter']);
+
+// `tf test --real` runs the specs on Claude Code itself instead of its mock. It is ours, not vitest's.
+const REAL = '--real';
 
 // `tf test`'s args (#1650). A path under tests/specs/budget runs only with SUITE=budget, so it gets a job of its own (#2386).
-export const named = args => {
+export const named = given => {
+  const claude = given.includes(REAL) ? 'real' : 'mock';
+  const args = given.filter(arg => arg !== REAL);
   const paths = args.map((arg, i) => !(arg.startsWith('-') || VALUE_FLAGS.has(args[i - 1])) && (arg.includes('/') || arg.endsWith('.test.ts')));
   const budget = args.map((arg, i) => paths[i] && arg.replace(/^\.\//, '').startsWith(BUDGET_DIR.slice(0, -1)));
   const specs = args.filter((_, i) => !budget[i]);
   const budgetArgs = args.filter((_, i) => budget[i] || !paths[i]);
   const others = paths.some((path, i) => path && !budget[i]);
   return [
-    ...(others || !budget.some(Boolean) ? [{ name: 'specs', args: JSON.stringify(specs), suite: '' }] : []),
-    ...(budget.some(Boolean) ? [{ name: 'budget', args: JSON.stringify(budgetArgs), suite: 'budget' }] : []),
+    ...(others || !budget.some(Boolean) ? [{ name: 'specs', args: JSON.stringify(specs), suite: '', claude }] : []),
+    ...(budget.some(Boolean) ? [{ name: 'budget', args: JSON.stringify(budgetArgs), suite: 'budget', claude }] : []),
   ];
 };
 

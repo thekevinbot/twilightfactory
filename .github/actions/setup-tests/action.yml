@@ -1,6 +1,11 @@
 name: Set up tests
 description: Builds the test image, and installs the repo inside it.
 
+inputs:
+  claude:
+    description: Which Claude Code the image runs the specs on, `mock` or `real`. Each is a target of tests/docker/Dockerfile.
+    default: mock
+
 runs:
   using: composite
   steps:
@@ -17,7 +22,7 @@ runs:
       uses: actions/cache/restore@v5
       with:
         path: ${{ runner.temp }}/test-image
-        key: test-image-${{ hashFiles('tests/docker/Dockerfile') }}-${{ hashFiles('tests/docker/test-ca.crt') }}
+        key: test-image-${{ inputs.claude }}-${{ hashFiles('tests/docker/Dockerfile') }}-${{ hashFiles('tests/docker/test-ca.crt') }}
     - if: steps.test-image.outputs.cache-hit == 'true'
       shell: bash
       run: |
@@ -30,10 +35,11 @@ runs:
       uses: docker/build-push-action@v7
       with:
         context: tests/docker
+        target: ${{ inputs.claude }}
         tags: tf-tests
         load: true
-        cache-from: type=gha,scope=tf-tests
-        cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=tf-tests' || '' }}
+        cache-from: type=gha,scope=tf-tests-${{ inputs.claude }}
+        cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope=tf-tests-{0}', inputs.claude) || '' }}
     - if: steps.test-image.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
       shell: bash
       run: |
@@ -44,7 +50,7 @@ runs:
       uses: actions/cache/save@v5
       with:
         path: ${{ runner.temp }}/test-image
-        key: test-image-${{ hashFiles('tests/docker/Dockerfile') }}-${{ hashFiles('tests/docker/test-ca.crt') }}
+        key: test-image-${{ inputs.claude }}-${{ hashFiles('tests/docker/Dockerfile') }}-${{ hashFiles('tests/docker/test-ca.crt') }}
     # The packages as built by the last run on main, with wireit's fingerprints, so `just test` rebuilds
     # only the packages whose sources changed: a cold build is 10.6s of each job (#274).
     - uses: actions/cache/restore@v5

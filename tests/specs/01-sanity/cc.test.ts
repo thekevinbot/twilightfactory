@@ -32,7 +32,9 @@ describe('oversight/tf-mod in a wide terminal', () => {
   });
 
   /** The pane opens by itself in a wide enough terminal. The mod only reads: it sends nothing but GETs to GitHub. */
-  test('It shows the state of main and the issues in a pane nobody asked for', async () => {
+  test('It shows the state of main and the issues in a pane nobody asked for', {
+    tags: ['real'],
+  }, async () => {
     const { github, term } = claude();
     await shown(term.getByText(/#91 /));
     await shown(term.getByText(/#90 /));

@@ -29,6 +29,8 @@ export default defineConfig({
     // Each tf spec starts a multi-threaded tf; on 4 vCPUs, 2 workers cut the tf-spec median ~26% vs 3 for ~12% more wall (#274).
     maxWorkers: '50%',
     passWithNoTests: true,
+    // CI runs these on Claude Code itself too, in a job of their own; the rest run only on its mock. Five at most.
+    tags: [{ name: 'real', description: 'Holds the mock of Claude Code to the real one: starting, keys, the prompt, agents and /clear.' }],
     // Every test and hook gets 1s; a slow one is the thing to fix, not its limit.
     testTimeout: 1000,
     hookTimeout: 1000,

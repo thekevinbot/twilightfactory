@@ -41,7 +41,9 @@ describe('The prompt and the pane', () => {
   beforeEach(() => shown(claude().term.getByText(NEWEST), 30_000), 60_000);
 
   /** Up rings the newest open issue. After Escape typed text lands in the prompt, so the pane never traps the keys. */
-  test('Up from an empty prompt gives the pane the keys on the newest open issue, and Escape hands them back', async () => {
+  test('Up from an empty prompt gives the pane the keys on the newest open issue, and Escape hands them back', {
+    tags: ['real'],
+  }, async () => {
     const { term } = claude();
     term.write(KEY.up);
     await rung(term.getByText(NEWEST));
