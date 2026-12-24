@@ -1,5 +1,6 @@
 import * as gh from 'twilight-gh';
 import { agentIssues, branchIssue } from './agent-worktree.js';
+import { originHeads } from './commit-git.js';
 import type { Input } from './current-state.js';
 import { laneAgent, type SystemAgent } from './system-agent.js';
 import { fixTrainState } from './fix-train.js';
@@ -10,7 +11,7 @@ import { mainState, type SystemMain } from './system-main.js';
 import { leftOutHeads } from './train.js';
 import { laneLineage, leftOutReasons, type SystemLineage } from './system-lineage.js';
 import { trainRows, trainRunRows } from './train-lineage.js';
-import { hasRef, isFeeder, isTrain, membersOf, TRAIN_BRANCH } from './train-refs.js';
+import { isFeeder, isTrain, MAIN, membersOf, TRAIN_BRANCH } from './train-refs.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { type Counts, type LaneRead, type SystemMachine, systemCounts, systemMachines, trainRead } from './system-machines.js';
 import { trainAsked } from './train-ask.js';
@@ -135,8 +136,12 @@ export const systemView = async (
   const breaks = trainBreaks(cwd).catch(() => undefined);
   const { listed, details } = await storedPulls(cwd);
   const pulls = listed.toSorted((a, b) => a.number - b.number);
+  // Every read below names commits, so git answers each once however often the view is built (#3396).
+  const heads = await originHeads(cwd);
+  const baseOf = (base: string) => heads.get(base) ?? `refs/remotes/origin/${base}`;
+  const mainHead = heads.get('main') ?? MAIN;
   const sizes = new Map(
-    await Promise.all(pulls.filter(pull => !isTrain(pull)).map(async pull => [pull.number, await pullSize(cwd, pull.base, pull.headSha)] as const)),
+    await Promise.all(pulls.filter(pull => !isTrain(pull)).map(async pull => [pull.number, await pullSize(cwd, baseOf(pull.base), pull.headSha)] as const)),
   );
   // Its issue by tf's issue-<N> branch (#701), else the first one it closes (#2213).
   const issueOf = (pull: gh.OpenPull) => {
@@ -155,31 +160,24 @@ export const systemView = async (
   });
   const feeders = pulls.filter(isFeeder);
   const trains = pulls.filter(isTrain).toSorted((a, b) => laneOrder(a) - laneOrder(b));
-  const riding = new Set<number>();
-  const lanes: SystemLane[] = [];
-  const ran: LaneRead[] = [];
   const rows = await trainRows(cwd).catch(() => []);
   const syncedRuns = await trainRunRows(cwd).catch(() => []);
-  let runnersFull = false;
   const laneOf = async (pull: gh.OpenPull) => {
-    const ref = `refs/remotes/origin/${pull.head}`;
-    const members = (await hasRef(cwd, ref)) ? await membersOf(cwd, ref, feeders) : [];
+    const head = heads.get(pull.head);
+    const members = head ? await membersOf(cwd, head, feeders, mainHead) : [];
     if (closingSplit(pull, members)) {
       return;
     }
-    const { input, run: found } = await fixTrainInput(cwd, ref, members, pull.headSha).catch(() => ({
-      input: { pulls: members, current: true, run: 'none' as const, answered: false },
-      run: null,
-    }));
+    const { input, run: found } = await fixTrainInput(cwd, head ?? `refs/remotes/origin/${pull.head}`, members, pull.headSha, undefined, false, mainHead).catch(
+      () => ({
+        input: { pulls: members, current: true, run: 'none' as const, answered: false },
+        run: null,
+      }),
+    );
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
     const agent = await laneAgent(run === 'failed', cwd, members, feeders);
-    runnersFull ||= found !== null && gh.waitingForRunner(found);
-    for (const number of members) {
-      riding.add(number);
-    }
-    ran.push({ open: pull, run, found, members });
-    lanes.push({
+    const lane: SystemLane = {
       branch: pull.head,
       number: pull.number,
       head: pull.headSha,
@@ -189,11 +187,14 @@ export const systemView = async (
       riders: feeders.filter(({ number }) => members.includes(number)).map(rider => cell(rider, culprit ? { culprit: true } : {})),
       ...laneLineage(rows, pull, STATES[run], syncedRuns),
       ...agent,
-    });
+    };
+    return { lane, read: { open: pull, run, found, members } };
   };
-  for (const open of trains) {
-    await laneOf(open);
-  }
+  const built = (await Promise.all(trains.map(laneOf))).filter(each => each !== undefined);
+  const lanes = built.map(({ lane }) => lane);
+  const ran: LaneRead[] = built.map(({ read }) => read);
+  const riding = new Set(ran.flatMap(({ members }) => members));
+  const runnersFull = ran.some(({ found }) => found !== null && gh.waitingForRunner(found));
   placeInLine(lanes, ran);
   const trainPull = trains.find(({ head }) => head === TRAIN_BRANCH);
   const leftOut = leftOutReasons(trains, rows, leftOutHeads((trainPull && details.get(trainPull.number)?.body) ?? ''));

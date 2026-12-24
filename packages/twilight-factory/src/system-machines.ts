@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, trainState } from 'twilight-train-machine';
 import { agentTable } from './agent-table.js';
-import { git } from './implementors/action.js';
+import { commitGit } from './commit-git.js';
 import { mermaidLines } from './machine-diagrams.js';
 import { leftOutHeads } from './train.js';
 import { TRAIN_BRANCH } from './train-refs.js';
@@ -70,7 +70,7 @@ export const trainRead = (ran: LaneRead[], feeders: gh.OpenPull[], details: Map<
 const CI = { none: 'pending', running: 'pending', passed: 'success', failed: 'failure', cancelled: 'cancelled' } as const;
 
 const waited = (cwd: string, sha: string) =>
-  git(cwd, 'log', '-1', '--format=%ct', sha).then(
+  commitGit(cwd, 'log', '-1', '--format=%ct', sha).then(
     seconds => Date.now() - Number(seconds) * 1000,
     () => 0,
   );

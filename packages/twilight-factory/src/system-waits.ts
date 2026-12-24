@@ -1,7 +1,7 @@
 import * as gh from 'twilight-gh';
 import { NEXT_AFTER_MS } from 'twilight-train-machine';
+import { commitGit } from './commit-git.js';
 import type { LaneRead } from './system-machines.js';
-import { git } from './train-refs.js';
 
 // What the system tab shows of a wait: a known one counts down (#2944), one with no known end shows its place (#3256).
 
@@ -34,7 +34,7 @@ export const departure = async (cwd: string, testing: boolean, heads: string[]):
   if (!testing) {
     return undefined;
   }
-  const committed = await Promise.all(heads.map(sha => git(cwd, 'log', '-1', '--format=%ct', sha).then(Number, () => Number.NaN)));
+  const committed = await Promise.all(heads.map(sha => commitGit(cwd, 'log', '-1', '--format=%ct', sha).then(Number, () => Number.NaN)));
   const first = Math.min(...committed.filter(Number.isFinite));
   return Number.isFinite(first) ? { ends: new Date(first * 1000 + NEXT_AFTER_MS).toISOString(), totalMs: NEXT_AFTER_MS } : undefined;
 };

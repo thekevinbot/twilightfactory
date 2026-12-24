@@ -1,4 +1,5 @@
 import * as gh from 'twilight-gh';
+import { commitGit } from './commit-git.js';
 import { FIX_TRAIN_GLOBS, type FixTrainInput, git, isFixTrainBranch } from './fix-train.js';
 import { clearStaleRefLocks } from './ref-locks.js';
 import { serially } from './worktrees.js';
@@ -16,7 +17,7 @@ export { git } from './fix-train.js';
 export const lines = (text: string) => (text ? text.split('\n') : []);
 
 export const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
-  git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(
+  commitGit(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(
     () => true,
     () => false,
   );
@@ -111,9 +112,9 @@ export const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
 };
 
 // The open feeders whose heads are in the branch and not on main.
-export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[]) => {
+export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[], main = MAIN) => {
   // One git process for every pull request: a busy repo's tick asks this of each train.
-  const inside = new Set(lines(await git(cwd, 'rev-list', ref, '--not', MAIN).catch(() => '')));
+  const inside = new Set(lines(await commitGit(cwd, 'rev-list', ref, '--not', main).catch(() => '')));
   return listed
     .filter(({ headSha }) => inside.has(headSha))
     .map(({ number }) => number)
@@ -121,4 +122,5 @@ export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[])
 };
 
 // How many pull requests the branch's build merged: its first-parent merges past main, whatever the riders did since (#3135).
-export const ridersOf = async (cwd: string, ref: string) => Number(await git(cwd, 'rev-list', '--count', '--first-parent', '--merges', ref, '--not', MAIN));
+export const ridersOf = async (cwd: string, ref: string, main = MAIN) =>
+  Number(await commitGit(cwd, 'rev-list', '--count', '--first-parent', '--merges', ref, '--not', main));

@@ -1,19 +1,17 @@
-import { FIX_TRAIN_GLOBS, isFixTrainBranch } from './fix-train.js';
-import { runFile } from './run-file.js';
+import { commitGit, originHeads } from './commit-git.js';
+import { isFixTrainBranch } from './fix-train.js';
 
 export interface TrainPull {
   number: number;
   head: string;
 }
 
-const git = async (cwd: string, ...args: string[]) => (await runFile('git', args, { cwd })).stdout.trim();
-
 const lines = (text: string) => (text ? text.split('\n') : []);
 
-const isNextTrain = (ref: string) => /^refs\/remotes\/origin\/train-\d+$/.test(ref);
+const isNextTrain = (branch: string) => /^train-\d+$/.test(branch);
 
 const merges = (cwd: string, head: string, onto: string) =>
-  git(cwd, 'merge-tree', '--write-tree', onto, head).then(
+  commitGit(cwd, 'merge-tree', '--write-tree', onto, head).then(
     () => true,
     () => false,
   );
@@ -24,24 +22,22 @@ const merges = (cwd: string, head: string, onto: string) =>
 // train's left-out rides once it merges onto main: it was never on a failed train (#2721). Read from git each time, so
 // the fix train carries no record of it (#2270). Reads origin's refs as last fetched; the caller fetches.
 export const regularTrainPulls = async (cwd: string, pulls: TrainPull[]): Promise<number[]> => {
-  const fixTrains = lines(await git(cwd, 'for-each-ref', '--format=%(refname)', ...FIX_TRAIN_GLOBS.map(glob => `refs/remotes/origin/${glob}`))).filter(ref =>
-    isFixTrainBranch(ref.slice('refs/remotes/origin/'.length)),
-  );
-  const suspect = new Set(fixTrains.length > 0 ? lines(await git(cwd, 'rev-list', ...fixTrains, '--not', 'refs/remotes/origin/main')) : []);
+  const heads = await originHeads(cwd);
+  const main = heads.get('main') ?? 'refs/remotes/origin/main';
+  const fixTrains = [...heads].filter(([branch]) => isFixTrainBranch(branch)).map(([branch, head]) => ({ branch, head }));
+  const suspect = new Set(fixTrains.length > 0 ? lines(await commitGit(cwd, 'rev-list', ...fixTrains.map(({ head }) => head), '--not', main)) : []);
   if (suspect.size === 0) {
     return pulls.map(pull => pull.number);
   }
-  const riders: number[] = [];
-  for (const pull of pulls) {
-    const own = lines(await git(cwd, 'rev-list', pull.head, '--not', 'refs/remotes/origin/main'));
+  const rides = async (pull: TrainPull) => {
+    const own = lines(await commitGit(cwd, 'rev-list', pull.head, '--not', main));
     if (own.some(commit => suspect.has(commit))) {
-      continue;
+      return false;
     }
-    const clean = await Promise.all(fixTrains.map(fixTrain => merges(cwd, pull.head, fixTrain)));
+    const clean = await Promise.all(fixTrains.map(({ head }) => merges(cwd, pull.head, head)));
     const conflicts = fixTrains.filter((_, index) => !clean[index]);
-    if (conflicts.length === 0 || (conflicts.every(isNextTrain) && (await merges(cwd, pull.head, 'refs/remotes/origin/main')))) {
-      riders.push(pull.number);
-    }
-  }
-  return riders;
+    return conflicts.length === 0 || (conflicts.every(({ branch }) => isNextTrain(branch)) && (await merges(cwd, pull.head, main)));
+  };
+  const riding = await Promise.all(pulls.map(rides));
+  return pulls.filter((_, index) => riding[index]).map(({ number }) => number);
 };
