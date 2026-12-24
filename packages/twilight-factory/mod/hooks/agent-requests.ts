@@ -119,6 +119,10 @@ async function startOnce($: EngineInterface, cwd: string, request: Start, name: 
     return;
   }
   const [running] = await live($, name);
+  if (running) {
+    // A live subagent's recorded end is an earlier turn's. One recorded from here on is its own.
+    ended.delete(running.id);
+  }
   const agentId = running?.id ?? (await spawnShown($, cwd, request, name));
   if (!agentId) {
     return;
@@ -126,8 +130,7 @@ async function startOnce($: EngineInterface, cwd: string, request: Start, name: 
   begun.set(agentId, { cwd: request.dir, description: name });
   worktrees.set(agentId, request.dir);
   await markWorking($, stateFile, agentId, seen);
-  // A live subagent's recorded end is an earlier turn's.
-  const answered = running ? undefined : ended.get(agentId);
+  const answered = ended.get(agentId);
   ended.delete(agentId);
   if (answered !== undefined) {
     await finish($, agentId, request.dir, request.dir, name, answered);

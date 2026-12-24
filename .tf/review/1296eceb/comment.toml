@@ -1,0 +1,14 @@
+target = "file"
+commit = "4294bb4c"
+file = "packages/twilight-factory/mod/hooks/agent-requests.ts"
+line = 121
+column = 1
+level = 1
+comment = """
+Changed: When tf takes over an agent your session already started, and that agent finishes during the takeover, tf now delivers its work.
+Why: tf threw that finish away as an old one, so the issue looked busy and no pull request opened. The spec for it failed in two of the last three full runs on Actions (#3396).
+Risk: It changes when tf counts an agent as finished. If it is wrong, tf could deliver an agent's commits before it is done.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:35:09Z
