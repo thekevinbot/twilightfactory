@@ -1,4 +1,6 @@
 /** The status row on top of the pane: main's state, and the review and release buttons beside it (#571). */
+import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FULL_WIDTH } from '../../../config.ts';
 import { storedWorld } from '../../../utils/agent-world.ts';
@@ -9,12 +11,17 @@ import {
   shown,
   unrung,
 } from '../../../utils/claude-pool.ts';
+import { until } from '../../../utils/delivery.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
 
 const NEWEST = '#91 Newest issue';
 const OLDER = '#90 Older issue';
 const REVIEW = /review(?= +release)/;
 const RELEASE = 'release due';
+
+const ADDRESS = /http:\/\/localhost:\d+\//;
+
+type Term = ReturnType<ReturnType<typeof claudePool>>['term'];
 
 const world = storedWorld({
   ...openIssue(91, 'Newest issue'),
@@ -83,19 +90,23 @@ describe('The keys on the status row', () => {
   });
 });
 
+const addressIn = (term: Term) => term.getByText(ADDRESS);
+
+// For a hook: Enter on the review button, and the review site has started.
+const openReview = async (term: Term) => {
+  await shown(term.getByText(OLDER), 30_000);
+  await takeKeys(term, NEWEST);
+  await press(term, KEY.up, KEY.right);
+  await rung(term.getByText(REVIEW));
+  term.write(KEY.enter);
+  await shown(addressIn(term), 15_000);
+};
+
 /** Enter on the review button has opened the review: the hook waits for the review site to start. */
 describe('The review button', () => {
   const claude = claudePool({ tests: 3, world });
-  const address = () => claude().term.getByText(/http:\/\/localhost:\d+\//);
-  beforeEach(async () => {
-    const { term } = claude();
-    await shown(term.getByText(OLDER), 30_000);
-    await takeKeys(term, NEWEST);
-    await press(term, KEY.up, KEY.right);
-    await rung(term.getByText(REVIEW));
-    term.write(KEY.enter);
-    await shown(address(), 15_000);
-  }, 60_000);
+  const address = () => addressIn(claude().term);
+  beforeEach(() => openReview(claude().term), 60_000);
 
   /** The site runs on this machine, so the pane shows its address to open (#1810). The ring starts on the way back, so Enter twice is there and back (#2810). */
   test("It shows the review site's address in place of the list, and Enter goes back", async () => {
@@ -124,5 +135,60 @@ describe('The review button', () => {
     await rung(term.getByText('copy link'));
     term.write(KEY.enter);
     await shown(term.getByText("tf: copied the review site's link"));
+  });
+});
+
+const read = <T>(from: () => T) => {
+  try {
+    return from();
+  } catch {
+    // The process ended while it was being read.
+  }
+};
+
+// The checkout's review server, found in /proc by its command and folder.
+const serverIn = (cwd: string) =>
+  readdirSync('/proc').find(
+    pid =>
+      /^\d+$/.test(pid) &&
+      read(() => readFileSync(path.join('/proc', pid, 'cmdline'), 'utf8'))
+        ?.split('\0')
+        .includes('review-server') &&
+      read(() => readlinkSync(path.join('/proc', pid, 'cwd'))) === cwd,
+  );
+
+const answers = (url: string) =>
+  fetch(url).then(
+    ({ ok }) => ok,
+    () => false,
+  );
+
+/** The review site's server is killed under an open review, as a reload of the mod once did. */
+describe('A review server that dies', () => {
+  const claude = claudePool({ tests: 1, world });
+  let url = '';
+  let killed: string | undefined;
+  let down = false;
+  beforeEach(async () => {
+    const { cwd, term } = claude();
+    await openReview(term);
+    url =
+      term
+        .getBuffer()
+        .map(row => ADDRESS.exec(row.join(''))?.[0])
+        .find(Boolean) ?? '';
+    killed = serverIn(cwd);
+    process.kill(Number(killed), 'SIGKILL');
+    down = await until(async () => !(await answers(url)), 5000);
+    await until(() => answers(url), 30_000);
+  }, 60_000);
+
+  /** Kevin had the address open, and the site refused every connection until he restarted Claude Code (#2766). */
+  test('Comes back at the address the pane still shows', async () => {
+    const { cwd, term } = claude();
+    expect(down).toBe(true);
+    expect(await answers(url)).toBe(true);
+    expect(serverIn(cwd)).not.toBe(killed);
+    await shown(addressIn(term));
   });
 });

@@ -105,37 +105,43 @@ describe('With a port in the shared config and a host in the local one', () => {
   });
 });
 
-/** Sites run side by side: one per checkout, and tf's own specs start many. They share the page's built libraries. */
-describe('With another site starting beside it', () => {
+/** Sites run side by side: one per checkout, and tf's own specs start many. They share the page's built libraries, one set for each NODE_ENV. */
+describe('A site with others starting beside it', () => {
   const drawn: string[] = [];
-  beforeAll(async () => {
-    const first = await serveIn(
-      await configured('[review.server]\nport = 0\n'),
-    );
-    const drawing = { done: false };
-    const other = serveIn(await configured('[review.server]\nport = 0\n'), {
-      NODE_ENV: 'production',
-    }).then(() => {
-      drawing.done = true;
-    });
-    do {
-      const { page } = await openPage(new URL('mod/', first).href);
-      drawn.push(
-        await page
-          .locator('.mod-pane .failure-rows')
-          .waitFor({ timeout: 5000 })
-          .then(
-            () => 'drawn',
-            () => 'blank',
-          ),
+  const draws = async (url: string) => {
+    const { page } = await openPage(new URL('mod/', url).href);
+    return page
+      .locator('.mod-pane .failure-rows')
+      .waitFor({ timeout: 5000 })
+      .then(
+        () => 'drawn',
+        () => 'blank',
       );
-      await page.context().close();
-    } while (!drawing.done);
-    await other;
+  };
+  beforeAll(async () => {
+    const own = await configured('[review.server]\nport = 0\n');
+    const first = await serveIn(own);
+    const mine = process.env.NODE_ENV ?? '';
+    // Pages open for as long as the others take to start.
+    for (const NODE_ENV of [
+      mine,
+      mine === 'production' ? 'development' : 'production',
+    ]) {
+      const drawing = { done: false };
+      const other = serveIn(await configured('[review.server]\nport = 0\n'), {
+        NODE_ENV,
+      }).finally(() => {
+        drawing.done = true;
+      });
+      do {
+        drawn.push(await draws(first));
+      } while (!drawing.done);
+      drawn.push(await draws(await other));
+    }
   }, 60_000);
 
   /** One site rebuilt the libraries under another's page, which then never drew (#3278, #3454). */
-  test('Its pages still draw', () => {
+  test('Every page draws', () => {
     expect(drawn).toEqual(drawn.map(() => 'drawn'));
   });
 });

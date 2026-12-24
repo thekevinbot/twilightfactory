@@ -90,7 +90,7 @@ describe.each(['files', 'trains', 'system'])('Opened on the %s tab', name => {
     await button(page, 'settings').click();
     await popover(page).getByRole('switch', { name: 'auto-pickup' }).waitFor();
     await button(page, 'scheduled agents').click();
-    await scheduled(page, 'nightly').waitFor();
+    await scheduled(page, 'nightly').click();
     expect(new URL(page.url()).pathname).toBe(`/${name}/`);
     expect(await page.locator('nav.pages [aria-current]').textContent()).toBe(
       name,
