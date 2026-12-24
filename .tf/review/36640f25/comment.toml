@@ -1,0 +1,14 @@
+target = "file"
+commit = "57a2fa9c"
+file = "packages/twilight-factory/src/code-version.ts"
+line = 7
+column = 1
+level = 2
+comment = """
+Changed: tf now starts again on its new code when a merge changes only its train rules or its scheduled agents' rules.
+Why: The list of packages it watched was written by hand and missed those two, so it went on with the old rules until another package changed or it was restarted. It now reads the list from its own package file.
+Risk: A new package of tf's that isn't named `twilight-…` would be missed the same way.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T05:58:06Z

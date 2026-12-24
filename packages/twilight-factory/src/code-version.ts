@@ -3,16 +3,18 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const { dependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+  dependencies: Record<string, string>;
+};
+
 // tf's own build and the packages it links from the repo: what `after_pull` rebuilds (#464).
-export const codeDirs = (): string[] => [
-  path.dirname(fileURLToPath(import.meta.url)),
-  path.dirname(fileURLToPath(import.meta.resolve('twilight-gh'))),
-  path.dirname(fileURLToPath(import.meta.resolve('twilight-state-machine'))),
-  path.dirname(fileURLToPath(import.meta.resolve('twilight-system-machine'))),
-  path.dirname(fileURLToPath(import.meta.resolve('twilight-issue-machine'))),
-  path.dirname(fileURLToPath(import.meta.resolve('twilight-agent-machine'))),
-  path.dirname(fileURLToPath(import.meta.resolve('twilight-pull-request-machine'))),
-];
+export const codeDirs = (): string[] =>
+  [
+    import.meta.url,
+    ...Object.keys(dependencies)
+      .filter(name => name.startsWith('twilight-'))
+      .map(name => import.meta.resolve(name)),
+  ].map(url => path.dirname(fileURLToPath(url)));
 
 // A hash of the code on disk now. Read again on each check, so nothing is kept but the version tf runs.
 export const codeVersion = (): string => {
