@@ -1,6 +1,6 @@
 /** How the sync polls: what a quiet cycle costs, how it pages, how it backs off, and what it reads only now and then. */
 import { afterEach, describe, expect, test } from 'vitest';
-import { github, issueNode, listed } from './github.ts';
+import { github, issueNode, listed, until } from './github.ts';
 
 let gh: Awaited<ReturnType<typeof github>>;
 afterEach(() => gh?.stop());
@@ -127,7 +127,7 @@ describe('polling', () => {
     gh = await github();
     await gh.rest('GET', '/actions/runs\\?.*', { status: 401, body: { message: 'Bad credentials' } });
     const sync = gh.start();
-    await sync.cycle();
+    await until(async () => (await gh.file('sync.json')) !== undefined);
     expect((await gh.file('sync.json'))?.failing).toBeUndefined();
     await sync.cycle();
     gh.errors.length = 0;

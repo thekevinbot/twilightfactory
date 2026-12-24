@@ -57,7 +57,13 @@ export const startSync = (options: SyncOptions): Sync => {
   let past: Promise<void> | undefined;
   let stopped = false;
 
-  const save = () => files.write('sync.json', { cursor, syncedAt, ...(pausedUntil > Date.now() ? { pausedUntil: new Date(pausedUntil).toISOString() } : {}) });
+  const save = () =>
+    files.write('sync.json', {
+      cursor,
+      syncedAt,
+      ...(pausedUntil > Date.now() ? { pausedUntil: new Date(pausedUntil).toISOString() } : {}),
+      failing: failures.down(),
+    });
 
   // An event says only which pull request changed; the next read fetches it.
   const events = options.gh
@@ -92,7 +98,7 @@ export const startSync = (options: SyncOptions): Sync => {
           await save();
         }
       } else {
-        failures.failed(family);
+        failures.failed(family, error);
       }
       onError(family, error);
     }
@@ -241,6 +247,7 @@ export const startSync = (options: SyncOptions): Sync => {
       await Promise.all([guard('statuses', () => read.statuses(sha)), compare ? guard('since release', () => read.sinceRelease(sha)) : undefined]);
     }
     if (refused || !itemsRead) {
+      await save();
       return;
     }
     if (!started) {

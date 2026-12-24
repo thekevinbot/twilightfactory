@@ -21,7 +21,7 @@ describe('GitHub refuses every read', () => {
   /** GitHub's own words are under ERROR, where raw output belongs (#839), and the issues stay. */
   test('The row says since when, with the reason under ERROR', () => {
     const { term } = claude();
-    for (const text of [LINE, 'ERROR', 'Bad credentials', /#91 /]) {
+    for (const text of [LINE, 'ERROR', '401 {"message"', /#91 /]) {
       expect(term.getByText(text).isVisible(), String(text)).toBe(true);
     }
   });

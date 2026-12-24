@@ -8,7 +8,7 @@ Everything tf says to GitHub and hears from it, on Octokit. Reading is one sync'
 
 - It polls with ETags, so an unchanged list is a free 304. With `gh`, the gh CLI, it also follows Event Streams.
 - `askSync(socket, numbers)` asks it to read now, as after a write.
-- `sync.json` holds when the first full read ended, so an empty store can be told from one not yet read.
+- `sync.json` holds when the first full read ended, so an empty store can be told from one not yet read. It also says until when a rate limit pauses the sync, and since when and why GitHub fails its reads.
 - Its specs are in `specs/` and run with `just test-gh`.
 
 ## Events

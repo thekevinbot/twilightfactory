@@ -73,11 +73,11 @@ export interface Snapshot {
   issues: Issue[];
   // Set when the issues could not be read, so none of them left the open list.
   issuesError?: string;
-  // tf's own pause line, in place of main's state.
+  // tf's own line in place of main's state, while a rate limit or a failing GitHub keeps it from reading.
   error?: string;
   // Set by the mod when `tf state --json` gave no snapshot.
   failure?: Failure;
-  // That failure's error line or exception message, drawn only in the pane's error rows (#839).
+  // That failure's error line or exception message, or GitHub's own words while it fails tf's reads, drawn only in the pane's error rows (#839).
   failureDetail?: string;
   // The output line the latest pull notice carried, kept across reads until main pulls again (#849).
   noticeDetail?: string;
