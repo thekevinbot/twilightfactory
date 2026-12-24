@@ -1,0 +1,11 @@
+target = "commit"
+commit = "0091187e"
+level = 0
+comment = """
+Changed: The old way of reading GitHub is gone from the code, with the two packages only it used. tf behaves the same.
+Why: One sync now reads everything from GitHub, and nothing called the older code any more (#3396).
+Risk: It removes two dependencies and about 3,300 lines. If something still relied on them in a way the type check cannot see, that part of tf would stop.
+Check: nothing, for the record
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T06:57:12Z

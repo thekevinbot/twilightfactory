@@ -1,0 +1,14 @@
+target = "file"
+commit = "c9300bbc"
+file = "packages/gh/src/sync/run-jobs.ts"
+line = 126
+column = 1
+level = 1
+comment = """
+Changed: tf no longer loses the jobs of an old test run, or shows an old result for a run that was started again, when it reads the same run twice at once.
+Why: Reading the history and the regular look at GitHub overwrote each other's copy of a run (#3396). A spec that failed now and then turned out to be this bug.
+Risk: Every write of a run goes through this. If it is wrong, runs could show old jobs.
+Check: nothing, for the record
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T06:57:12Z
