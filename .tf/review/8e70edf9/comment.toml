@@ -1,0 +1,14 @@
+target = "file"
+commit = "6e80bbfa"
+file = "packages/twilight-factory/mod/hooks/pane.ts"
+line = 162
+column = 1
+level = 3
+comment = """
+Changed: After a key moves the ring, the pane checks that its bottom line shows the new row's commands, and redraws if not.
+Why: On a slow machine the line could keep the last row's commands, which failed a spec on Actions (#3396).
+Risk: That Claude Code drops the first redraw request is worked out from slowed-down runs, not seen directly. If it is wrong, the line could still go stale some other way.
+Check: nothing, for the record
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T13:38:45Z
