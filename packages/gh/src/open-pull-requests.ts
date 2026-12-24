@@ -1,28 +1,9 @@
 import type { Octokit } from '@octokit/rest';
 import { LRUCache } from 'lru-cache';
-import type { IssuePullRequest } from './fix-pull-requests.js';
 
 const split = (repo: string) => {
   const [owner = '', name = ''] = repo.split('/');
   return { owner, repo: name };
-};
-
-// Every pull request on the branch, open or closed, newest first. A REST read, so an unchanged answer is a free 304
-// (#1377).
-export const branchPullRequests = async (github: Octokit, repo: string, branch: string): Promise<IssuePullRequest[]> => {
-  const { owner } = split(repo);
-  const { data } = await github.rest.pulls.list({ ...split(repo), head: `${owner}:${branch}`, state: 'all', per_page: 100 });
-  return data
-    .map(pr => ({
-      number: pr.number,
-      branch: pr.head.ref,
-      headSha: pr.head.sha,
-      merged: pr.merged_at !== null,
-      draft: pr.draft ?? false,
-      url: pr.html_url,
-      closed: pr.state === 'closed',
-    }))
-    .toSorted((a, b) => b.number - a.number);
 };
 
 // The open pull requests on the branch, from the open list: its URL is the hub's, so they share one ETag and a check

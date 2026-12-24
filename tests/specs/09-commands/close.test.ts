@@ -45,4 +45,20 @@ describe('tf close', () => {
       (await github.requests()).filter(({ method }) => method === 'GET'),
     ).toEqual([]);
   });
+
+  /** A failure there leaves the issue open, so Kevin can close it again (#1057, #1544). */
+  test('leaves the issue open and says so when its pull request fails to close', async () => {
+    const { sha, seed, github } = tf();
+    await github.refuseClose(93);
+    await seed({
+      'pull-requests/93.json': openPull(repo, 93, 'issue-91', sha),
+    });
+    await expect(close('91')).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringMatching(
+        /^tf: couldn't close #91: .*No closing today/,
+      ),
+    });
+    expect(await closed()).toEqual([`/repos/${repo}/pulls/93`]);
+  });
 });

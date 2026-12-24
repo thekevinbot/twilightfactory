@@ -40,6 +40,7 @@ export const fromLoop = async (
   pathname:
     | `/${'state' | 'status' | 'settings' | 'pane' | 'openings' | 'bug-issues'}`
     | `/agents${string}`
+    | `/issues/${number}/close?${string}`
     | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings' | 'failing' | 'flakes' | 'claim'}?${string}`,
   method: 'GET' | 'POST' = 'GET',
 ) => {

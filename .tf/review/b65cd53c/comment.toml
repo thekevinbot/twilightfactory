@@ -1,0 +1,14 @@
+target = "file"
+commit = "1b1b3d04"
+file = "packages/twilight-factory/src/close.ts"
+line = 6
+column = 1
+level = 1
+comment = """
+Changed: `tf close` now goes through tf's loop, which finds the issue's pull request in its own copy of GitHub instead of asking GitHub.
+Why: Only the one sync reads GitHub (#1474), and this command still made a read of its own (#1624).
+Risk: With no loop running, `tf close` now fails and says to start one. A pull request opened moments before, which the copy doesn't have yet, stays open.
+Check: That x in the pane still closes an issue and its pull request.
+"""
+source = "issue #1474"
+created = 2026-12-23T00:00:00Z

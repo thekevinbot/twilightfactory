@@ -32,6 +32,11 @@ export const loopClaim = async (cwd: string, number: number, started: boolean) =
   await fromLoop(cwd, `/claim?${new URLSearchParams({ number: String(number), started: String(started) })}`, 'POST');
 };
 
+// `tf close` closes through the loop, whose store says which pull request is on the issue's branch (#1624, #1474).
+export const loopClose = async (cwd: string, number: number, pullRequests: number[]) => {
+  await fromLoop(cwd, `/issues/${number}/close?${new URLSearchParams({ pullRequests: pullRequests.join(',') })}`, 'POST');
+};
+
 export const loopAgents = async (cwd: string) => (await fromLoop(cwd, '/agents')).agents as object[];
 
 // Run now goes through the loop's route, as the review site's pane does (#2108), so the mod keeps no copy of it (#2118).

@@ -217,23 +217,21 @@ export const idleGitHub = async (
       ],
     }),
   });
-  // From now on GitHub refuses every pull request tf opens, with this reason. WireMock prefers its newest answer.
-  const refusePulls = (message: string) =>
+  // From now on GitHub answers this write 422. WireMock prefers its newest answer.
+  const refuse = (method: string, path: string, body: object) =>
     admin('mappings', {
       method: 'POST',
-      body: JSON.stringify(
-        stub(
-          1,
-          'POST',
-          `${base}/pulls`,
-          {
-            message: 'Validation Failed',
-            errors: [{ resource: 'PullRequest', code: 'custom', message }],
-          },
-          422,
-        ),
-      ),
+      body: JSON.stringify(stub(1, method, `${base}${path}`, body, 422)),
     });
+  // Every pull request tf opens, with this reason.
+  const refusePulls = (message: string) =>
+    refuse('POST', '/pulls', {
+      message: 'Validation Failed',
+      errors: [{ resource: 'PullRequest', code: 'custom', message }],
+    });
+  // Every change to this pull request.
+  const refuseClose = (number: number) =>
+    refuse('PATCH', `/pulls/${number}`, { message: 'No closing today' });
   const stop = () =>
     admin('mappings/remove-by-metadata', {
       method: 'POST',
@@ -282,6 +280,7 @@ export const idleGitHub = async (
     writes,
     unanswered,
     refusePulls,
+    refuseClose,
     stop,
   };
 };
