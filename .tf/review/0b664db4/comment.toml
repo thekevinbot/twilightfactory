@@ -1,0 +1,14 @@
+target = "file"
+commit = "cbe968463"
+file = ".github/workflows/train-tests.yml"
+line = 6
+column = 1
+level = 2
+comment = """
+Changed: The specs that read the text of the workflow files and tested the CI scripts are gone. One spec replaces the part tf reads: a run's progress and its flaky tests.
+Why: They checked this repository's CI setup, not tf (#2367), and none of them noticed that the progress check had stopped working.
+Risk: Several of your decisions hold today but no longer have a spec: a train takes one runner job (#2359), a train retries a failed spec up to 3 times and main never does (#3532), a feeder never reports "Train tests" (#1800), a push never cancels main's run (#1780), CI has no median job (#2454), everything runs on Node 24 (#1712), and the suite uses three workers (#2750). The rules for which specs `tf test` and a branch's diff run have none either (#347, #2386). The median and complexity scripts now have no caller at all.
+Check: Whether any of these needs a spec back. The feeder one matters most, as a mistake there could let a pull request land untested.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:38:52Z

@@ -1,0 +1,14 @@
+target = "file"
+commit = "92fc7d859"
+file = "tests/utils/progress-reporter.ts"
+line = 57
+column = 1
+level = 3
+comment = """
+Changed: A tests run's progress check now counts its tests and names the failed ones. It had said 0/0 and failure, even on a run that passed.
+Why: The part that writes the count looked for its file in the wrong place and hid the error (#1025, #2725). Main still has this until the branch lands.
+Risk: The part of tf that reads the check and the flaky tests has specs in packages/gh, and no workflow runs those yet.
+Check: That a running train shows a count in the pane once this lands.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:38:52Z
