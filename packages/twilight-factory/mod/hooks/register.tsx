@@ -201,7 +201,7 @@ export const register: Register = on => {
     }
     // Taken here, not left to the button: Enter right behind the Up that rang the status reached whatever Claude Code
     // still had focused (#2782). With the menu open, its own items take Enter.
-    if (shownForKeys().listed && drawn.every(key => !(MENU as readonly string[]).includes(key)) && askView(session.ringed)) {
+    if (shownForKeys().listed && drawn.every(key => !(MENU as readonly string[]).includes(key)) && askView(session.ringed, lastShown.release)) {
       return {};
     }
     return enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e);

@@ -183,16 +183,19 @@ export async function toggleMenu($: EngineInterface, to?: boolean) {
   await $.ui.focus({ requestId: PANE, key: MENU[0] }).catch(() => undefined);
 }
 
-type View = 'status' | 'review' | 'scheduled' | 'settings';
+type View = 'status' | 'review' | 'release' | 'scheduled' | 'settings';
 
-const isView = (button: string | undefined): button is View => STATUS_KEYS.includes(button ?? '') && button !== 'release';
+const isView = (button: string | undefined): button is View => STATUS_KEYS.includes(button ?? '');
 
 // One named call each: Claude Code's loader refuses $ passed to a function looked up in a table (#1173).
-async function openView($: EngineInterface, view: View) {
+async function openView($: EngineInterface, view: View, release: Release) {
   if (view === 'status') {
     await toggleMenu($, true);
   } else if (view === 'review') {
     await openReview($);
+  } else if (view === 'release') {
+    // Not awaited: it waits on Kevin's answer, and the next Enter is served meanwhile.
+    void cut($, session.cwd, release).catch(() => undefined);
   } else if (view === 'scheduled') {
     await openScheduled($);
   } else {
@@ -202,15 +205,15 @@ async function openView($: EngineInterface, view: View) {
 
 // Enter asks here, and the session's own hooks open the menu or view. A key's hook that runs past its 50 ms has Claude
 // Code cut off the work it started, so under load the menu never opened (#2092, #3485).
-let asked: View | undefined;
+let asked: { view: View; release: Release } | undefined;
 let wakeView: (() => void) | undefined;
 
 // Whether `button` opens something, and so took the Enter.
-export function askView(button: string | undefined) {
+export function askView(button: string | undefined, release: Release = { due: false }) {
   if (!isView(button)) {
     return false;
   }
-  asked = button;
+  asked = { view: button, release };
   wakeView?.();
   return true;
 }
@@ -226,10 +229,10 @@ const nextViewAsk = () =>
 // Run from session.start for the session's life.
 export async function serveViews($: EngineInterface) {
   await nextViewAsk();
-  const view = asked;
+  const ask = asked;
   asked = undefined;
-  if (view) {
-    await openView($, view).catch(() => undefined);
+  if (ask) {
+    await openView($, ask.view, ask.release).catch(() => undefined);
   }
   void serveViews($);
 }

@@ -6,8 +6,23 @@ import { tellLoop } from './pane-read';
 import type { Release } from '../types';
 import { refusal } from './session';
 
+// Whether the question is up, or the release under way, so a second Enter or click asks nothing.
+let cutting = false;
+
 // Kevin confirms a release in a dialog; tf cuts it at main's head.
-export async function cut($: EngineInterface, cwd: string | undefined, { due, sha, tag, since }: Release) {
+export async function cut($: EngineInterface, cwd: string | undefined, release: Release) {
+  if (cutting) {
+    return;
+  }
+  cutting = true;
+  try {
+    await confirmCut($, cwd, release);
+  } finally {
+    cutting = false;
+  }
+}
+
+async function confirmCut($: EngineInterface, cwd: string | undefined, { due, sha, tag, since }: Release) {
   if (!(due && sha)) {
     $.ui.toast('tf: no release due');
     return;

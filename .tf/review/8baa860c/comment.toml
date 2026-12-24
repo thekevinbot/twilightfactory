@@ -1,0 +1,14 @@
+target = "file"
+commit = "4d1e57c0"
+file = "packages/twilight-factory/mod/hooks/release.ts"
+line = 10
+column = 1
+level = 2
+comment = """
+Changed: Enter on the pane's release button is now handled by tf itself, like the other buttons in that row. While its question is open or a release is under way, a second Enter or click does nothing.
+Why: Now and then the Enter was lost and the question never came up (#3396).
+Risk: The cause is a guess from how the other buttons failed: the loss showed up in 1 of 10 tries before and 0 of 20 after. No spec covers the second Enter. If the question ever hangs unanswered, the button stays dead until the session restarts.
+Check: That Enter on "release due" always brings up the question.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:33:46Z
