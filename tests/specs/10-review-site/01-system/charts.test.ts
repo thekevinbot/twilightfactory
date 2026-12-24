@@ -56,19 +56,25 @@ const zoom = (bucket: string) =>
 const says = (figure: string) => () => chart(page, figure);
 const SOON = { interval: 20 };
 
-// Whether each metric's canvas has anything on it.
+// Resolves once each of the five metrics' canvases has something on it, looked at in the page on each of its frames.
 const drawn = () =>
-  page.locator('#system figure[data-metric] canvas').evaluateAll(found =>
-    found.map(each => {
-      const canvas = each as HTMLCanvasElement;
-      const { width, height } = canvas;
-      const image = canvas
-        .getContext('2d')
-        ?.getImageData(0, 0, width, height).data;
-      return image?.some(value => value !== 0) ?? false;
-    }),
+  page.waitForFunction(
+    () => {
+      const canvases = [
+        ...document.querySelectorAll<HTMLCanvasElement>(
+          '#system figure[data-metric] canvas',
+        ),
+      ];
+      const hasInk = (canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        const ink = canvas.getContext('2d')?.getImageData(0, 0, width, height);
+        return ink?.data.some(value => value !== 0) ?? false;
+      };
+      return canvases.length === 5 && canvases.every(hasInk);
+    },
+    undefined,
+    { timeout: 800 },
   );
-const ALL = [true, true, true, true, true];
 
 /** In the last local hour the pull request of issue #5, opened four hours earlier, and one of no issue landed a minute apart. */
 describe('The charts of what landed', () => {
@@ -110,15 +116,24 @@ describe('The charts of what landed', () => {
       .toBe(`lead per hour: ${local(last)} 240`);
   });
 
-  /** The queue, merges, issues, lines and the lead time, at both zooms. The only SVG left on the tab is the machines' flowcharts (#3764). */
-  test('are drawn on their canvases, with no SVG chart left', async () => {
+  /** The queue, merges, issues, lines and the lead time, each on a canvas of its own. */
+  test('are drawn on their canvases zoomed in', async () => {
     await zoom('minute');
-    await expect.poll(drawn, SOON).toEqual(ALL);
+    await drawn();
+  });
+
+  /** A zoom puts new canvases in the page, and each is drawn again. */
+  test('are drawn again zoomed out', async () => {
     await zoom('hour');
     await expect
       .poll(says('data-metric="merges"'), SOON)
       .toBe(`merges per hour: ${local(last)} 2`);
-    await expect.poll(drawn, SOON).toEqual(ALL);
+    await drawn();
+  });
+
+  /** The only SVG left on the tab is the machines' flowcharts (#3764). */
+  test('are no SVG any more', async () => {
+    await drawn();
     const outside = await page
       .locator('#system svg')
       .evaluateAll(
