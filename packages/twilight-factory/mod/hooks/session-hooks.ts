@@ -83,12 +83,13 @@ export function sessionHooks(on: Parameters<Register>[0]) {
         onRestart: () => mark({ restarting: Date.now() }),
         onLine: line => void agentRequest($, home, line),
         onOutput: noticeDetail => mark({ noticeDetail }),
-      }).catch((error: unknown) => {
-        // The next refresh starts it again.
-        looping = false;
-        mark({ failure: 'crashed', failureDetail: error instanceof Error ? error.message : String(error) });
-        retry();
-      });
+      })
+        .catch((error: unknown) => mark({ failure: 'crashed', failureDetail: error instanceof Error ? error.message : String(error) }))
+        .then(() => {
+          // The next refresh starts it again: after a crash, or beside an older session, whose loop may have ended with it.
+          looping = false;
+          retry();
+        });
     };
     session.hold = envMs(await $.env.get('TF_FADE_HOLD_MS'), HOLD_MS);
     session.duration = Number(await $.env.get('TF_FADE_MS')) || FADE_MS;

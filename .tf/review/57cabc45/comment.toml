@@ -1,0 +1,14 @@
+target = "file"
+commit = "635b109ef"
+file = "packages/twilight-factory/mod/hooks/session-hooks.ts"
+line = 100
+column = 1
+level = 1
+comment = """
+Changed: A second Claude Code session in a repository shows how main is, marked read-only. It used to say "tf crashed" with an error. When the first session closes, the second still takes over within about 5 seconds.
+Why: Its own loop gives way to the first session's, which is how it should be (#623), and the pane took that for a crash.
+Risk: The second session quietly tries to start its loop every 5 seconds. If the first session's loop hangs while still answering, the second never takes over.
+Check: Open two sessions in one repository and see the second one's status.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-23T00:00:00Z

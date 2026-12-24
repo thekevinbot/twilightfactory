@@ -5,6 +5,7 @@ import { onRan } from './machine-runs.js';
 import { githubRepo } from './github-repo.js';
 import type { loopCore } from './loop-core.js';
 import { followMachines } from './machine-states.js';
+import { ALREADY_RUNS } from './loop-socket.js';
 import { orMissing } from './missing.js';
 
 const FIRST_READ_MS = 100;
@@ -123,7 +124,7 @@ export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: bool
     if (await loopAnswers(repo)) {
       process.stderr.write(`tf: a loop for ${repo} already runs; this one exits\n`);
       // biome-ignore lint/nursery/noProcessExit: nothing has started yet, and the running loop is the one to keep.
-      process.exit(1);
+      process.exit(ALREADY_RUNS);
     }
     // Under `--ticks` only: the count of state reads must include the first.
     const { serving: counted } = ticks ? (await import('./tick-lines.js')).tickServing(true, githubClient()) : {};

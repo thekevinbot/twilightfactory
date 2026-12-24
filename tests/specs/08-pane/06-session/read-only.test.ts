@@ -9,6 +9,8 @@ import {
   rung,
   shown,
 } from '../../../utils/claude-pool.ts';
+import { until } from '../../../utils/delivery.ts';
+import { tfStatus } from '../../../utils/loop.ts';
 import { KEY, takeKeys } from '../../../utils/pane.ts';
 
 const READ_ONLY = '⚠ read-only: another';
@@ -31,6 +33,29 @@ describe('A later session opened beside it', () => {
     const { term } = claude();
     expect(term.getByText('tf crashed').cells).toEqual([]);
     expect(term.getByText('already runs').cells).toEqual([]);
+    expect(term.getByText('passing').cells).not.toEqual([]);
+  });
+});
+
+/** The older session closed, and its loop with it. */
+describe('A later session left alone', () => {
+  const claude = claudePool({
+    tests: 1,
+    behindOlder: true,
+    started: term => shown(term.getByText(READ_ONLY), 30_000),
+  });
+  beforeEach(async () => {
+    const { closeOlder, term } = claude();
+    closeOlder();
+    // Its own loop tries again every few seconds.
+    await until(() => !term.getByText(READ_ONLY).isVisible(), 30_000);
+  }, 60_000);
+
+  /** Kevin should not have to restart it to act from it, and with no loop at all tf would stop. */
+  test('takes over: it runs the loop and may write', async () => {
+    const { cwd, env, term } = claude();
+    expect(await tfStatus(cwd, env)).toMatch(/^State: \S+/m);
+    expect(term.getByText(READ_ONLY).cells).toEqual([]);
     expect(term.getByText('passing').cells).not.toEqual([]);
   });
 });
@@ -66,7 +91,9 @@ describe('A later session', () => {
     term.write(KEY.enter);
     await rung(term.getByText(RUN));
     term.write(KEY.enter);
-    await shown(term.getByText(/tf: couldn't start a plain run: read-only/));
+    // A toast wraps.
+    await shown(term.getByText("tf: couldn't start a plain run:"));
+    await shown(term.getByText('read-only: another session is active'));
     expect(await github.writes()).toEqual([]);
   });
 

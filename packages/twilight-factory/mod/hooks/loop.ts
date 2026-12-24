@@ -16,8 +16,11 @@ export async function claudeProcess($: EngineInterface) {
 
 const STDERR_LINES = 100;
 
-// tf's loop is this session's child, so it ends with Claude Code. It exits 0 on new code (#597) and starts again. Any
-// other exit throws its error's line.
+// Another session's loop runs (src/loop-socket.ts).
+const ALREADY_RUNS = 3;
+
+// tf's loop is this session's child, so it ends with Claude Code. It exits 0 on new code (#597) and starts again. The
+// output ends when another session's loop runs, and any other exit throws its error's line.
 export async function* loopOutput($: EngineInterface, cli: string, checkout: string) {
   let code: number | null = 0;
   let stderr = '';
@@ -33,6 +36,9 @@ export async function* loopOutput($: EngineInterface, cli: string, checkout: str
       next = await output.next();
     }
     ({ code } = next.value);
+  }
+  if (code === ALREADY_RUNS) {
+    return;
   }
   throw new Error(stderrLine(stderr, code ?? 1));
 }

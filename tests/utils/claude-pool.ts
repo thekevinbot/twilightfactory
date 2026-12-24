@@ -154,6 +154,7 @@ const boot = async ({
       github,
       term,
       purge,
+      closeOlder: () => older?.stop(),
       // For a `tf` command to reach this session's loop.
       env: { ...github.env, XDG_RUNTIME_DIR: term.runtime, ...older?.env },
       seed: (files: Record<string, unknown>) => seedStore(cwd, files),
