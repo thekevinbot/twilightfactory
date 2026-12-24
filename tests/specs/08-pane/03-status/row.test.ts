@@ -85,7 +85,7 @@ describe('The keys on the status row', () => {
 
 /** Enter on the review button has opened the review: the hook waits for the review site to start. */
 describe('The review button', () => {
-  const claude = claudePool({ tests: 2, world });
+  const claude = claudePool({ tests: 3, world });
   const address = () => claude().term.getByText(/http:\/\/localhost:\d+\//);
   beforeEach(async () => {
     const { term } = claude();
@@ -115,5 +115,14 @@ describe('The review button', () => {
     await shown(term.getByText(NEWEST));
     term.write(KEY.down);
     await rung(term.getByText(NEWEST));
+  });
+
+  /** The address wraps in the pane's column, and a click opens only its first line, without the key that lets the page's chat send (#2736). */
+  test('Copy link, beside the way back, copies the address and says so', async () => {
+    const { term } = claude();
+    term.write(KEY.right);
+    await rung(term.getByText('copy link'));
+    term.write(KEY.enter);
+    await shown(term.getByText("tf: copied the review site's link"));
   });
 });
