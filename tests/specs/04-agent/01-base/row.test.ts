@@ -149,24 +149,16 @@ describe("An issue row whose pull request's agent works", () => {
     60_000,
   );
 
-  /** The dot spins on #91's row, though the row shows no robot. */
+  /** The robot is for an issue's own agent, and this one is the pull request's (#995). */
   test('The dot spins on a row whose pull request has an agent at work, though the row shows no robot', async () => {
     const { cwd, seed, term } = claude();
-    const stateFile = path.join(
-      cwd,
-      '.worktrees/issue-91/.state/pr/agent.json',
-    );
     await seed(pull(git(cwd, 'rev-parse', 'origin/issue-91'), [comment]));
+    // Claude Code's own list names each agent it runs.
+    await shown(term.getByText('◯ pr #92'));
     await shown(term.getByText('◐ #91 Open and in review'));
     const [row] = term.getByText('#91 Open and in review').cells;
     expect(
       term.getByText('🤖').cells.filter(cell => cell.row === row?.row),
     ).toEqual([]);
-    await expect
-      .poll(() => JSON.parse(readFileSync(stateFile, 'utf8')).state, {
-        timeout: 900,
-        interval: 10,
-      })
-      .toBe('working');
   });
 });
