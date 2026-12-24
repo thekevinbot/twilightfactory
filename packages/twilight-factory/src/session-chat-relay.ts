@@ -1,7 +1,9 @@
-import { request } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { socketPath } from './loop-socket.js';
 import { githubRepo } from './github-repo.js';
+
+// Not an ESM import, which loads undici and slows its start (#3659).
+const { request } = process.getBuiltinModule('node:http');
 
 // A local socket, so retrying often costs nothing, and the chat attaches as soon as a restarted loop answers.
 const RETRY_MS = 100;

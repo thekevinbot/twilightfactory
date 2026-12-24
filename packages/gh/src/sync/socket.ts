@@ -1,6 +1,8 @@
 import { mkdir, unlink } from 'node:fs/promises';
-import { createServer, request } from 'node:http';
 import path from 'node:path';
+
+// Not an ESM import, which loads undici and slows each start (#3659).
+const { createServer, request } = process.getBuiltinModule('node:http');
 
 // POST /read?numbers=1,2: read those items, and everything polled, before answering. A GET asks only whether it runs.
 export const serveSync = async (socket: string, read: (numbers: number[]) => Promise<void>) => {
