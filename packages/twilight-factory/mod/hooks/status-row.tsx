@@ -21,26 +21,28 @@ const menu = atom({ plugin: 'tf', key: 'menu' } as const, { open: false } as Run
 
 const GAP = 2;
 
+// The text, or nothing when `room` is too small for all of it.
+const fits = (text: string, room: number) => (cells(text) <= room ? text : '');
+
 const statusDot = (shown: Snapshot, icon: string, now: number) => (session.busy.has('status') ? spinFrame(now, session.spinFrame) : mainDot(shown, icon));
 
 const dotStyle = (shown: Snapshot): Style => (session.busy.has('status') ? { color: 'warning' } : mainDotStyle(shown));
 
 const releaseLabel = (release: Release) => (session.busy.has('release') ? { text: 'releasing…', style: { color: 'warning' } } : idleRelease(release));
 
-// A running tests run's bar and count after the state, then how many failed and the first failed name, cut to `room`.
-const runProgress = ({ main }: Snapshot, room: number) => {
+// A running tests run's bar and count after the state, then how many failed and the first failed name, cut to what
+// `stateCells` leave. Only what fits in `room` is there, as Claude Code wraps the rest down the pane; the failures
+// outlast the count.
+const runProgress = ({ main }: Snapshot, room: number, stateCells: number) => {
   const progress = main?.running ? main.progress : undefined;
   if (!progress) {
     return;
   }
-  const count = ` ${progressText(progress)}`;
   const [first = ''] = progress.failed;
-  if (!first) {
-    return { count, cells: cells(count) };
-  }
-  const failed = `${progress.failed.length} failed`;
-  const name = fitTo(` ${first}`, room - cells(count) - cells(SEPARATOR) - cells(failed));
-  return { count, failed, name, cells: cells(count) + cells(SEPARATOR) + cells(failed) + cells(name) };
+  const failed = first && fits(`${SEPARATOR}${progress.failed.length} failed`, room);
+  const count = fits(` ${progressText(progress)}`, room - cells(failed));
+  const name = failed && fitTo(` ${first}`, room - stateCells - cells(count) - cells(failed));
+  return { count, failed: failed.slice(SEPARATOR.length), name, cells: cells(count) + cells(failed) + cells(name) };
 };
 
 function progressTexts({ Text }: Ui, { count, failed, name }: NonNullable<ReturnType<typeof runProgress>>) {
@@ -80,7 +82,8 @@ export function statusRow($: Render$, ui: Ui, shown: Snapshot, columns: number, 
   const fullState = stateLabel || PASSING;
   const dot = statusDot(shown, icon, now);
   const rest = GAP + cells(REVIEW) + GAP + cells(releaseText) + settingsCells;
-  const progress = runProgress(shown, columns - LEAD_CELLS - cells(fullState) - rest);
+  // The state keeps a cell at least.
+  const progress = runProgress(shown, columns - LEAD_CELLS - rest - 1, cells(fullState) - 1);
   const progressCells = progress?.cells ?? 0;
   // A state too long beside the buttons is cut, so the gaps between them stay.
   const stateText = clip(fullState, columns - LEAD_CELLS - progressCells - rest);
