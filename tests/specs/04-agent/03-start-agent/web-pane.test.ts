@@ -17,7 +17,7 @@ import { git } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 1000;
+const WAIT_MS = 800;
 
 let page: Page;
 let pane: Locator;

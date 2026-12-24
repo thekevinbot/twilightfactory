@@ -6,11 +6,11 @@
 import { describe, expect, test } from 'vitest';
 import {
   feeder,
+  LOOKED,
   openPull,
   startTrain,
   trainRun,
   trainStore,
-  trainTicks,
   warmTrain,
 } from '../../../utils/train.ts';
 import {
@@ -19,6 +19,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { settledAfter } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -68,7 +69,7 @@ describe("A culprit's agent", () => {
       ),
       'runs/9.json': trainRun(repo, 9, 'train', sha, failed()),
     });
-    expect(await trainTicks(loop.output, 2, 800)).toBeGreaterThanOrEqual(2);
+    expect(await settledAfter(loop.output, LOOKED)).toBe(true);
     expect(startsOf(loop, 12)).toBe(0);
   });
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -173,23 +173,19 @@ export const trainCheckout = async (
         )
       : [];
   const heads = new Map(pulls.map((pull, index) => [pull, shas[index] ?? '']));
+  // From the ref's file, as a git process each look slows the loop it waits on.
   const branch = (name: string) => {
     try {
-      return git(origin, 'rev-parse', '--verify', '-q', `refs/heads/${name}`);
+      return readFileSync(path.join(origin, 'refs/heads', name), 'utf8').trim();
     } catch {
       return '';
     }
   };
   // The trains on origin other than `train`: fix trains and next trains.
   const otherTrains = () =>
-    git(
-      origin,
-      'for-each-ref',
-      '--format=%(refname:lstrip=2)',
-      'refs/heads/train-*',
-    )
-      .split('\n')
-      .filter(Boolean);
+    readdirSync(path.join(origin, 'refs/heads')).filter(name =>
+      name.startsWith('train-'),
+    );
   // Origin's `name` once tf has pushed it, or '' after `ms`.
   const pushed = (name: string, ms: number) =>
     polled(() => branch(name), Boolean, ms);

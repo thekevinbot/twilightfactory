@@ -18,7 +18,7 @@ import { whenDone } from '../../../utils/when-done.ts';
 import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 1000;
+const WAIT_MS = 800;
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
