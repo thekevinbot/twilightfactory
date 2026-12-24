@@ -1,0 +1,14 @@
+target = "file"
+commit = "b6b9a8b47"
+file = "packages/twilight-factory/src/commit-git.ts"
+line = 9
+column = 1
+level = 0
+comment = """
+Changed: The trains tab answers faster in a busy repository: its budget spec went from about 145 ms to under 100 ms. While it runs, tf now remembers git's answers about a commit named by its full id, up to the newest 5000.
+Why: Rebuilding the tab's view started dozens of git commands each time, and specs of the scrolled tab ran past their second (#3396, #3660).
+Risk: It touches the rule that tf keeps no state in memory that decides what it does, because the train machine uses these answers too. Such an answer doesn't change once git has both commits, and a restart only asks git again. Failed lookups are not kept, but a wrong answer would last until a restart.
+Check: That keeping git's answers about fixed commits in memory is fine under the no-stored-state rule.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T03:09:19Z
