@@ -33,6 +33,8 @@ function refocus($: EngineInterface, key: string | undefined) {
 const listShown = () => session.over === undefined || session.over === 'menu';
 
 async function openSearch($: EngineInterface) {
+  // At once: a letter typed before the field is drawn and has the keys would act on the row that had the ring.
+  session.ringed = SEARCH;
   await update($, search, last => ({ open: true, text: last.text }));
   await resize($);
   $.ui.invalidate('ui.render');
