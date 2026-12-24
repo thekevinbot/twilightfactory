@@ -7,7 +7,7 @@
   body[data-tab="files"] .pane {
     display: flex;
     flex-direction: column;
-    block-size: 100vh;
+    block-size: calc(100vh - var(--status));
   }
 
   body[data-tab="files"] .tab[data-tab="files"] {
