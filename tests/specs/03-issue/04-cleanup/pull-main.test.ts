@@ -135,6 +135,49 @@ describe('A second pull whose build fails the same way', () => {
   });
 });
 
+/** The build of the main tf pulled failed. Then origin couldn't be reached for one pull, and now it can. */
+describe('A failed build with a failed pull after it', () => {
+  const FAILED = 'notice: after_pull failed: a.ts: error TS2304';
+  let world: Behind;
+  let output: () => string;
+  const says = async (text: string) => {
+    if (!(await until(() => output().includes(text), 30_000))) {
+      throw new Error(`tf never said "${text}":\n${output()}`);
+    }
+  };
+  beforeEach(async () => {
+    world = await behind();
+    const { checkout, cwd } = world;
+    appendFileSync(
+      path.join(cwd, CONFIG),
+      'after_pull = "echo \'a.ts: error TS2304\'; exit 2"\n',
+    );
+    ({ output } = await startTrain(checkout, trainStore(checkout, [])));
+    await says(FAILED);
+    git(cwd, 'remote', 'add', 'gone', '/tmp/tf-no-such-repo');
+    git(cwd, 'config', 'branch.main.remote', 'gone');
+    await seedStore(cwd, closedPull(checkout, 44, 'merged'));
+    await says('did not pull main: ');
+  }, 60_000);
+
+  /**
+   * The pane has room for one error. The failed pull's took the build's place, and the good pull then cleared it, over
+   * a build that is still broken (#3396).
+   */
+  test('tf says the build failed again once a pull works', async () => {
+    const { checkout, cwd } = world;
+    const before = output().length;
+    git(cwd, 'config', 'branch.main.remote', 'origin');
+    await seedStore(cwd, closedPull(checkout, 45, 'merged-too'));
+    const since = () => output().slice(before).split('\n');
+    await until(() => since().includes(FAILED), WAIT_MS);
+    expect(since().filter(line => PULL.test(line))).toEqual([
+      'notice: pulled main: already up to date',
+      FAILED,
+    ]);
+  });
+});
+
 /** tf leaves the checkout as it is. */
 describe('A main tf cannot pull', () => {
   /** The new commit changes the file edited here. Pulling it would lose the edit (#1742). */
