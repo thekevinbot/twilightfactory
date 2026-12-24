@@ -74,7 +74,6 @@ export {
   TIMEOUT_ANNOTATION,
   type TimedOut,
   tested,
-  isTrainBranch,
   isLowPriority,
   LOW_PRIORITY,
   waitingForRunner,

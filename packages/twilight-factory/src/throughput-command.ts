@@ -15,11 +15,10 @@ export const registerThroughput = (program: Command) =>
         { agentStartsTable },
         { loopBugIssues, loopFailing, loopFlakes, loopOpenings },
         { flakesTable },
-      ] = await Promise.all([import('./throughput.js'), import('./agent-starts.js'), import('./loop-asks.js'), import('./flakes.js')]);
+      ] = await Promise.all([import('./throughput.js'), import('./agent-starts.js'), import('./loop-asks.js'), import('./flakes-table.js')]);
       const first = since ?? weekAgo();
       // With no loop running, merges still count; only their issue-to-merge times are missing (#3210).
-      const opened = await loopOpenings(process.cwd()).catch(() => ({}));
-      const issues = await loopBugIssues(process.cwd()).catch(() => undefined);
+      const [opened, issues] = await Promise.all([loopOpenings(process.cwd()).catch(() => ({})), loopBugIssues(process.cwd()).catch(() => undefined)]);
       if (!issues) {
         process.stderr.write("tf: no loop answers here, so bugs aren't counted\n");
       }

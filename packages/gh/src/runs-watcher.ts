@@ -1,7 +1,8 @@
 import type { Found, PollContext } from './events.js';
 import { defineWatcher } from './events.js';
 import { type RunJob, runJobDetails } from './jobs.js';
-import { type ApiRun, isLowPriority, isTrainBranch, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW, waitingForRunner } from './runs.js';
+import { isTrainBranch } from './conventions.js';
+import { type ApiRun, isLowPriority, PR_WORKFLOW, type Run, toRun, TRAIN_WORKFLOW, WORKFLOW, waitingForRunner } from './runs.js';
 import { isTestRun, type TestRun, testFailures } from './test-run-watcher.js';
 
 // When a CI run last started or ended, as epoch milliseconds, and whether one is going now (#2643).

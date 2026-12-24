@@ -64,7 +64,8 @@ export const push = async (dir: string, branch: string) => {
   });
 };
 
+// One git for both, as every finished agent asks on each tick. It fails when the branch was never pushed.
 export const pushed = async (dir: string, branch: string) => {
-  const remote = await git(dir, 'rev-parse', '-q', '--verify', `refs/remotes/origin/${branch}`).catch(() => undefined);
-  return remote !== undefined && remote === (await git(dir, 'rev-parse', 'HEAD'));
+  const [head, remote] = (await git(dir, 'rev-parse', 'HEAD', `refs/remotes/origin/${branch}`, '--').catch(() => '')).split('\n');
+  return Boolean(head) && head === remote;
 };

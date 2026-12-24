@@ -1,4 +1,4 @@
-import { isTrainBranch } from 'twilight-gh';
+import { isTrainBranch } from 'twilight-gh/conventions';
 import { agentStarts } from './agent-starts.js';
 import { type BugDay, type BugIssue, bugDays } from './bug-days.js';
 import { failingByDay, type Spell } from './failing.js';

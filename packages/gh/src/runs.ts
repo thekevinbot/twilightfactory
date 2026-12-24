@@ -1,3 +1,4 @@
+import { isTrainBranch } from './conventions.js';
 import type { Octokit } from '@octokit/rest';
 import { RED_LABEL } from './conventions.js';
 
@@ -153,9 +154,6 @@ export const recentRuns = async (github: Octokit, repo: string, count = 10, work
 };
 
 export const TRAIN_WORKFLOW = 'train-tests.yml';
-
-// `train` and every other train by kind (#2580); `train-fix-<N>` is the old name of the others.
-export const isTrainBranch = (branch: string) => /^(?:train|train-\d+|split-\d+-(?:\d+-)?[ab]+|fork-\d+|culprit-\d+|train-fix-\d+)$/.test(branch);
 
 // The last finished runs of a train or fix train, newest first. Feeders' runs of the workflow skip every job (#1800).
 export const trainRuns = async (
