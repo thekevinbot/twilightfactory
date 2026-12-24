@@ -33,7 +33,7 @@ describe('A later session opened beside it', () => {
   });
   // Whether the pane ever showed a crash meanwhile, as the next read would clear one.
   let crashed = false;
-  // Nothing tells this session of a change, so each one it shows is a look of its own at the older session's loop.
+  // Each change it shows is a read of its own from the older session's loop.
   const showsChange = async (title: string) => {
     const { seed, term } = claude();
     await seed(openIssue(91, title));
@@ -70,6 +70,13 @@ describe('A later session opened beside it', () => {
     };
     expect(starts('run')).toBe(0);
     expect(starts('sync')).toBe(1);
+  });
+
+  /** It used to look at the older session's loop every five seconds, so two panes side by side showed different lists (#3396). */
+  test('draws a change as soon as the older one does', async () => {
+    const { seed, term } = claude();
+    await seed(openIssue(91, 'Fourth change'));
+    await shown(term.getByText('Fourth change'));
   });
 });
 

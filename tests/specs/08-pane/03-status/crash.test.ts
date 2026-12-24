@@ -2,11 +2,16 @@
  * What the pane says when tf itself breaks. The status row carries a short fixed label (#694, #835) and the error's
  * own words stay in the ERROR rows under the list, cut to fit (#839), so Kevin can tell a broken tf from a quiet one.
  */
-import { rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
-import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
+import {
+  claudePerTest,
+  gone,
+  openIssue,
+  shown,
+} from '../../../utils/claude.ts';
 import { until } from '../../../utils/until.ts';
 
 const START_MS = 15_000;
@@ -77,9 +82,40 @@ if (process.argv[2] === 'run' && existsSync(new URL('broken', import.meta.url)))
     const { term } = claude();
     expect(crashed).toBe(true);
     expect(term.getByText(/#91 /).isVisible()).toBe(true);
-    for (const gone of ['tf crashed', 'ERROR', 'boom mid-rebuild']) {
-      expect(term.getByText(gone).isVisible(), gone).toBe(false);
+    for (const text of ['tf crashed', 'ERROR', 'boom mid-rebuild']) {
+      expect(term.getByText(text).isVisible(), text).toBe(false);
     }
+  });
+});
+
+/** tf's loop dies on every start, and notes when each one was. */
+describe('A tf that crashes again and again', () => {
+  const plugin = modWithCli(
+    `const { appendFileSync } = await import('node:fs');
+if (process.argv[2] === 'run') { appendFileSync(new URL('starts', import.meta.url), Date.now() + ' '); throw new Error('boom'); }`,
+  );
+  const noted = path.join(plugin, '../dist/starts');
+  const starts = () =>
+    existsSync(noted)
+      ? readFileSync(noted, 'utf8').trim().split(' ').map(Number)
+      : [];
+  claudePerTest({
+    world,
+    plugin,
+    started: () => until(() => starts().length > 3, 10_000),
+  });
+
+  /**
+   * Most crashes are over in a moment, as when a build is half written, and the pane used to stay broken for five seconds
+   * after each. One that lasts waits longer each time, so tf doesn't start node over and over (#3396).
+   */
+  test('starts again within moments, and then waits longer each time', () => {
+    expect(starts().length).toBeGreaterThan(3);
+    const [first = 0, second = 0, third = 0, fourth = 0] = starts();
+    // A quarter, a half and a whole second, less what a clock may be off.
+    expect(second - first).toBeGreaterThan(200);
+    expect(third - second).toBeGreaterThan(450);
+    expect(fourth - third).toBeGreaterThan(950);
   });
 });
 
@@ -87,7 +123,7 @@ if (process.argv[2] === 'run' && existsSync(new URL('broken', import.meta.url)))
 describe('A tf that hangs', () => {
   const claude = claudePerTest({
     world,
-    env: { TF_STATE_TIMEOUT_MS: '1000' },
+    env: { TF_STATE_TIMEOUT_MS: '300' },
     plugin: modWithCli(
       `if (process.argv[2] === 'run') {
   const { mkdirSync } = await import('node:fs');
@@ -122,17 +158,14 @@ const crashed = new URL('crashed', import.meta.url);
 if (process.argv[2] === 'sync' && !existsSync(crashed)) { writeFileSync(crashed, ''); throw new Error('boom'); }`,
     ),
     // The store holds no release to start with, so one is due only once GitHub is read.
-    started: async term => {
-      await settled(term.getByText('release due'));
-      await until(() => !term.getByText('tf crashed').isVisible(), START_MS);
-    },
+    started: term => settled(term.getByText('release due')),
   });
 
   /** Without it the pane would go on showing what GitHub held when the reads stopped. Once they work, no failure stays. */
-  test('reads GitHub again, and shows no failure', () => {
+  test('reads GitHub again, and shows no failure', async () => {
     const { term } = claude();
     expect(term.getByText('release due').isVisible()).toBe(true);
-    expect(term.getByText('tf crashed').isVisible()).toBe(false);
+    await gone(term, 'tf crashed');
   });
 });
 
