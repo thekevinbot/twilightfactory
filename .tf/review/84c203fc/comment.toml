@@ -1,0 +1,11 @@
+target = "commit"
+commit = "78fbc0e8"
+level = 2
+comment = """
+Changed: The old checks of the review tab are replaced by checks of a real site. Three have no replacement: that a batch of old flags sorts last, that every level's card is set in normal weight (one level is still checked), and that the Mark reviewed button's tooltip says what it does.
+Why: Specs now go through what tf shows and does (#2367, #3396). The first read this repository's own flags, and the other two repeated a check for little gain.
+Risk: This was decided without Kevin. One of those three could break with no spec failing.
+Check: Whether any of the three matters enough to have its check back.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T05:25:56Z
