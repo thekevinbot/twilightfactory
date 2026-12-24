@@ -1,5 +1,5 @@
 target = "file"
-commit = "6b3e6f600"
+commit = "1495ee99b"
 file = "packages/twilight-factory/src/issue-thread.ts"
 line = 1
 column = 1
