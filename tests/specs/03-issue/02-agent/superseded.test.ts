@@ -33,7 +33,7 @@ describe('Two open pull requests for one issue', () => {
         number,
         `fix-${number}`,
         main,
-        { closes: [91], fixes: [91], draft, mergeable: 'conflicting' },
+        { fixes: [91], draft, mergeable: 'conflicting' },
       ),
     });
     const { github, pullWrites } = await startTrain(checkout, {

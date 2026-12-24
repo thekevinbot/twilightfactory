@@ -23,7 +23,7 @@ const pulls = numbers.map(number => ({
     COUNT + number,
     `issue-${number}`,
     `sha${number}`,
-    { closes: [number], createdAt: createdAt(number) },
+    { fixes: [number], createdAt: createdAt(number) },
   ),
 }));
 

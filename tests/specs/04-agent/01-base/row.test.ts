@@ -36,7 +36,7 @@ const comment = {
 // Pull request #92 from issue-91, which closes #91.
 const pull = (sha: string, comments: object[]) => ({
   'pull-requests/92.json': openPull(repo, 92, 'issue-91', sha, {
-    closes: [91],
+    fixes: [91],
     comments,
   }),
 });

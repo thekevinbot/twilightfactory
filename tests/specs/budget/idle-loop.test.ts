@@ -64,7 +64,7 @@ const tf = sharedLoop(
     const pulls = OPEN.map(number =>
       openPull(repo, number + 100, `issue-${number}`, delivered(cwd, number), {
         autoMerge: true,
-        closes: [number],
+        fixes: [number],
       }),
     );
     await seed({

@@ -96,7 +96,6 @@ describe('An issue an open pull request closes', () => {
     world: storedWorld({
       ...issue91(),
       'pull-requests/92.json': openPull(repo, 92, 'fix-92', 'a'.repeat(40), {
-        closes: [91],
         fixes: [91],
       }),
     }),

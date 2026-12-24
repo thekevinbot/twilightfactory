@@ -134,7 +134,7 @@ export const finished = async ({
     ...(open
       ? {
           'pull-requests/40.json': openPull(repo, 40, 'issue-12', open, {
-            closes: [12],
+            fixes: [12],
             ...pull,
           }),
         }

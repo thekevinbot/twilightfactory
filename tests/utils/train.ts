@@ -33,7 +33,7 @@ export const openPull = (
   updatedAt: '2026-12-14T00:00:00Z',
   autoMerge: false,
   labels: [],
-  closes: [],
+  fixes: [],
   ...fields,
 });
 
@@ -134,9 +134,13 @@ export const trainStore = (
   'runs/1.json': mainRun(1, main),
   [`statuses/${main}.json`]: { sha: main, statuses: [] },
   ...Object.fromEntries(
-    pulls.map(({ number, head, sha, body = '' }) => [
+    pulls.map(({ number, head, sha, mergeable = 'MERGEABLE', body = '' }) => [
       `pull-requests/${number}.json`,
-      openPull(repo, number, head, sha, { body, autoMerge: head === 'train' }),
+      openPull(repo, number, head, sha, {
+        body,
+        autoMerge: head === 'train',
+        mergeable: mergeable.toLowerCase(),
+      }),
     ]),
   ),
   'merge-states.json': {
