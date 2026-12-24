@@ -287,6 +287,7 @@ export const until = async (check: () => Promise<boolean>, ms = 300) => {
       return;
     }
     await new Promise(resolve => {
+      // biome-ignore lint/plugin: the one loop that polls for an event.
       setTimeout(resolve, 5);
     });
   }

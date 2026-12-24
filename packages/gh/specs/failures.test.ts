@@ -2,12 +2,16 @@
  * What the sync does when GitHub fails, stalls or runs short of calls. tf and every agent share one token, so a failing
  * read must neither lose what changed nor spend the calls that are left (#409, #836, #2378).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, describe, expect, test } from 'vitest';
 import { github, issueNode, listed, run, until } from './github.ts';
 
 let gh: Awaited<ReturnType<typeof github>>;
-afterEach(() => gh?.stop());
+let spare: typeof gh | undefined;
+afterEach(async () => {
+  await gh?.stop();
+  await spare?.stop();
+  spare = undefined;
+});
 
 const RUNS = '/actions/runs\\?.*';
 const ISSUES = '/issues\\?state=all.*';
@@ -49,6 +53,8 @@ describe('a read that fails', () => {
     const sync = gh.start();
     await sync.cycle();
     expect(gh.errors.some(error => error.startsWith('runs: '))).toBe(true);
+    // The history, read behind the first cycle, asks for the same jobs.
+    await until(async () => gh.errors.some(error => error.startsWith('history: ')));
     gh.errors.length = 0;
     await gh.rest('GET', '/actions/runs/9/jobs.*', { body: { total_count: 0, jobs: [] } });
     await sync.cycle();
@@ -107,7 +113,10 @@ describe('a read that stalls', () => {
 
 /** The calls left must last until GitHub's limit resets, or tf stands still until then (#409). */
 describe('few calls left', () => {
-  /** Ten calls are left for the next minute, so the sync's next cycle waits, whatever its interval. */
+  /**
+   * Ten calls are left for the next minute, so the sync's next cycle waits, whatever its interval. A second sync at the
+   * same interval has calls to spare, and its cycles are the clock (#3658).
+   */
   test('It spaces its cycles out to last until the reset', async () => {
     gh = await github();
     const headers = {
@@ -118,7 +127,10 @@ describe('few calls left', () => {
     await gh.rest('GET', '/issues\\?.*', { body: [], headers });
     await gh.start({ intervalMs: FAST_MS }).cycle();
     const before = (await gh.requests()).length;
-    await sleep(FAST_MS * 10);
+    const other = await github();
+    spare = other;
+    other.start({ intervalMs: FAST_MS });
+    await until(async () => (await other.requests()).filter(({ url }) => url.includes('/issues?state=all')).length >= 5);
     expect((await gh.requests()).length).toBe(before);
   });
 });
