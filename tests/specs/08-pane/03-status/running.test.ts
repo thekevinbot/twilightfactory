@@ -54,6 +54,29 @@ describe('A run with failures', () => {
   });
 });
 
+/** A test has failed, and the pane beside the chat is about 40 columns, too few for the bar and the count (#1027). */
+describe('A run with a failure in a narrow pane', () => {
+  const claude = claudePool({
+    tests: 1,
+    columns: 110,
+    started: async term => {
+      await shown(term.getByText(/Claude Code v\d/), 30_000);
+      term.submit('/twilightfactory');
+      await shown(term.getByText(/🟢 +●.* review +release due/), 30_000);
+    },
+    gitHub: {
+      running: { done: 412, total: 840, failed: ['It opens the menu'] },
+    },
+  });
+
+  /** The bar and the count once wrapped into a column a few letters wide, down over the list, and pushed the state off the row (#1027). */
+  test('The row keeps the state and the buttons, on one line', async () => {
+    const { term } = claude();
+    await shown(term.getByText(/🟢 +● +tests? +review +release due/));
+    expect(term.getByText('▰').cells).toEqual([]);
+  });
+});
+
 /** A run began 6 minutes ago, and the last one that passed took 5. */
 describe('A run past its usual time', () => {
   const claude = claudePool({
