@@ -6,8 +6,8 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, test } from 'vitest';
+import { settledAfter, until } from '../../../utils/delivery.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
@@ -15,6 +15,7 @@ import { git, trainCheckout } from '../../../utils/train-git.ts';
 const repo = 'acme/widgets';
 warmTrain(repo);
 const MINUTE_MS = 60_000;
+const WAIT_MS = 800;
 
 const ago = (minutes: number) =>
   new Date(Date.now() - minutes * MINUTE_MS).toISOString();
@@ -102,15 +103,10 @@ const loop = async ({ flaky, train }: { flaky: Run; train: Run }) => {
     started
       .starts()
       .some(request => (request as { name?: string }).name === name);
-  return { cancels, dispatches, startedAgent };
-};
-
-const until = async (done: () => Promise<boolean> | boolean) => {
-  const deadline = Date.now() + 800;
-  while (!(await done()) && Date.now() < deadline) {
-    await sleep(20);
-  }
-  return done();
+  // The witness's start, then the end of all tf was doing.
+  const actedOnRuns = () =>
+    settledAfter(started.output, /^agent: start .*"witness"/m);
+  return { actedOnRuns, cancels, dispatches, startedAgent };
 };
 
 /** A dispatched flaky run gives way to normal runs, which GitHub can't do itself: it has no run priority (#2644, #2816). */
@@ -124,8 +120,10 @@ describe('A scheduled agent whose dispatched run is low priority', () => {
       flaky: { status: 'in_progress', age: 50 },
       train: { status: 'queued', age: 45 },
     });
-    expect(await until(async () => (await dispatches()).length > 0)).toBe(true);
-    expect(await until(() => startedAgent('witness'))).toBe(true);
+    expect(
+      await until(async () => (await dispatches()).length > 0, WAIT_MS),
+    ).toBe(true);
+    expect(await until(() => startedAgent('witness'), WAIT_MS)).toBe(true);
     expect(await cancels()).toHaveLength(1);
     expect(await dispatches()).toEqual([{ ref: 'main', inputs: { n: '10' } }]);
     expect(startedAgent('tests-flaky')).toBe(false);
@@ -133,24 +131,22 @@ describe('A scheduled agent whose dispatched run is low priority', () => {
 
   /** A train's tests that are going have their runners, so the flaky run takes nothing from them and runs on (#2816). */
   test('tf leaves its going flaky.yml run alone while a normal run is going', async () => {
-    const { cancels, dispatches, startedAgent } = await loop({
+    const { actedOnRuns, cancels, dispatches } = await loop({
       flaky: { status: 'in_progress', age: 50 },
       train: { status: 'in_progress', age: 45 },
     });
-    expect(await until(() => startedAgent('witness'))).toBe(true);
-    await sleep(100);
+    expect(await actedOnRuns()).toBe(true);
     expect(await cancels()).toEqual([]);
     expect(await dispatches()).toEqual([]);
   });
 
   /** A normal run queued before the flaky run is ahead of it already, so cancelling the flaky run gains it nothing (#2816). */
   test('tf leaves its going flaky.yml run alone while the only queued normal run is ahead of it', async () => {
-    const { cancels, dispatches, startedAgent } = await loop({
+    const { actedOnRuns, cancels, dispatches } = await loop({
       flaky: { status: 'in_progress', age: 45 },
       train: { status: 'queued', age: 50 },
     });
-    expect(await until(() => startedAgent('witness'))).toBe(true);
-    await sleep(100);
+    expect(await actedOnRuns()).toBe(true);
     expect(await cancels()).toEqual([]);
     expect(await dispatches()).toEqual([]);
   });
@@ -161,7 +157,7 @@ describe('A scheduled agent whose dispatched run is low priority', () => {
       flaky: { status: 'cancelled', age: 50 },
       train: { status: 'success', age: 40 },
     });
-    expect(await until(() => startedAgent('tests-flaky'))).toBe(true);
+    expect(await until(() => startedAgent('tests-flaky'), WAIT_MS)).toBe(true);
     expect(await dispatches()).toEqual([]);
   });
 });

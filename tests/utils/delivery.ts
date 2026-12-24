@@ -31,6 +31,13 @@ export const until = async (
   return found();
 };
 
+// Whether tf printed `line` and then finished all it was doing, so what it hasn't done by then it won't do unasked.
+export const settledAfter = (output: () => string, line: RegExp, ms = 800) =>
+  until(() => {
+    const at = output().search(line);
+    return at >= 0 && /^settled: /m.test(output().slice(at));
+  }, ms);
+
 const sentTo = (sent: Sent[], method: string, route: string) =>
   sent
     .filter(

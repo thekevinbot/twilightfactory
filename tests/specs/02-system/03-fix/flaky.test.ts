@@ -3,8 +3,8 @@
  * fail. tf files a bug for each test that failed and then passed, one open bug per test (#3541). The run and its flaky
  * tests sit in a seeded store, as the sync writes them (#3396), and the specs read what tf sends GitHub.
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, test } from 'vitest';
+import { until } from '../../../utils/delivery.ts';
 import { trainRun } from '../../../utils/train.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
@@ -43,10 +43,7 @@ const posted = async (route: string, files: Record<string, unknown> = {}) => {
           method === 'POST' && absoluteUrl.endsWith(`/repos/${repo}${end}`),
       )
       .map(({ body }) => JSON.parse(body) as { title?: string; body: string });
-  const deadline = Date.now() + 800;
-  while ((await to(route)).length === 0 && Date.now() < deadline) {
-    await sleep(25);
-  }
+  await until(async () => (await to(route)).length > 0, 800);
   return { sent: await to(route), to };
 };
 

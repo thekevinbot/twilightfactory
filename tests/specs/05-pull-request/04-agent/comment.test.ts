@@ -5,6 +5,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { settledAfter, until } from '../../../utils/delivery.ts';
 import {
   openPull,
   startTrain,
@@ -53,15 +54,6 @@ const commented = async (comments: ReturnType<typeof comment>[]) => {
   return { checkout, loop };
 };
 
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
-
 /** A comment newer than the pull request's head, from a person, is work for its agent. */
 describe('A new comment on a pull request', () => {
   /**
@@ -73,7 +65,7 @@ describe('A new comment on a pull request', () => {
     const { checkout, loop } = await commented([
       comment(1, 'Please also handle a null input.', '2026-12-14T12:00:00Z'),
     ]);
-    await waitFor(() => loop.starts().length > 0, 800);
+    await until(() => loop.starts().length > 0, 800);
     expect(
       loop.starts().map(({ kind, number, dir }) => ({ kind, number, dir })),
     ).toEqual([
@@ -95,9 +87,7 @@ describe('A new comment on a pull request', () => {
     const { loop } = await commented([
       comment(1, 'Coverage: 81%', '2026-12-14T12:00:00Z', true),
     ]);
-    await new Promise(resolve => {
-      setTimeout(resolve, 500);
-    });
+    expect(await settledAfter(loop.output, /^watching: .*#95$/m)).toBe(true);
     expect(loop.starts()).toEqual([]);
   });
 });

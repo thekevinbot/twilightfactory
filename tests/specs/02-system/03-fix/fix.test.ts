@@ -3,14 +3,15 @@
  * issue with `claim` for that commit, and the issue's agent is the fixer. tf reads the failure from the sync's copy of
  * GitHub and writes only the issue (#3396).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, test } from 'vitest';
+import { until } from '../../../utils/delivery.ts';
 import { sameTree } from '../../../utils/repo.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
 
 const repo = 'acme/widgets';
 const OLDER = 'a'.repeat(40);
+const MAIN_ENDED = /^tick: main /m;
 const tf = warmLoop(repo);
 
 // tf's loop once its store holds `files` beside main's head, with GitHub answering only its writes.
@@ -37,10 +38,7 @@ const loop = async (
           },
       );
   const writes = async (ms: number, done: () => Promise<boolean>) => {
-    const deadline = Date.now() + ms;
-    while (!(await done()) && Date.now() < deadline) {
-      await sleep(25);
-    }
+    await until(done, ms);
     return github.writes();
   };
   return { sha, filed, writes, output };
@@ -106,9 +104,9 @@ describe('One fixer at a time', () => {
         labels: ['red', 'claim'],
       },
     }));
-    await writes(900, async () => /^main: /m.test(output()));
-    expect(output()).toMatch(/^main: /m);
-    await sleep(100);
+    // The end of main's pass, which files the issue or starts the run.
+    await writes(900, async () => MAIN_ENDED.test(output()));
+    expect(output()).toMatch(MAIN_ENDED);
     expect(await filed()).toEqual([]);
   });
 });
@@ -153,9 +151,9 @@ describe('A fix that passed', () => {
         },
       };
     });
-    await writes(900, async () => /^main: /m.test(output()));
-    expect(output()).toMatch(/^main: /m);
-    await sleep(100);
-    expect(await writes(0, async () => true)).toEqual([]);
+    // The end of main's pass, which files the issue or starts the run.
+    const sent = await writes(900, async () => MAIN_ENDED.test(output()));
+    expect(sent).toEqual([]);
+    expect(output()).toMatch(MAIN_ENDED);
   });
 });

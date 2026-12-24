@@ -1,6 +1,6 @@
 /** When tf starts tests on main, read from the sync's copy of GitHub, and the writes it makes to start them (#2463, #3396). */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, test } from 'vitest';
+import { until as eventually } from '../../../utils/delivery.ts';
 import type { idleGitHub } from '../../../utils/github.ts';
 import { tfStatus } from '../../../utils/loop.ts';
 import { mainRun } from '../../../utils/store.ts';
@@ -35,13 +35,8 @@ const seeded = async (
       write.replace(/^(?<method>\w+) https?:\/\/[^/]+/, '$<method> '),
     );
   const until = async (done: (seen: string[]) => boolean, ms = 850) => {
-    const deadline = Date.now() + ms;
-    let seen = await writes();
-    while (!done(seen) && Date.now() < deadline) {
-      await sleep(25);
-      seen = await writes();
-    }
-    return seen;
+    await eventually(async () => done(await writes()), ms);
+    return writes();
   };
   return {
     sha,
@@ -263,16 +258,6 @@ describe('The dispatch', () => {
     expect(output()).toMatch(/^main: GO$/m);
   });
 
-  /** The sync has not yet listed the run tf just started, and the loop reruns main meanwhile; it must not dispatch again (#1887). */
-  test('One GO dispatches one run per commit, though the store has not yet listed the run', async () => {
-    const { until } = await seeded(tf(), head => statuses(head));
-    await until(dispatched);
-    await sleep(400);
-    expect(
-      (await until(() => false, 0)).filter(write => write === DISPATCH),
-    ).toEqual([DISPATCH]);
-  });
-
   /** A fix merged since main's last failed run, so tf runs the tests again to see if it worked (#185). */
   test('It reruns tests once a fix has merged past the failed run', async () => {
     const { until } = await seeded(tf(), head => ({
@@ -280,5 +265,25 @@ describe('The dispatch', () => {
       ...statuses(head),
     }));
     expect(dispatched(await until(dispatched))).toBe(true);
+  });
+});
+
+/** The sync has not yet listed the run tf just started, and the loop looks at main again meanwhile. */
+describe('A run GitHub has not listed yet', () => {
+  const tf = warmLoop(repo, {
+    env: { TF_REFRESH_MS: '50', TF_LISTED_WAIT_MS: '50' },
+  });
+
+  /** A second dispatch would test the same commit twice (#1887). */
+  test('tf starts no second one when it looks at main again', async () => {
+    const { output, until } = await seeded(tf(), head => statuses(head));
+    expect(dispatched(await until(dispatched))).toBe(true);
+    const looks = () => output().match(/^tick: main /gm)?.length ?? 0;
+    const before = looks();
+    await eventually(() => looks() >= before + 3, 500);
+    expect(looks()).toBeGreaterThanOrEqual(before + 3);
+    expect(
+      (await until(() => true)).filter(write => write === DISPATCH),
+    ).toEqual([DISPATCH]);
   });
 });
