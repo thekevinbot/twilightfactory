@@ -64,7 +64,10 @@ const shareOfDayLeft = () => {
 describe.each([
   ['files', '.explorer-folders-view'],
   ['trains', '#trains'],
-  ['system', '#system figure[data-machine="train"] svg'],
+  [
+    'system',
+    '#system:has([data-machine="train"] svg):has([data-machine="system"] svg)',
+  ],
 ])('Opened on the %s tab', (name, content) => {
   let page: Page;
   beforeEach(async () => {
