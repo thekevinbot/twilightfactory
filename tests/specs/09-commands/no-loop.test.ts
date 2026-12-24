@@ -42,6 +42,25 @@ describe('With no loop running', () => {
     expect(await at.github.requests()).toEqual([]);
   });
 
+  /** Each once printed a Node stack trace, with the one useful line lost inside it (#3396). */
+  test('every command that only asks the loop says so in one line', async () => {
+    const answers = await Promise.all([
+      at.tf('state', '--json'),
+      at.tf('status'),
+      at.tf('issue', 'list', '--json'),
+      at.tf('issue', '91', '--json'),
+      at.tf('settings', '--json'),
+      at.tf('active', '--json'),
+      at.tf('run-agent', 'nightly', '--json'),
+    ]);
+    const said = {
+      code: 1,
+      stdout: '',
+      stderr: "tf: tf's loop did not answer: start it with `tf run`\n",
+    };
+    expect(answers).toEqual(answers.map(() => said));
+  });
+
   /** A session opened before its loop is up may still act: the mod reads exit 2 as allowed (#1541). */
   test('tf write exits 2 and says no loop answers', async () => {
     expect(await at.tf('write', 'agent', '--session', '1')).toEqual({

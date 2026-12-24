@@ -60,7 +60,9 @@ describe('An origin that is not GitHub', () => {
       { cwd },
     );
     const { code, stderr } = await runTf(cwd, env, 'settings', '--json');
-    expect(stderr).toContain('origin is not a GitHub repository');
+    expect(stderr).toBe(
+      'tf: origin is not a GitHub repository: git@gitlab.com:acme/widgets.git\n',
+    );
     expect(code).toBe(1);
   });
 });
