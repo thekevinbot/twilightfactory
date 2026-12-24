@@ -1,0 +1,14 @@
+target = "file"
+commit = "977b74e3"
+file = "packages/gh/src/sync/sync.ts"
+line = 32
+column = 1
+level = 1
+comment = """
+Changed: tf now copies all of GitHub's issues, pull requests and Actions runs to disk, with every run's jobs. It starts with the last month and fills in the rest behind it.
+Why: You asked for everything on disk (#2707), and the rewrite to one GitHub reader had cut it to the last month and the newest hundred runs.
+Risk: The first fill of a busy repository takes thousands of requests from the limit tf and its agents share. It stops while less than half of that limit is left, and half was picked without you.
+Check: That agents don't run out of GitHub requests in the first hours after a fresh start.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T00:48:46Z

@@ -1,6 +1,6 @@
 import { errorLine, failures, flakyTests, STEP_FAILED, skippedTests } from '../jobs.js';
-import type { Api } from './api.js';
-import type * as shape from './shapes.js';
+import { type Api, RateLimited } from './api.js';
+import * as shape from './shapes.js';
 import type { Store } from './store.js';
 
 const RECENT_MS = 60 * 60_000;
@@ -22,19 +22,29 @@ interface Annotation {
 
 const failedStep = (conclusion: string | null) => conclusion !== null && STEP_FAILED.has(conclusion);
 
+// A read GitHub has no answer for is empty; one the rate limit refused is asked for again later.
+const orElse =
+  <T>(empty: T) =>
+  (error: unknown): T => {
+    if (error instanceof RateLimited) {
+      throw error;
+    }
+    return empty;
+  };
+
 // A completed run's jobs, with each failed job's step, annotations and test failures from its log.
 export const runJobs = (github: Api, files: Store, at: string) => {
   const log = async (id: number) => {
-    const text = await github.text(`${at}/actions/jobs/${id}/logs`).catch(() => '');
+    const text = await github.text(`${at}/actions/jobs/${id}/logs`).catch(orElse(''));
     await files.writeText(`job-logs/${id}.log`, text);
     return text;
   };
 
   const annotations = (id: number) =>
     github
-      .pages<Annotation>(`${at}/check-runs/${id}/annotations?per_page=100`)
+      .pages<Annotation>(`${at}/check-runs/${id}/annotations?per_page=100`, 'once')
       .then(({ data }) => data.map(({ message }) => message ?? '').filter(Boolean))
-      .catch((): string[] => []);
+      .catch(orElse<string[]>([]));
 
   const withFlaky = (found: Record<string, unknown>, text: string) => {
     const flaky = flakyTests(text);
@@ -51,7 +61,7 @@ export const runJobs = (github: Api, files: Store, at: string) => {
   };
 
   const details = async (run: shape.RunFile) => {
-    const listed = await github.pages<ListedJob>(`${at}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
+    const listed = await github.pages<ListedJob>(`${at}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`, 'once');
     return Promise.all(
       listed.data.map(async job => {
         const found = {
@@ -70,8 +80,8 @@ export const runJobs = (github: Api, files: Store, at: string) => {
     );
   };
 
-  // Jobs are read once a run completes, and only for runs someone could still be looking at.
-  return async (run: shape.RunFile, known: shape.RunFile | undefined) => {
+  // Jobs are read once a run completes. An old passed run's wait for the history, so they don't slow the first read.
+  const listed = async (run: shape.RunFile, known: shape.RunFile | undefined) => {
     if (run.status !== 'completed') {
       return;
     }
@@ -82,4 +92,13 @@ export const runJobs = (github: Api, files: Store, at: string) => {
     const seenRunning = known !== undefined && known.status !== 'completed';
     return recent || seenRunning || run.conclusion === 'failure' ? details(run) : undefined;
   };
+
+  const write = async (listedRun: shape.ListedRun) => {
+    const run: shape.RunFile = shape.runFile(listedRun);
+    const file = `runs/${run.id}.json`;
+    const jobs = await listed(run, await files.read<shape.RunFile>(file));
+    await files.write(file, jobs ? { ...run, jobs } : run);
+  };
+
+  return { details, write };
 };

@@ -2,7 +2,9 @@ import { type Api, api as makeApi, RateLimited } from './api.js';
 import * as shape from './shapes.js';
 import { blockedTimes } from './blocked-times.js';
 import { families } from './families.js';
+import { history } from './history.js';
 import { scheduler } from './cycle.js';
+import { itemFiles } from './item-files.js';
 import { runJobs } from './run-jobs.js';
 import { store as makeStore } from './store.js';
 import { serveSync } from './socket.js';
@@ -32,7 +34,8 @@ export const startSync = (options: SyncOptions): Sync => {
   const github: Api = makeApi(options.token, options.base);
   const files = makeStore(dir);
   const at = `/repos/${repo}`;
-  const jobsOf = runJobs(github, files, at);
+  const runFiles = runJobs(github, files, at);
+  const writeItems = itemFiles(github, files, at);
   const read = families(github, files, at);
   const { statuses, checkRuns } = read;
 
@@ -50,6 +53,10 @@ export const startSync = (options: SyncOptions): Sync => {
   let started = false;
   // Whether GitHub's rate limit cut this cycle short, so an empty store it left isn't taken for a read one.
   let refused = false;
+  // How many runs GitHub has.
+  let total = 0;
+  let past: Promise<void> | undefined;
+  let stopped = false;
 
   const save = () => files.write('sync.json', { cursor, syncedAt, ...(pausedUntil > Date.now() ? { pausedUntil: new Date(pausedUntil).toISOString() } : {}) });
 
@@ -97,18 +104,6 @@ export const startSync = (options: SyncOptions): Sync => {
     return { numbers: found.map(item => item.number), newest };
   };
 
-  const pullFiles = async (node: shape.PullNode) => {
-    if (node.state !== 'OPEN') {
-      return [];
-    }
-    const known = await files.read<{ headSha: string; files: shape.PullFile[] }>(`pull-requests/${node.number}.json`);
-    if (known?.headSha === node.headRefOid && known.files.length > 0) {
-      return known.files;
-    }
-    const listed = await github.pages<shape.ListedFile>(`${at}/pulls/${node.number}/files?per_page=100`);
-    return listed.data.map(shape.listedFile);
-  };
-
   const writeOpen = async (open: shape.OpenPullNode[]) => {
     const times = await blockedTimes(github, owner, name, open);
     const pullRequests = open
@@ -131,35 +126,29 @@ export const startSync = (options: SyncOptions): Sync => {
     events?.follow(open.map(node => node.number));
   };
 
+  const query = async (fields: string[]) => {
+    const { repository } = await github.graphql<{ repository: Record<string, unknown> }>(
+      `query Sync($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields.join(' ')} } }`,
+      { owner, name },
+    );
+    return repository;
+  };
+
   const readItems = async (numbers: number[], withOpen: boolean) => {
-    const groups = chunks(numbers);
-    if (groups.length === 0) {
-      groups.push([]);
-    }
+    const groups = numbers.length > 0 ? chunks(numbers) : [[]];
     await Promise.all(
       groups.map(async (group, index) => {
         const open = withOpen && index === 0;
         const fields = [...group.map(shape.itemField), ...(open ? [shape.OPEN_PULLS] : []), 'defaultBranchRef { name target { oid } }'];
-        const { repository } = await github.graphql<{ repository: Record<string, unknown> }>(
-          `query Sync($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${fields.join(' ')} } }`,
-          { owner, name },
-        );
+        const repository = await query(fields);
         const main = repository.defaultBranchRef as { name: string; target: { oid: string } } | null;
         if (main) {
           branch = main.name;
           await setMain(main.target.oid);
         }
-        await Promise.all(
-          group.map(async number => {
-            const node = repository[`n${number}`] as shape.IssueNode | shape.PullNode | null;
-            if (node?.kind === 'Issue') {
-              await files.write(`issues/${number}.json`, shape.issueFile(node));
-            } else if (node?.kind === 'PullRequest') {
-              await files.write(`pull-requests/${number}.json`, shape.pullFile(node, await pullFiles(node)));
-              openDue = true;
-            }
-          }),
-        );
+        if (await writeItems(repository, group)) {
+          openDue = true;
+        }
         if (open) {
           await writeOpen((repository.open as { nodes: shape.OpenPullNode[] }).nodes);
         }
@@ -202,7 +191,8 @@ export const startSync = (options: SyncOptions): Sync => {
   };
 
   const runs = async () => {
-    const listed = await github.get<{ workflow_runs: shape.ListedRun[] }>(`${at}/actions/runs?per_page=100`);
+    const listed = await github.get<{ total_count?: number; workflow_runs: shape.ListedRun[] }>(`${at}/actions/runs?per_page=100`);
+    total = listed.data.total_count ?? 0;
     const all = listed.data.workflow_runs;
     const live = all.filter(run => run.status !== 'completed');
     await Promise.all(live.map(run => checkRuns(run.head_sha)));
@@ -213,15 +203,22 @@ export const startSync = (options: SyncOptions): Sync => {
     if (!listed.changed) {
       return;
     }
-    await Promise.all(
-      all.map(async listedRun => {
-        const run: shape.RunFile = shape.runFile(listedRun);
-        const file = `runs/${run.id}.json`;
-        const jobs = await jobsOf(run, await files.read<shape.RunFile>(file));
-        await files.write(file, jobs ? { ...run, jobs } : run);
-      }),
-    );
+    await Promise.all(all.map(run => runFiles.write(run)));
   };
+
+  const readPast = history({
+    github,
+    files,
+    at,
+    items: async numbers => {
+      await writeItems(await query(numbers.map(shape.itemField)), numbers);
+    },
+    run: runFiles.write,
+    jobs: runFiles.details,
+    total: () => total,
+    stopped: () => stopped,
+    onError: error => onError('history', error),
+  });
 
   const slow = async () => {
     if (Date.now() < slowAt) {
@@ -230,6 +227,15 @@ export const startSync = (options: SyncOptions): Sync => {
     slowAt = Date.now() + slowMs;
     await Promise.all([guard('releases', read.releases), guard('rulesets', read.rulesets)]);
     compareDue = true;
+  };
+
+  // Beside the cycles, so a write never waits for old runs.
+  const fillPast = () => {
+    if (!(past || stopped) && github.room()) {
+      past = guard('history', readPast).finally(() => {
+        past = undefined;
+      });
+    }
   };
 
   const once = async () => {
@@ -262,6 +268,7 @@ export const startSync = (options: SyncOptions): Sync => {
     started = true;
     // Once GitHub answers again, the pause leaves the file.
     await save();
+    fillPast();
   };
 
   const { cycle, stop } = scheduler(once, intervalMs);
@@ -284,6 +291,7 @@ export const startSync = (options: SyncOptions): Sync => {
   return {
     cycle,
     stop: () => {
+      stopped = true;
       stop();
       events?.stop();
       void closing?.then(close => close());

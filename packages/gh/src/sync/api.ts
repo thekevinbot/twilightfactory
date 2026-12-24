@@ -1,5 +1,6 @@
 import { ApiError } from './api-error.js';
 import { RateLimited } from './rate-limited.js';
+import { room } from './room.js';
 
 export { ApiError } from './api-error.js';
 export { RateLimited } from './rate-limited.js';
@@ -13,8 +14,11 @@ export interface Got<T> {
 }
 
 export interface Api {
-  get: <T>(path: string) => Promise<Got<T>>;
-  pages: <T>(path: string) => Promise<Got<T[]>>;
+  // Whether at least half the rate limit is left.
+  room: () => boolean;
+  // An answer is kept, so asking again costs nothing while it is unchanged. `once` keeps none, for what is read once.
+  get: <T>(path: string, once?: 'once') => Promise<Got<T>>;
+  pages: <T>(path: string, once?: 'once') => Promise<Got<T[]>>;
   text: (path: string) => Promise<string>;
   graphql: <T>(query: string, variables?: Record<string, unknown>) => Promise<T>;
   send: <T>(method: string, path: string, body?: unknown) => Promise<T>;
@@ -24,6 +28,7 @@ const NEXT = /<(?<url>[^>]+)>;\s*rel="next"/;
 
 export const api = (token: string, base = 'https://api.github.com'): Api => {
   const cached = new Map<string, { etag: string; data: unknown; next: string | undefined }>();
+  const limits = room();
   const headers = (extra: Record<string, string> = {}) => ({
     authorization: `Bearer ${token}`,
     accept: 'application/vnd.github+json',
@@ -44,10 +49,11 @@ export const api = (token: string, base = 'https://api.github.com'): Api => {
     throw new ApiError(response.status, `${what}: ${response.status} ${(await response.text()).slice(0, 300)}`);
   };
 
-  const get = async <T>(path: string): Promise<Got<T>> => {
+  const get = async <T>(path: string, once?: 'once'): Promise<Got<T>> => {
     const target = url(path);
     const known = cached.get(target);
     const response = await fetch(target, { headers: headers(known ? { 'if-none-match': known.etag } : {}) });
+    limits.note(response);
     if (response.status === 304 && known) {
       return { data: known.data as T, changed: false, next: known.next };
     }
@@ -57,18 +63,18 @@ export const api = (token: string, base = 'https://api.github.com'): Api => {
     const data = (await response.json()) as T;
     const next = NEXT.exec(response.headers.get('link') ?? '')?.groups?.url;
     const etag = response.headers.get('etag');
-    if (etag) {
+    if (etag && !once) {
       cached.set(target, { etag, data, next });
     }
     return { data, changed: true, next };
   };
 
-  const pages = async <T>(path: string): Promise<Got<T[]>> => {
+  const pages = async <T>(path: string, once?: 'once'): Promise<Got<T[]>> => {
     const all: T[] = [];
     let changed = false;
     let next: string | undefined = path;
     while (next) {
-      const page: Got<T[] | { [key: string]: T[] }> = await get(next);
+      const page: Got<T[] | { [key: string]: T[] }> = await get(next, once);
       changed ||= page.changed;
       ({ next } = page);
       all.push(...(Array.isArray(page.data) ? page.data : (Object.values(page.data).find(Array.isArray) ?? [])));
@@ -90,6 +96,7 @@ export const api = (token: string, base = 'https://api.github.com'): Api => {
       headers: headers({ 'content-type': 'application/json' }),
       body: JSON.stringify({ query, variables }),
     });
+    limits.note(response);
     if (!response.ok) {
       return fail(response, 'POST /graphql');
     }
@@ -117,5 +124,5 @@ export const api = (token: string, base = 'https://api.github.com'): Api => {
     return (raw ? JSON.parse(raw) : undefined) as T;
   };
 
-  return { get, pages, text, graphql, send };
+  return { room: limits.half, get, pages, text, graphql, send };
 };
