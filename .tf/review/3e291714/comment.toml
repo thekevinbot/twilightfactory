@@ -1,0 +1,14 @@
+target = "file"
+commit = "01e10c1a3"
+file = "packages/twilight-factory/src/test-run.ts"
+line = 63
+column = 1
+level = 1
+comment = """
+Changed: When tf's loop starts, it deletes the throwaway `tf-test/` branches on GitHub whose test run has ended.
+Why: The loop deletes such a branch when its run ends, but a loop that restarts first never did (#3396). 113 were left on this repository.
+Risk: It deletes branches on GitHub. It only touches names under `tf-test/` with a finished `pr-tests.yml` run and none still going. The first start after this lands deletes about 112 at once.
+Check: That nobody keeps work on a `tf-test/` branch.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T13:13:31Z

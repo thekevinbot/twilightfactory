@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import * as gh from 'twilight-gh';
+import { storedEndedBranches } from './actions-runs.js';
 import { runFile } from './run-file.js';
 import { syncSocket } from './loop-socket.js';
-import { type StoreEvents, storeEvents } from './store-events.js';
+import { firstSync, type StoreEvents, storeEvents } from './store-events.js';
 import type { TestResult } from './test-report.js';
 
 // A pr-tests.yml run takes minutes; one that never ends must not hold its ref and its command forever.
@@ -55,5 +56,20 @@ export const testRemotely = async ({ cwd, github, repo, events }: Remote, sha: s
   } finally {
     stop();
     await git(cwd, 'push', '-q', 'origin', '--delete', ref).catch(() => undefined);
+  }
+};
+
+// A loop that exits while `tf test` waits leaves its ref on GitHub, so the next loop deletes those whose run has ended.
+export const deleteEndedTestRefs = async (cwd: string) => {
+  await firstSync(cwd).ended();
+  const branches = await storedEndedBranches(cwd, gh.PR_WORKFLOW, gh.TEST_REF_PREFIX);
+  if (branches.length === 0) {
+    return;
+  }
+  const ended = new Set(branches.map(branch => `refs/heads/${branch}`));
+  const { stdout } = await git(cwd, 'ls-remote', 'origin', `refs/heads/${gh.TEST_REF_PREFIX}*`);
+  const left = stdout.split(/\s+/).filter(word => ended.has(word));
+  if (left.length > 0) {
+    await git(cwd, 'push', '-q', 'origin', '--delete', ...left);
   }
 };

@@ -244,6 +244,7 @@ export const loopCore = (
     // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
     process.exit(0);
   });
+  void import('./test-run.js').then(({ deleteEndedTestRefs }) => deleteEndedTestRefs(cwd)).catch(onError);
   void core.show();
   void core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError });
   return reads;

@@ -41,6 +41,17 @@ export const storedHeadRun = async (cwd: string, sha: string, workflow: string):
   return row ? toRun(row) : null;
 };
 
+// The branches under `prefix` with a finished run of `workflow` and none still going.
+export const storedEndedBranches = async (cwd: string, workflow: string, prefix: string): Promise<string[]> => {
+  const db = database(cwd);
+  await db.ready;
+  const rows = await db.query("SELECT branch FROM runs WHERE workflow = ? AND branch LIKE ? GROUP BY branch HAVING MIN(status = 'completed') = 1", [
+    workflow,
+    `${prefix}%`,
+  ]);
+  return rows.map(({ branch }) => String(branch));
+};
+
 // The commits of main's passed tests runs from the copy, newest first: a failed commit with a passed one after it no
 // longer holds the trains (#3650).
 export const storedMainPasses = async (cwd: string): Promise<string[]> => {
