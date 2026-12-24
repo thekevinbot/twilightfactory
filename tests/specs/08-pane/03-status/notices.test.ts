@@ -70,7 +70,7 @@ describe('A failed rebuild', () => {
 describe('A main tf cannot pull', () => {
   const LABEL = "couldn't pull main";
   const claude = claudePool({
-    tests: 2,
+    tests: 3,
     world: world(({ cwd, main }) => {
       git(cwd, 'remote', 'add', 'gone', '/tmp/GIT_SAYS_THIS');
       git(cwd, 'config', 'branch.main.remote', 'gone');
@@ -85,6 +85,13 @@ describe('A main tf cannot pull', () => {
     await shown(term.getByText('tf: did not pull main'));
     expect(rowOf(claude(), LABEL)).toBeGreaterThan(rowOf(claude(), 'ERROR'));
     expect(term.getByText('GIT_SAYS_THIS').cells).toEqual([]);
+  });
+
+  /** Claude Code puts the mod's name before each line, and tf once put it there too: "tf: tf: did not pull main" (#3396). */
+  test("has tf's name before it once in the chat", async () => {
+    const { term } = claude();
+    await shown(term.getByText('tf: did not pull main'));
+    expect(linesWith(claude(), 'tf: tf:')).toEqual([]);
   });
 
   /** A pull that finds nothing new is still a good one, so an old failure doesn't linger (#1826). */
