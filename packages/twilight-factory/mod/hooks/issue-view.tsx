@@ -6,7 +6,7 @@ import { denied, FAILED } from './failure';
 import { AGENT_LOG } from './format';
 import { type AgentLog, issueView, startable, tabs } from './issue';
 import { owns } from './live-marks';
-import { PANE, resize, session } from './pane';
+import { PANE, TITLE, resize, ringOnceDrawn, session } from './pane';
 import type { Render$, Ui } from './pane';
 import { closeReview, copyReview } from './review';
 import { REVIEW_ROW, reviewView } from './review-view';
@@ -20,9 +20,24 @@ const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url
 
 const listedIssue = ({ issues }: Snapshot, number: number) => [...issues, ...issues.flatMap(top => top.subIssues ?? [])].find(each => each.number === number);
 
+const REFOCUS_MS = 50;
+
+// Claude Code gives the prompt the keys once the list's rows have been gone a while, so leaving takes them back, with the
+// ring on the issue. A timer outlives the key's dispatch.
 async function closeIssue($: EngineInterface) {
+  const { number } = await read($, opened);
   await update($, opened, () => ({ number: 0 }));
   await resize($);
+  $.clock.after(REFOCUS_MS, async () => {
+    const key = `#${number}`;
+    const row = session.rows.includes(key) ? key : session.rows[0];
+    if (row === undefined || session.over !== undefined) {
+      return;
+    }
+    session.ringed = row;
+    await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows, focus: true }).catch(() => undefined);
+    await ringOnceDrawn($, row, () => session.ringed === row);
+  });
 }
 
 // Escape, or a click on its hint, leaves the issue view, as in tf's own.

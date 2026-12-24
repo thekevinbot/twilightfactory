@@ -1,0 +1,14 @@
+target = "file"
+commit = "451feb43a"
+file = "packages/twilight-factory/mod/hooks/issue-view.tsx"
+line = 26
+column = 1
+level = 2
+comment = """
+Changed: After you leave an issue with Escape or Left, the pane keeps the keyboard and the ring is on that issue.
+Why: After about half a second in an issue, leaving it sent your next key to the prompt. Found while porting the pane's speed limits (#3660).
+Risk: Clicking the Esc hint now also gives the pane the keyboard, which was picked without Kevin.
+Check: That typing right after leaving an issue by a click isn't something you do often.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T02:45:00Z
