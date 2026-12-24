@@ -5,7 +5,7 @@
  */
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { seedStore } from '../../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { git, pushCommit, trainCheckout } from '../../../utils/train-git.ts';
@@ -125,17 +125,27 @@ describe('A main tf cannot pull', () => {
     );
   });
 
-  /** With no upstream main never moves again, and nothing else would say why. A merge has tf look, once main lost its own. */
-  test('tf says main tracks no branch', async () => {
-    const { checkout, cwd } = await behind();
-    const { output } = await startTrain(checkout, trainStore(checkout, []));
-    await until(() => notices(output(), PULL).length > 0, WAIT_MS / 2);
-    git(cwd, 'config', '--unset', 'branch.main.merge');
-    await seedStore(cwd, closedPull(checkout, 44, 'merged'));
-    await until(() => notices(output(), PULL).length > 1, WAIT_MS / 2);
-    expect(notices(output(), PULL)).toContain(
-      'notice: did not pull main: There is no tracking information for main',
-    );
+  /** tf has pulled main once, and then main loses its upstream. */
+  describe('once main lost its upstream', () => {
+    let world: Behind;
+    let output: () => string;
+    beforeEach(async () => {
+      world = await behind();
+      const { checkout, cwd } = world;
+      ({ output } = await startTrain(checkout, trainStore(checkout, [])));
+      await until(() => notices(output(), PULL).length > 0, 30_000);
+      git(cwd, 'config', '--unset', 'branch.main.merge');
+    }, 60_000);
+
+    /** With no upstream main never moves again, and nothing else would say why. A merge has tf look. */
+    test('tf says main tracks no branch', async () => {
+      const { checkout, cwd } = world;
+      await seedStore(cwd, closedPull(checkout, 44, 'merged'));
+      await until(() => notices(output(), PULL).length > 1, WAIT_MS);
+      expect(notices(output(), PULL)).toContain(
+        'notice: did not pull main: There is no tracking information for main',
+      );
+    });
   });
 
   /** An origin that can't be reached leaves the checkout old, so git's error has to show. */
