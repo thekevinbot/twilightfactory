@@ -41,13 +41,14 @@ const RUNS = [
   '\\gh pr list',
 ];
 
-/** Commands that only name gh or a push in a file, a message or a search (#1256, #1522, #1555). */
+/** Commands that only name gh or a push in a file, an edit, a message or a search (#1256, #1522, #1555). */
 const NAMES = [
   'echo "tf runs git push for you, not gh" > notes.txt',
   'cat > notes.md <<EOF\nnever \\`git push origin main\\` here\nEOF',
   'cat > run.sh <<\'EOF\'\nbash -c "gh pr list"\nEOF',
   'bash -c "echo \'gh pr list\'"',
   'grep -rn "gh pr" notes.txt || true',
+  "sed -i '1a\\\ngh api repos/x/y' notes.txt || true",
   "git commit --allow-empty -m 'Red: `git push origin x` was rejected'",
   'bash -c \'git commit --allow-empty -m "never git push"\'',
   "git commit --allow-empty -F - <<'EOF'\nRed: `git push origin x` was rejected\nEOF",
