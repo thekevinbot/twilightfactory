@@ -1,0 +1,14 @@
+target = "file"
+commit = "88a4f101"
+file = "packages/twilight-factory/review-site/machine-diagram.js"
+line = 12
+column = 1
+level = 4
+comment = """
+Changed: In a machine's flowchart, the box for the current state is still orange with black text, but its label is no longer bold.
+Why: The chart now stays up while a machine moves, instead of going blank and being drawn again (#3396). A box is sized for its plain label, so a bold one was cut off.
+Risk: It changes a look Kevin didn't ask to change. If orange alone is too faint, the current state is harder to spot.
+Check: That the current state still stands out in the mod and system tabs.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T10:32:18Z
