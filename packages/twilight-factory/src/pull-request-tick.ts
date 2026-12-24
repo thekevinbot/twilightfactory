@@ -26,7 +26,6 @@ import { knownComments, latest, newComments } from './pull-request-comments.js';
 import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
 
 export type { TrainView } from './pull-request-train.js';
-export { addHead, type PullRequestFacts, pullRequestFacts } from './pull-request-facts.js';
 
 export interface OpenPullRequest extends PullRequestRef {
   url: string;
@@ -52,7 +51,7 @@ export interface PullRequestTick {
   onAgentEnd?: (number: number) => void;
   // Hears that the pull request's agent end is watched, so a spec can end its agent knowing tf will see it (#3681).
   onEndWatched?: (number: number) => void;
-  // Each pull request's commit dates, kept up from gh's events (#1402). Without it, each tick reads them.
+  // Each pull request's commit dates, kept between ticks (#1402). Without it, each tick reads them.
   facts?: PullRequestFacts;
   config?: () => Promise<Config>;
   // Read once per tick over the open pull requests, and only under merge = "train".

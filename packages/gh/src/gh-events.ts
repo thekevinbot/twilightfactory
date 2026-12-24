@@ -1,46 +1,33 @@
 import type { Handler } from './events.js';
 import type { Issue, IssueComment, LabeledIssue } from './issue-changes.js';
 import type { MainValues } from './main-watcher.js';
-import type { MergeStates } from './merge-state-watcher.js';
-import type { PullRequestRecord } from './pull-request-records.js';
-import type { Release } from './release-watcher.js';
-import type { PullRequestHead } from './pull-request-head-watchers.js';
-import type { CheckedPullRequest, ClosedPullRequest, ConflictedPullRequest, PullRequest, ReviewedPullRequest } from './pull-requests.js';
-import type { Ruleset } from './rulesets.js';
-import type { Run } from './runs.js';
-import type { ActionsRun, CommitCheckRuns, RunsValues } from './runs-watcher.js';
+import type { ClosedPullRequest, ConflictedPullRequest, PullRequest } from './pull-requests.js';
+import type { ActionsRun, RunsValues } from './runs-watcher.js';
 import type { SubIssueChange } from './sub-issues.js';
 import type { TestRun } from './test-run-watcher.js';
 import type { TrainRun } from './train-activity.js';
 
 // What each event type carries. A family (`pull_request`) gets every event of its types.
 export interface GHEvents {
-  pull_request: PullRequest | ClosedPullRequest | ConflictedPullRequest | ReviewedPullRequest | CheckedPullRequest;
+  pull_request: PullRequest | ClosedPullRequest | ConflictedPullRequest;
   'pull_request.opened': PullRequest;
   'pull_request.edited': PullRequest;
   'pull_request.closed': ClosedPullRequest;
   'pull_request.conflicted': ConflictedPullRequest;
-  'pull_request.reviewed': ReviewedPullRequest;
-  'pull_request.checked': CheckedPullRequest;
   main: MainValues[keyof MainValues];
   'main.run': MainValues['main.run'];
-  'main.measured_run': MainValues['main.measured_run'];
-  'main.red_run': MainValues['main.red_run'];
   'main.green_run': MainValues['main.green_run'];
   'main.completed_run': MainValues['main.completed_run'];
   'main.head': MainValues['main.head'];
   'main.red_issues': MainValues['main.red_issues'];
   'main.fixer_filed': MainValues['main.fixer_filed'];
-  'main.commits_since_run': MainValues['main.commits_since_run'];
   'main.fix_passed': MainValues['main.fix_passed'];
   'main.dispatch_failed': MainValues['main.dispatch_failed'];
-  'main.statuses': MainValues['main.statuses'];
-  runs: RunsValues[keyof RunsValues] | ActionsRun | CommitCheckRuns;
+  runs: RunsValues[keyof RunsValues] | ActionsRun;
   'runs.newest': RunsValues['runs.newest'];
   'runs.ci': RunsValues['runs.ci'];
   'runs.yield': RunsValues['runs.yield'];
   'runs.run': ActionsRun;
-  'runs.check_runs': CommitCheckRuns;
   issues: Issue | LabeledIssue;
   'issues.opened': Issue;
   'issues.edited': Issue;
@@ -55,24 +42,10 @@ export interface GHEvents {
   'sub_issues.sub_issue_removed': SubIssueChange;
   'sub_issues.sub_issue_closed': SubIssueChange;
   'sub_issues.sub_issue_reopened': SubIssueChange;
-  workflow_run: Run;
-  'workflow_run.requested': Run;
-  'workflow_run.in_progress': Run;
-  'workflow_run.completed': Run;
-  pull_request_head: PullRequestHead;
-  'pull_request_head.pushed': PullRequestHead;
   test_run: TestRun;
   'test_run.completed': TestRun;
   train_run: TrainRun;
   'train_run.activity': TrainRun;
-  pull_request_record: PullRequestRecord;
-  'pull_request_record.changed': PullRequestRecord;
-  rulesets: Ruleset[];
-  'rulesets.changed': Ruleset[];
-  merge_states: MergeStates;
-  'merge_states.read': MergeStates;
-  releases: Release[];
-  'releases.changed': Release[];
 }
 
 // Hears an event type until the function it returns is called.

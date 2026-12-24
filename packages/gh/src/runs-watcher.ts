@@ -43,19 +43,3 @@ export interface ActionsRun {
   url: string;
   jobs?: RunJob[];
 }
-
-// One check run on a commit, as tf keeps it in the checkout for dirsql (#3395).
-export interface CheckRunRecord {
-  id: number;
-  name: string;
-  status: string;
-  conclusion: string | null;
-  title: string | null;
-  summary: string | null;
-}
-
-// The check runs on a running CI run's head commit, which carry its `tests progress` (#1024, #3395).
-export interface CommitCheckRuns {
-  sha: string;
-  checkRuns: CheckRunRecord[];
-}

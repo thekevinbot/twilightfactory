@@ -32,8 +32,7 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
   // Pull requests whose events asked for their machine alone (#1112), and whether every open one's is due.
   const eventPullRequests = new Set<number>();
   let everyPullRequest = false;
-  // Each open pull request's comments, from one read and then gh's events.
-  // Each open pull request's commit dates, from one read and then gh's events (#1402).
+  // Each open pull request's commit dates, read once (#1402).
   const facts = pullRequestFacts();
   const runPullRequests = entity(
     whenSignedIn(async (token, repo) => {
@@ -67,5 +66,5 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
     }
     return runPullRequests();
   };
-  return { pullRequest, facts };
+  return { pullRequest };
 };

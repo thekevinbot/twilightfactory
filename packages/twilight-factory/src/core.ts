@@ -97,7 +97,7 @@ export const tfCore = ({
   });
   const { blockers, trainRun } = issueRun;
 
-  const { pullRequest, facts } = pullRequestRuns({
+  const { pullRequest } = pullRequestRuns({
     cwd,
     config,
     requests: agentRequests,
@@ -178,7 +178,7 @@ export const tfCore = ({
         // Again after a failed sign-in, as this tick is what signs in a second time (#1384).
         void issueRun.run(refresh).then(() => void scheduled());
         releaseFiles(cwd, releasesCopied);
-        return pullRequestEvents(cwd, onError, conflicts, closed, number => void pullRequest(number), facts);
+        return pullRequestEvents(cwd, onError, conflicts, closed, number => void pullRequest(number));
       })
       .then(source => {
         events = source;

@@ -1,6 +1,5 @@
 import { type ConflictReactions, conflictPass } from './conflicts.js';
 import { entity, listen } from './entity.js';
-import { addHead, type PullRequestFacts } from './pull-request-facts.js';
 import { onMergeStates } from './merge-states.js';
 import { storedRecentPullRequests, storeEvents, storeSynced } from './store-events.js';
 import { closedBranches, pullMain, sweepWorktrees } from './worktrees.js';
@@ -50,8 +49,6 @@ export const pullRequestEvents = async (
   closed: ClosedReactions,
   // Runs the machine of the pull request an event names at once; with no number, every open one's.
   onPullRequest: (number?: number) => void,
-  // Kept up from the events of each pull request's head; without it nothing listens to them (#1402).
-  facts?: PullRequestFacts,
 ) => {
   const run = (pass: () => Promise<void>) => () => void pass().catch(onError);
   const closedPass = run(closedPullRequests(cwd, closed));
@@ -70,9 +67,6 @@ export const pullRequestEvents = async (
       events.on('issue_comment.created', ({ data }) => onPullRequest(data.issue));
       // Every open pull request's machine reads the merge states, so a change runs them all once dirsql has it.
       onMergeStates(cwd, () => onPullRequest());
-      if (facts) {
-        events.on('pull_request_head', ({ data }) => addHead(facts, data));
-      }
       listen(cwd, { tables: ['pull_requests', 'main'] }, closedPass);
       if (conflictsPass) {
         conflictsPass();

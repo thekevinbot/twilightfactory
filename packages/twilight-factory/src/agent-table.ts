@@ -49,24 +49,15 @@ const open = async (cwd: string) => {
   const db = database(path.dirname(dir));
   await db.ready;
   const all = listeners(db);
-  const mine = new Set<Ended>();
   return {
     rows: async () => (await db.query('SELECT worktree, kind, state, pid, refusal, starting FROM agents')) as unknown as AgentRow[],
     // Each time an agent's state file turns complete, so tf delivers without waiting for its next tick (#1186).
     onEnd: (ended: Ended) => {
       const listener: Ended = row => ended(row);
-      mine.add(listener);
       all.add(listener);
       return () => {
-        mine.delete(listener);
         all.delete(listener);
       };
-    },
-    close: () => {
-      for (const listener of mine) {
-        all.delete(listener);
-      }
-      mine.clear();
     },
   };
 };

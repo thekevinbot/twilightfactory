@@ -63,18 +63,13 @@ export * from './issue-pull-request-map.js';
 export * from './sign-in.js';
 export * from './agent-prompts.js';
 export type { Issue, IssueComment, LabeledIssue } from './issue-changes.js';
-export type { PullRequestHead } from './pull-request-head-watchers.js';
 export type { SubIssueChange } from './sub-issues.js';
 export * from './train-rules.js';
 export type { Ruleset, RulesetRule } from './rulesets.js';
 export type { PullRequestRecord, PullRequestRecordComment, PullRequestRecordFile } from './pull-request-records.js';
-export type { MergeState, MergeStates } from './merge-state-watcher.js';
-export type { Release } from './release-watcher.js';
 export type {
   ActionsRun,
-  CheckRunRecord,
   CiActivity,
-  CommitCheckRuns,
   LowPriorityRun,
   RunsValues,
 } from './runs-watcher.js';

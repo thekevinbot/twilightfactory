@@ -1,38 +1,12 @@
-import type * as gh from 'twilight-gh';
 import { git } from './train-refs.js';
 import { serially } from './worktrees.js';
 
-// What gh's events say of open pull requests, each read once when no event has said it yet (#1402).
-// In memory only: a restart reads it again.
+// Open pull requests' commit dates by sha, each read once (#1402). In memory only: a restart reads them again.
 export interface PullRequestFacts {
-  // Commit dates by sha.
   dates: Map<string, string | undefined>;
-  // Each base branch's newest tip date.
-  bases: Map<string, string | undefined>;
 }
 
-export const pullRequestFacts = (): PullRequestFacts => ({ dates: new Map(), bases: new Map() });
-
-const later = (next: string | undefined, known: string | undefined) => known === undefined || (next !== undefined && Date.parse(next) >= Date.parse(known));
-
-export const addHead = (facts: PullRequestFacts, { headSha, committedAt, base, baseCommittedAt }: gh.PullRequestHead) => {
-  facts.dates.set(headSha, committedAt);
-  if (later(baseCommittedAt, facts.bases.get(base))) {
-    facts.bases.set(base, baseCommittedAt);
-  }
-};
-
-// An event that lands during the read wins over it.
-const remembered = async <V>(map: Map<string, V> | undefined, key: string, read: () => Promise<V>): Promise<V> => {
-  if (map?.has(key)) {
-    return map.get(key) as V;
-  }
-  const value = await read();
-  if (map && !map.has(key)) {
-    map.set(key, value);
-  }
-  return map ? (map.get(key) as V) : value;
-};
+export const pullRequestFacts = (): PullRequestFacts => ({ dates: new Map() });
 
 const dated = (cwd: string, ref: string) => git(cwd, 'show', '-s', '--format=%cI', ref).then(date => date || undefined);
 
@@ -42,7 +16,14 @@ const headDate = async (cwd: string, sha: string) =>
   (await dated(cwd, sha).catch(() => undefined)) ??
   (await serially(() => git(cwd, 'fetch', '-q', '--no-write-fetch-head', 'origin', sha)).then(() => dated(cwd, sha)));
 
-export const commitDate = (cwd: string, sha: string, facts?: PullRequestFacts) => remembered(facts?.dates, sha, () => headDate(cwd, sha));
+export const commitDate = async (cwd: string, sha: string, facts?: PullRequestFacts) => {
+  if (facts?.dates.has(sha)) {
+    return facts.dates.get(sha);
+  }
+  const date = await headDate(cwd, sha);
+  facts?.dates.set(sha, date);
+  return date;
+};
 
 // Origin's base as the loop's last fetch left it, read each time since no event keeps it up.
 export const baseDate = (cwd: string, base: string) => dated(cwd, `refs/remotes/origin/${base}`).catch(() => undefined);
