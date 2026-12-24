@@ -90,9 +90,15 @@ if (process.argv[2] === 'run' && existsSync(new URL('broken', import.meta.url)))
 
 /** tf's loop dies on every start, and notes when each one was. */
 describe('A tf that crashes again and again', () => {
+  // The kernel's time for each start, in hundredths of a second. A clock read by the loop itself is late by as long as
+  // node took to come up, which under load differs from start to start by more than the test allows.
   const plugin = modWithCli(
-    `const { appendFileSync } = await import('node:fs');
-if (process.argv[2] === 'run') { appendFileSync(new URL('starts', import.meta.url), Date.now() + ' '); throw new Error('boom'); }`,
+    `const { appendFileSync, readFileSync } = await import('node:fs');
+if (process.argv[2] === 'run') {
+  const started = readFileSync('/proc/self/stat', 'utf8').split(' ')[21] * 10;
+  appendFileSync(new URL('starts', import.meta.url), started + ' ');
+  throw new Error('boom');
+}`,
   );
   const noted = path.join(plugin, '../dist/starts');
   const starts = () =>
@@ -112,7 +118,7 @@ if (process.argv[2] === 'run') { appendFileSync(new URL('starts', import.meta.ur
   test('starts again within moments, and then waits longer each time', () => {
     expect(starts().length).toBeGreaterThan(3);
     const [first = 0, second = 0, third = 0, fourth = 0] = starts();
-    // A quarter, a half and a whole second, less what a clock may be off.
+    // A quarter, a half and a whole second, less what the kernel rounds off.
     expect(second - first).toBeGreaterThan(200);
     expect(third - second).toBeGreaterThan(450);
     expect(fourth - third).toBeGreaterThan(950);
