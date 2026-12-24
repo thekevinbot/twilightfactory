@@ -16,7 +16,7 @@ import { settledAfter } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 
-warmTrain(repo, { env: { PATH: slowGit('list') } });
+warmTrain(repo, { env: { PATH: slowGit('list beside another') } });
 
 /** The pane showed git's error, and tf saw no agents at work until its next look (#3396). */
 test('No git error shows when tf looks while another process is making a worktree', async () => {
