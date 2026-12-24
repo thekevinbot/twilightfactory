@@ -18,6 +18,7 @@ const repo = 'acme/widgets';
 warmTrain(repo);
 const TRAIN_PR = 40;
 
+/** One tf builds the train and is killed, and a second starts in the same checkout (#2379). */
 describe('tf restarting mid-train', () => {
   let checkout: Awaited<ReturnType<typeof trainCheckout>>;
   let train: string;

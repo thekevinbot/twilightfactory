@@ -24,6 +24,7 @@ warmTrain(repo);
 const TRAIN_PR = 40;
 const LEFT_OUT = "Left out, as they don't merge cleanly:";
 
+/** Main holds a change that clashes with #12's in git, so the build ends with no pull request on the train (#2053). */
 describe('A failed train whose only pull request conflicts on merge', () => {
   /**
    * GitHub still calls #12 clean; only git finds the conflict. The tick names #12's head under "Left out", in the line

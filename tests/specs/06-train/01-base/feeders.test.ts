@@ -18,6 +18,7 @@ const repo = 'acme/widgets';
 warmTrain(repo);
 const TRAIN_PR = 40;
 
+/** No train is up yet, so whether tf builds one rests on what the store says of each open pull request (#2379). */
 describe('A pull request waiting for a train', () => {
   /** The store says pull request 12 merges cleanly, so tf builds a train with it and pushes it to origin. */
   test('It builds a train from a pull request only the store lists', async () => {
@@ -45,6 +46,7 @@ describe('A pull request waiting for a train', () => {
   });
 });
 
+/** It can't ride the train as built, and building again would leave it out again (#2053). */
 describe('A feeder that conflicts with another feeder', () => {
   /**
    * A failed train with no riders whose body lists its one feeder as left out is left alone: tf reads the body from
@@ -77,6 +79,7 @@ describe('A feeder that conflicts with another feeder', () => {
   });
 });
 
+/** The train is testing the rider's old head when its new one arrives (#1799). */
 describe('A feeder pushed mid-train', () => {
   /** A rider's new head waits for the next train: `train` stays where it is while its run is in progress (#1799, #2379). */
   test('It leaves the train alone while its run is in progress when a rider pushes', async () => {

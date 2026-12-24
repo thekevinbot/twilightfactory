@@ -62,6 +62,7 @@ const failedTrain = async (
   return { checkout, sha, github, output };
 };
 
+/** Each test starts tf on a train or a half that has just failed, and reads the branches and pull requests it makes (#1805, #2580). */
 describe('A failed train splits', () => {
   /** Each half gets its own branch, named after the failed train's pull request (#2580). */
   test('It splits a failed train of two pull requests into split-40-a and split-40-b, one each', async () => {

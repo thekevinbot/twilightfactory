@@ -34,6 +34,7 @@ const riders = (origin: string) =>
     .filter(Boolean)
     .map(parents => parents.split(' ')[1]);
 
+/** One bad ref, on origin or in the checkout, beside pull requests that are fine (#2238, #3633). */
 describe('What git cannot fetch', () => {
   /**
    * GitHub can list a pull request a second before its head can be fetched. That one missing head once failed the whole
@@ -76,6 +77,7 @@ describe('What git cannot fetch', () => {
   });
 });
 
+/** Main has moved on origin, and `after_pull` is set to a command that outlasts the spec (#2261). */
 describe('tf rebuilding itself after a pull of main', () => {
   /**
    * tf pulls main and runs `after_pull`, a build that can take minutes. It once held up every train meanwhile (#2261).

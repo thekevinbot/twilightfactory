@@ -48,6 +48,7 @@ const running = (id: number, branch: string, sha: string) => ({
 const cancelled = (writes: string[], id: number) =>
   writes.filter(write => write.endsWith(`/actions/runs/${id}/cancel`));
 
+/** A train, a split and waiting pull requests, each beside a failing main and its open fixer (#3542). */
 describe('Under merge = train, while main fails', () => {
   /** The train built on the failing commit tests nothing useful, so its run is cancelled and nothing rebuilds it yet. */
   test('It cancels the run of a train built on the failing main and leaves the train as it is', async () => {

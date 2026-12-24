@@ -49,6 +49,7 @@ const fixTrain = async (
 
 const passed = { status: 'completed', conclusion: 'success' };
 
+/** Another fix train landed first, so main moved. Only a conflict with the new main is worth a rebuild (#2231, #2320, #2462). */
 describe('Under merge = train, a fix train left behind main', () => {
   /**
    * Seen 2026-12-09: #2193 failed alone at 17:00:40 and main moved at 17:00:51. Testing it again on the newer main
@@ -99,6 +100,7 @@ describe('Under merge = train, a fix train left behind main', () => {
   });
 });
 
+/** Main hasn't moved since the fix train was built, so nothing calls for a rebuild (#2050). */
 describe('Under merge = train, a fix train on the current main', () => {
   /** Rebuilding a green fix train already on main's head would throw away its passed run. */
   test('It leaves a green fix train as it is', async () => {
