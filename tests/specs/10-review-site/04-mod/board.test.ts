@@ -5,7 +5,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { moving, openPage } from '../../../utils/browser.ts';
 import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab } from '../../../utils/mod-tab.ts';
 import {
@@ -142,6 +142,7 @@ describe('The board in the mod tab', () => {
   /** A card that jumped would look gone, so it moves where the eye can follow it (#2878). */
   test('A card whose issue gets an agent slides from Queued to Agent working', async () => {
     const { page, seed } = tab();
+    await moving(page);
     await inColumn(page, 'queued', 10).waitFor();
     await seed(openIssue(10, 'Moves on', { labels: ['claim'] }));
     const slide = await page.waitForFunction(() => {

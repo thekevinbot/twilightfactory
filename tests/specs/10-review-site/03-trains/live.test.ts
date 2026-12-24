@@ -4,7 +4,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { moving, openPage } from '../../../utils/browser.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import {
   feeder,
@@ -255,6 +255,7 @@ describe('More trains than fit the window', () => {
   /** A circle flies to its train as a copy above the board. Scrolled meanwhile, it used to land where the train had been (#2807). */
   test('a circle that boards during a scroll lands on its train', async () => {
     const { checkout, page, seed } = tab();
+    await moving(page);
     const { cwd, heads, main } = checkout;
     const riders = [21, 13].map(
       number => [number, heads.get(number) ?? ''] as const,

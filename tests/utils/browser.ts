@@ -9,12 +9,13 @@ export const browser = await chromium.launch({
 });
 
 // A page in a context of its own, closed when the test or its file ends, with the errors its scripts threw. `before`
-// sets the page up before it loads anything.
+// sets the page up before it loads anything. It asks for no motion, as a train that slides for a second can't be
+// clicked meanwhile; a spec about motion calls `moving`.
 export const openPage = async (
   url: string,
   before?: (page: Page) => Promise<unknown>,
 ) => {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
   whenDone(() => context.close());
   const page = await context.newPage();
   const errors: string[] = [];
@@ -25,3 +26,6 @@ export const openPage = async (
   await page.goto(url);
   return { page, errors };
 };
+
+export const moving = (page: Page) =>
+  page.emulateMedia({ reducedMotion: 'no-preference' });

@@ -1,5 +1,6 @@
 // Reads the motion the trains tab plays: a change's moves last about a second, so these note where each starts and ends.
 import type { Page } from 'playwright-core';
+import { moving } from './browser.ts';
 import { feeder, trainRun, trainStore } from './train.ts';
 import { pushTrain } from './train-git.ts';
 import { trainsTab } from './trains-tab.ts';
@@ -22,8 +23,9 @@ interface Recorder {
 
 // Notes, from now on, each circle and train that starts to move: where it is drawn at the start and at the end. The page
 // draws the next change once these moves end, so `settle` ends them at once; waiting circles go on drifting.
-export const record = (page: Page) =>
-  page.evaluate(() => {
+export const record = async (page: Page) => {
+  await moving(page);
+  await page.evaluate(() => {
     const moves: { cut: boolean }[] = [];
     const settle = () => {
       for (const motion of document.getAnimations()) {
@@ -70,6 +72,7 @@ export const record = (page: Page) =>
       subtree: true,
     });
   });
+};
 
 // The recorded move of pull request `pull`, its circle's or its train's, once it has started.
 export const moveOf = async (page: Page, pull: number, train: boolean) => {
