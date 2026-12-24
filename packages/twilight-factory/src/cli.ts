@@ -54,8 +54,12 @@ try {
   const quick = loop ? undefined : (await import('./loop-commands.js')).quickCommand(process.argv.slice(2));
   await (quick ? quick() : import('./main.js'));
 } catch (error) {
-  if (!loop) {
+  if (loop) {
+    await crash(error);
+  } else if (error instanceof (await import('./told.js')).Told) {
+    process.stderr.write(`tf: ${error.message}\n`);
+    process.exitCode = 1;
+  } else {
     throw error;
   }
-  await crash(error);
 }

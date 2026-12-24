@@ -1,5 +1,5 @@
 import { loopAgents, loopIssues, loopPane, loopSettings, loopSnapshot } from './loop-asks.js';
-import { askLoop } from './loop-socket.js';
+import { askLoop, fromLoop } from './loop-socket.js';
 import { githubRepo } from './github-repo.js';
 
 // The read commands the mod and agents run most, shared by commander's actions and the fast path that skips it (#3679).
@@ -18,7 +18,7 @@ export const printSettings = async () => print(await loopSettings(process.cwd())
 
 export const printAgents = async () => print(await loopAgents(process.cwd()));
 
-export const printActive = async () => print((await askLoop(await githubRepo(process.cwd()), 'GET', '/active')).body);
+export const printActive = async () => print(await fromLoop(process.cwd(), '/active'));
 
 export const askWrite = async (action: string, session: string) => {
   const repo = await githubRepo(process.cwd());

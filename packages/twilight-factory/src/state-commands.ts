@@ -33,12 +33,8 @@ export const registerStateCommands = (program: Command) => {
     .configureHelp({ showGlobalOptions: true })
     .action(async (number: string, _options, command: Command) => {
       needsJson(command);
-      const [{ loopIssue }, { printMissing, targetNumber }] = await Promise.all([import('./loop-asks.js'), import('./missing.js')]);
-      try {
-        process.stdout.write(`${JSON.stringify(await loopIssue(process.cwd(), targetNumber('issue', number)), null, 2)}\n`);
-      } catch (error) {
-        printMissing(error);
-      }
+      const [{ loopIssue }, { targetNumber }] = await Promise.all([import('./loop-asks.js'), import('./missing.js')]);
+      process.stdout.write(`${JSON.stringify(await loopIssue(process.cwd(), targetNumber('issue', number)), null, 2)}\n`);
     });
 
   issue

@@ -46,16 +46,12 @@ program
   .addArgument(new Argument('<kind>').choices(['issue', 'pr', 'agent']))
   .argument('<target>', "the issue or pull request's number, or a scheduled agent's folder in agents/")
   .action(async (kind: 'issue' | 'pr' | 'agent', target: string) => {
-    const [{ loopAgentPrompt, loopPrompt }, { printMissing, targetNumber }] = await Promise.all([import('./loop-asks.js'), import('./missing.js')]);
-    try {
-      process.stdout.write(
-        kind === 'agent'
-          ? await loopAgentPrompt(process.cwd(), target)
-          : await loopPrompt(process.cwd(), kind, targetNumber(kind === 'pr' ? 'pull request' : 'issue', target)),
-      );
-    } catch (error) {
-      printMissing(error);
-    }
+    const [{ loopAgentPrompt, loopPrompt }, { targetNumber }] = await Promise.all([import('./loop-asks.js'), import('./missing.js')]);
+    process.stdout.write(
+      kind === 'agent'
+        ? await loopAgentPrompt(process.cwd(), target)
+        : await loopPrompt(process.cwd(), kind, targetNumber(kind === 'pr' ? 'pull request' : 'issue', target)),
+    );
   });
 
 program
