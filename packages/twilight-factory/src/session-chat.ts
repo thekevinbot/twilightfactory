@@ -83,8 +83,8 @@ const AGENTS_MS = 1000;
 const AGENTS_COALESCE_MS = 20;
 
 // Calls `write` with the session's running subagents, then again each time the list or an agent's activity changes,
-// until `stop` resolves. Inotify on the transcript's folder and, once it exists, the subagents' folder, which may not
-// exist until the first one starts; a slow poll catches an agent going silent.
+// until `stop` resolves. Inotify on the subagents' folder and the two above it, as Claude Code may not have made either
+// yet; a slow poll catches an agent going silent.
 const followAgents = (transcript: string, write: (agents: unknown) => void, stop: Promise<unknown>) => {
   let last: string | undefined;
   const look = () => {
@@ -95,16 +95,18 @@ const followAgents = (transcript: string, write: (agents: unknown) => void, stop
       write(agents);
     }
   };
-  const watchers: FSWatcher[] = [];
-  let folder: FSWatcher | undefined;
+  const subagents = folderOf(transcript);
+  const watchers = new Map<string, FSWatcher>();
   let waiting: NodeJS.Timeout | undefined;
   const soon = () => {
-    if (!folder) {
-      try {
-        folder = watch(folderOf(transcript), soon);
-        watchers.push(folder);
-      } catch {
-        folder = undefined;
+    // From the top down, so a folder made after its own turn here is seen by the watch on the one above.
+    for (const folder of [path.dirname(transcript), path.dirname(subagents), subagents]) {
+      if (!watchers.has(folder)) {
+        try {
+          watchers.set(folder, watch(folder, soon));
+        } catch {
+          break;
+        }
       }
     }
     waiting ??= setTimeout(() => {
@@ -112,16 +114,11 @@ const followAgents = (transcript: string, write: (agents: unknown) => void, stop
       look();
     }, AGENTS_COALESCE_MS);
   };
-  try {
-    watchers.push(watch(path.dirname(transcript), soon));
-  } catch {
-    // No folder yet: the poll looks.
-  }
   const timer = setInterval(soon, AGENTS_MS);
   void stop.then(() => {
     clearInterval(timer);
     clearTimeout(waiting);
-    for (const watcher of watchers) {
+    for (const watcher of watchers.values()) {
       watcher.close();
     }
   });
