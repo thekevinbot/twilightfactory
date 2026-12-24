@@ -89,6 +89,14 @@ describe("The review site's release button", () => {
     await page.getByRole('button', { name: 'release due' }).waitFor();
   }, 60_000);
 
+  /** It stands out from the plain "release" it reads as when nothing is due, as it does in the terminal (#2156). */
+  test('It is bold while a release is due', async () => {
+    const weight = await page
+      .getByText('release due', { exact: true })
+      .evaluate(label => getComputedStyle(label).fontWeight);
+    expect(Number(weight)).toBeGreaterThanOrEqual(700);
+  });
+
   /** A release can't be taken back, so the question comes first, and Cancel is a way out. */
   test('Cancel on its question cuts nothing', async () => {
     const before = await cut();

@@ -237,6 +237,9 @@ export const idleGitHub = async (
   // Every change to this pull request.
   const refuseClose = (number: number) =>
     refuse('PATCH', `/pulls/${number}`, { message: 'No closing today' });
+  // Every label on this issue, so nothing can claim or ice it.
+  const refuseLabels = (number: number) =>
+    refuse('POST', `/issues/${number}/labels`, { message: 'No labels today' });
   const stop = () =>
     admin('mappings/remove-by-metadata', {
       method: 'POST',
@@ -289,6 +292,7 @@ export const idleGitHub = async (
     unanswered,
     refusePulls,
     refuseClose,
+    refuseLabels,
     stop,
   };
 };
