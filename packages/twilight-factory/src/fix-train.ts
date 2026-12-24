@@ -4,6 +4,7 @@ import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Build, type Member, type Origin, recordTrain } from './train-lineage.js';
 import { stillCurrent } from './train-tick-scope.js';
+import { pastRefLocks } from './ref-locks.js';
 import { serially } from './worktrees.js';
 import { runFile } from './run-file.js';
 import { storedBranchPulls, writeOpenedPull } from './pull-request-files.js';
@@ -123,7 +124,7 @@ export const git = (cwd: string, ...args: string[]) =>
         stillCurrent();
         return run(cwd, args);
       })
-    : run(cwd, args);
+    : pastRefLocks(args, () => run(cwd, args));
 
 const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(

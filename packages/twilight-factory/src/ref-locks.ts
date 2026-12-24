@@ -27,3 +27,22 @@ export const clearStaleRefLocks = async (cwd: string, now = Date.now()) => {
     }
   }
 };
+
+// tf's own fetches and pushes take turns (serially, in worktrees.ts). Agents and Kevin run git in the same refs, and
+// git gives up when one of them holds or moves a ref the fetch updates.
+const FETCHES = 3;
+const refMoved = (error: unknown) => String((error as { stderr?: string }).stderr).includes('cannot lock ref');
+
+const again = async <T>(fetch: () => Promise<T>, left: number): Promise<T> => {
+  try {
+    return await fetch();
+  } catch (error) {
+    if (left > 1 && refMoved(error)) {
+      return again(fetch, left - 1);
+    }
+    throw error;
+  }
+};
+
+// Runs the git command `args` with `run`, a fetch up to three times.
+export const pastRefLocks = (args: string[], run: () => Promise<string>) => (args[0] === 'fetch' ? again(run, FETCHES) : run());

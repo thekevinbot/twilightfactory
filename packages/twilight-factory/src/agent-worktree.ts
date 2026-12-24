@@ -4,11 +4,13 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { gitToplevel } from './github-repo.js';
 import { serially, worktrees } from './worktrees.js';
+import { pastRefLocks } from './ref-locks.js';
 import { runFile } from './run-file.js';
 
 // tf's own reads must not refresh the index, since its mtime counts as the agent's activity.
-const git = async (cwd: string, ...args: string[]) =>
+const run = async (cwd: string, args: string[]) =>
   (await runFile('git', ['--no-optional-locks', ...args], { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+const git = (cwd: string, ...args: string[]) => pastRefLocks(args, () => run(cwd, args));
 
 const MINUTE = 60_000;
 

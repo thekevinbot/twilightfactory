@@ -1,5 +1,6 @@
 import type * as gh from 'twilight-gh';
 import { PushRefused } from './push-refused.js';
+import { pastRefLocks } from '../ref-locks.js';
 import { runFile } from '../run-file.js';
 
 export type Action = () => Promise<void>;
@@ -8,8 +9,8 @@ export const nothing: Action = async () => undefined;
 
 export type GitHub = ReturnType<typeof gh.client>;
 
-export const git = async (cwd: string, ...args: string[]) =>
-  (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+const run = async (cwd: string, args: string[]) => (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
+export const git = (cwd: string, ...args: string[]) => pastRefLocks(args, () => run(cwd, args));
 
 // The merge of the remote branch conflicted and was aborted; the agent restarts to resolve it (#1040).
 export class MergeConflict extends Error {}
