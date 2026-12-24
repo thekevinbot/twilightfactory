@@ -51,7 +51,10 @@ fi
 [ "$NETWORK" = replay ] && docker exec "$wiremock" wget -qO- --post-data= http://localhost:8080/__admin/reset >/dev/null
 # A killed exec leaves its process running in the container, so the run gets its own session to kill on exit.
 sid=/tmp/run-$$.sid
-trap 'docker exec "$tests" sh -c "kill -- -\$(cat $sid); rm -f $sid" >/dev/null 2>&1' EXIT
+# The specs' temporary folders go with the run: the container stays up, and 300,000 of them had piled up in its /tmp.
+# The name is short because the specs' sockets live there, and a socket's path has a limit.
+scratch=/tmp/r$$
+trap 'docker exec "$tests" sh -c "kill -- -\$(cat $sid); rm -f $sid" >/dev/null 2>&1; docker exec -d "$tests" rm -rf "$scratch" >/dev/null 2>&1' EXIT
 trap 'exit 143' INT TERM HUP
-docker exec $([ -t 1 ] && echo -t) -e SUITE="${SUITE:-}" -e TEST_RECIPE="${TEST_RECIPE:-_test-host}" -e RETRY="${RETRY:-0}" -w "$WORKTREE" "$tests" \
-  setsid -w sh -c 'echo $$ > "$0"; exec just "$TEST_RECIPE" "$@"' "$sid" "$@"
+docker exec $([ -t 1 ] && echo -t) -e SUITE="${SUITE:-}" -e TEST_RECIPE="${TEST_RECIPE:-_test-host}" -e RETRY="${RETRY:-0}" -e TMPDIR="$scratch" -w "$WORKTREE" "$tests" \
+  setsid -w sh -c 'echo $$ > "$0"; mkdir -p "$TMPDIR"; exec just "$TEST_RECIPE" "$@"' "$sid" "$@"
