@@ -1,0 +1,14 @@
+target = "file"
+commit = "c3d250d4"
+file = "packages/twilight-factory/mod/hooks/status-row.tsx"
+line = 36
+column = 1
+level = 2
+comment = """
+Changed: While tests run on main, a pane too narrow for the progress leaves out the bar and count, or the number of failures, instead of wrapping them down over the list.
+Why: In a pane about 40 columns wide the top row broke into a column a few letters wide (#1027).
+Risk: Kevin did not pick what goes first. When only one fits, the failures stay and the count goes. At the narrowest neither shows, so a failure so far is not visible there.
+Check: Whether the failures should also win over the state's own text in a narrow pane.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T08:06:08Z
