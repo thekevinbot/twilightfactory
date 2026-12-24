@@ -10,7 +10,13 @@ export const TRAIN_BRANCH = 'train';
 // The check train-tests.yml reports on a train's pull request, which main's ruleset requires under trains.
 export const TRAIN_CHECK = 'Train tests';
 export const MAIN = 'refs/remotes/origin/main';
-export const TRAIN = `refs/remotes/origin/${TRAIN_BRANCH}`;
+const TRAIN = `refs/remotes/origin/${TRAIN_BRANCH}`;
+
+// Origin's branches, each with its head commit, as originHeads lists them. A tick reads them once after its fetch and
+// asks git about the commits: git's answers about commits are kept, and those about names can't be.
+export type Heads = ReadonlyMap<string, string>;
+
+export const mainOf = (heads: Heads) => heads.get('main') ?? MAIN;
 
 export { git } from './fix-train.js';
 
@@ -18,12 +24,6 @@ export const lines = (text: string) => (text ? text.split('\n') : []);
 
 export const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   commitGit(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(
-    () => true,
-    () => false,
-  );
-
-export const hasRef = (cwd: string, ref: string) =>
-  git(cwd, 'rev-parse', '--verify', '-q', ref).then(
     () => true,
     () => false,
   );
@@ -57,7 +57,7 @@ export const fetchRefs = (cwd: string, pulls: Head[]): Promise<Set<number>> => {
 
 // Whether every commit is in the checkout already, as after an earlier tick's fetch.
 const hasCommits = (cwd: string, shas: string[]) =>
-  git(cwd, 'rev-list', '--no-walk', '--quiet', ...shas).then(
+  commitGit(cwd, 'rev-list', '--no-walk', '--quiet', ...shas).then(
     () => true,
     () => false,
   );
@@ -112,7 +112,7 @@ export const runOf = (run: gh.Run | null): FixTrainInput['run'] => {
 };
 
 // The open feeders whose heads are in the branch and not on main.
-export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[], main = MAIN) => {
+export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[], main: string) => {
   // One git process for every pull request: a busy repo's tick asks this of each train.
   const inside = new Set(lines(await commitGit(cwd, 'rev-list', ref, '--not', main).catch(() => '')));
   return listed
@@ -122,5 +122,5 @@ export const membersOf = async (cwd: string, ref: string, listed: gh.OpenPull[],
 };
 
 // How many pull requests the branch's build merged: its first-parent merges past main, whatever the riders did since (#3135).
-export const ridersOf = async (cwd: string, ref: string, main = MAIN) =>
+export const ridersOf = async (cwd: string, ref: string, main: string) =>
   Number(await commitGit(cwd, 'rev-list', '--count', '--first-parent', '--merges', ref, '--not', main));

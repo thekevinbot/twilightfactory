@@ -7,14 +7,14 @@ import { storedHeadRun, storedMainPasses } from './actions-runs.js';
 import { storedOpenPulls, storedPullBody } from './pull-request-files.js';
 import { storedRedCommits } from './issue-files.js';
 import { type Config, loadConfig } from './config.js';
-import { commitGit } from './commit-git.js';
+import { commitGit, originHeads } from './commit-git.js';
 import { storedMergeStates } from './merge-states.js';
 import { storeSynced } from './store-events.js';
 import { buildFixTrain, fixTrainState, forkBranch, identity, nextTrainBranch, relistRebuilt, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { splitFailedTrain } from './split-train.js';
-import { heldBranches, heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
-import { fetchRefs, git, hasRef, isAncestor, isFeeder, isTrain, lines, MAIN, membersOf, TRAIN, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
+import { heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
+import { fetchRefs, git, type Heads, isAncestor, isFeeder, isTrain, lines, MAIN, mainOf, membersOf, TRAIN_BRANCH, TRAIN_CHECK } from './train-refs.js';
 import { kindOf, type Origin, recordTrain } from './train-lineage.js';
 import { regularTrainPulls } from './train-suspects.js';
 import { storedRulesets, writeRulesets } from './ruleset-files.js';
@@ -32,9 +32,9 @@ interface Pull extends Feeder {
 }
 
 // The feeder heads merged into train since main: the second parent of each merge on train's own line.
-const riders = async (cwd: string): Promise<string[]> => {
-  const merges = lines(await git(cwd, 'rev-list', '--first-parent', '--merges', TRAIN, '--not', MAIN));
-  return Promise.all(merges.map(merge => git(cwd, 'rev-parse', `${merge}^2`)));
+const riders = async (cwd: string, train: string, main: string): Promise<string[]> => {
+  const merges = lines(await commitGit(cwd, 'rev-list', '--first-parent', '--merges', '--parents', train, '--not', main));
+  return merges.map(line => line.split(' ')[2] ?? '');
 };
 
 const LEFT_OUT = "Left out, as they don't merge cleanly:";
@@ -165,6 +165,7 @@ const branchesOf = (pulls: gh.OpenPull[]) => new Map(pulls.map(({ number, head }
 // deleted, which closes its pull request and lets them ride again. Returns whether it started a train run.
 const tickFixTrain = async (
   context: Context,
+  heads: Heads,
   open: gh.OpenPull,
   listed: gh.OpenPull[],
   headRun: gh.Run | null,
@@ -172,16 +173,17 @@ const tickFixTrain = async (
   conflicting: Set<number>,
 ) => {
   const { cwd, github, repo, onFixTrainError = () => undefined } = context;
-  const ref = `refs/remotes/origin/${open.head}`;
-  if (!(await hasRef(cwd, ref))) {
+  const head = heads.get(open.head);
+  if (head === undefined) {
     return false;
   }
-  const pulls = await membersOf(cwd, ref, listed);
+  const main = mainOf(heads);
+  const pulls = await membersOf(cwd, head, listed, main);
   if (pulls.length === 0) {
     await git(cwd, 'push', '-q', 'origin', '--delete', open.head);
     return false;
   }
-  const { input } = await fixTrainInput(cwd, ref, pulls, open.headSha, headRun, conflicting.has(open.number));
+  const { input } = await fixTrainInput(cwd, head, main, pulls, open.headSha, headRun, conflicting.has(open.number));
   const state = fixTrainState({ ...input, runnersFull });
   decided('fix-train', open.head, state, { pullRequest: open.number, ...input, runnersFull });
   if (state !== 'REBUILD' && state !== 'SPLIT') {
@@ -210,6 +212,7 @@ const tickFixTrain = async (
 // Returns whether one started a train run: then the runners hold no more this tick (#2330).
 const tickFixTrains = async (
   context: Context,
+  heads: Heads,
   fixTrains: gh.OpenPull[],
   dropped: Set<string>,
   listed: gh.OpenPull[],
@@ -222,7 +225,7 @@ const tickFixTrains = async (
     if (dropped.has(pull.head)) {
       continue;
     }
-    const ran = await tickFixTrain(context, pull, listed, runs.get(pull.number) ?? null, started || frozen(pull.head), conflicting);
+    const ran = await tickFixTrain(context, heads, pull, listed, runs.get(pull.number) ?? null, started || frozen(pull.head), conflicting);
     started ||= ran;
   }
   return started;
@@ -246,24 +249,26 @@ export const trainCulprits = async ({ cwd }: Pick<Context, 'cwd'>, { onOldMain =
   const openFeeders = pulls.filter(isFeeder);
   const fetched = await fetchRefs(cwd, openFeeders);
   const listed = openFeeders.filter(({ number }) => fetched.has(number));
+  const heads = await originHeads(cwd);
+  const main = mainOf(heads);
   for (const open of trains) {
-    const ref = `refs/remotes/origin/${open.head}`;
-    if (!(await hasRef(cwd, ref))) {
+    const head = heads.get(open.head);
+    if (head === undefined) {
       continue;
     }
-    const members = await membersOf(cwd, ref, listed);
+    const members = await membersOf(cwd, head, listed, main);
     const [only] = members;
     if (members.length !== 1 || only === undefined) {
       continue;
     }
-    const { input, run } = await fixTrainInput(cwd, ref, members, open.headSha);
+    const { input, run } = await fixTrainInput(cwd, head, main, members, open.headSha);
     if (run && fixTrainState(onOldMain ? { ...input, current: true } : input) === 'CULPRIT') {
       culprits.set(only, run);
     }
   }
-  const held = await heldBranches(cwd, new Set(trains.map(({ head }) => head)));
-  const members = (ref: string) => membersOf(cwd, ref, listed);
-  return new Map([...culprits, ...(await heldCulprits(cwd, held, members, onOldMain))]);
+  const opened = new Set(trains.map(({ head }) => head));
+  const members = (head: string) => membersOf(cwd, head, listed, main);
+  return new Map([...culprits, ...(await heldCulprits(cwd, heads, opened, members, onOldMain))]);
 };
 
 // Main's rules from the sync's copy of the rulesets (#3398); a tick with no copy yet skips them. What tf writes goes
@@ -325,27 +330,33 @@ export const trainTick = async ({
     return false;
   }
   const { conflicting } = states;
+  const heads = await originHeads(cwd);
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
-  await releaseHeld(cwd, await heldBranches(cwd, new Set(fixTrains.map(({ head }) => head))), ref => membersOf(cwd, ref, listed));
-  const { fixerBranches, fixerForks, failing, dropped } = await mainFailing(context, pulls, listed, runs);
-  const forked = await forkFixers(context, open, listed, conflicting, fixerBranches, runnersFull);
+  await releaseHeld(cwd, heads, new Set(fixTrains.map(({ head }) => head)), head => membersOf(cwd, head, listed, mainOf(heads)));
+  const { fixerBranches, fixerForks, failing, dropped } = await mainFailing(context, heads, pulls, listed, runs);
+  const forked = await forkFixers(context, heads, open, listed, conflicting, fixerBranches, runnersFull);
   runnersFull ||= forked.size > 0;
   // While main fails, only the fixer's fork may start a train run: anything else would be built on the failing main (#3542).
   const frozen = (branch: string) => runnersFull || holds(failing, fixerForks, branch);
   // Also before the build: a fix train its culprit's push emptied is deleted here, so that culprit rides this tick's train (#2051).
   const openFixTrains = new Set(fixTrains.filter(({ head }) => !dropped.has(head)).map(({ head }) => head));
   forgetAll('fix-train', branch => openFixTrains.has(branch));
-  runnersFull ||= await tickFixTrains(context, fixTrains, dropped, listed, runs, conflicting, frozen);
+  runnersFull ||= await tickFixTrains(context, heads, fixTrains, dropped, listed, runs, conflicting, frozen);
+  // Read again: the steps above push and delete fix trains, and their builds fetch main.
+  const now = await originHeads(cwd);
+  const main = mainOf(now);
   const regular = new Set(
     await regularTrainPulls(
       cwd,
       listed.map(({ number, headSha }) => ({ number, head: headSha })),
+      now,
     ),
   );
   // A newer pull request that would conflict with an older one that keeps conflicting waits for it, as one that
   // conflicts with main does (#2844).
   const held = await heldPulls(
     cwd,
+    main,
     listed.map(({ number, headSha }) => ({ number, head: headSha, conflicting: conflicting.has(number) })),
   );
   const feeders: Pull[] = await Promise.all(
@@ -355,13 +366,14 @@ export const trainTick = async ({
         number,
         branch: head,
         head: headSha,
-        merged: await isAncestor(cwd, headSha, MAIN),
+        merged: await isAncestor(cwd, headSha, main),
         conflicting: conflicting.has(number) || held.has(number),
         waited: Date.now() - Number(await commitGit(cwd, 'log', '-1', '--format=%ct', headSha)) * 1000,
       })),
   );
+  const trainHead = now.get(TRAIN_BRANCH);
   const train =
-    open && (await hasRef(cwd, TRAIN)) ? await trainOf({ cwd, github, repo }, open, runs.get(open.number) ?? null, conflicting.has(open.number)) : null;
+    open && trainHead ? await trainOf(cwd, open, await riders(cwd, trainHead, main), runs.get(open.number) ?? null, conflicting.has(open.number)) : null;
   const asked = await trainAsked(cwd);
   const input = { feeders, train, runnersFull: frozen(TRAIN_BRANCH), asked };
   const state = trainState(input);
@@ -428,7 +440,7 @@ const startNextTrain = async (
   if (waiting.length === 0) {
     return;
   }
-  const taken = lines(await git(cwd, 'for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes/origin/train-*'));
+  const taken = (await originHeads(cwd)).keys();
   const origin: Origin = { kind: 'next', trigger: 'next', ...(beside === undefined ? {} : { beside }) };
   const branches = new Map(waiting.map(({ number, branch }) => [number, branch]));
   await startFixTrain(cwd, github, repo, nextTrainBranch(taken), [...branches.keys()], branches, onFixTrainError, origin);
@@ -464,10 +476,12 @@ export const forkTrain = async (context: Context, forked: number) => {
     return;
   }
   const open = pulls.find(p => p.head === TRAIN_BRANCH && p.base === 'main');
-  if (!(open && (await hasRef(cwd, TRAIN)))) {
+  const heads = await originHeads(cwd);
+  const train = heads.get(TRAIN_BRANCH);
+  if (!(open && train)) {
     return;
   }
-  const riding = new Set(await riders(cwd));
+  const riding = new Set(await riders(cwd, train, mainOf(heads)));
   if (!riding.has(pull.headSha)) {
     return;
   }
@@ -481,14 +495,14 @@ export const forkTrain = async (context: Context, forked: number) => {
 // While main fails, a train built on the failing commit or a later one tests nothing useful: its run is cancelled, and
 // a split of it is dropped so its pull requests rejoin one train once the fix lands (#3542). A train built before main
 // broke runs on (#2462). Returns the dropped branches.
-const stopSuspectTrains = async ({ cwd, github, repo }: Context, trains: gh.OpenPull[], runs: Map<number, gh.Run | null>, failing: string[]) => {
+const stopSuspectTrains = async ({ cwd, github, repo }: Context, heads: Heads, trains: gh.OpenPull[], runs: Map<number, gh.Run | null>, failing: string[]) => {
   const dropped = new Set<string>();
   for (const train of trains) {
-    const ref = `refs/remotes/origin/${train.head}`;
-    if (!(await hasRef(cwd, ref))) {
+    const head = heads.get(train.head);
+    if (head === undefined) {
       continue;
     }
-    const suspect = await Promise.all(failing.map(sha => isAncestor(cwd, sha, ref)));
+    const suspect = await Promise.all(failing.map(sha => isAncestor(cwd, sha, head)));
     if (!suspect.some(Boolean)) {
       continue;
     }
@@ -517,7 +531,7 @@ const stillFailing = async (cwd: string, failed: string[]) => {
 const holds = (failing: string[], fixerForks: Set<string>, branch: string) => failing.length > 0 && !fixerForks.has(branch);
 
 // The open red issues' fixers and their forks, the commits main failed on, and the splits dropped for them (#3542).
-const mainFailing = async (context: Context, pulls: gh.OpenPull[], listed: gh.OpenPull[], runs: Map<number, gh.Run | null>) => {
+const mainFailing = async (context: Context, heads: Heads, pulls: gh.OpenPull[], listed: gh.OpenPull[], runs: Map<number, gh.Run | null>) => {
   const red = await storedRedCommits(context.cwd);
   const fixerBranches = new Set(red.map(({ number }) => `issue-${number}`));
   const fixerForks = new Set(listed.filter(({ head }) => fixerBranches.has(head)).map(({ number }) => forkBranch(number)));
@@ -526,7 +540,7 @@ const mainFailing = async (context: Context, pulls: gh.OpenPull[], listed: gh.Op
     red.flatMap(({ sha }) => (sha ? [sha] : [])),
   );
   const suspects = pulls.filter(pull => isTrain(pull) && !fixerForks.has(pull.head));
-  const dropped = failing.length > 0 ? await stopSuspectTrains(context, suspects, runs, failing) : new Set<string>();
+  const dropped = failing.length > 0 ? await stopSuspectTrains(context, heads, suspects, runs, failing) : new Set<string>();
   return { fixerBranches, fixerForks, failing, dropped };
 };
 
@@ -534,6 +548,7 @@ const mainFailing = async (context: Context, pulls: gh.OpenPull[], listed: gh.Op
 // gets a fork of its own, tested alone and landed when its run passes, ahead of any other train run (#2465).
 const forkFixers = async (
   context: Context,
+  heads: Heads,
   open: gh.OpenPull | undefined,
   listed: gh.OpenPull[],
   conflicting: Set<number>,
@@ -549,7 +564,9 @@ const forkFixers = async (
   if (fixers.length === 0) {
     return forked;
   }
-  const riding = new Set(open && (await hasRef(cwd, TRAIN)) ? await riders(cwd) : []);
+  const main = mainOf(heads);
+  const train = heads.get(TRAIN_BRANCH);
+  const riding = new Set(open && train ? await riders(cwd, train, main) : []);
   const free = new Set(
     await regularTrainPulls(
       cwd,
@@ -558,7 +575,7 @@ const forkFixers = async (
   );
   for (const fixer of fixers) {
     const { number, headSha } = fixer;
-    if (!free.has(number) || riding.has(headSha) || (await isAncestor(cwd, headSha, MAIN))) {
+    if (!free.has(number) || riding.has(headSha) || (await isAncestor(cwd, headSha, main))) {
       continue;
     }
     if (await startFixTrain(cwd, github, repo, forkBranch(number), [number], branchesOf([fixer]), onFixTrainError, { kind: 'fork', trigger: 'fork' })) {
@@ -599,14 +616,14 @@ const unloadFailedTrain = async (
 };
 
 // The body is read only when the machine reaches it: a failed train that merges cleanly, with auto-merge on.
-const trainOf = async ({ cwd }: Context, open: gh.OpenPull, headRun: gh.Run | null, conflicting: boolean): Promise<Train> => {
+const trainOf = async (cwd: string, open: gh.OpenPull, onTrain: string[], headRun: gh.Run | null, conflicting: boolean): Promise<Train> => {
   const ci = ciOf(headRun);
   const needsBody = ci === 'failure' && !conflicting && open.autoMerge;
   return {
     ci,
     conflicting,
     autoMerge: open.autoMerge,
-    riders: await riders(cwd),
+    riders: onTrain,
     leftOut: needsBody ? leftOutHeads(await storedPullBody(cwd, open.number)) : [],
   };
 };

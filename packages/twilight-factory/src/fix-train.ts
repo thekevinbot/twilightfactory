@@ -126,12 +126,6 @@ export const git = (cwd: string, ...args: string[]) =>
       })
     : pastRefLocks(args, () => run(cwd, args));
 
-const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
-  git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(
-    () => true,
-    () => false,
-  );
-
 // Queued with tf's other git writes, so it never races the pull of main on a ref lock (#2239).
 export const fetchBranches = (cwd: string, ...branches: string[]) =>
   serially(() => git(cwd, 'fetch', '-q', 'origin', ...branches.map(branch => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)));
@@ -185,19 +179,6 @@ export const buildFixTrain = async (cwd: string, pulls: number[], branch: string
 const fixTrainMessage = (pull: number, branch: string | undefined) => {
   const message = `Fix train: pull request #${pull}`;
   return branch ? `${message} from ${branch}` : message;
-};
-
-// The pull requests whose heads are merged into the branch, out of the open ones given.
-export const fixTrainMembers = async (cwd: string, branch: string, heads: { number: number; head: string }[]): Promise<number[]> => {
-  const ref = await fetchBranch(cwd, branch);
-  const merged = await Promise.all(heads.map(({ head }) => isAncestor(cwd, head, ref)));
-  return ascending(heads.filter((_, index) => merged[index]).map(({ number }) => number));
-};
-
-// A green result counts only when it was tested on the current main.
-export const fixTrainCurrent = async (cwd: string, branch: string): Promise<boolean> => {
-  const main = await fetchBranch(cwd, 'main');
-  return isAncestor(cwd, main, await fetchBranch(cwd, branch));
 };
 
 export type GitHub = ReturnType<typeof gh.client>;

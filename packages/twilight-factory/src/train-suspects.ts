@@ -1,5 +1,6 @@
 import { commitGit, originHeads } from './commit-git.js';
 import { isFixTrainBranch } from './fix-train.js';
+import type { Heads } from './train-refs.js';
 
 export interface TrainPull {
   number: number;
@@ -21,8 +22,8 @@ const merges = (cwd: string, head: string, onto: string) =>
 // merge (#2234), whatever main says: a split's left-out is a suspect without a verdict (#2731). Only a second regular
 // train's left-out rides once it merges onto main: it was never on a failed train (#2721). Read from git each time, so
 // the fix train carries no record of it (#2270). Reads origin's refs as last fetched; the caller fetches.
-export const regularTrainPulls = async (cwd: string, pulls: TrainPull[]): Promise<number[]> => {
-  const heads = await originHeads(cwd);
+export const regularTrainPulls = async (cwd: string, pulls: TrainPull[], known?: Heads): Promise<number[]> => {
+  const heads = known ?? (await originHeads(cwd));
   const main = heads.get('main') ?? 'refs/remotes/origin/main';
   const fixTrains = [...heads].filter(([branch]) => isFixTrainBranch(branch)).map(([branch, head]) => ({ branch, head }));
   const suspect = new Set(fixTrains.length > 0 ? lines(await commitGit(cwd, 'rev-list', ...fixTrains.map(({ head }) => head), '--not', main)) : []);

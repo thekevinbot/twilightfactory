@@ -168,12 +168,10 @@ export const systemView = async (
     if (closingSplit(pull, members)) {
       return;
     }
-    const { input, run: found } = await fixTrainInput(cwd, head ?? `refs/remotes/origin/${pull.head}`, members, pull.headSha, undefined, false, mainHead).catch(
-      () => ({
-        input: { pulls: members, current: true, run: 'none' as const, answered: false },
-        run: null,
-      }),
-    );
+    const { input, run: found } = await fixTrainInput(cwd, head ?? `refs/remotes/origin/${pull.head}`, mainHead, members, pull.headSha).catch(() => ({
+      input: { pulls: members, current: true, run: 'none' as const, answered: false },
+      run: null,
+    }));
     const { run } = input;
     const culprit = members.length === 1 && fixTrainState(input) === 'CULPRIT';
     const agent = await laneAgent(run === 'failed', cwd, members, feeders);
