@@ -58,4 +58,14 @@ describe('With no loop running', () => {
     expect(code).toBe(2);
     expect(await at.github.requests()).toEqual([]);
   });
+
+  /** It once dispatched with a GitHub client of its own, which took twice as long as asking the loop (#3660). */
+  test('tf dispatch fails, says to start the loop and sends GitHub nothing', async () => {
+    const { code, stderr } = await at.tf('dispatch', 'plain');
+    expect(stderr).toBe(
+      "tf: couldn't dispatch: tf's loop did not answer: start it with `tf run`\n",
+    );
+    expect(code).toBe(1);
+    expect(await at.github.requests()).toEqual([]);
+  });
 });
