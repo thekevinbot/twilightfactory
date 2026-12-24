@@ -30,9 +30,11 @@ const startFiles = () => {
 // VS Code loads in the background a second after the page loads, once the open pane has shown its content (#2315), so
 // the files tab is ready when clicked without slowing that pane (#2557).
 const PRELOAD_AFTER_MS = 1000;
+// Chromium sometimes never calls back on a quiet page unless it is told how long to wait.
+const IDLE_WAIT_MS = 1000;
 const afterLoad = start => {
   const idle = globalThis.requestIdleCallback ?? (callback => callback());
-  const later = () => setTimeout(() => idle(start), PRELOAD_AFTER_MS);
+  const later = () => setTimeout(() => idle(start, { timeout: IDLE_WAIT_MS }), PRELOAD_AFTER_MS);
   if (document.readyState === 'complete') {
     later();
   } else {
