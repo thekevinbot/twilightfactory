@@ -25,7 +25,7 @@ const partError = (part: unknown) =>
 // start on every read.
 const repos = new Map<string, Promise<string | undefined>>();
 
-async function socketOf($: EngineInterface, cwd: string | undefined) {
+async function socketOf($: EngineInterface, cwd: string | undefined, suffix = '') {
   if (cwd === undefined) {
     throw new Error('no checkout yet');
   }
@@ -40,7 +40,7 @@ async function socketOf($: EngineInterface, cwd: string | undefined) {
     throw new Error('no GitHub origin');
   }
   const dir = (await $.env.get('XDG_RUNTIME_DIR')) || (await $.env.get('TMPDIR')) || '/tmp';
-  return `${dir}/twilightfactory/${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}.sock`;
+  return `${dir}/twilightfactory/${repo.replaceAll(/[^A-Za-z0-9]+/g, '-')}${suffix}.sock`;
 }
 
 export async function readPane<T>(
@@ -80,6 +80,19 @@ export async function askLoop($: EngineInterface, cwd: string | undefined, metho
     return { status: answer.status, body: JSON.parse(answer.text || '{}') as Record<string, unknown> };
   } catch (error) {
     $.ui.log(`tf: no loop answers ${method} ${path}: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' });
+  }
+}
+
+const PROBE_MS = 2000;
+
+// Whether another session's loop or sync answers, asked without the node start that `tf run` or `tf sync` needs to find out.
+export async function runsAlready($: EngineInterface, cwd: string, which: 'loop' | 'sync') {
+  try {
+    const socketPath = await socketOf($, cwd, which === 'sync' ? '-sync' : '');
+    await $.http.fetch('http://tf/active', { socketPath, timeoutMs: PROBE_MS });
+    return true;
+  } catch {
+    return false;
   }
 }
 

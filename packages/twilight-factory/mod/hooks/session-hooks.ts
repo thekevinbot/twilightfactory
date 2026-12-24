@@ -4,7 +4,7 @@ import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { serveStarts } from './agents';
 import { serveToggles } from './epics';
 import { FADE_MS, HOLD_MS, envMs } from './fade';
-import { readPane } from './pane-read';
+import { readPane, runsAlready } from './pane-read';
 import { cliPath, wanted } from './format';
 import { STALE_MS, restarting, snapshotAge } from './pane-look';
 import { closedStatuses, rereadCrashedIssue, resumeFading, trackClosed } from './issue-list';
@@ -130,8 +130,16 @@ export function sessionHooks(on: Parameters<Register>[0]) {
         return;
       }
       // From origin, not a state read, so a `tf state` that hangs can't keep agents from starting (#1218).
-      sync();
-      follow();
+      const [loopRuns, syncRuns] = await Promise.all([looping || runsAlready($, home, 'loop'), syncing || runsAlready($, home, 'sync')]);
+      if (!syncRuns) {
+        sync();
+      }
+      if (!loopRuns) {
+        follow();
+      } else if (!looping) {
+        // An older session's loop says nothing here, so this one looks again, and takes over once that loop is gone.
+        retry();
+      }
       claude = (await claudeProcess($).catch(() => undefined)) ?? claude;
     };
     const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0);
