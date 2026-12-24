@@ -36,12 +36,11 @@ const remembered = async <V>(map: Map<string, V> | undefined, key: string, read:
 
 const dated = (cwd: string, ref: string) => git(cwd, 'show', '-s', '--format=%cI', ref).then(date => date || undefined);
 
-// From git, not GitHub: a head not yet fetched is fetched once.
+// From git, not GitHub: a head not yet fetched is fetched once. A failed fetch throws, so the next tick tries again: no
+// date would make every comment look new.
 const headDate = async (cwd: string, sha: string) =>
   (await dated(cwd, sha).catch(() => undefined)) ??
-  (await serially(() => git(cwd, 'fetch', '-q', '--no-write-fetch-head', 'origin', sha))
-    .then(() => dated(cwd, sha))
-    .catch(() => undefined));
+  (await serially(() => git(cwd, 'fetch', '-q', '--no-write-fetch-head', 'origin', sha)).then(() => dated(cwd, sha)));
 
 export const commitDate = (cwd: string, sha: string, facts?: PullRequestFacts) => remembered(facts?.dates, sha, () => headDate(cwd, sha));
 

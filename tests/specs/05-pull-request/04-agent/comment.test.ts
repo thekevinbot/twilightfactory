@@ -16,7 +16,7 @@ import { git, trainCheckout } from '../../../utils/train-git.ts';
 import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo);
+warmTrain(repo, { refreshMs: 200 });
 
 const comment = (id: number, body: string, createdAt: string, bot = false) => ({
   id,

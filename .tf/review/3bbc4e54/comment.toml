@@ -1,0 +1,14 @@
+target = "file"
+commit = "98dc1d9e4"
+file = "packages/twilight-factory/src/pull-request-facts.ts"
+line = 40
+column = 1
+level = 2
+comment = """
+Changed: When tf can't fetch a pull request's newest commit, it says so and tries again on its next look. Before, it took the last comment as new and started the agent.
+Why: The commit's date tells tf whether a comment came after the last push. One failed fetch could restart an agent on a comment it had already acted on, for as long as that commit was the newest (#3396).
+Risk: The choice to wait was made without Kevin. A pull request whose commit can never be fetched gets no agent for its comments, only the message.
+Check: That no pull request keeps showing a failed fetch.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T12:17:41Z
