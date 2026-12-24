@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,7 +8,7 @@ const { dependencies } = JSON.parse(readFileSync(new URL('../package.json', impo
 };
 
 // tf's own build and the packages it links from the repo: what `after_pull` rebuilds (#464).
-export const codeDirs = (): string[] =>
+const codeDirs = (): string[] =>
   [
     import.meta.url,
     ...Object.keys(dependencies)
@@ -16,33 +16,43 @@ export const codeDirs = (): string[] =>
       .map(name => import.meta.resolve(name)),
   ].map(url => path.dirname(fileURLToPath(url)));
 
-// A hash of the code on disk now. Read again on each check, so nothing is kept but the version tf runs.
-export const codeVersion = (): string => {
-  const hash = createHash('sha256');
-  for (const dir of codeDirs()) {
-    const files = readdirSync(dir, { recursive: true, encoding: 'utf8' })
-      .filter(file => file.endsWith('.js'))
-      .sort();
-    for (const file of files) {
-      hash.update(file);
-      hash.update(readFileSync(path.join(dir, file)));
-    }
-  }
-  return hash.digest('hex').slice(0, 16);
-};
+interface CodeFile {
+  file: string;
+  size: number;
+  changed: number;
+}
 
-// The code on disk once it is whole: undefined while a build has emptied or removed one of the dirs.
-export const builtVersion = (): string | undefined => {
+// Undefined while a build has emptied or removed one of the dirs.
+const builtFiles = (dirs: string[]): CodeFile[] | undefined => {
   try {
-    const whole = codeDirs().every(dir => readdirSync(dir, { recursive: true, encoding: 'utf8' }).some(file => file.endsWith('.js')));
-    return whole ? codeVersion() : undefined;
+    const files = dirs.map(dir =>
+      readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .filter(name => name.endsWith('.js'))
+        .sort()
+        .map(name => {
+          const file = path.join(dir, name);
+          const { size, ctimeMs } = statSync(file);
+          return { file, size, changed: ctimeMs };
+        }),
+    );
+    return files.every(({ length }) => length > 0) ? files.flat() : undefined;
   } catch {
     return undefined;
   }
 };
 
-// A reloaded module graph carries its version in its URLs (hot-reload.ts); the one tf started with reads it from disk.
-export const loadedVersion: string = new URL(import.meta.url).searchParams.get('v') ?? codeVersion();
+const hashOf = (files: CodeFile[]): string | undefined => {
+  const hash = createHash('sha256');
+  try {
+    for (const { file } of files) {
+      hash.update(file);
+      hash.update(readFileSync(file));
+    }
+  } catch {
+    return undefined;
+  }
+  return hash.digest('hex');
+};
 
 const SECOND = 1000;
 // Checks in a row that must read the same new build: a rebuild writes for a while, so a build counts once it holds still.
@@ -50,13 +60,29 @@ const STILL = 3;
 
 // Any rebuild, not only after_pull's: a local build to preview a change reloads too (#501).
 export const watchCode = (onChange: () => void, every = SECOND) => {
+  const dirs = codeDirs();
+  let stamp: string | undefined;
+  let version: string | undefined;
+  // Reading every file each second took a twentieth of an idle process's time, so only a changed build is read.
+  const check = () => {
+    const files = builtFiles(dirs);
+    const next = files && JSON.stringify(files);
+    if (next === undefined || next !== stamp) {
+      version = files && hashOf(files);
+      stamp = version && next;
+    }
+    return { files, version };
+  };
+  const start = check();
+  // tf may have loaded a file written since it started from before the write or after it, so it counts as other code.
+  const loaded = start.files?.some(({ changed }) => changed > performance.timeOrigin) ? undefined : start.version;
   let last: string | undefined;
   let still = 0;
   const timer = setInterval(() => {
-    const version = builtVersion();
-    still = version !== undefined && version === last ? still + 1 : 1;
-    last = version;
-    if (version === undefined || version === loadedVersion || still < STILL) {
+    const { version: now } = check();
+    still = now !== undefined && now === last ? still + 1 : 1;
+    last = now;
+    if (now === undefined || now === loaded || still < STILL) {
       return;
     }
     onChange();
