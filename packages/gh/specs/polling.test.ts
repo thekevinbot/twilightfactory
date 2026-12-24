@@ -119,6 +119,25 @@ describe('polling', () => {
     expect(await gh.file('sync.json')).toEqual({ syncedAt: expect.any(String) });
   });
 
+  /**
+   * Nothing in the store moves while GitHub fails, so sync.json carries since when and GitHub's own words, for the pane to
+   * show. One failure is common and says nothing; two in a row do. It goes once GitHub answers again (#3396).
+   */
+  test('It says since when GitHub fails, and no longer once it answers', async () => {
+    gh = await github();
+    await gh.rest('GET', '/actions/runs\\?.*', { status: 401, body: { message: 'Bad credentials' } });
+    const sync = gh.start();
+    await sync.cycle();
+    expect((await gh.file('sync.json'))?.failing).toBeUndefined();
+    await sync.cycle();
+    gh.errors.length = 0;
+    const known = await gh.file('sync.json');
+    expect(known?.failing).toEqual({ since: expect.any(String), error: expect.stringContaining('Bad credentials') });
+    await gh.rest('GET', '/actions/runs\\?.*', { body: { total_count: 0, workflow_runs: [] } });
+    await sync.cycle();
+    expect(await gh.file('sync.json')).toEqual({ syncedAt: known?.syncedAt });
+  });
+
   /** Releases and rulesets change rarely; they're read on a slower clock. */
   test('It writes releases and rulesets', async () => {
     gh = await github();

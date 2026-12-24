@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { configFolder } from './github-app.ts';
-import { rateLimited } from './github-limit.ts';
+import { refusals } from './github-limit.ts';
 import { type Released, releaseReads } from './github-release.ts';
 import { type Running, runReads } from './github-run.ts';
 
@@ -55,6 +55,7 @@ export const idleGitHub = async (
     released,
     running,
     limitedUntil,
+    revoked,
     app,
   }: {
     issues?: Issue[];
@@ -65,6 +66,7 @@ export const idleGitHub = async (
     running?: Running;
     // GitHub refuses every request until then: the token's rate limit is spent.
     limitedUntil?: Date;
+    revoked?: boolean;
     // A GitHub App installation tf can mint tokens for, whose dispatches GitHub allows or denies. Without its key, tf
     // can mint none.
     app?: 'allowed' | 'denied' | 'keyless';
@@ -218,7 +220,7 @@ export const idleGitHub = async (
         ...releaseReads(stub, repo, sha, released),
         stub(1, 'PATCH', `${base}/issues/[0-9]+`, {}),
         stub(2, 'GET', `${base}/.*`, []),
-        ...(limitedUntil ? [rateLimited(token, limitedUntil)] : []),
+        ...refusals(token, { limitedUntil, revoked }),
       ],
     }),
   });

@@ -1,5 +1,5 @@
 // GitHub's answer to every request once the token's rate limit is spent. Added last, it wins over the others.
-export const rateLimited = (token: string, until: Date) => ({
+const rateLimited = (token: string, until: Date) => ({
   priority: 1,
   metadata: { token },
   request: {
@@ -18,3 +18,21 @@ export const rateLimited = (token: string, until: Date) => ({
     },
   },
 });
+
+// GitHub's answer to every request with a token it no longer takes. Added last, it wins over the others.
+const signedOut = (token: string) => ({
+  ...rateLimited(token, new Date()),
+  response: {
+    status: 401,
+    jsonBody: { message: 'Bad credentials' },
+    headers: { 'content-type': 'application/json' },
+  },
+});
+
+export const refusals = (
+  token: string,
+  { limitedUntil, revoked }: { limitedUntil?: Date; revoked?: boolean },
+) => [
+  ...(limitedUntil ? [rateLimited(token, limitedUntil)] : []),
+  ...(revoked ? [signedOut(token)] : []),
+];
