@@ -74,6 +74,8 @@ describe("After /clear, the review site's chat", () => {
     await chat.getByRole('textbox').waitFor();
     term.submit(SAID);
     await said(SAID).waitFor();
+    // Typed during a turn, /clear waits for its end.
+    await shown(term.getByText('Done.'), HOOK_MS / 2);
   }, HOOK_MS);
   afterEach(() => site.stop());
 
