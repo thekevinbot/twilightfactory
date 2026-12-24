@@ -26,7 +26,7 @@ export const transcript = (
   cwd: string,
   description: string,
   started: string,
-  turns: ReturnType<typeof turn>[] = [],
+  turns: object[] = [],
 ) => {
   const id = randomUUID();
   const folder = path.join(

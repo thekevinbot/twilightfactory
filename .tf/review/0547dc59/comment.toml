@@ -1,0 +1,14 @@
+target = "file"
+commit = "b84f89a8b"
+file = "tests/specs-backup/budget/every-api-route.test.ts"
+line = 1
+column = 1
+level = 3
+comment = """
+Changed: The 0.1 second limit on the review site's calls no longer covers five chat calls, starting a scheduled agent, or a session's right to write.
+Why: With no Claude Code session or scheduled agent in the test, those calls only refuse, so timing them says nothing about real use (#3660).
+Risk: The chat could get slow to load its session or older turns without a budget failing.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T02:10:00Z

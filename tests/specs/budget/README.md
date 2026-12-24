@@ -9,3 +9,5 @@ move the numbers (#268, #2453). The measuring happens in setup hooks. Each test 
 - `commands.test.ts`: each `tf` command answers in under 0.1 s.
 - `loop-start.test.ts`: how soon a loop answers after it starts.
 - `idle-loop.test.ts`: the processes, memory, GitHub calls and stalls of a loop with nothing to do.
+- `site-routes.test.ts`: each `/api` route of the review site answers in under 0.1 s.
+- `site-paint.test.ts`: each tab of the review site draws within half a second, after a busy month and beside a long chat.
