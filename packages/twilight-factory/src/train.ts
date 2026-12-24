@@ -365,7 +365,6 @@ export const trainTick = async ({
     feeders,
     train,
     open,
-    listed,
     runnersFull: input.runnersFull,
     run: open ? runs.get(open.number)?.id : undefined,
   });
@@ -381,12 +380,11 @@ interface Read {
   feeders: Pull[];
   train: Train | null;
   open: gh.OpenPull | undefined;
-  listed: gh.OpenPull[];
   runnersFull: boolean;
   run: number | undefined;
 }
 
-const act = async (context: Context, state: TrainState, { feeders, train, open, listed, runnersFull, run }: Read) => {
+const act = async (context: Context, state: TrainState, { feeders, train, open, runnersFull, run }: Read) => {
   if (state === 'BUILD') {
     const candidates = feeders.filter(f => !(f.merged || f.conflicting)).toSorted((a, b) => a.number - b.number);
     await build(context, train === null ? picksOf(candidates, await askedPulls(context.cwd)) : candidates, open, train?.ci === 'failure' && !train.conflicting);
@@ -398,7 +396,7 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
     await gh.enableAutoMerge(context.github, { nodeId: open.nodeId, draft: open.draft });
   }
   // A hold or a split moves git, which no copy of GitHub shows yet, so the caller reruns the tick to rebuild without its riders.
-  return state === 'WAIT' && open !== undefined && train?.ci === 'failure' && (await unloadFailedTrain(context, open, train.riders, listed, runnersFull, run));
+  return state === 'WAIT' && open !== undefined && train?.ci === 'failure' && (await unloadFailedTrain(context, open, train.riders, feeders, runnersFull, run));
 };
 
 // With no train in flight, pull requests Kevin dropped on the system tab ride the new one alone; the rest wait for the
@@ -567,28 +565,29 @@ const forkFixers = async (
 };
 
 // Several riders split into two fix trains, once the runners can take their runs; a lone one, the culprit, is held at
-// the failed head, which starts no run.
+// the failed head, which starts no run. `feeders` leaves out a rider that is on a fix train already, as when a split
+// started only one of its halves.
 const unloadFailedTrain = async (
   { cwd, github, repo, onFixTrainError }: Context,
   failed: gh.OpenPull,
   onTrain: string[],
-  listed: gh.OpenPull[],
+  feeders: Pull[],
   runnersFull: boolean,
   run: number | undefined,
 ) => {
   const riding = new Set(onTrain);
-  const boarded = listed.filter(({ headSha }) => riding.has(headSha));
+  const boarded = feeders.filter(({ head }) => riding.has(head));
   const onBoard = boarded.map(({ number }) => number);
   const [only] = boarded;
   const parent = { branch: failed.head, number: failed.number, headSha: failed.headSha };
   // A rider that pushed or closed since the run is no longer on board, but the run tested it, so the one left isn't the
   // culprit: it splits off alone (#3135).
   if (boarded.length === 1 && only !== undefined && onTrain.length === 1) {
-    await holdCulprit(cwd, { number: only.number, head: only.headSha }, parent, run);
+    await holdCulprit(cwd, { number: only.number, head: only.head }, parent, run);
     return true;
   }
   if (onBoard.length > 0 && onTrain.length > 1 && !runnersFull) {
-    await splitFailedTrain(cwd, github, repo, parent, onBoard, branchesOf(listed), onFixTrainError, run);
+    await splitFailedTrain(cwd, github, repo, parent, onBoard, new Map(boarded.map(({ number, branch }) => [number, branch])), onFixTrainError, run);
     return true;
   }
   return false;
