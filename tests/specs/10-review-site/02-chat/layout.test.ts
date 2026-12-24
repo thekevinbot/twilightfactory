@@ -28,6 +28,10 @@ describe.each(['/mod/', '/', '/files/', '/trains/', '/system/'])(
     let page: Page;
     beforeAll(async () => {
       page = await open(TURN, address);
+      if (address === '/files/') {
+        // VS Code starting up holds the page for most of a second.
+        await tabOf(page).getByRole('tree').waitFor({ timeout: 20_000 });
+      }
     }, HOOK_MS);
 
     /** The chat comes first and the tab, with the site's navigation, after it, in the monospace a terminal has. */
