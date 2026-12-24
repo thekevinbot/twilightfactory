@@ -47,14 +47,12 @@ export const trainsOn = (cwd: string) =>
     () => false,
   );
 
-// Cuts the release tf offers, only while it is still the one asked for: main may have moved since (#1538). `tf release`
-// has its own client; the review site's button cuts with the loop's.
-export const cutOffered = async (cwd: string, sha: string, offered: unknown, connect: typeof signedIn = signedIn) => {
+// Cuts the release tf offers, only while it is still the one asked for: main may have moved since (#1538).
+export const cutOffered = async (sha: string, offered: unknown, { github, repo }: SignedIn) => {
   const { due, sha: at } = (offered ?? {}) as { due?: unknown; sha?: unknown };
   if (due !== true || at !== sha) {
     throw new Error(`no release due at ${sha.slice(0, 7)}`);
   }
-  const { github, repo } = await connect(cwd);
   const tag = releaseTag(sha);
   const url = await gh.createRelease(github, repo, tag, sha);
   // Read back at once, so tf stops offering it.

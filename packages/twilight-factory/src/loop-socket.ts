@@ -41,7 +41,7 @@ export const fromLoop = async (
     | `/${'state' | 'status' | 'settings' | 'pane' | 'openings' | 'bug-issues'}`
     | `/agents${string}`
     | `/issues/${number}/close?${string}`
-    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings' | 'failing' | 'flakes' | 'claim'}?${string}`,
+    | `/${'state' | 'pane' | 'issue' | 'issues' | 'prompt' | 'settings' | 'failing' | 'flakes' | 'claim' | 'dispatch' | 'release'}?${string}`,
   method: 'GET' | 'POST' = 'GET',
 ) => {
   const answer = await askLoop(await githubRepo(cwd), method, pathname).catch(() => undefined);
@@ -52,6 +52,9 @@ export const fromLoop = async (
     throw new Missing(answer.body.error);
   }
   if (answer.status !== 200) {
+    if (method === 'POST' && typeof answer.body.error === 'string') {
+      throw new Error(answer.body.error);
+    }
     throw new Error(typeof answer.body.error === 'string' ? `${NO_READ}: ${answer.body.error}` : NO_READ);
   }
   return answer.body;

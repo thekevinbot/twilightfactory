@@ -153,7 +153,7 @@ export const loopCore = (
       await (await import('./close.js')).closeIssue(cwd, number, pullRequests, async () => core.gitHub());
       return { number };
     },
-    release: async (sha: string) => ({ message: await cutOffered(cwd, sha, await releaseOffer(cwd), async () => core.gitHub()) }),
+    release: async (sha: string) => ({ message: await cutOffered(sha, await releaseOffer(cwd), await core.gitHub()) }),
     settingChanged: async () => {
       core.tickIssues();
       return {};
@@ -173,7 +173,7 @@ export const loopCore = (
       await forkTrain({ cwd, github, repo }, number);
       return { number };
     },
-    dispatch: async (kind: 'plain') => {
+    dispatch: async (kind: 'plain' | 'measured') => {
       await dispatch(cwd, kind);
       return { kind };
     },

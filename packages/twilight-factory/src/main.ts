@@ -158,8 +158,12 @@ program
   .description("start a tests run on main, as tf's own runs start")
   .addArgument(new Argument('<kind>').choices(['plain', 'measured']))
   .action(async (kind: 'plain' | 'measured') => {
-    const { dispatch } = await import('./state.js');
-    await dispatch(process.cwd(), kind);
+    try {
+      await (await import('./loop-asks.js')).loopDispatch(process.cwd(), kind);
+    } catch (error) {
+      process.stderr.write(`tf: couldn't dispatch: ${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 1;
+    }
   });
 
 program

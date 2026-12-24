@@ -37,6 +37,12 @@ export const loopClose = async (cwd: string, number: number, pullRequests: numbe
   await fromLoop(cwd, `/issues/${number}/close?${new URLSearchParams({ pullRequests: pullRequests.join(',') })}`, 'POST');
 };
 
+// `tf dispatch` and `tf release` go through the loop's client, as the pane's menu and button do (#3660).
+export const loopDispatch = async (cwd: string, kind: 'plain' | 'measured') => {
+  await fromLoop(cwd, `/dispatch?${new URLSearchParams({ kind })}`, 'POST');
+};
+export const loopRelease = async (cwd: string, sha: string) => (await fromLoop(cwd, `/release?${new URLSearchParams({ sha })}`, 'POST')).message as string;
+
 export const loopAgents = async (cwd: string) => (await fromLoop(cwd, '/agents')).agents as object[];
 
 // Run now goes through the loop's route, as the review site's pane does (#2108), so the mod keeps no copy of it (#2118).

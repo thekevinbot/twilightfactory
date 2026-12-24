@@ -124,10 +124,10 @@ const listenBoth = (file: string, onSocket: RequestListener, onPort: RequestList
   };
 };
 
-// The review site's status menu starts only a plain run: measured runs stay off it (#957, #2109).
+// The menus offer only a plain run: measured runs stay off them (#957, #2109) and start from `tf dispatch`.
 const addDispatch = (postsAt: Map<string, (url: URL) => Promise<object>>, dispatch: LoopReads['dispatch']) => {
   if (dispatch) {
-    postsAt.set('/dispatch', url => (url.searchParams.get('kind') === 'plain' ? dispatch('plain') : Promise.reject(new Error('only a plain run starts here'))));
+    postsAt.set('/dispatch', url => dispatch(url.searchParams.get('kind') === 'measured' ? 'measured' : 'plain'));
   }
 };
 
