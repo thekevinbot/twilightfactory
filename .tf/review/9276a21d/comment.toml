@@ -1,0 +1,14 @@
+target = "file"
+commit = "5f94a0da"
+file = "packages/twilight-factory/src/train.ts"
+line = 579
+column = 9
+level = 1
+comment = """
+Changed: When a failed train splits and only one half gets started, tf now starts a fix train just for the pull requests still without one.
+Why: Before, it split the whole train again, so a pull request already on a half rode two fix trains and was tested twice (#3396).
+Risk: It changes which pull requests a split takes. If it is wrong, a pull request from a failed train could be left off every fix train until the others are done.
+Check: That after a failed train, each of its pull requests is on exactly one fix train.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T10:44:11Z
