@@ -3,8 +3,10 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -22,15 +24,15 @@ export const tfBuild = () => {
   whenDone(() => rmSync(root, { recursive: true, force: true }));
   const packages = path.join(root, 'node_modules');
   mkdirSync(packages);
-  const own = new Set(['dist', 'node_modules']);
+  const copied = new Set(['dist', 'mod']);
   for (const entry of readdirSync(PACKAGE)) {
-    if (!own.has(entry)) {
-      symlinkSync(path.join(PACKAGE, entry), path.join(root, entry));
+    const from = path.join(PACKAGE, entry);
+    if (copied.has(entry)) {
+      cpSync(from, path.join(root, entry), { recursive: true });
+    } else if (entry !== 'node_modules') {
+      symlinkSync(from, path.join(root, entry));
     }
   }
-  cpSync(path.join(PACKAGE, 'dist'), path.join(root, 'dist'), {
-    recursive: true,
-  });
   const installed = path.join(PACKAGE, 'node_modules');
   const names = readdirSync(installed);
   for (const name of names) {
@@ -52,9 +54,17 @@ export const tfBuild = () => {
     }
   }
   return {
+    // tf's mod, which runs this build.
+    mod: path.join(root, 'mod'),
     cli: path.join(root, 'dist/cli.js'),
     // A file of tf's own build, or of a linked package's.
     file: (name: string, linked?: string) =>
       path.join(linked ? path.join(packages, linked) : root, 'dist', name),
+    // Rebuilds tf's CLI into one that runs `before` first.
+    rebuild: (before: string) => {
+      const cli = path.join(root, 'dist/cli.js');
+      const [shebang = '', ...code] = readFileSync(cli, 'utf8').split('\n');
+      writeFileSync(cli, [shebang, before, ...code].join('\n'));
+    },
   };
 };

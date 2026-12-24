@@ -62,6 +62,21 @@ describe('Main moved on origin', () => {
     expect(readFileSync(config, 'utf8')).toBe(edited);
   });
 
+  /**
+   * Fetches that overlap can mark more than one head to merge, and `git pull` then refuses each time (#732). A second
+   * branch to merge into main has every fetch do the same.
+   */
+  test('tf pulls it when a fetch marks several heads to merge', async () => {
+    const world = await behind();
+    const { cwd, before, ahead } = world;
+    pushCommit(cwd, before, 'refs/heads/other', 'other.txt');
+    git(cwd, 'config', '--add', 'branch.main.merge', 'refs/heads/other');
+    expect(await said(world)).toEqual([
+      `notice: pulled main to ${git(cwd, 'rev-parse', '--short', ahead)}`,
+    ]);
+    expect(git(cwd, 'rev-parse', 'main')).toBe(ahead);
+  });
+
   /** Of a failed build's output tf shows the line with the error, else the last one, not the command echo above it (#829). */
   test.each([
     ['echo no compiler >&2; exit 3', 'no compiler'],
