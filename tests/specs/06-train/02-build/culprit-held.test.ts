@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { seedStore } from '../../../utils/store.ts';
 import {
   feeder,
+  LOOKED,
   openPull,
   startTrain,
   trainRun,
@@ -20,7 +21,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
-import { polled, until } from '../../../utils/until.ts';
+import { polled, settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -104,6 +105,8 @@ describe('Releasing a held culprit', () => {
   beforeEach(async () => {
     found = await held([12]);
     await found.checkout.pushed('culprit-12', 10_000);
+    // The tick after the hold empties the train. Left running, it would take part of the test's second.
+    await settledAfter(found.loop.output, LOOKED, 10_000);
   }, 60_000);
   const lone = () => {
     if (!found) {
