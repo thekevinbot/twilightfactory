@@ -18,6 +18,13 @@ interface Turn extends Spent {
   day: string;
 }
 
+interface Transcript {
+  mtimeMs: number;
+  size: number;
+  // What its agent spent on each day.
+  turns: Turn[];
+}
+
 interface Usage {
   input_tokens?: number;
   output_tokens?: number;
@@ -36,12 +43,12 @@ const descriptionOf = async (file: string) => {
   }
 };
 
-const turnOf = (line: string, agent: string, since: number) => {
+const turnOf = (line: string, agent: string) => {
   try {
     const { timestamp, message } = JSON.parse(line) as { timestamp?: string; message?: { id?: string; usage?: Usage } };
     const at = Date.parse(timestamp ?? '');
     const usage = message?.usage;
-    if (!usage || Number.isNaN(at) || at < since) {
+    if (!usage || Number.isNaN(at)) {
       return;
     }
     const turn: Turn = {
@@ -58,33 +65,61 @@ const turnOf = (line: string, agent: string, since: number) => {
   }
 };
 
+const spend = (total: Spent, { input, output, cacheRead, cacheWrite }: Spent) => {
+  total.input += input;
+  total.output += output;
+  total.cacheRead += cacheRead;
+  total.cacheWrite += cacheWrite;
+};
+
 const USAGE = Buffer.from('"usage"');
 const NEWLINE = 0x0a;
 
 // Claude Code writes a turn's usage on each of its content blocks, so a message id counts once. Tool results make up
 // most of a transcript, so only lines holding a usage are decoded; decoding all of them took seconds a week (#3327).
+const daysIn = (bytes: Buffer, agent: string) => {
+  const seen = new Set<string>();
+  const days = new Map<string, Turn>();
+  for (let at = bytes.indexOf(USAGE); at !== -1; ) {
+    const start = bytes.lastIndexOf(NEWLINE, at) + 1;
+    const newline = bytes.indexOf(NEWLINE, at);
+    const end = newline === -1 ? bytes.length : newline;
+    const found = turnOf(bytes.toString('utf8', start, end), agent);
+    if (found && !(found.id && seen.has(found.id))) {
+      seen.add(found.id ?? '');
+      const { turn } = found;
+      const day = days.get(turn.day);
+      if (day) {
+        spend(day, turn);
+      } else {
+        days.set(turn.day, turn);
+      }
+    }
+    at = newline === -1 ? -1 : bytes.indexOf(USAGE, end);
+  }
+  return [...days.values()];
+};
+
+// Each transcript's days as last read. Only a running agent's transcript grows, and reading a week of them all again took
+// longer than the rest of the system tab's read (#3327).
+const kept = new Map<string, Transcript>();
+
 const turnsIn = async (file: string, since: number) => {
-  if ((await stat(file)).mtimeMs < since) {
+  const { mtimeMs, size } = await stat(file);
+  if (mtimeMs < since) {
+    kept.delete(file);
     return [];
+  }
+  const last = kept.get(file);
+  if (last?.mtimeMs === mtimeMs && last.size === size) {
+    return last.turns;
   }
   const agent = await descriptionOf(file);
   if (!agent) {
     return [];
   }
-  const bytes = await readFile(file);
-  const seen = new Set<string>();
-  const turns: Turn[] = [];
-  for (let at = bytes.indexOf(USAGE); at !== -1; ) {
-    const start = bytes.lastIndexOf(NEWLINE, at) + 1;
-    const newline = bytes.indexOf(NEWLINE, at);
-    const end = newline === -1 ? bytes.length : newline;
-    const found = turnOf(bytes.toString('utf8', start, end), agent, since);
-    if (found && !(found.id && seen.has(found.id))) {
-      seen.add(found.id ?? '');
-      turns.push(found.turn);
-    }
-    at = newline === -1 ? -1 : bytes.indexOf(USAGE, end);
-  }
+  const turns = daysIn(await readFile(file), agent);
+  kept.set(file, { mtimeMs, size, turns });
   return turns;
 };
 
@@ -113,10 +148,7 @@ const transcriptsOf = async (cwd: string) => {
 
 const add = <Label extends string>(totals: Map<string, Spent & Record<Label, string>>, label: Label, key: string, turn: Spent) => {
   const total = totals.get(key) ?? ({ [label]: key, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } as Spent & Record<Label, string>);
-  total.input += turn.input;
-  total.output += turn.output;
-  total.cacheRead += turn.cacheRead;
-  total.cacheWrite += turn.cacheWrite;
+  spend(total, turn);
   totals.set(key, total);
 };
 
@@ -128,7 +160,7 @@ export const tokens = async (cwd: string, since: string) => {
   const days = new Map<string, Spent & { day: string }>();
   const agents = new Map<string, Spent & { agent: string }>();
   const files = await transcriptsOf(cwd);
-  const turns = (await inBatches(files, file => turnsIn(file, from))).flat();
+  const turns = (await inBatches(files, file => turnsIn(file, from))).flat().filter(({ day }) => day >= since);
   for (const turn of turns) {
     add(days, 'day', turn.day, turn);
     add(agents, 'agent', turn.agent, turn);

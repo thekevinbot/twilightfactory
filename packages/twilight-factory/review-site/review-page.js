@@ -5,6 +5,7 @@ import { morph } from './html.js';
 import { mountIssueForm } from './issue-form.js';
 import { mountPane } from './pane-keys.js';
 import { postTo } from './post.js';
+import { whenOpen } from './when-open.js';
 
 const NONE = 'No review files in .tf/review/.';
 const main = document.querySelector('#reviews');
@@ -279,15 +280,12 @@ mountIssueForm(main, { drafts, show, load, post });
 
 mountPane(document.querySelector('.mod-pane'), { statusCell: document.querySelector('.status-bar') });
 
-globalThis.addEventListener('tf:tab', event => {
-  if (event.detail === 'review' && loaded) {
-    show();
-  }
+const refresh = whenOpen({
+  onTab,
+  load,
+  show: () => loaded && show(),
+  failed: ({ message }) => {
+    main.textContent = message;
+  },
 });
-
-const reload = () =>
-  load().catch(error => {
-    main.textContent = error.message;
-  });
-reload();
-import.meta.hot?.on('tf:reviews', reload);
+import.meta.hot?.on('tf:reviews', refresh);
