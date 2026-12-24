@@ -2,22 +2,15 @@
  * `tf close <issue>` closes an issue as not planned, with the open pull request on its branch (#1624). The loop does it,
  * and finds that pull request in the sync's copy of GitHub, as only the one sync reads GitHub (#3273, #1474).
  */
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { runTf } from '../../utils/command.ts';
 import { openPull } from '../../utils/train.ts';
 import { warmLoop } from '../../utils/warm-loop.ts';
 
 const repo = 'acme/widgets';
 const tf = warmLoop(repo);
 
-const close = (...numbers: string[]) => {
-  const { cwd, env } = tf();
-  return promisify(execFile)('tf', ['close', ...numbers], {
-    cwd,
-    env: { ...process.env, ...env },
-  });
-};
+const close = (number: string) => runTf(tf().cwd, tf().env, 'close', number);
 
 // The paths of what was closed, in order.
 const closed = async () =>
@@ -36,7 +29,7 @@ describe('tf close', () => {
       }),
       'pull-requests/93.json': openPull(repo, 93, 'issue-91', sha),
     });
-    await close('91');
+    expect(await close('91')).toEqual({ code: 0, stdout: '', stderr: '' });
     expect(await closed()).toEqual([
       `/repos/${repo}/pulls/93`,
       `/repos/${repo}/issues/91`,
@@ -53,12 +46,9 @@ describe('tf close', () => {
     await seed({
       'pull-requests/93.json': openPull(repo, 93, 'issue-91', sha),
     });
-    await expect(close('91')).rejects.toMatchObject({
-      code: 1,
-      stderr: expect.stringMatching(
-        /^tf: couldn't close #91: .*No closing today/,
-      ),
-    });
+    const { code, stderr } = await close('91');
+    expect(code).toBe(1);
+    expect(stderr).toMatch(/^tf: couldn't close #91: .*No closing today/);
     expect(await closed()).toEqual([`/repos/${repo}/pulls/93`]);
   });
 });

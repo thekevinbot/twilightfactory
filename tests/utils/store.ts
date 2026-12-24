@@ -48,3 +48,20 @@ export const mainRun = (
   url: `https://github.com/acme/widgets/actions/runs/${id}`,
   ...fields,
 });
+
+// One issue, as the sync writes issues/<number>.json.
+export const storedIssue = (
+  repo: string,
+  number: number,
+  fields: Record<string, unknown> = {},
+) => ({
+  number,
+  title: `Issue ${number}`,
+  body: '',
+  state: 'open',
+  labels: [],
+  author: 'octocat',
+  url: `https://github.com/${repo}/issues/${number}`,
+  createdAt: '2026-12-14T00:00:00Z',
+  ...fields,
+});
