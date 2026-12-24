@@ -5,7 +5,7 @@ import path from 'node:path';
 import { paneRead } from './pane-read.js';
 import { answerWarnings } from './main-label.js';
 import { Missing } from './missing.js';
-import { socketPath, syncSocket } from './loop-socket.js';
+import { askLoop, socketPath, syncSocket } from './loop-socket.js';
 import { BUILD_MS, latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
@@ -23,7 +23,11 @@ const { createServer } = process.getBuiltinModule('node:http');
 // Calls the mod makes before it changes anything.
 const WRITES = new Set(['agent', 'release', 'dispatch', 'review', 'close', 'claim']);
 
-export const loopUrl = (repo: string) => `http://${LOOP_HOST}:${portFor(socketPath(repo))}/`;
+// Undefined with no loop. Asked over the socket, since whatever answers on the loop's usual port can be another program.
+export const loopUrl = async (repo: string) => {
+  const answer = await askLoop(repo, 'GET', '/port').catch(() => undefined);
+  return typeof answer?.body.port === 'number' ? `http://${LOOP_HOST}:${answer.body.port}/` : undefined;
+};
 
 // The loop is the child of the Claude Code session that started it, so that session writes.
 export const activeSession = async (_repo: string): Promise<string | undefined> => String(process.ppid);
@@ -67,7 +71,7 @@ export const loopAnswers = (repo: string) => answers(socketPath(repo));
 
 export const syncAnswers = (repo: string) => answers(syncSocket(repo));
 
-// How often the loop checks its socket file is still its own (#1635), and retries its port.
+// How often the loop checks its socket file is still its own (#1635).
 const OWN_SOCKET_MS = 5000;
 
 const inode = (file: string) => statSync(file, { throwIfNoEntry: false })?.ino;
@@ -109,17 +113,6 @@ const listenOwn = (file: string, handler: RequestListener, listening?: () => voi
     close: () => {
       clearInterval(timer);
       server?.close();
-    },
-  };
-};
-
-const listenBoth = (file: string, onSocket: RequestListener, onPort: RequestListener, listening?: () => void) => {
-  const socket = listenOwn(file, onSocket, listening);
-  const port = listenPort(portFor(file), onPort, OWN_SOCKET_MS);
-  return {
-    close: () => {
-      socket.close();
-      port.close();
     },
   };
 };
@@ -311,5 +304,13 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     }
     return handler(req, res);
   };
-  return listenBoth(file, handler, fromPort, listening);
+  const http = listenPort(portFor(file), fromPort);
+  readsAt.set('/port', async () => ({ port: http.port() }));
+  const socket = listenOwn(file, handler, listening);
+  return {
+    close: () => {
+      socket.close();
+      http.close();
+    },
+  };
 };

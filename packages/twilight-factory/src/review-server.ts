@@ -2,14 +2,15 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
-import { Agent, get, type IncomingMessage, ServerResponse } from 'node:http';
+import { Agent, get, type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createServer, type InlineConfig, type Plugin, type ProxyOptions, type ServerOptions, type ViteDevServer } from 'vite';
-import { askLoop, loopUrl } from './active-session.js';
+import { createServer, type InlineConfig, type Plugin, type ServerOptions, type ViteDevServer } from 'vite';
+import { askLoop } from './active-session.js';
 import { watchCode } from './code-version.js';
 import { loadConfig } from './config.js';
 import { githubRepo } from './github-repo.js';
+import { noLoop, toLoop } from './review-proxy.js';
 
 const MARK = 'x-tf-review';
 // Below Linux's range for outgoing connections (32768 up), where a connection on a busy machine could already hold it
@@ -72,10 +73,6 @@ const filesPage: Plugin = {
   },
 };
 
-const NO_LOOP = JSON.stringify({ error: "tf isn't running" });
-
-const noLoop = (res: ServerResponse) => res.writeHead(503, { 'content-type': 'application/json' }).end(NO_LOOP);
-
 // A checkout with no GitHub repo has no loop to proxy to.
 const noRepo = (repo: string | undefined): Plugin => ({
   name: 'tf-no-repo',
@@ -83,29 +80,6 @@ const noRepo = (repo: string | undefined): Plugin => ({
     if (repo === undefined) {
       server.middlewares.use('/api', (_req: IncomingMessage, res: ServerResponse) => noLoop(res));
     }
-  },
-});
-
-// tf's loop answers /api on its port, with the handler its socket serves. With no loop there is nothing to read (#1474).
-const toLoop = (repo: string): ProxyOptions => ({
-  target: loopUrl(repo),
-  rewrite: pathname => pathname.replace(/^\/api/, ''),
-  configure: proxy => {
-    proxy.on('error', (_error, _req, res) => {
-      if (res instanceof ServerResponse && !res.headersSent) {
-        noLoop(res);
-      } else {
-        res.destroy();
-      }
-    });
-    // A loop that dies mid-answer leaves the page's open stream hanging unless it ends too, so the page can follow again (#2265).
-    proxy.on('proxyRes', (proxyRes, _req, res) => {
-      proxyRes.on('close', () => {
-        if (!proxyRes.complete) {
-          res.destroy();
-        }
-      });
-    });
   },
 });
 
