@@ -14,7 +14,6 @@ import {
   startTrain,
   trainRun,
   trainStore,
-  trainTicks,
   warmTrain,
 } from '../../../utils/train.ts';
 import {
@@ -271,10 +270,8 @@ describe('A split train whose halves came back mixed', () => {
    */
   test('It leaves the passing half alone and starts only the failing half’s pull request with its run', async () => {
     const { checkout, loop, passing, failing } = at;
-    const ticks = await trainTicks(loop.output, 0, 0);
-    expect(await trainTicks(loop.output, ticks + 1, 800)).toBeGreaterThan(
-      ticks,
-    );
+    // tf looks at #12 after #15.
+    expect(await settledAfter(loop.output, /^agent: start /m)).toBe(true);
     expect(
       loop.starts().map(({ kind, number }) => `${kind} #${number}`),
     ).toEqual(['pr #15']);
