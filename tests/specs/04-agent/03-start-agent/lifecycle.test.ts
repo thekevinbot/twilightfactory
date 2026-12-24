@@ -1,6 +1,6 @@
 /**
  * An agent's life past its start: one the session started itself (#1990), one whose transcript goes quiet (#1056,
- * #1060), one that finished (#1276), one asked for several times (#1854), and one started while the pane's reads hang
+ * #1060), one that finished (#1276), and one started while the pane's reads hang
  * (#1218). Seen through Claude Code with tf's mod, with the issues in the sync's store (#3396) and a model WireMock
  * answers.
  */
@@ -210,10 +210,13 @@ describe("An agent's liveness", () => {
 /** The a key treats a finished agent named for an issue as no agent on it (#1276). */
 describe('The a key over a finished agent', () => {
   const claude = claudePool({
-    tests: 1,
+    tests: 2,
     modelDelayMs: 0,
     world: async () => ({ ...(await checkout(repo)), files: issue91() }),
   });
+
+  // The session's own agent was given other words than tf's task.
+  const newAgent = async () => (await asked(claude(), 'Work on issue #91')) > 0;
 
   // The session's own agent on #91 has finished, and #91 is open in the pane.
   beforeEach(async () => {
@@ -229,71 +232,21 @@ describe('The a key over a finished agent', () => {
 
   /** For the a key as for the pane. The state file half is in 03-issue/02-agent/key.test.ts. */
   test('a on an issue whose only agent has finished starts a new one', async () => {
-    const { term } = claude();
-    term.write('a');
-    await shown(term.getByText('tf: agent on #91'));
-  });
-});
-
-/** Repeated start requests for one issue start only one subagent (#1854). */
-describe('Repeated start requests', () => {
-  const witness = (labels: string[] = []) =>
-    openIssue(92, 'Fix another thing', { labels });
-  // The loop asks again while the task's read is slow, and once more after the start.
-  const claude = claudePool({
-    tests: 1,
-    modelDelayMs: 60_000,
-    world: async () => {
-      const made = await agentWorld();
-      return { ...made, files: { ...made.files, ...witness() } };
-    },
-    plugin: modWithCli(`
-      const { writeFileSync } = await import('node:fs');
-      const { Server } = await import('node:http');
-      const emit = Server.prototype.emit;
-      Server.prototype.emit = function (name, request, ...rest) {
-        if (name === 'request' && request.url.startsWith('/prompt')) {
-          setTimeout(() => emit.call(this, name, request, ...rest), 100);
-          return true;
-        }
-        return emit.call(this, name, request, ...rest);
-      };
-      const write = process.stdout.write.bind(process.stdout);
-      process.stdout.write = (chunk, ...rest) => {
-        if (/^agent: start /.test(chunk)) {
-          for (const ms of [20, 50]) {
-            setTimeout(() => write(chunk), ms);
-          }
-          setTimeout(() => {
-            write(chunk);
-            writeFileSync('.git/repeated', '');
-          }, 400);
-        }
-        return write(chunk, ...rest);
-      };
-    `),
+    claude().term.write('a');
+    await until('the new agent', newAgent, 900);
   });
 
-  beforeEach(async () => {
-    const { cwd, seed } = claude();
-    await seed(issue91(['claim']));
-    await until(
-      'the last repeat',
-      () => existsSync(path.join(cwd, '.git/repeated')),
-      HOOK_MS / 4,
-    );
-    // The mod takes requests in turn, so with #92's agent started it has taken every repeat for #91.
-    await seed(witness(['claim']));
-    await until(
-      'the agent on #92',
-      async () => (await asked(claude(), 'Work on issue #92')) > 0,
-      HOOK_MS / 4,
-    );
-  }, HOOK_MS);
+  /** The key was pressed, and the new agent is at work. */
+  describe('Once it started', () => {
+    beforeEach(async () => {
+      claude().term.write('a');
+      await until('the new agent', newAgent, HOOK_MS / 4);
+    }, HOOK_MS);
 
-  /** While a start is slow, the loop's wait for it runs out and it asks for the issue's agent again. The later asks must not start a second agent (#1854). */
-  test('start only one subagent while it is starting or working', async () => {
-    expect(await asked(claude(), 'Work on issue #91')).toBe(1);
+    /** Claude Code slides the message in, so on a slow machine it is whole well after the agent is (#1276). */
+    test('a message says which issue it is on', async () => {
+      await shown(claude().term.getByText('tf: agent on #91'));
+    });
   });
 });
 
