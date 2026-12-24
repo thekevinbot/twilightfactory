@@ -77,6 +77,37 @@ describe('A run with a failure in a narrow pane', () => {
   });
 });
 
+/**
+ * The first failed test's name is longer than the room left for it. The pane is under the chat here, as wide as the
+ * terminal: beside the chat it is 90 columns at most, with no room for a name (#1027).
+ */
+describe('A run whose first failure has a long name', () => {
+  const claude = claudePool({
+    tests: 1,
+    columns: 109,
+    rows: 60,
+    started: async term => {
+      await shown(term.getByText(/Claude Code v\d/), 30_000);
+      term.submit('/twilightfactory');
+      await started(term);
+    },
+    gitHub: {
+      running: {
+        done: 412,
+        total: 840,
+        failed: ['It opens the menu and keeps it open until a pick'],
+      },
+    },
+  });
+
+  /** Kevin still sees which test it was from how its name starts, and the cut leaves the buttons their room. */
+  test('The row cuts the name, with the buttons still beside it', async () => {
+    await shown(
+      claude().term.getByText(/1 failed It .*… +review +release due/),
+    );
+  });
+});
+
 /** A run began 6 minutes ago, and the last one that passed took 5. */
 describe('A run past its usual time', () => {
   const claude = claudePool({
