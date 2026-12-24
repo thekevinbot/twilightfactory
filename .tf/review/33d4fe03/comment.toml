@@ -1,0 +1,14 @@
+target = "file"
+commit = "8790abd9b"
+file = "packages/twilight-factory/src/fix-train.ts"
+line = 121
+column = 1
+level = 1
+comment = """
+Changed: When a train fails, both of its halves now start on tf's first look. Now and then one of them failed with a git error in the pane, and started only after the next look.
+Why: tf builds the halves side by side, and git fails while another worktree is half made (#3396). tf now makes and removes the trains' worktrees one at a time, as it already did for agents.
+Risk: These steps now wait in the same line as tf's fetches and pushes, so a git command that hangs there holds up building trains too.
+Check: That failed trains still split at once, and that no train sits unbuilt while a fetch hangs.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T12:26:01Z

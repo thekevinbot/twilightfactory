@@ -118,13 +118,16 @@ export const trainTitle = (branch: string) => {
 const run = async (cwd: string, args: string[]) => (await runFile('git', args, { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })).stdout.trim();
 
 // A push also moves origin's ref in the checkout, so it queues with tf's fetches: one that sees the ref move under it fails.
-export const git = (cwd: string, ...args: string[]) =>
-  args[0] === 'push'
-    ? serially(async () => {
-        stillCurrent();
-        return run(cwd, args);
-      })
-    : pastRefLocks(args, () => run(cwd, args));
+// So does making or removing a worktree: git fails on one that is half made (#3396).
+export const git = (cwd: string, ...args: string[]) => {
+  if (args[0] === 'push') {
+    return serially(async () => {
+      stillCurrent();
+      return run(cwd, args);
+    });
+  }
+  return args[0] === 'worktree' ? serially(() => run(cwd, args)) : pastRefLocks(args, () => run(cwd, args));
+};
 
 const isAncestor = (cwd: string, ancestor: string, descendant: string) =>
   git(cwd, 'merge-base', '--is-ancestor', ancestor, descendant).then(
@@ -164,7 +167,7 @@ export const buildFixTrain = async (cwd: string, pulls: number[], branch: string
     const as = await identity(dir);
     const base = await git(dir, 'rev-parse', 'HEAD');
     for (const pull of ascending(pulls)) {
-      await git(dir, 'fetch', '-q', 'origin', `refs/pull/${pull}/head`);
+      await serially(() => git(dir, 'fetch', '-q', 'origin', `refs/pull/${pull}/head`));
       const head = await git(dir, 'rev-parse', 'FETCH_HEAD');
       const merged = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', fixTrainMessage(pull, branches.get(pull)), 'FETCH_HEAD').then(
         () => true,
