@@ -277,6 +277,8 @@ export const reviewServer = async (checkout: string) => {
         strictPort: true,
         ...options,
         port,
+        // On by default under Claude Code alone, as a plugin, which changes the cache key above (#3396).
+        forwardConsole: false,
         headers: { ...options.headers, [MARK]: '1' },
       },
     };
