@@ -9,7 +9,10 @@ import { sharedLoop } from '../../../utils/warm-loop.ts';
 
 const repo = 'acme/widgets';
 const tf = sharedLoop(repo, ({ seed }) =>
-  seed({ 'issues/12.json': storedIssue(repo, 12) }),
+  seed({
+    'issues/12.json': storedIssue(repo, 12),
+    'issues/13.json': storedIssue(repo, 13, { labels: ['red'] }),
+  }),
 );
 
 /** The rules in the task of an issue's agent. */
@@ -92,10 +95,32 @@ describe("An issue agent's task", () => {
 
   /**
    * An issue's agent never comments (#1463), no pull request waits on Kevin or opens as a draft (#1207), and a flag is a
-   * file and never a marker in the code (#1454).
+   * file and never a marker in the code (#1454). Only a fixer hears about main's failing run (#2464).
    */
-  test('It asks for no comment, no approval, no draft and no flag marker', () => {
+  test('It asks for no comment, no approval, no draft and no flag marker, and mentions no failing run', () => {
     expect(task).toContain('Work on issue #12');
+    expect(task).not.toContain('failing tests run');
     expect(task).not.toMatch(/comment\.md|Kevin's approval|draft|<FLAG:/i);
+  });
+});
+
+/** Issue #13 is the one tf filed for a failed run on main, so its agent is the fixer (#2464). */
+describe("A fixer's task", () => {
+  let task = '';
+  beforeAll(async () => {
+    ({ stdout: task } = await runTf(
+      tf().cwd,
+      tf().env,
+      'prompt',
+      'issue',
+      '13',
+    ));
+  }, 60_000);
+
+  /** The fixer works from the commit that failed. Newer main can fail in other ways, which are the next fixer's (#2464). */
+  test('It says the branch starts from the commit that failed, and to leave newer main out', () => {
+    expect(task).toContain("This issue is main's failing tests run");
+    expect(task).toContain('starts from the commit that run tested');
+    expect(task).toContain("don't merge newer main in");
   });
 });
