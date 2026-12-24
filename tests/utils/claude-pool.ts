@@ -94,6 +94,8 @@ interface Options {
   world?: () => Promise<World>;
   columns?: number;
   rows?: number;
+  // The bash that starts Claude Code, given its command, to run it under another process name.
+  launch?: (claude: string) => string;
   // What GitHub holds beside the idle repository.
   gitHub?: Parameters<typeof idleGitHub>[2];
   // An older session's loop runs in the checkout first, so this session isn't the one that writes.
@@ -109,6 +111,7 @@ const boot = async ({
   world = () => checkout(repo),
   columns = FULL_WIDTH,
   rows,
+  launch,
   gitHub,
   behindOlder = false,
   started = term => shown(term.getByText(/🟢\s+passing/), BOOT_MS / 2),
@@ -142,6 +145,7 @@ const boot = async ({
       env: { ...github.env, ...older?.env, ...model, ...env },
       plugin,
       rows,
+      launch,
     });
     await started(term);
     return {

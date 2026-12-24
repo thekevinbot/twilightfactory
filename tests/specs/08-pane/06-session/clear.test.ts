@@ -1,0 +1,84 @@
+/** /clear starts a new session in the same Claude Code, with everything tf's mod remembered gone (#927). */
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { Locator } from 'playwright-core';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { storedWorld } from '../../../utils/agent-world.ts';
+import { openPage } from '../../../utils/browser.ts';
+import {
+  claudePool,
+  gone,
+  openIssue,
+  shown,
+} from '../../../utils/claude-pool.ts';
+import { answerModel } from '../../../utils/model.ts';
+import { serveWebPane } from '../../../utils/web-pane.ts';
+
+const HOOK_MS = 60_000;
+const SAID = 'Said before the clear';
+const ROW = '#91 Newest issue';
+
+/** Kevin has said something in the chat, and the pane shows main and one issue. Nothing changes on GitHub. */
+describe('After /clear', () => {
+  const claude = claudePool({
+    tests: 2,
+    modelDelayMs: 0,
+    world: storedWorld(openIssue(91, 'Newest issue')),
+  });
+  beforeEach(async () => {
+    const { github, term } = claude();
+    await answerModel(github.token, { has: SAID }, 'Heard you.');
+    await shown(term.getByText(ROW), HOOK_MS / 2);
+    term.submit(SAID);
+    await shown(term.getByText('Heard you.'), HOOK_MS / 2);
+  }, HOOK_MS);
+
+  /** No change on GitHub brings the pane back by itself, so the mod has to ask tf for its state again (#927, #1714). */
+  test('the pane still shows main and the issues', async () => {
+    const { term } = claude();
+    term.submit('/clear');
+    await gone(term, 'Heard you.');
+    // The old pane stays up for a moment after the chat empties, which shows on no screen.
+    await sleep(300);
+    await shown(term.getByText(ROW));
+    await shown(term.getByText(/🟢\s+passing/));
+  });
+
+  /** The new session must get the mod's command too, or a closed pane could not be opened again (#929). */
+  test('/twilightfactory still opens the pane', async () => {
+    const { term } = claude();
+    term.submit('/clear');
+    await gone(term, 'Heard you.');
+    term.submit('/twilightfactory');
+    await shown(term.getByText('tf pane opened'));
+  });
+});
+
+/** The review page is open in a browser, showing what Kevin said in the terminal. */
+describe("After /clear, the review site's chat", () => {
+  const claude = claudePool({ tests: 1, modelDelayMs: 0 });
+  let chat: Locator;
+  let site: Awaited<ReturnType<typeof serveWebPane>>;
+  const said = (text: string) =>
+    chat.locator('.message.user', { hasText: text });
+
+  beforeEach(async () => {
+    const { cwd, env, term } = claude();
+    site = await serveWebPane({ cwd, env });
+    const { page } = await openPage(site.url);
+    chat = page.getByRole('complementary', { name: 'chat' });
+    await chat.getByRole('textbox').waitFor();
+    term.submit(SAID);
+    await said(SAID).waitFor();
+  }, HOOK_MS);
+  afterEach(() => site.stop());
+
+  /** Left on the old transcript, the page would show a chat Kevin has left and none of what he says next (#2266). */
+  test('drops the old session and shows the new one', async () => {
+    const { term } = claude();
+    term.submit('/clear');
+    await said(SAID).waitFor({ state: 'detached' });
+    term.submit('Said after it');
+    await said('Said after it').waitFor();
+    expect(await said(SAID).count()).toBe(0);
+  });
+});

@@ -121,11 +121,13 @@ export const startClaude = async (
     env = {},
     plugin = mod,
     rows = 30,
+    launch,
   }: {
     cwd?: string;
     env?: Record<string, string>;
     plugin?: string;
     rows?: number;
+    launch?: (claude: string) => string;
   } = {},
 ) => {
   const dir = cwd ?? (await mkdtemp(path.join(tmpdir(), 'tf-claude-')));
@@ -142,26 +144,25 @@ export const startClaude = async (
   );
   // tf's loop listens on a socket named for the repo, so specs on the same repo name would share one.
   const runtime = await mkdtemp(path.join(tmpdir(), 'tf-run-'));
-  const term = terminal(
-    `${LOW_PRIORITY} env -C ${dir} claude --plugin-dir ${plugin}`,
-    {
-      cols,
-      rows,
-      env: {
-        CLAUDE_CONFIG_DIR: config,
-        XDG_RUNTIME_DIR: runtime,
-        CLAUDE_CODE_NO_FLICKER: '1',
-        ANTHROPIC_BASE_URL: 'https://anthropic.test',
-        ANTHROPIC_AUTH_TOKEN: 'test',
-        // Each start's config is new, so Claude Code would clone its plugin marketplace into it every time.
-        CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: '1',
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-        // A model with effort levels has Claude Code show its effort on the notification bar for about ten seconds after
-        // it starts, and the mod's lines on the bar wait behind it.
-        ANTHROPIC_MODEL: 'claude-haiku-4-5',
-        ...env,
-      },
+  const claude = `claude --plugin-dir ${plugin}`;
+  const command = launch ? `bash -c '${launch(claude)}'` : claude;
+  const term = terminal(`${LOW_PRIORITY} env -C ${dir} ${command}`, {
+    cols,
+    rows,
+    env: {
+      CLAUDE_CONFIG_DIR: config,
+      XDG_RUNTIME_DIR: runtime,
+      CLAUDE_CODE_NO_FLICKER: '1',
+      ANTHROPIC_BASE_URL: 'https://anthropic.test',
+      ANTHROPIC_AUTH_TOKEN: 'test',
+      // Each start's config is new, so Claude Code would clone its plugin marketplace into it every time.
+      CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: '1',
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      // A model with effort levels has Claude Code show its effort on the notification bar for about ten seconds after
+      // it starts, and the mod's lines on the bar wait behind it.
+      ANTHROPIC_MODEL: 'claude-haiku-4-5',
+      ...env,
     },
-  );
+  });
   return Object.assign(term, { findMod: findMod(term), runtime });
 };
