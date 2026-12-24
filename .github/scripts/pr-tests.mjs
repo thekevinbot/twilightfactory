@@ -93,7 +93,8 @@ const classify = (change, specs) => {
   if (fixtureMatch) {
     return fixture(specs, fixtureMatch.groups.name);
   }
-  const packageMatch = path.match(/^packages\/[^/]+\/src\/(?<name>[^/]+)\.ts$/);
+  // Only tf's own sources: packages/gh sits under every spec, so one of the same name there covers too little.
+  const packageMatch = path.match(/^packages\/twilight-factory\/src\/(?<name>[^/]+)\.ts$/);
   if (packageMatch) {
     return source(specs, packageMatch.groups.name);
   }
