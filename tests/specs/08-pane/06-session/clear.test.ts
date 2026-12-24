@@ -60,7 +60,7 @@ describe('After /clear', () => {
 
 /** The review page is open in a browser, showing what Kevin said in the terminal. */
 describe("After /clear, the review site's chat", () => {
-  const claude = claudePool({ tests: 1, modelDelayMs: 0 });
+  const claude = claudePool({ tests: 2, modelDelayMs: 0 });
   let chat: Locator;
   let site: Awaited<ReturnType<typeof serveWebPane>>;
   const said = (text: string) =>
@@ -77,13 +77,24 @@ describe("After /clear, the review site's chat", () => {
   }, HOOK_MS);
   afterEach(() => site.stop());
 
-  /** Left on the old transcript, the page would show a chat Kevin has left and none of what he says next (#2266). */
-  test('drops the old session and shows the new one', async () => {
-    const { term } = claude();
-    term.submit('/clear');
+  /** Left on the old transcript, the page would show a chat Kevin has left (#2266). */
+  test('drops the old session', async () => {
+    claude().term.submit('/clear');
     await said(SAID).waitFor({ state: 'detached' });
-    term.submit('Said after it');
-    await said('Said after it').waitFor();
-    expect(await said(SAID).count()).toBe(0);
+  });
+
+  /** The page has let go of the old session, and Kevin has said nothing yet. */
+  describe('once the old session is gone', () => {
+    beforeEach(async () => {
+      claude().term.submit('/clear');
+      await said(SAID).waitFor({ state: 'detached' });
+    }, HOOK_MS);
+
+    /** Without the new session, the page would show none of what he says next (#2266). */
+    test('shows the new one', async () => {
+      claude().term.submit('Said after it');
+      await said('Said after it').waitFor();
+      expect(await said(SAID).count()).toBe(0);
+    });
   });
 });
