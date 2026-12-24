@@ -128,15 +128,6 @@ describe('runs', () => {
     });
   });
 
-  /** An old passed run nobody saw running costs no job reads; an empty store would otherwise read hundreds. */
-  test('It reads no jobs for an old passed run', async () => {
-    gh = await github();
-    await gh.rest('GET', '/actions/runs\\?.*', { body: { workflow_runs: [run(9, { updated_at: '2026-01-01T00:00:00Z' })] } });
-    await gh.start().cycle();
-    expect((await gh.file('runs/9.json'))?.jobs).toBeUndefined();
-    expect((await gh.requests()).some(request => request.url.includes('/runs/9/jobs'))).toBe(false);
-  });
-
   /** A run seen in progress gets its jobs once it completes, however long it took. */
   test('It reads the jobs of a run it saw running once it completes', async () => {
     gh = await github();

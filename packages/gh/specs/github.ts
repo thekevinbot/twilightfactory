@@ -225,13 +225,14 @@ export const github = async () => {
       await rest('GET', '/git/ref/heads/main', { body: { object: { sha } } });
       await graphql();
     },
-    start: (options: { gh?: string; intervalMs?: number; socket?: string } = {}) => {
+    start: (options: { gh?: string; intervalMs?: number; slowMs?: number; socket?: string } = {}) => {
       const sync = startSync({
         dir,
         repo: REPO,
         token,
         base: process.env.WIREMOCK_URL,
         intervalMs: options.intervalMs ?? 60_000,
+        ...(options.slowMs === undefined ? {} : { slowMs: options.slowMs }),
         onError: (family, error) => {
           errors.push(`${family}: ${error instanceof Error ? error.message : String(error)}`);
         },
