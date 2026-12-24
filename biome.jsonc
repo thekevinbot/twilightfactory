@@ -295,6 +295,29 @@
       }
     },
     {
+      // Specs drive tf from the outside only: the CLI, the pane, the site, GitHub and git (#2367, #2370). Budgets time its parts from inside.
+      // Biome replaces a rule's options per override, so the @octokit pattern above repeats here.
+      "includes": ["tests/specs/**", "!tests/specs/budget/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  { "group": ["@octokit/*"], "message": "Call GitHub through a named function in packages/gh (#1379)." },
+                  {
+                    "group": ["**/packages/**", "twilight-*", "twilight-*/**", "twilightfactory-cli", "twilightfactory-cli/**"],
+                    "message": "A spec uses only what tf shows from outside, never a package's internals (#2370)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       // Shared global state leaks between tests in a worker.
       "includes": ["tests/**"],
       "plugins": ["./lint/no-global-writes.grit"]
