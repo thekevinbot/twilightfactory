@@ -1,0 +1,14 @@
+target = "file"
+commit = "b3adf5a0e"
+file = "packages/twilight-factory/mod/hooks/session-hooks.ts"
+line = 47
+column = 1
+level = 2
+comment = """
+Changed: When the part of tf that reads GitHub crashes, the pane says "tf crashed" with the reason under ERROR. tf starts it again after five seconds; it used to take up to a minute.
+Why: One that crashed on every start left the pane showing an old list, which looked like a quiet repository (#3396).
+Risk: The five seconds were picked without Kevin, to match the loop. After a crash that is over, the pane still says "tf crashed" for five to ten seconds.
+Check: That "tf crashed" is the right label when only the reading of GitHub is down.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T16:29:21Z
