@@ -1,5 +1,4 @@
 /** /clear starts a new session in the same Claude Code, with everything tf's mod remembered gone (#927). */
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { Locator } from 'playwright-core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
@@ -27,6 +26,11 @@ describe('After /clear', () => {
   beforeEach(async () => {
     const { github, term } = claude();
     await answerModel(github.token, { has: SAID }, 'Heard you.');
+    await answerModel(
+      github.token,
+      { has: 'Said after it', without: SAID },
+      'Only me.',
+    );
     await shown(term.getByText(ROW), HOOK_MS / 2);
     term.submit(SAID);
     await shown(term.getByText('Heard you.'), HOOK_MS / 2);
@@ -37,8 +41,9 @@ describe('After /clear', () => {
     const { term } = claude();
     term.submit('/clear');
     await gone(term, 'Heard you.');
-    // The old pane stays up for a moment after the chat empties, which shows on no screen.
-    await sleep(300);
+    // The old pane stays up for a moment after the chat empties. The new session's first answer comes after it.
+    term.submit('Said after it');
+    await shown(term.getByText('Only me.'));
     await shown(term.getByText(ROW));
     await shown(term.getByText(/🟢\s+passing/));
   });

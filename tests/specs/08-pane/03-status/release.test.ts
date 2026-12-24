@@ -1,5 +1,4 @@
 /** The status row's release button: it says when a release is due and cuts one at main's head once Kevin confirms (#571). */
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { Terminal } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
@@ -46,10 +45,14 @@ describe('The release button', () => {
     const { github, term } = claude();
     term.write(KEY.escape);
     await gone(term, '❯ 1. Release');
-    // Nothing on the screen follows an Escape, so give a wrong release time to reach GitHub.
-    await sleep(300);
-    expect((await github.writes()).join()).not.toContain('/releases');
     await shown(term.getByText(DUE));
+    // Nothing on the screen follows an Escape. Once a claim made after it reaches GitHub, a wrong release has too.
+    await takeKeys(term, '#91 Newest issue');
+    term.write('a');
+    await expect
+      .poll(async () => (await github.writes()).join())
+      .toContain('/issues/91/labels');
+    expect((await github.writes()).join()).not.toContain('/releases');
   });
 
   /** Main only moves on a passing train, so its head is the release (#1810). A release can't be taken back, so nothing is posted before the answer. */

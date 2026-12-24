@@ -8,6 +8,7 @@ import {
   shown,
 } from '../../../utils/claude-pool.ts';
 import { click, KEY, takeKeys } from '../../../utils/pane.ts';
+import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
 const NEWEST = '#91 Newest issue';
 const OLDER = '#90 Older issue';
@@ -26,10 +27,7 @@ describe('A click on an issue row', () => {
   });
   beforeEach(async () => {
     await shown(claude().term.getByText(OLDER), 30_000);
-    // Claude Code ignores clicks for 300 ms after a view mounts, which shows on no screen.
-    await new Promise(resolve => {
-      setTimeout(resolve, 400);
-    });
+    await viewTakesInput();
   }, 60_000);
 
   /** The prompt has the keys when Claude Code starts, so the click must ring the row and not only hand the keys over. */

@@ -2,6 +2,7 @@
  * tf's loop ends when a merge rebuilds tf, and the mod starts it again. The pane treats that gap as a restart and not
  * as a crash (#1278).
  */
+// biome-ignore lint/plugin: tf hides a new loop's failed reads for five seconds, and only time ends that.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';

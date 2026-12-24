@@ -2,7 +2,6 @@
  * How soon the pane answers a key, from the press to the change on screen. Kevin: "Most functions in tf, including
  * those that depend on external endpoints, should resolve in under .1s" (#3660).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../utils/agent-world.ts';
 import {
@@ -13,11 +12,10 @@ import {
   shown,
 } from '../../utils/claude-pool.ts';
 import { KEY, takeKeys } from '../../utils/pane.ts';
+import { viewTakesInput } from '../../utils/claude-deaf.ts';
 
 const BUDGET_MS = 100;
 const ROUNDS = 5;
-// Claude Code ignores keys for 300 ms after a view mounts, which shows on no screen.
-const MOUNT_MS = 400;
 const NEWEST = '#91 Newest issue';
 const STATUS = /passing(?= +review)/;
 const REVIEW = /review(?= +release)/;
@@ -57,7 +55,7 @@ describe('A key in the pane', () => {
     const times: Record<string, number[]> = {};
     for (let round = 0; round < ROUNDS; round += 1) {
       for (const [name, key, changed] of keys) {
-        await sleep(MOUNT_MS);
+        await viewTakesInput();
         const started = performance.now();
         term.write(key);
         await changed();

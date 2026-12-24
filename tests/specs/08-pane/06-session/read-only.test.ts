@@ -1,7 +1,8 @@
 /** Only the oldest Claude Code session in a repository writes (#623). A later one shows the pane and says it is read-only (#625). */
-import { setTimeout as sleep } from 'node:timers/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { storedWorld } from '../../../utils/agent-world.ts';
+import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
 import {
   claudePool,
   gone,
@@ -12,26 +13,46 @@ import {
 import { tfStatus } from '../../../utils/loop.ts';
 import { KEY, takeKeys } from '../../../utils/pane.ts';
 import { until } from '../../../utils/until.ts';
+import { questionTakesAnswer } from '../../../utils/claude-deaf.ts';
 
 const READ_ONLY = '⚠ read-only: another';
 const RUN = 'trigger plain run';
 const QUESTION = '❯ 1. Release';
 
-/** An older session's loop runs, and this session's own has had time to find that out. */
+/** An older session's loop runs, and this session's own has given way to it twice. */
 describe('A later session opened beside it', () => {
   const claude = claudePool({
     tests: 1,
     behindOlder: true,
-    started: async term => {
-      await shown(term.getByText(READ_ONLY), 30_000);
-      await sleep(2000);
-    },
+    // Marks each time this session's loop ends. The older one, which isn't started by the mod, runs on.
+    plugin: modWithCli(`
+      const { appendFileSync } = await import('node:fs');
+      if (process.argv[2] === 'run') {
+        process.on('exit', () => appendFileSync('.git/gave-way', '.'));
+      }
+    `),
+    started: term => shown(term.getByText(READ_ONLY), 30_000),
   });
+  // Whether the pane ever showed a crash meanwhile, as the next read would clear one.
+  let crashed = false;
+  // The mod starts its loop again only after it has dealt with the last one's end.
+  beforeEach(async () => {
+    const marks = path.join(claude().cwd, '.git/gave-way');
+    const ends = () => (existsSync(marks) ? readFileSync(marks, 'utf8') : '');
+    const before = ends().length;
+    const gaveWay = await until(() => {
+      crashed ||= claude().term.getByText('tf crashed').isVisible();
+      return ends().length > before + 1;
+    }, 30_000);
+    if (!gaveWay) {
+      throw new Error('its own loop never gave way');
+    }
+  }, 60_000);
 
   /** Its own loop gives way to the older session's, which is no crash: the pane reads that one and says how main is. */
   test("shows main's state, not a crash", () => {
     const { term } = claude();
-    expect(term.getByText('tf crashed').cells).toEqual([]);
+    expect(crashed).toBe(false);
     expect(term.getByText('already runs').cells).toEqual([]);
     expect(term.getByText('passing').cells).not.toEqual([]);
   });
@@ -106,9 +127,9 @@ describe('A later session', () => {
       term.write(KEY.right);
       await rung(term.getByText('release due'));
       term.write(KEY.enter);
-      // Claude Code holds a dialog back for over a second after a key, and drops an answer too soon after it draws (#3465).
+      // Claude Code holds a question back for over a second after a key.
       await shown(term.getByText(QUESTION), 10_000);
-      await sleep(700);
+      await questionTakesAnswer();
     }, 60_000);
 
     /** It names the reason, so Kevin knows to go to the other session. */

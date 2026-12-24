@@ -13,6 +13,7 @@ import {
   shown,
 } from '../../../utils/claude-pool.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
+import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
 const NEWEST = '#91 Newest issue';
 // Long enough to reach under the popover.
@@ -58,10 +59,7 @@ const open = async (claude: Claude, first: string | RegExp) => {
   await ringButton(claude);
   claude.term.write(KEY.enter);
   await rung(claude.term.getByText(first), 5000);
-  // Claude Code ignores keys for 300 ms after a view mounts, which shows on no screen.
-  await new Promise(resolve => {
-    setTimeout(resolve, 400);
-  });
+  await viewTakesInput();
 };
 
 /** One setting saved, a text, and the ring on the button. */

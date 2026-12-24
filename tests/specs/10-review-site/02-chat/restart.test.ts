@@ -3,15 +3,14 @@
  * (#2578). The open page must pick the session up again by itself, without a reload (#2265). The page is open here as
  * the loop dies and another starts.
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { Page } from 'playwright-core';
 import { beforeAll, expect, test } from 'vitest';
 import { chatOf, SOON, sharedChat } from '../../../utils/chat-site.ts';
 import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop, tfStatus } from '../../../utils/loop.ts';
+import { runLoop } from '../../../utils/loop.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 
-// How soon the page asks again, and the longest it may take to be answered once the loop is back.
+// How soon the page asks again.
 const RETRY_MS = 1000;
 
 const { open, session, tf } = sharedChat();
@@ -33,6 +32,10 @@ beforeAll(async () => {
   await refused;
 
   const github = await idleGitHub('acme/widgets', sha);
+  const answered = page.waitForResponse(
+    answer => streams(answer.url()) && answer.status() === 200,
+    { timeout: 15_000 },
+  );
   const loop = await runLoop(cwd, {
     ...env,
     ...github.env,
@@ -42,8 +45,7 @@ beforeAll(async () => {
     loop.stop();
     await github.stop();
   });
-  await tfStatus(cwd, loop.env, 15_000);
-  await sleep(RETRY_MS * 1.5);
+  await answered;
 }, 60_000);
 
 /** A browser waits 3 s by default (#2754). */

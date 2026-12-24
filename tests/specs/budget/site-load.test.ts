@@ -5,7 +5,6 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { Page } from 'playwright-core';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { browser } from '../../utils/browser.ts';
@@ -19,9 +18,6 @@ const HOOK_MS = 60_000;
 const SLACK_MS = 100;
 const CLICK_MS = 1000;
 const PRELOADED_MS = 200;
-// The page has settled once it has fetched no file for this long, which is past the second it waits to load VS Code. It
-// reads the pane from the API every three seconds, for good.
-const QUIET_MS = 3000;
 const FOLDER = '.explorer-folders-view [role="treeitem"][aria-label="docs"]';
 const repo = 'acme/widgets';
 
@@ -137,20 +133,13 @@ describe('The files tab', () => {
   });
 
   /** Kevin: "load the rest of the page then begin loading it in the background" (#2557). */
-  describe('clicked once the page has settled', () => {
+  describe('clicked once the page has loaded it in the background', () => {
     let ms = 0;
     beforeAll(async () => {
       ms = await visiting(async page => {
-        let fetched = Date.now();
-        page.on('request', request => {
-          if (!request.url().includes('/api/')) {
-            fetched = Date.now();
-          }
-        });
         await page.goto(url);
-        while (Date.now() - fetched < QUIET_MS) {
-          await sleep(100);
-        }
+        // VS Code has loaded once its folder tree is there, still hidden.
+        await page.locator(FOLDER).waitFor({ state: 'attached' });
         return clicked(page);
       });
     }, HOOK_MS);

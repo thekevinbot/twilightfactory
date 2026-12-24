@@ -1,3 +1,4 @@
+// biome-ignore lint/plugin: the one loop that polls for an event.
 import { setTimeout as sleep } from 'node:timers/promises';
 
 // Between two looks: some looks start a git process, so not every few milliseconds.

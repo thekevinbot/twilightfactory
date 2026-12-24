@@ -313,6 +313,11 @@
       "plugins": ["./lint/no-global-writes.grit"]
     },
     {
+      // A fixed wait is too short on a slow runner and too long everywhere else (#3658). Budgets measure over a set time.
+      "includes": ["tests/**", "!tests/specs/budget/**"],
+      "plugins": ["./lint/no-fixed-waits.grit"]
+    },
+    {
       // The same for tf's own code, by call.
       "includes": ["packages/**", "!packages/gh/**", "!**/tests/**", "!**/*.test.ts"],
       "plugins": ["./lint/github-calls.grit", "./lint/gh-cli.grit"]

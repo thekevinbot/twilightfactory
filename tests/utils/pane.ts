@@ -18,6 +18,7 @@ export const press = async (term: Terminal, ...keys: string[]) => {
   for (const key of keys) {
     term.write(key);
     await new Promise(resolve => {
+      // biome-ignore lint/plugin: the pace of a held key, which waits for nothing.
       setTimeout(resolve, KEY_REPEAT_MS);
     });
   }

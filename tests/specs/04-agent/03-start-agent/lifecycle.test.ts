@@ -237,12 +237,18 @@ describe('The a key over a finished agent', () => {
 
 /** Repeated start requests for one issue start only one subagent (#1854). */
 describe('Repeated start requests', () => {
+  const witness = (labels: string[] = []) =>
+    openIssue(92, 'Fix another thing', { labels });
   // The loop asks again while the task's read is slow, and once more after the start.
   const claude = claudePool({
     tests: 1,
     modelDelayMs: 60_000,
-    world: agentWorld,
+    world: async () => {
+      const made = await agentWorld();
+      return { ...made, files: { ...made.files, ...witness() } };
+    },
     plugin: modWithCli(`
+      const { writeFileSync } = await import('node:fs');
       const { Server } = await import('node:http');
       const emit = Server.prototype.emit;
       Server.prototype.emit = function (name, request, ...rest) {
@@ -255,9 +261,13 @@ describe('Repeated start requests', () => {
       const write = process.stdout.write.bind(process.stdout);
       process.stdout.write = (chunk, ...rest) => {
         if (/^agent: start /.test(chunk)) {
-          for (const ms of [20, 50, 400]) {
+          for (const ms of [20, 50]) {
             setTimeout(() => write(chunk), ms);
           }
+          setTimeout(() => {
+            write(chunk);
+            writeFileSync('.git/repeated', '');
+          }, 400);
         }
         return write(chunk, ...rest);
       };
@@ -265,19 +275,24 @@ describe('Repeated start requests', () => {
   });
 
   beforeEach(async () => {
-    await claude().seed(issue91(['claim']));
+    const { cwd, seed } = claude();
+    await seed(issue91(['claim']));
     await until(
-      'the agent',
-      async () => (await asked(claude(), 'Work on issue #91')) > 0,
+      'the last repeat',
+      () => existsSync(path.join(cwd, '.git/repeated')),
+      HOOK_MS / 4,
+    );
+    // The mod takes requests in turn, so with #92's agent started it has taken every repeat for #91.
+    await seed(witness(['claim']));
+    await until(
+      'the agent on #92',
+      async () => (await asked(claude(), 'Work on issue #92')) > 0,
       HOOK_MS / 4,
     );
   }, HOOK_MS);
 
   /** While a start is slow, the loop's wait for it runs out and it asks for the issue's agent again. The later asks must not start a second agent (#1854). */
   test('start only one subagent while it is starting or working', async () => {
-    await new Promise(resolve => {
-      setTimeout(resolve, 250);
-    });
     expect(await asked(claude(), 'Work on issue #91')).toBe(1);
   });
 });

@@ -15,6 +15,7 @@ import {
 } from '../../../utils/claude-pool.ts';
 import { openPull, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { answerModel } from '../../../utils/model.ts';
 
 const issues = (labels: string[] = []) => ({
   ...openIssue(91, 'Open and in review', { labels }),
@@ -75,6 +76,7 @@ const pulledWorld = async () => {
 describe("An issue row's agent", () => {
   const claude = claudePool({
     tests: 2,
+    modelDelayMs: 60_000,
     env: { TF_SPIN_FRAME: '0' },
     world: storedWorld(issues()),
   });
@@ -112,14 +114,15 @@ describe("An issue row's agent", () => {
     );
     mkdirSync(path.dirname(stateFile), { recursive: true });
     writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1 }));
+    await answerModel(github.token, { has: 'Anyone there?' }, 'Only me.');
     await shown(term.getByText(/#91 /));
     term.write('/clear');
     await shown(term.getByText('/clear'));
     term.write('\r');
     await shown(term.getByText(/#91 /));
-    await new Promise(resolve => {
-      setTimeout(resolve, 200);
-    });
+    // By the new session's first answer, whatever it does at its start is done.
+    term.submit('Anyone there?');
+    await shown(term.getByText('Only me.'));
     expect(
       (await github.writes()).filter(write =>
         /\/issues\/91\/labels$/.test(write),

@@ -1,0 +1,14 @@
+target = "file"
+commit = "7a356e103"
+file = "tests/specs/08-pane/03-status/restarting.test.ts"
+line = 33
+column = 5
+level = 2
+comment = """
+Changed: Specs no longer wait a fixed time, and lint refuses a new one. Four kinds are left, each with its reason beside it: the pause between looks for an event, the pace of a held key, what Claude Code does by the clock, and one spec that outlasts the five seconds in which tf hides a new loop's failed reads. The budget specs are exempt, as they measure over a set time.
+Why: Kevin asked to remove all fixed waits (#3658). Those left stand in for something that shows nowhere.
+Risk: The specs in packages/gh still have fixed waits and the lint does not cover them. Claude Code's times were measured on one version, so a new one could need longer.
+Check: That the four exceptions are ones you accept.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T06:30:26Z

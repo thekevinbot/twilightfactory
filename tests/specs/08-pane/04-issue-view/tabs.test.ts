@@ -10,6 +10,7 @@ import {
 } from '../../../utils/claude-pool.ts';
 import { click, KEY, press, takeKeys } from '../../../utils/pane.ts';
 import { openPull } from '../../../utils/train.ts';
+import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
 const ROW = '#91 Draw markdown';
 const BYLINE = 'thekevinbot · bug';
@@ -76,10 +77,7 @@ describe('An issue with a pull request', () => {
   const claude = claudePool({ tests: 4, world: storedWorld(inReview) });
   beforeEach(async () => {
     await open(claude(), BODY);
-    // Claude Code ignores clicks for 300 ms after a view mounts, which shows on no screen.
-    await new Promise(resolve => {
-      setTimeout(resolve, 400);
-    });
+    await viewTakesInput();
   }, 60_000);
 
   /**

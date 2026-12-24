@@ -1,0 +1,14 @@
+language js
+
+or {
+  JsImport() as $wait where {
+    $wait <: contains or {
+      `'node:timers/promises'`,
+      `'timers/promises'`
+    }
+  },
+  `setTimeout(resolve, $_)` as $wait,
+  `$_.waitForTimeout($_)` as $wait
+} where {
+  register_diagnostic(span=$wait, message="Don't wait a fixed time in a spec: wait for the event it stands in for, with until, polled or settledAfter in tests/utils/until.ts (#3658).")
+}

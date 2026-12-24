@@ -9,6 +9,7 @@ import {
   unrung,
 } from '../../../utils/claude-pool.ts';
 import { click, KEY, press, takeKeys } from '../../../utils/pane.ts';
+import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
 const EPIC = '#120 Nest the pane';
 const PLAIN = '#90 A plain issue';
@@ -96,28 +97,29 @@ describe('An epic with open and closed sub-issues', () => {
     expect(at('#123')).toBeUndefined();
   });
 
-  /** e is for epics only: elsewhere the bar leaves it out and the key goes nowhere, not into the prompt (#1030). */
-  test('On a plain issue the bar has no e, and pressing it does nothing', async () => {
-    const { term } = claude();
-    term.write('j');
-    await rung(term.getByText(PLAIN));
-    await expect.poll(() => at('e expand'), { interval: 10 }).toBeUndefined();
-    // Only a pane that still has the keys after e moves its ring back to the epic.
-    await press(term, 'e', 'k');
-    await rung(term.getByText(EPIC));
-    await unrung(term.getByText(PLAIN));
-    expect(at('#121')).toBeUndefined();
+  /** The ring is on the plain issue below the epic. */
+  describe('with the ring on a plain issue', () => {
+    beforeEach(async () => {
+      const { term } = claude();
+      term.write('j');
+      await rung(term.getByText(PLAIN));
+    }, 60_000);
+
+    /** e is for epics only: elsewhere the bar leaves it out and the key goes nowhere, not into the prompt (#1030). */
+    test('the bar has no e, and pressing it does nothing', async () => {
+      const { term } = claude();
+      await expect.poll(() => at('e expand'), { interval: 10 }).toBeUndefined();
+      // Only a pane that still has the keys after e moves its ring back to the epic.
+      await press(term, 'e', 'k');
+      await rung(term.getByText(EPIC));
+      await unrung(term.getByText(PLAIN));
+      expect(at('#121')).toBeUndefined();
+    });
   });
 
   /** The bar is on screen long enough to take a click: Claude Code ignores them for 300 ms after it draws, which shows nowhere. */
   describe('once its bar takes clicks', () => {
-    beforeEach(
-      () =>
-        new Promise(resolve => {
-          setTimeout(resolve, 400);
-        }),
-      60_000,
-    );
+    beforeEach(viewTakesInput, 60_000);
 
     /** The bar names what the keys do, and a click on a name does it too. Enter still opens the epic itself (#1030). */
     test('A click on e expand opens it, and Enter shows the epic', async () => {

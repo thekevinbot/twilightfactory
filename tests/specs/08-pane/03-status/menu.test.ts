@@ -8,6 +8,7 @@ import {
   shown,
 } from '../../../utils/claude-pool.ts';
 import { click, KEY, press, takeKeys } from '../../../utils/pane.ts';
+import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
 const NEWEST = '#91 Newest issue';
 const RUN = 'trigger plain run';
@@ -36,10 +37,7 @@ describe("The status row's menu", () => {
       ]);
   beforeEach(async () => {
     await shown(claude().term.getByText(LAST), 30_000);
-    // Claude Code ignores clicks for 300 ms after a view mounts, which shows on no screen.
-    await new Promise(resolve => {
-      setTimeout(resolve, 400);
-    });
+    await viewTakesInput();
   }, 60_000);
 
   /** Kevin can type Up and Enter in one go (#2782). The list must not jump under his eyes as the menu opens (#950). */

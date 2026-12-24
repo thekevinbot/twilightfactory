@@ -2,7 +2,6 @@
  * The keys that move around the pane: Up from an empty prompt takes them and Escape gives them back (#573), and vim's
  * motions work as the arrows do (#709).
  */
-import { setTimeout as sleep } from 'node:timers/promises';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
@@ -13,6 +12,7 @@ import {
   unrung,
 } from '../../../utils/claude-pool.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
+import { viewIsRead } from '../../../utils/claude-deaf.ts';
 
 const NEWEST = '#91 Newest issue';
 
@@ -61,8 +61,7 @@ describe('An issue opened from the list', () => {
     await takeKeys(term, NEWEST);
     term.write(KEY.enter);
     await shown(term.getByText('Last line of the body'), 30_000);
-    // As long as Kevin takes to read it. Left sooner, the pane never lost the keys.
-    await sleep(1000);
+    await viewIsRead();
   }, 60_000);
 
   /**

@@ -6,7 +6,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout } from 'node:timers/promises';
 import type { Locator } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
@@ -17,6 +16,7 @@ import {
   shown,
 } from '../../../utils/claude-pool.ts';
 import { checkout } from '../../../utils/repo.ts';
+import { questionTakesAnswer } from '../../../utils/claude-deaf.ts';
 
 // The last fire of `0 H * * *` at or before now, in UTC.
 const lastDaily = (hour: number) => {
@@ -115,8 +115,7 @@ const askToRunQa = async (term: Term) => {
   await rung(term.getByText(/qa(?= +\d{4}-)/), HOOK_MS);
   term.write('\r');
   await shown(term.getByText('Run qa now?'), HOOK_MS);
-  // Claude Code draws a question 1.5 s after the last key, then drops an Enter for another 0.6 s (#3465).
-  await setTimeout(800);
+  await questionTakesAnswer();
 };
 
 // An agent's next daily fire as the list shows it, with a circle that empties in quarters over the day before it.

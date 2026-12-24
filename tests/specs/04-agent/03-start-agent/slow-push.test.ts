@@ -2,11 +2,12 @@
  * What an ended agent left running is stopped (#3701), but tf's own push of its commits runs in the same worktree. Seen
  * through Claude Code with tf's mod, with #91 in the sync's store (#3396) and a model WireMock answers.
  */
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { chmodSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { agentWorld, issue91 } from '../../../utils/agent-world.ts';
+import { agentWorld, issue91, worktreeOf } from '../../../utils/agent-world.ts';
 import { claudePool } from '../../../utils/claude-pool.ts';
 import { git } from '../../../utils/train-git.ts';
 
@@ -28,6 +29,17 @@ describe('A slow push', () => {
       `#!/bin/sh\ntouch '${arrived}'\nwhile [ ! -e '${accept}' ]; do sleep 0.01; done\n`,
     );
     chmodSync(hook, 0o755);
+    // What the agent left running. Its end says the stop has come and gone, with the push still held.
+    const left = spawn(
+      process.execPath,
+      ['-e', 'setInterval(() => {}, 1000)'],
+      {
+        cwd: worktreeOf(cwd, 91),
+        detached: true,
+        stdio: 'ignore',
+      },
+    );
+    const stopped = once(left, 'exit');
     await seed(issue91(['claim']));
     await vi.waitFor(
       () => {
@@ -37,11 +49,10 @@ describe('A slow push', () => {
       },
       { timeout: 30_000, interval: 10 },
     );
-    // A stop that comes late still finds the push under way.
-    await sleep(200);
+    await stopped;
   }, 60_000);
 
-  /** Origin holds the push for 200ms, and tf still opens the agent's pull request (#3701). */
+  /** Origin holds the push until the stop is over, and tf still opens the agent's pull request (#3701). */
   test('is not stopped with what the agent left running', async () => {
     const { github } = claude();
     writeFileSync(accept, '');
