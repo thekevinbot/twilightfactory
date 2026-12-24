@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'vitest';
 import { runTf } from '../../utils/command.ts';
 import { openPull } from '../../utils/train.ts';
+import { until } from '../../utils/until.ts';
 import { warmLoop } from '../../utils/warm-loop.ts';
 
 const repo = 'acme/widgets';
@@ -50,5 +51,23 @@ describe('tf close', () => {
     expect(code).toBe(1);
     expect(stderr).toMatch(/^tf: couldn't close #91: .*No closing today/);
     expect(await closed()).toEqual([`/repos/${repo}/pulls/93`]);
+  });
+
+  /**
+   * In a new checkout tf may not have read #93 yet. Closing #91 alone would leave #93 open with nothing to close it, so
+   * tf waits until it has read all of GitHub once (#3396).
+   */
+  test('waits for the first read of GitHub, so no pull request stays open', async () => {
+    const { sha, seed } = tf();
+    const closing = close('91');
+    await until(async () => (await closed()).length > 0, 400);
+    await seed({
+      'pull-requests/93.json': openPull(repo, 93, 'issue-91', sha),
+    });
+    expect(await closing).toEqual({ code: 0, stdout: '', stderr: '' });
+    expect(await closed()).toEqual([
+      `/repos/${repo}/pulls/93`,
+      `/repos/${repo}/issues/91`,
+    ]);
   });
 });
