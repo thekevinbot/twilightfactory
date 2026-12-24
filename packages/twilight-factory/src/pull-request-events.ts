@@ -14,13 +14,16 @@ export interface ClosedReactions {
 const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions) => {
   // Screen-only: a line is shown when it first appears, not again while later passes repeat it.
   let shown = new Set<string>();
+  // Screen-only: what the last build said, when it failed.
+  let failedBuild: string | undefined;
   return entity(async () => {
     // A branch's old closed pull request can be stored before its open one, so nothing is swept until all are (#3396).
     const recent = (await storeSynced(cwd)) ? await storedRecentPullRequests(cwd) : undefined;
     const pulled = await pullMain(cwd);
     // A pull with nothing new prints nothing, so after a failed one it says main pulled again, which clears the pane's label (#1826).
+    // The label had taken the place of a failed build's error, so that is said again.
     if (pulled.lines.length === 0 && [...shown].some(line => line.startsWith('did not pull main: '))) {
-      pulled.lines.push('pulled main: already up to date');
+      pulled.lines.push('pulled main: already up to date', ...(failedBuild ? [failedBuild] : []));
     }
     const notify = (fresh: string[]) => {
       for (const line of fresh) {
@@ -32,6 +35,7 @@ const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions)
     // Main moved, so what its build said is news even in the last one's words: the pane dropped those at this pull.
     if (pulled.lines.some(line => line.startsWith('pulled main to '))) {
       shown = new Set([...shown].filter(line => !pulled.lines.includes(line)));
+      failedBuild = pulled.lines.find(line => line.startsWith('after_pull failed: '));
     }
     // Shown before the sweep: tf may exit on its new code as soon as after_pull ends (#1174).
     notify(pulled.lines);
