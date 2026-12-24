@@ -48,6 +48,12 @@ jobs:
           kill -TERM "$progress" || true
           wait "$progress" || true
           exit "$status"
+      # The gh package's specs of the GitHub sync, which have a config and time caps of their own.
+      - name: GitHub sync specs
+        if: ${{ !cancelled() }}
+        env:
+          TEST_RECIPE: _test-gh-host
+        run: tests/docker/run.sh replay --maxWorkers=3
       # The timing budgets, in the same job as the suite (#2453) but after it, so its load doesn't move their numbers (#268).
       - if: ${{ !cancelled() }}
         env:

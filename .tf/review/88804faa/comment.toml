@@ -1,0 +1,14 @@
+target = "file"
+commit = "1e2dad48e"
+file = ".github/workflows/train-tests.yml"
+line = 55
+column = 1
+level = 2
+comment = """
+Changed: A train also runs the specs of the part that copies GitHub into tf's files, as a step of its one job. They take about a second.
+Why: Everything tf decides now rests on that copy (#3396), and no workflow ran its specs.
+Risk: A failure there now fails the train. Each test has 400 ms; the slowest took 303 ms on two CPUs here, so a slower runner could fail one.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:45:00Z
