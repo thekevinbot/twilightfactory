@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code';
 import type { EngineInterface } from 'claude-code';
 
+import { STEADY_MS, backoff } from './backoff';
 import { cliPath } from './format';
 import { spawn } from './home';
 import { eachLine } from './notices';
@@ -12,12 +13,13 @@ const review = atom({ plugin: 'tf', key: 'review' } as const, { open: false, url
 
 // A server this checkout already runs answers at once, and the call that found it ends. Whatever ends it, as a mod
 // reload killing it or another session's server going away, it runs again, so the URL shown keeps answering (#2766).
-const AGAIN_MS = 5000;
+const waits = backoff();
 let serving = false;
 // Held here until the review opens, so the server starting with the session doesn't redraw the pane under the keys (#2766).
 let servedUrl = '';
 
 function serveReview($: EngineInterface) {
+  const started = Date.now();
   const server = spawn($, { argv: ['node', cliPath($.plugin.root), 'review-server'], cwd: session.cwd });
   void eachLine(server, line => {
     if (!line.startsWith('http://')) {
@@ -27,7 +29,12 @@ function serveReview($: EngineInterface) {
     void read($, review).then(shown => (shown.url === line || !shown.open ? undefined : update($, review, last => ({ ...last, url: line }))));
   })
     .catch(() => undefined)
-    .then(() => $.clock.after(AGAIN_MS, () => serveReview($)));
+    .then(() => {
+      if (Date.now() - started >= STEADY_MS) {
+        waits.worked();
+      }
+      $.clock.after(waits.next(), () => serveReview($));
+    });
 }
 
 // Once per mod load, from the session's start when the pane already shows a URL, so a reload serves it again.

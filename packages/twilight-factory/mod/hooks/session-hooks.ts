@@ -2,9 +2,10 @@ import { atom, read, update } from 'claude-code';
 import type { Register } from 'claude-code';
 import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
 import { serveStarts } from './agents';
+import { STEADY_MS, backoff } from './backoff';
 import { serveToggles } from './epics';
 import { FADE_MS, HOLD_MS, envMs } from './fade';
-import { readPane, runsAlready } from './pane-read';
+import { nextChange, readPane, runsAlready } from './pane-read';
 import { cliPath, wanted } from './format';
 import { STALE_MS, restarting, snapshotAge } from './pane-look';
 import { closedStatuses, rereadCrashedIssue, resumeFading, trackClosed } from './issue-list';
@@ -28,8 +29,6 @@ const readIssues = (value: Snapshot | undefined) => (value && !(value.error || v
 
 const REFRESH_MS = 60_000;
 const AGENTS_MS = 500;
-// A loop back from a restart may miss its first read while it builds its first snapshot (#1309).
-const RETRY_MS = 5000;
 
 // The session's hooks: its start runs the loop, follows its output and reads the state, and a loaded session reads it again.
 // The rest follow agents and add tf to the prompt.
@@ -43,10 +42,10 @@ export function sessionHooks(on: Parameters<Register>[0]) {
   // And one reader of GitHub, the same way.
   let syncing = false;
   let syncStarted = 0;
-  // Why it last died. It stands until a new one has stayed up a while, so the pane doesn't flicker between crashes.
+  // Why it last died. It stands until a new one has read GitHub or stayed up a while, so the pane doesn't flicker between crashes.
   let syncCrash: string | undefined;
   const syncFailure = (): Partial<Snapshot> =>
-    syncCrash === undefined || (syncing && Date.now() - syncStarted >= RETRY_MS) ? {} : { failure: 'crashed', failureDetail: syncCrash };
+    syncCrash === undefined || (syncing && Date.now() - syncStarted >= STEADY_MS) ? {} : { failure: 'crashed', failureDetail: syncCrash };
   let loopStarted = 0;
   // Set once session.start has run; /clear binds a new session with the atoms reset and raises no session.start (#927).
   let reread: (() => Promise<void>) | undefined;
@@ -72,7 +71,12 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       }
       syncing = true;
       syncStarted = Date.now();
-      void runSync($, cli, home)
+      void runSync($, cli, home, () => {
+        if (syncCrash !== undefined) {
+          syncCrash = undefined;
+          void refresh('github');
+        }
+      })
         .then(
           () => undefined,
           (error: unknown) => (error instanceof Error ? error.message : String(error)),
@@ -113,16 +117,35 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     // This session's Claude Code process, once the loop is started.
     let claude: string | undefined;
     let retrying = false;
+    const waits = backoff();
     // Reads whatever the pane shows: a failure while the loop starts is not drawn, so a tick would not read again.
     const retry = () => {
       if (retrying) {
         return;
       }
       retrying = true;
-      $.clock.after(RETRY_MS, () => {
+      $.clock.after(waits.next(), () => {
         retrying = false;
         void refresh('github');
       });
+    };
+    // An older session's loop says nothing here, so this one waits for its next change, and takes over once that loop is gone.
+    let watching = false;
+    let seen = -1;
+    const watch = async () => {
+      if (watching) {
+        return;
+      }
+      watching = true;
+      const count = await nextChange($, home, seen);
+      watching = false;
+      seen = count ?? -1;
+      if (count === undefined) {
+        retry();
+        return;
+      }
+      waits.worked();
+      void refresh('github');
     };
     const loop = async () => {
       const repo = await originRepo($, home).catch(() => undefined);
@@ -137,10 +160,16 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       if (!loopRuns) {
         follow();
       } else if (!looping) {
-        // An older session's loop says nothing here, so this one looks again, and takes over once that loop is gone.
-        retry();
+        void watch();
       }
       claude = (await claudeProcess($).catch(() => undefined)) ?? claude;
+    };
+    const nextTry = (worked: boolean) => {
+      if (!worked) {
+        retry();
+      } else if (looping && Date.now() - loopStarted >= STEADY_MS) {
+        waits.worked();
+      }
     };
     const timeoutMs = envMs(await $.env.get('TF_STATE_TIMEOUT_MS'), 0);
     const readGithub = async () => {
@@ -151,16 +180,14 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       const statuses = listed && (await closedStatuses($, previous, listed));
       // A failed read keeps the issues last shown, and while the loop restarts on new code it shows no failure (#1278).
       // Nor while a loop just started has yet to listen: its `changed: loop` line brings the next read.
-      const starting = Date.now() - loopStarted < RETRY_MS && /ECONNREFUSED|ENOENT/.test(detail ?? '');
+      const starting = Date.now() - loopStarted < STEADY_MS && /ECONNREFUSED|ENOENT/.test(detail ?? '');
       const failed = (last: Snapshot) => (restarting(last) || starting ? last : { ...last, failure, failureDetail: detail });
       await update($, snapshot, last => (value ? { ...value, ...syncFailure(), noticeDetail: last.noticeDetail } : failed(last)));
       if (statuses) {
         await trackClosed($, previous, listed, statuses);
       }
       await resize($);
-      if (!value || syncFailure().failure) {
-        retry();
-      }
+      nextTry(value !== undefined && !syncFailure().failure);
     };
     // A tick reads GitHub only to retry a failed read or one half way to stale (#1238); changes come from the loop (#749).
     // Says whether it drew a state read.

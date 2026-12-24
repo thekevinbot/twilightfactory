@@ -3,6 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { activeSession, type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
 import { onRan } from './machine-runs.js';
 import { githubRepo } from './github-repo.js';
+import { nextChange, sayChanged } from './changed-lines.js';
 import type { loopCore } from './loop-core.js';
 import { followMachines } from './machine-states.js';
 import { ALREADY_RUNS } from './loop-socket.js';
@@ -120,6 +121,7 @@ export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: bool
     openings: async () => ({ openings: await (await import('./issue-files.js')).issueOpenings(cwd) }),
     bugIssues: async () => ({ issues: await (await import('./issue-files.js')).bugIssues(cwd) }),
     systemChanges: onRan,
+    changed: nextChange,
   };
   // A second loop for the repository would unlink the running one's socket and act on GitHub beside it (#1635).
   const listened = Promise.withResolvers<void>();
@@ -142,7 +144,7 @@ export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: bool
     // The mod's pane reads at once on this line, not on a timer, and shows no failure for a socket not yet up.
     serveActiveSession(repo, reads, {
       listening: () => {
-        process.stdout.write('changed: loop\n');
+        sayChanged('changed: loop');
         listened.resolve();
       },
     });

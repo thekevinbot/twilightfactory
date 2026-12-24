@@ -74,13 +74,23 @@ export async function readPane<T>(
 }
 
 // A call to tf's loop on its socket, not through a `tf` process and its node start; undefined when no loop answers.
-export async function askLoop($: EngineInterface, cwd: string | undefined, method: 'GET' | 'POST', path: string) {
+export async function askLoop($: EngineInterface, cwd: string | undefined, method: 'GET' | 'POST', path: string, init?: Init) {
   try {
-    const answer = await $.http.fetch(`http://tf${path}`, { method, socketPath: await socketOf($, cwd) });
+    const answer = await $.http.fetch(`http://tf${path}`, { method, socketPath: await socketOf($, cwd), ...init });
     return { status: answer.status, body: JSON.parse(answer.text || '{}') as Record<string, unknown> };
   } catch (error) {
     $.ui.log(`tf: no loop answers ${method} ${path}: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' });
   }
+}
+
+// The longest $.http.fetch holds.
+const HELD_MS = 10 * 60_000;
+
+// Waits for something the pane shows to change past `seen`: how many changes there have been, or undefined when the loop
+// ended or has none to tell.
+export async function nextChange($: EngineInterface, cwd: string, seen: number) {
+  const answer = await askLoop($, cwd, 'GET', `/changed?seen=${seen}`, { timeoutMs: HELD_MS });
+  return answer?.status === 200 ? Number(answer.body.count) : undefined;
 }
 
 const PROBE_MS = 2000;

@@ -14,5 +14,7 @@ export interface SyncOptions {
   gh?: string;
   // Where writers ask for a read now.
   socket?: string;
+  // Once the first read of GitHub is in the files.
+  onFirstRead?: () => void;
   onError?: (family: string, error: unknown) => void;
 }

@@ -1,4 +1,5 @@
 import * as gh from 'twilight-gh';
+import { sayChanged } from './changed-lines.js';
 import { closeSuperseded } from './superseded.js';
 import { agentIssues } from './agent-worktree.js';
 import { watchCode } from './code-version.js';
@@ -82,11 +83,17 @@ export const loopCore = (
       return;
     }
     last.set(kind, text ?? '');
-    if (text !== undefined) {
-      process.stdout.write(`${kind}: ${text}\n`);
+    if (text === undefined) {
+      return;
+    }
+    const line = `${kind}: ${text}`;
+    if (kind === 'main') {
+      sayChanged(line);
+    } else {
+      process.stdout.write(`${line}\n`);
     }
   };
-  onPaneRows(cwd, () => process.stdout.write('changed: issues\n'));
+  onPaneRows(cwd, () => sayChanged('changed: issues'));
   // No machine runs when the mod starts or ends an agent, so the system stream reads its culprits' agents again (#2870).
   onRowChange(database(cwd), ({ table }) => {
     if (table === 'agents') {
@@ -98,12 +105,12 @@ export const loopCore = (
     agentRequests: journalRequests(line => process.stdout.write(line)),
     ...tickLines(ticks),
     // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
-    releasesChanged: () => process.stdout.write('changed: releases\n'),
+    releasesChanged: () => sayChanged('changed: releases'),
     screen: {
       signIn: verification => {
         // The mod reads again on this, and starts the sync, which needs the token.
         if (!verification && last.get('notice')) {
-          process.stdout.write('changed: sign-in\n');
+          sayChanged('changed: sign-in');
         }
         print('notice', verification && `sign in to GitHub: enter ${verification.userCode} at ${verification.verificationUri}`);
       },

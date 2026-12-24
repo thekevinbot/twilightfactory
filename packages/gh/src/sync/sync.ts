@@ -47,6 +47,7 @@ export const startSync = (options: SyncOptions): Sync => {
   let compareDue = true;
   let pausedUntil = 0;
   let started = false;
+  let firstRead = options.onFirstRead;
   // An empty store is told from one not yet read by this (#3396).
   let itemsRead = false;
   // Whether the timer started this cycle. One asked for reads what is waiting after a failure too.
@@ -256,6 +257,8 @@ export const startSync = (options: SyncOptions): Sync => {
     started = true;
     // Once GitHub answers again, the pause leaves the file.
     await save();
+    firstRead?.();
+    firstRead = undefined;
     fillPast();
   };
 

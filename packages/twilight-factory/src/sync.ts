@@ -30,6 +30,8 @@ export const sync = async (cwd: string) => {
     token,
     gh: 'gh',
     socket: syncSocket(repo),
+    // The mod drops the last sync's crash on this line.
+    onFirstRead: () => process.stdout.write('read GitHub\n'),
     onError: (family, error) => process.stderr.write(`tf sync: ${family}: ${message(error)}\n`),
   });
   const stop = () => {

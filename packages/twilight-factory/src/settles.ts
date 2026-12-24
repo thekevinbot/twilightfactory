@@ -31,6 +31,10 @@ export const settles = (print: (stateReads: number) => void, github: Promise<typ
   });
   onRan(check);
   return (pathname: string) => {
+    // Held until something changes, so it is no work under way.
+    if (pathname.endsWith('/changed')) {
+      return () => undefined;
+    }
     serving += 1;
     return () => {
       serving -= 1;

@@ -2,6 +2,7 @@ import type { EngineInterface } from 'claude-code';
 
 import { stderrLine } from './failure';
 import { run, spawn } from './home';
+import { eachLine } from './notices';
 
 // The repository as tf names it, read from git so the loop starts even when `tf state` doesn't answer (#724).
 export async function originRepo($: EngineInterface, cwd: string) {
@@ -49,9 +50,10 @@ export function loopOutput($: EngineInterface, cli: string, checkout: string) {
 }
 
 // GitHub's one reader, beside the loop: it writes `.twilightfactory/`, which the loop reads.
-export async function runSync($: EngineInterface, cli: string, checkout: string) {
-  const output = outputOf($, ['node', cli, 'sync'], checkout, [ALREADY_RUNS, NO_TOKEN]);
-  while (!(await output.next()).done) {
-    // Only how it ends matters.
-  }
+export async function runSync($: EngineInterface, cli: string, checkout: string, onRead: () => void) {
+  await eachLine(outputOf($, ['node', cli, 'sync'], checkout, [ALREADY_RUNS, NO_TOKEN]), line => {
+    if (line === 'read GitHub') {
+      onRead();
+    }
+  });
 }

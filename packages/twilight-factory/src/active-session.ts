@@ -257,6 +257,10 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     readsAt.set('/reviews/changed', async url => ({ count: await reviews.changed(Number(url.searchParams.get('seen') ?? -1)) }));
   }
   addTabs(readsAt, reads);
+  const changed = reads?.changed;
+  if (changed) {
+    readsAt.set('/changed', url => changed(Number(url.searchParams.get('seen') ?? -1)));
+  }
   const answerState = readsAt.get('/state');
   if (answerState) {
     readsAt.set('/pane', paneRead(answerState, settings?.list, agents, reads?.live));
