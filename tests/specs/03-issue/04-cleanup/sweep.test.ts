@@ -236,10 +236,16 @@ describe('Worktrees whose work is over', () => {
   /** A merged worktree, and one whose branch has an old closed pull request and a new open one. */
   describe('while tf first reads GitHub', () => {
     let head = '';
-    beforeEach(() => {
+    beforeEach(async () => {
       const checkout = world();
       ({ head } = pushedWorktree(checkout, 'reopened'));
       mergedWorktree(checkout, 'merged');
+      await startTrain(checkout, {
+        ...trainStore(checkout, []),
+        ...closedPull(checkout, 40, 'reopened', false),
+        ...closedPull(checkout, 44, 'merged'),
+        'sync.json': { syncedAt: null },
+      });
     }, HOOK_MS);
 
     /**
@@ -249,18 +255,12 @@ describe('Worktrees whose work is over', () => {
     test('tf removes nothing until its first copy of GitHub is whole', async () => {
       const checkout = world();
       const { cwd } = checkout;
-      await startTrain(checkout, {
-        ...trainStore(checkout, []),
-        ...closedPull(checkout, 40, 'reopened', false),
-        ...closedPull(checkout, 44, 'merged'),
-        'sync.json': { syncedAt: null },
-      });
       await until(() => !left(cwd).exists('reopened'), 250);
       await seedStore(
         cwd,
         trainStore(checkout, [{ number: 52, head: 'reopened', sha: head }]),
       );
-      await until(() => !left(cwd).exists('merged'), 400);
+      await until(() => !left(cwd).exists('merged'));
       expect(left(cwd)).toMatchObject({
         folders: ['reopened'],
         branches: ['reopened'],
