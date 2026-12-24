@@ -3,6 +3,7 @@ import { database } from './dirsql.js';
 import { Missing } from './missing.js';
 import { storedDiff } from './pull-request-files.js';
 import type { SignedIn } from './state.js';
+import { afterFirstSync, storeSynced } from './store-events.js';
 
 export type IssueState = 'open' | 'closed';
 
@@ -44,8 +45,8 @@ const labelsOf = (json: unknown): string[] => {
 
 // From tf's local copy of the issues, which gh keeps current; tf reads none from GitHub (#3273).
 const storedIssues = async (cwd: string, { state = 'open', search }: IssueQuery): Promise<ListedIssue[]> => {
+  await afterFirstSync(cwd);
   const db = database(cwd);
-  await db.ready;
   const text = search?.toLowerCase();
   const rows = await db.query(
     `SELECT number, title, body, state, labels, author, url FROM issues${state === 'all' ? '' : ' WHERE state = ?'} ORDER BY number DESC`,
@@ -88,10 +89,16 @@ const storedPullRequest = async (cwd: string, issue: number) => {
 };
 
 // One issue with its body, its comments and the pull request its tabs draw, from tf's local copy (#1391, #3273).
-const storedDetail = async (cwd: string, number: number) => {
+const storedDetail = async (cwd: string, number: number): Promise<object> => {
   const db = database(cwd);
-  await db.ready;
+  // Asked before the query, or a read that ends between the two would hide the issue.
+  const synced = await storeSynced(cwd);
   const [issue] = await db.query('SELECT number, title, url, state, state_reason, author, labels, body FROM issues WHERE number = ?', [number]);
+  if (!(issue || synced)) {
+    // The first read may still bring it; one already stored shows at once.
+    await afterFirstSync(cwd);
+    return storedDetail(cwd, number);
+  }
   if (!issue) {
     throw new Missing(`no issue #${number}`);
   }

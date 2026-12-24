@@ -18,7 +18,7 @@ const askedEarly = async (...args: string[]) => {
   void asked.then(() => {
     answered = true;
   });
-  await until(() => answered, 250);
+  await until(() => answered, 150);
   await tf().seed({ 'issues/91.json': storedIssue(repo, 91) });
   return asked;
 };

@@ -166,12 +166,10 @@ const addMachine = (readsAt: Map<string, (url: URL) => Promise<object>>, machine
   }
 };
 
-// `tf issue list` waits for the loop's first read, as `tf issue` does (#1667).
 const addIssues = (readsAt: Map<string, (url: URL) => Promise<object>>, reads?: LoopReads) => {
   const issues = reads?.issues;
   if (issues) {
     readsAt.set('/issues', async url => {
-      await reads.ready?.catch(() => undefined);
       const which = url.searchParams.get('state');
       return issues({ state: which === 'closed' || which === 'all' ? which : 'open', search: url.searchParams.get('search') ?? undefined });
     });
@@ -192,13 +190,7 @@ const addThroughput = (readsAt: Map<string, (url: URL) => Promise<object>>, read
 
 export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS, listening }: { buildMs?: number; listening?: () => void } = {}) => {
   const file = socketPath(repo);
-  const afterReady =
-    <Args extends unknown[]>(from: (...args: Args) => Promise<object>) =>
-    async (...args: Args) => {
-      await reads?.ready?.catch(() => undefined);
-      return from(...args);
-    };
-  const state = reads && latest(afterReady(reads.state), buildMs);
+  const state = reads && latest(reads.state, buildMs);
   const lines = reads && latest(async () => ({ lines: await reads.status() }), buildMs);
   const readsAt = new Map<string, (url: URL) => Promise<object>>(
     state && lines
@@ -208,7 +200,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
         ]
       : [],
   );
-  const asked = reads?.issue && afterReady(reads.issue);
+  const asked = reads?.issue;
   if (asked) {
     readsAt.set('/issue', url => asked(Number(url.searchParams.get('number'))));
   }

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type * as gh from 'twilight-gh';
 import { database, onRowChange } from './dirsql.js';
 import { commentFamily, issueFamily } from './store-issues.js';
@@ -189,6 +190,18 @@ export const firstSync = (cwd: string) => {
       }),
     stop: () => stop?.(),
   };
+};
+
+const FIRST_SYNC_MS = 30_000;
+
+// For a command: waits for the first full read, and fails when that takes too long.
+export const afterFirstSync = async (cwd: string) => {
+  const sync = firstSync(cwd);
+  const ended = await Promise.race([sync.ended().then(() => true), sleep(FIRST_SYNC_MS, false, { ref: false })]);
+  sync.stop();
+  if (!ended) {
+    throw new Error('tf has not finished its first read of GitHub');
+  }
 };
 
 // The 100 most recently updated pull requests, open or closed, from the sync's copy.

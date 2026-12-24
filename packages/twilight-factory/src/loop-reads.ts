@@ -9,8 +9,6 @@ export interface LoopReads {
   machine?: (query: URLSearchParams) => Promise<object>;
   // `tf issue list`, through the issue backend the loop's client reads (#2662).
   issues?: (query: IssueQuery) => Promise<object>;
-  // The loop's first read. The socket listens before it ends, so state and issue wait for it (#1667).
-  ready?: Promise<unknown>;
   // Hears each socket read start; the returned function hears it answered. Under --ticks, so the loop can say when it is quiet (#3681).
   serving?: (pathname: string) => () => void;
   prompt?: (kind: 'issue' | 'pr', number: number) => Promise<object>;

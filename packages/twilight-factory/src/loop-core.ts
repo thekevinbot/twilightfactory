@@ -6,6 +6,7 @@ import { agentPrompt } from './agent-prompt.js';
 import { journalRequests } from './agent-requests.js';
 import { tfCore } from './core.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
+import { afterFirstSync } from './store-events.js';
 import { orMissing } from './missing.js';
 import { storedQueue } from './pull-request-files.js';
 import { storedMainVerdicts } from './actions-runs.js';
@@ -128,7 +129,11 @@ export const loopCore = (
   });
   const reads = {
     state: async () => (await import('./store-snapshot.js')).storeSnapshot(cwd, await githubRepo(cwd)),
-    status: async () => report(await core.gitHub(), cwd),
+    status: async () => {
+      const signedIn = await core.gitHub();
+      await afterFirstSync(cwd);
+      return report(signedIn, cwd);
+    },
     issue: async (number: number) => orMissing(`issue #${number}`, async () => issueBackend(await core.heldGitHub('first'), cwd).show(number)),
     issues: async (query: IssueQuery) => ({ issues: await issueBackend(await core.heldGitHub('first'), cwd).list(query) }),
     prompt: async (kind: 'issue' | 'pr', number: number) => {
