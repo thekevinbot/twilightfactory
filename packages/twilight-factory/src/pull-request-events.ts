@@ -29,6 +29,10 @@ const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions)
         }
       }
     };
+    // Main moved, so what its build said is news even in the last one's words: the pane dropped those at this pull.
+    if (pulled.lines.some(line => line.startsWith('pulled main to '))) {
+      shown = new Set([...shown].filter(line => !pulled.lines.includes(line)));
+    }
     // Shown before the sweep: tf may exit on its new code as soon as after_pull ends (#1174).
     notify(pulled.lines);
     const lines = [...pulled.lines, ...(recent ? await sweepWorktrees(cwd, closedBranches(recent), pulled.fetched) : [])];
