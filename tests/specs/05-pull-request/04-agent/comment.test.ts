@@ -16,7 +16,6 @@ import { git, trainCheckout } from '../../../utils/train-git.ts';
 import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo, { refreshMs: 200 });
 
 const comment = (id: number, body: string, createdAt: string, bot = false) => ({
   id,
@@ -63,6 +62,8 @@ const commented = async (comments: ReturnType<typeof comment>[]) => {
 
 /** A comment newer than the pull request's head, from a person, is work for its agent. */
 describe('A new comment on a pull request', () => {
+  warmTrain(repo);
+
   /**
    * tf starts the pull request's agent in its branch's worktree. Its task carries the comment, the branch, and where to
    * write a reply (#782). It has the agent merge main in even when git finds no conflict, as GitHub can call a pull
@@ -101,6 +102,9 @@ describe('A new comment on a pull request', () => {
 
 /** tf reads from git when a head was committed, to tell whether a comment came after it. */
 describe('A comment on a head that git cannot fetch yet', () => {
+  // The head arrives without an event, so tf finds it on a later look.
+  warmTrain(repo, { refreshMs: 200 });
+
   /** Taken as new, a comment already acted on would start the agent again. Left for good, a new one would never be heard (#3396). */
   test('It starts no agent and says so, until the head arrives', async () => {
     const checkout = await trainCheckout(repo, []);
