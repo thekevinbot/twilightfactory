@@ -5,7 +5,7 @@
  */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
 import { settledAfter, until } from '../../../utils/until.ts';
@@ -44,23 +44,27 @@ const issues = async () => {
     [
       ...new Set(loop.starts().map(({ kind, number }) => `${kind} #${number}`)),
     ].sort();
+  await until(() => names().length > 0, 30_000);
   return { checkout, loop, names };
 };
 
 /** tf picks the open issues to start agents on. */
 describe('Picking up issues', () => {
+  let at: Awaited<ReturnType<typeof issues>>;
+  beforeEach(async () => {
+    at = await issues();
+  }, 60_000);
+
   /** Unclaimed issues wait for a claim, and the iceboxed and blocked ones wait whatever their labels. */
   test('With auto-pickup off, only a claimed issue that is neither iceboxed nor blocked gets an agent', async () => {
-    const { loop, names } = await issues();
-    await until(() => names().length > 0);
+    const { loop, names } = at;
     await settledAfter(loop.output, loop.output().length, 300);
     expect(names()).toEqual(['issue #91']);
   });
 
   /** Turning auto-pickup on with `tf set` while the loop runs starts an agent on every other open issue it may work. */
   test('With auto-pickup on, every open issue gets an agent except the iceboxed and the blocked one', async () => {
-    const { checkout, loop, names } = await issues();
-    await until(() => names().length > 0);
+    const { checkout, loop, names } = at;
     await promisify(execFile)('tf', ['set', 'auto-pickup', 'true'], {
       cwd: checkout.cwd,
       env: { ...process.env, ...loop.env },
