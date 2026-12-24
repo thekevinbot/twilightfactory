@@ -129,6 +129,9 @@ export const idleGitHub = async (
                 nodes: [],
                 pageInfo: { hasNextPage: false, endCursor: null },
               },
+              // The sync's name for the open ones.
+              open: { nodes: [] },
+              defaultBranchRef: { name: 'main', target: { oid: sha } },
             },
           },
         }),
