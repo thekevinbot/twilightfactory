@@ -74,6 +74,8 @@ export const mountSystem = view => {
   let drawn;
   // A drag in progress holds the board still.
   let held = false;
+  // So do copies in flight: a redraw would wipe them.
+  let flying = false;
   const show = text => {
     drawn = undefined;
     main.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty', textContent: text }));
@@ -81,19 +83,24 @@ export const mountSystem = view => {
   // The loop's first view can take many seconds to build, and an empty board until then reads as a broken page (#3225),
   // so the board shows its lanes' shape until it arrives (#3326).
   main.innerHTML = `<div class="skeleton" aria-busy="true" aria-label="loading">${'<div class="bone lane"></div>'.repeat(4)}</div>`;
-  // The stream sends only changes, so one that came during a drag is drawn when it ends.
+  // The stream sends only changes, so one that came during a drag or a flight is drawn when it ends.
   let latest;
   const draw = body => {
     latest = body;
     const html = systemView(body);
-    if (html !== drawn && !held) {
+    if (html !== drawn && !held && !flying) {
       const before = drawn === undefined || still() ? undefined : snapshot(main);
       morphKeepingLineages(main, html);
       tickCountdowns(main);
       drawn = html;
       picking.mark();
       if (before) {
-        animate(main, before);
+        const landed = animate(main, before);
+        flying = landed !== undefined;
+        landed?.then(() => {
+          flying = false;
+          draw(latest);
+        });
       }
     }
   };

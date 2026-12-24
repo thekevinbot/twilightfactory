@@ -524,6 +524,7 @@
     position: absolute;
     z-index: 2;
     margin: 0;
+    transform-origin: 0 0;
     pointer-events: none;
   }
 

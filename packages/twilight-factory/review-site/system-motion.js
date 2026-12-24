@@ -70,9 +70,7 @@ const following = (canvas, scroller) => {
   };
 };
 
-const done = (animation, then) => {
-  animation.finished.then(then, then);
-};
+const done = (animation, then) => animation.finished.then(then, then);
 
 const grow = element => {
   element.animate(
@@ -118,7 +116,7 @@ const leave = (canvas, { element, box }, open, landing, scroll) => {
     scroll.follow(ghost, box.y);
   }
   const { frames, duration } = leaving(box, state, landing);
-  done(ghost.animate(frames, { duration, easing: EASE }), () => {
+  return done(ghost.animate(frames, { duration, easing: EASE }), () => {
     scroll.drop(ghost);
     ghost.remove();
   });
@@ -145,7 +143,7 @@ const fly = (canvas, element, from, to, scroll) => {
     duration: SLIDE_MS,
     easing: EASE,
   });
-  done(slide, () => {
+  return done(slide, () => {
     scroll.drop(flight);
     flight.remove();
     element.style.visibility = '';
@@ -153,7 +151,7 @@ const fly = (canvas, element, from, to, scroll) => {
 };
 
 // Plays the change from `before` to what the canvas holds now: circles fly to their new places, a gone train lands on
-// main or slides down, and a new train grows in.
+// main or slides down, and a new train grows in. Returns when the last copy has landed, or nothing when none left.
 export const animate = (canvas, before) => {
   const at = measure(canvas);
   const cells = placed(canvas, CELLS);
@@ -164,6 +162,8 @@ export const animate = (canvas, before) => {
   const landing = main ? at(main) : undefined;
   const scroll = following(canvas, canvas.querySelector('.trains'));
 
+  const flights = [];
+
   for (const [id, element] of lanes) {
     if (!before.lanes.has(id)) {
       grow(element);
@@ -171,7 +171,7 @@ export const animate = (canvas, before) => {
   }
   for (const [id, gone] of before.lanes) {
     if (!lanes.has(id)) {
-      leave(canvas, gone, cells, landing, scroll);
+      flights.push(leave(canvas, gone, cells, landing, scroll));
     }
   }
   for (const [id, element] of cells) {
@@ -180,7 +180,8 @@ export const animate = (canvas, before) => {
     if (!from) {
       arrive(element);
     } else if (Math.hypot(from.x - to.x, from.y - to.y) >= 1) {
-      fly(canvas, element, from, to, scroll);
+      flights.push(fly(canvas, element, from, to, scroll));
     }
   }
+  return flights.length > 0 ? Promise.all(flights) : undefined;
 };

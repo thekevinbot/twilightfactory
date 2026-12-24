@@ -1,0 +1,14 @@
+target = "file"
+commit = "76a1a98c"
+file = "packages/twilight-factory/review-site/system.js"
+line = 87
+column = 3
+level = 2
+comment = """
+Changed: On the trains tab, a change that comes while a circle or a train is sliding is drawn when the slide ends, up to 1.2 seconds later. A train that passed now slides onto main; it used to end to the right of it.
+Why: The later change wiped the circle in mid-flight, so it jumped. Both came up while porting the motion specs (#2213, #3396).
+Risk: The wait was picked without Kevin. When changes come one after another, the board runs up to about a second behind.
+Check: That the board still feels live when several trains change at once.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T02:42:58Z
