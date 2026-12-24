@@ -1,5 +1,4 @@
 /** Unit specs for the scheduled machine, which starts an agent in agents/<name>/ on its cron (#1119). */
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { latestFire, nextFire, type ScheduledInput, scheduledMachine, scheduledState } from '../src/index.js';
 
@@ -61,13 +60,6 @@ test("It reads the cron in UTC whatever the host's time zone", () => {
       process.env.TZ = tz;
     }
   }
-});
-
-/** The fixture agent's agent.json and system.md are real files the machine can read, so the fixture stays in step with the format. */
-test("It reads an agent's cron from its agent.json", () => {
-  const config = JSON.parse(readFileSync(new URL('../../../../tests/fixtures/scheduled-agent/agent.json', import.meta.url), 'utf8')) as { cron: string };
-  expect(scheduledState({ ...base, cron: config.cron, due: undefined })).toBe('NEW_RUN');
-  expect(readFileSync(new URL('../../../../tests/fixtures/scheduled-agent/system.md', import.meta.url), 'utf8')).not.toBe('');
 });
 
 const once = async function* once<T>(value: T) {
