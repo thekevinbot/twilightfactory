@@ -20,7 +20,6 @@ import {
 } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo, { refreshMs: 100 });
 const TRAIN_PR = 40;
 const failed = { status: 'completed', conclusion: 'failure' };
 
@@ -64,6 +63,8 @@ const failedTrain = async (
 
 /** Each test starts tf on a train or a half that has just failed, and reads the branches and pull requests it makes (#1805, #2580). */
 describe('A failed train splits', () => {
+  warmTrain(repo);
+
   /** Each half gets its own branch, named after the failed train's pull request (#2580). */
   test('It splits a failed train of two pull requests into split-40-a and split-40-b, one each', async () => {
     const { checkout } = await failedTrain(
@@ -272,6 +273,8 @@ describe('A failed train splits', () => {
 
 /** GitHub refuses a half's pull request because one already exists that the sync hasn't copied yet (#2389). */
 describe('A half whose pull request already exists', () => {
+  // Nothing changes after the refusal, so its next look is one of its own.
+  warmTrain(repo, { refreshMs: 100 });
   let checkout: Awaited<ReturnType<typeof trainCheckout>>;
   let loop: Awaited<ReturnType<typeof startTrain>>;
   beforeEach(async () => {

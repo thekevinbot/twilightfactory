@@ -25,7 +25,7 @@ import {
 import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo, { refreshMs: 100 });
+warmTrain(repo);
 const FAILING_TEST = 'tests/specs/widget.test.ts > It renders the widget';
 const FAILURE = 'AssertionError: expected 1 to be 2';
 const ANNOTATION = 'The runner has received a shutdown signal.';

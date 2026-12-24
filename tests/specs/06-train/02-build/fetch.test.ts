@@ -23,7 +23,7 @@ import {
 import { git, pushCommit, trainCheckout } from '../../../utils/train-git.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo, { refreshMs: 100 });
+warmTrain(repo);
 
 const WAIT_MS = 800;
 

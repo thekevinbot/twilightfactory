@@ -6,11 +6,11 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import {
   feeder,
+  LOOKED,
   openPull,
   startTrain,
   trainRun,
   trainStore,
-  trainTicks,
   warmTrain,
 } from '../../../utils/train.ts';
 import {
@@ -19,10 +19,10 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
-import { polled, until } from '../../../utils/until.ts';
+import { polled, settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-warmTrain(repo, { refreshMs: 100 });
+warmTrain(repo);
 const failed = { status: 'completed', conclusion: 'failure' };
 
 // Whether origin's `branch` holds `sha`.
@@ -202,10 +202,7 @@ describe('A fix train after its run', () => {
         'refs/heads/main',
       ).split('\n'),
     ).toEqual(['Fix train: pull request #15 from issue-15']);
-    const ticks = await trainTicks(loop.output, 0, 0);
-    expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
-      ticks,
-    );
+    expect(await settledAfter(loop.output, LOOKED)).toBe(true);
     expect(holds(origin, 'train', heads.get(12) ?? '')).toBe(false);
   });
 

@@ -20,12 +20,14 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 
 const repo = 'acme/widgets';
 const SPLIT = 'split-19-a';
-const WAIT_MS = 2000;
+// Inside a test's second, so a wait that fails says what it waited for.
+const WAIT_MS = 800;
 
 let checkout: Awaited<ReturnType<typeof trainCheckout>>;
 let session: ReturnType<typeof chatSession>;
@@ -36,7 +38,7 @@ beforeAll(async () => {
   checkout = await trainCheckout(repo, [16]);
   pushHeads(checkout.cwd, checkout.heads);
   const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, SPLIT);
-  // The spec plays the mod: it starts #16's agent once the card has said it isn't.
+  // The spec plays the mod: it starts #16's agent once tf asked for it and the card has said it isn't.
   const loop = await startTrain(
     checkout,
     {
@@ -51,6 +53,7 @@ beforeAll(async () => {
     },
     { answers: false },
   );
+  await until(() => loop.starts().length > 0, 20_000);
   session = chatSession(checkout.cwd, loop.env);
   const site = await serveWebPane({ cwd: checkout.cwd, env: loop.env });
   whenDone(() => site.stop());
@@ -60,7 +63,7 @@ beforeAll(async () => {
     .getByRole('link', { name: 'trains', exact: true })
     .click();
   card = page.locator(`section.lane[data-branch="${SPLIT}"]`);
-  await card.waitFor({ timeout: WAIT_MS });
+  await card.waitFor({ timeout: 20_000 });
 }, 60_000);
 
 /**
