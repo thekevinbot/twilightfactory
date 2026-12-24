@@ -12,6 +12,8 @@ import { whenDone } from '../../../utils/when-done.ts';
 
 // How soon the page asks again.
 const RETRY_MS = 1000;
+// Longer than a browser waits by itself, so a page that asks late fails its test and not the hook.
+const LATE = { timeout: 10_000 };
 
 const { open, session, tf } = sharedChat();
 
@@ -21,9 +23,10 @@ beforeAll(async () => {
   page = await open('Watch the trains.');
   const { cwd, sha, env, stop } = tf();
   const streams = (at: string) => new URL(at).pathname.endsWith('/chat/stream');
-  const again = page.waitForRequest(request => streams(request.url()));
+  const again = page.waitForRequest(request => streams(request.url()), LATE);
   const refused = page.waitForResponse(
     answer => streams(answer.url()) && answer.status() === 503,
+    LATE,
   );
   const stopped = Date.now();
   await stop();
