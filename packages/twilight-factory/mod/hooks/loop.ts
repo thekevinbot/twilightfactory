@@ -16,17 +16,18 @@ export async function claudeProcess($: EngineInterface) {
 
 const STDERR_LINES = 100;
 
-// Another session's loop runs (src/loop-socket.ts).
+// src/loop-socket.ts: another session runs one already, and a sync with no token yet, which the loop is asking for.
 const ALREADY_RUNS = 3;
+const NO_TOKEN = 4;
 
-// tf's loop is this session's child, so it ends with Claude Code. It exits 0 on new code (#597) and starts again. The
-// output ends when another session's loop runs, and any other exit throws its error's line.
-export async function* loopOutput($: EngineInterface, cli: string, checkout: string) {
+// One of tf's processes, as this session's child, so it ends with Claude Code. It exits 0 on new code (#597) and starts
+// again. The output ends on one of the exits in `quiet`, and any other exit throws its error's line.
+async function* outputOf($: EngineInterface, argv: string[], checkout: string, quiet: number[]) {
   let code: number | null = 0;
   let stderr = '';
   while (code === 0) {
     stderr = '';
-    const output = spawn($, { argv: ['node', cli, 'run', '--pane'], cwd: checkout });
+    const output = spawn($, { argv, cwd: checkout });
     let next = await output.next();
     while (!next.done) {
       if (next.value.stream === 'stderr') {
@@ -37,21 +38,20 @@ export async function* loopOutput($: EngineInterface, cli: string, checkout: str
     }
     ({ code } = next.value);
   }
-  if (code === ALREADY_RUNS) {
-    return;
+  if (code === null || !quiet.includes(code)) {
+    throw new Error(stderrLine(stderr, code ?? 1));
   }
-  throw new Error(stderrLine(stderr, code ?? 1));
+}
+
+// Claude Code's loader follows $ only into a function declaration (#1173).
+export function loopOutput($: EngineInterface, cli: string, checkout: string) {
+  return outputOf($, ['node', cli, 'run', '--pane'], checkout, [ALREADY_RUNS]);
 }
 
 // GitHub's one reader, beside the loop: it writes `.twilightfactory/`, which the loop reads.
 export async function runSync($: EngineInterface, cli: string, checkout: string) {
-  let code: number | null = 0;
-  while (code === 0) {
-    const output = spawn($, { argv: ['node', cli, 'sync'], cwd: checkout });
-    let next = await output.next();
-    while (!next.done) {
-      next = await output.next();
-    }
-    ({ code } = next.value);
+  const output = outputOf($, ['node', cli, 'sync'], checkout, [ALREADY_RUNS, NO_TOKEN]);
+  while (!(await output.next()).done) {
+    // Only how it ends matters.
   }
 }

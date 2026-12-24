@@ -29,6 +29,8 @@ export const askLoop = (repo: string, method: 'GET' | 'POST', pathname: string) 
 
 // Exit code of a second loop or sync for a repository: the first keeps running, so nothing failed (#623). mod/hooks/loop.ts reads it.
 export const ALREADY_RUNS = 3;
+// And of a sync with no GitHub token yet, which the loop is asking for.
+export const NO_TOKEN = 4;
 
 export const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
 // The loop answers at once from its last read; with none yet it answers once its first read ends or passes its

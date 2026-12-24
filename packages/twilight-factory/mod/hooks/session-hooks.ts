@@ -42,6 +42,11 @@ export function sessionHooks(on: Parameters<Register>[0]) {
   let looping = false;
   // And one reader of GitHub, the same way.
   let syncing = false;
+  let syncStarted = 0;
+  // Why it last died. It stands until a new one has stayed up a while, so the pane doesn't flicker between crashes.
+  let syncCrash: string | undefined;
+  const syncFailure = (): Partial<Snapshot> =>
+    syncCrash === undefined || (syncing && Date.now() - syncStarted >= RETRY_MS) ? {} : { failure: 'crashed', failureDetail: syncCrash };
   let loopStarted = 0;
   // Set once session.start has run; /clear binds a new session with the atoms reset and raises no session.start (#927).
   let reread: (() => Promise<void>) | undefined;
@@ -56,15 +61,30 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     void serveToggles($);
     void serveViews($);
     const cli = cliPath($.plugin.root);
+    // The next notice or read draws what a failed update missed.
+    const mark = (change: Partial<Snapshot>) =>
+      void update($, snapshot, last => ({ ...last, ...change }))
+        .then(() => resize($))
+        .catch(() => undefined);
     const sync = () => {
       if (syncing) {
         return;
       }
       syncing = true;
+      syncStarted = Date.now();
       void runSync($, cli, home)
-        .catch(() => undefined)
-        .then(() => {
+        .then(
+          () => undefined,
+          (error: unknown) => (error instanceof Error ? error.message : String(error)),
+        )
+        .then(crash => {
           syncing = false;
+          syncCrash = crash;
+          if (crash !== undefined) {
+            mark(syncFailure());
+            // The next refresh starts it again.
+            retry();
+          }
         });
     };
     const follow = () => {
@@ -73,11 +93,6 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       }
       looping = true;
       loopStarted = Date.now();
-      // The next notice or read draws what a failed update missed.
-      const mark = (change: Partial<Snapshot>) =>
-        void update($, snapshot, last => ({ ...last, ...change }))
-          .then(() => resize($))
-          .catch(() => undefined);
       void followNotices($, loopOutput($, cli, home), {
         onChange: () => void refresh('github'),
         onRestart: () => mark({ restarting: Date.now() }),
@@ -130,12 +145,12 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       // Nor while a loop just started has yet to listen: its `changed: loop` line brings the next read.
       const starting = Date.now() - loopStarted < RETRY_MS && /ECONNREFUSED|ENOENT/.test(detail ?? '');
       const failed = (last: Snapshot) => (restarting(last) || starting ? last : { ...last, failure, failureDetail: detail });
-      await update($, snapshot, last => (value ? { ...value, noticeDetail: last.noticeDetail } : failed(last)));
+      await update($, snapshot, last => (value ? { ...value, ...syncFailure(), noticeDetail: last.noticeDetail } : failed(last)));
       if (statuses) {
         await trackClosed($, previous, listed, statuses);
       }
       await resize($);
-      if (!value) {
+      if (!value || syncFailure().failure) {
         retry();
       }
     };
