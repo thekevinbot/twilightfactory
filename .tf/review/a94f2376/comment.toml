@@ -1,0 +1,14 @@
+target = "file"
+commit = "9ea380166"
+file = "packages/twilight-factory/src/implementors/action.ts"
+line = 73
+column = 1
+level = 3
+comment = """
+Changed: tf checks each finished agent with two git processes on every look, down from three.
+Why: Starting git blocks the loop for a moment, and an idle loop should start few (#3697).
+Risk: The count still grows with finished agents whose pull requests are open. The budget is measured with five of them; 22 would go over it if tf looked every second. It looks once a minute by default.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:48:16Z

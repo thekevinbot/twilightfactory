@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { afterEach, beforeEach } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { until } from './delivery.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
@@ -41,6 +41,7 @@ const boot = async (
     sha,
     github,
     env: loop.env,
+    pid: loop.pid,
     starts: loop.starts,
     // Everything tf printed, from its start.
     log: loop.output,
@@ -53,21 +54,50 @@ const boot = async (
   };
 };
 
+type Booted = Awaited<ReturnType<typeof boot>>;
+
+const holding = (repo: string, options?: Options) => {
+  let booted: Booted | undefined;
+  return {
+    start: async () => {
+      booted = await boot(repo, options);
+      return booted;
+    },
+    stop: async () => {
+      await booted?.stop();
+      booted = undefined;
+    },
+    current: () => {
+      if (!booted) {
+        throw new Error('tf is not running');
+      }
+      return booted;
+    },
+  };
+};
+
 // tf's loop started before each test in a checkout whose first sync isn't done, so the test's second goes to what tf
 // does once `seed` ends it.
 export const warmLoop = (repo: string, options?: Options) => {
-  let booted: Awaited<ReturnType<typeof boot>> | undefined;
+  const { start, stop, current } = holding(repo, options);
   beforeEach(async () => {
-    booted = await boot(repo, options);
+    await start();
   }, 60_000);
-  afterEach(async () => {
-    await booted?.stop();
-    booted = undefined;
+  afterEach(stop, 60_000);
+  return current;
+};
+
+// One loop for every test in the file, with its first sync ended by `ready` in the hook. For budgets, which time tf and
+// leave nothing behind.
+export const sharedLoop = (
+  repo: string,
+  ready: (tf: Booted) => Promise<unknown>,
+  options?: Options,
+) => {
+  const { start, stop, current } = holding(repo, options);
+  beforeAll(async () => {
+    await ready(await start());
   }, 60_000);
-  return () => {
-    if (!booted) {
-      throw new Error('tf is not running');
-    }
-    return booted;
-  };
+  afterAll(stop, 60_000);
+  return current;
 };

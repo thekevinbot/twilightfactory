@@ -1,0 +1,11 @@
+# Budgets
+
+How fast tf answers and how little it costs. Kevin wants most of tf to answer "in under .1s" (#3660), and it runs all
+day beside the agents on one machine.
+
+These run apart from the other specs, with `SUITE=budget just test`, one file at a time, so another spec's load doesn't
+move the numbers (#268, #2453). The measuring happens in setup hooks. Each test then checks one number against its limit.
+
+- `commands.test.ts`: each `tf` command answers in under 0.1 s.
+- `loop-start.test.ts`: how soon a loop answers after it starts.
+- `idle-loop.test.ts`: the processes, memory, GitHub calls and stalls of a loop with nothing to do.

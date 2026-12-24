@@ -1,0 +1,14 @@
+target = "file"
+commit = "9ea380166"
+file = "tests/specs/budget/README.md"
+line = 1
+column = 1
+level = 2
+comment = """
+Changed: The budgets for commands and for an idle loop are rewritten. Two are gone: the old Pi screen's start, and commands waiting behind queued GitHub queries.
+Why: The Pi screen is gone, and commands no longer read GitHub themselves (#3396).
+Risk: `tf fork`, `tf run-agent`, `tf issue create` and `tf test` have no time limit now. Memory is measured with five open pull requests over five seconds, a smaller load than before.
+Check: That none of those four needs a limit.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:48:16Z

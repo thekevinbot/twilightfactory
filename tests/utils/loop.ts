@@ -59,6 +59,7 @@ export const runLoop = async (
   };
   return {
     env: runtime,
+    pid: loop.pid ?? 0,
     output: () => output,
     // The agents tf asked the mod to start, in order.
     starts: () =>

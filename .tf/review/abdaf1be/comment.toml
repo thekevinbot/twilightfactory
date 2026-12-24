@@ -1,0 +1,14 @@
+target = "file"
+commit = "2235090eb"
+file = "packages/twilight-factory/src/loop-asks.ts"
+line = 1
+column = 1
+level = 1
+comment = """
+Changed: `tf dispatch` and `tf release` now ask tf's running loop to do it. With no loop running they fail and say to start it.
+Why: They took over twice as long as asking the loop, and Kevin wants every command under a tenth of a second (#3660).
+Risk: Releasing or starting a tests run by hand no longer works while the loop is down.
+Check: That a release from the command line still goes out.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:48:16Z
