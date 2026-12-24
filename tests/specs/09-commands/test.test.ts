@@ -3,7 +3,7 @@
  * loop pushes the checkout's head to a throwaway `tf-test/` ref, starts `pr-tests.yml` there, hears of the run's end from
  * the sync's copy of GitHub, and deletes the ref.
  */
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { runTf } from '../../utils/command.ts';
 import { mainRun, seedStore } from '../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../utils/train.ts';
@@ -95,5 +95,40 @@ describe('tf test', () => {
       code: 0,
       stdout: `tf test: passed: https://github.com/${repo}/actions/runs/7\n`,
     });
+  });
+});
+
+/** A loop that restarts, as it does on each merge to its own code, while `tf test` waits on it. */
+describe('A tf test cut off by a restart of the loop', () => {
+  const ENDED = 'tf-test/ended';
+  const RUNNING = 'tf-test/running';
+  let checkout: Awaited<ReturnType<typeof trainCheckout>>;
+  beforeEach(async () => {
+    checkout = await trainCheckout(repo, []);
+    const { cwd, main } = checkout;
+    for (const ref of [ENDED, RUNNING]) {
+      git(cwd, 'push', '-q', 'origin', `${main}:refs/heads/${ref}`);
+    }
+  }, 60_000);
+
+  /** 113 such refs were left on this repository's GitHub. One whose run still goes is kept, as the run reads it (#3396). */
+  test('has its ref deleted by the next loop once its run has ended', async () => {
+    const { origin, main } = checkout;
+    const run = (id: number, branch: string, status: string) =>
+      mainRun(id, main, { workflow: 'pr-tests.yml', branch, status });
+    const refs = () =>
+      git(
+        origin,
+        'for-each-ref',
+        '--format=%(refname:short)',
+        'refs/heads/tf-test/',
+      );
+    ({ stop } = await startTrain(checkout, {
+      ...trainStore(checkout, []),
+      'runs/7.json': run(7, ENDED, 'completed'),
+      'runs/8.json': run(8, RUNNING, 'in_progress'),
+    }));
+    await until(() => !refs().includes(ENDED), 700);
+    expect(refs()).toBe(RUNNING);
   });
 });
