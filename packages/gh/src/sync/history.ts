@@ -15,7 +15,7 @@ interface Reads {
   at: string;
   items: (numbers: number[]) => Promise<void>;
   run: (listed: shape.ListedRun) => Promise<void>;
-  jobs: (run: shape.RunFile) => Promise<shape.RunFile['jobs']>;
+  jobs: (id: number) => Promise<void>;
   // How many runs GitHub has; 0 until it has said.
   total: () => number;
   stopped: () => boolean;
@@ -75,13 +75,8 @@ export const history = ({ github, files, at, items, run, jobs, total, stopped, o
   };
 
   const readJobs = async (id: number) => {
-    const file = `runs/${id}.json`;
-    const known = await files.read<shape.RunFile>(file);
-    if (known?.status !== 'completed' || known.jobs) {
-      return;
-    }
     try {
-      await files.write(file, { ...known, jobs: await jobs(known) });
+      await jobs(id);
     } catch (error) {
       if (error instanceof RateLimited) {
         throw error;

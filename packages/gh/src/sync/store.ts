@@ -12,7 +12,11 @@ export interface Store {
   list: (folder: string) => Promise<string[]>;
   write: (file: string, value: unknown) => Promise<boolean>;
   writeText: (file: string, text: string) => Promise<boolean>;
+  // Changes a file from what it holds now, with no other write in between; undefined leaves it.
+  update: <T>(file: string, change: (now: T | undefined) => T | undefined) => Promise<boolean>;
 }
+
+const textOf = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
 const parse = <T>(text: string): T | undefined => {
   try {
@@ -71,8 +75,8 @@ export const store = (dir: string): Store => {
     return true;
   };
 
-  const writeText = (file: string, text: string) => {
-    const next = (queues.get(file) ?? Promise.resolve(false)).catch(() => false).then(() => put(file, text));
+  const inOrder = (file: string, work: () => Promise<boolean>) => {
+    const next = (queues.get(file) ?? Promise.resolve(false)).catch(() => false).then(work);
     queues.set(file, next);
     const done = () => {
       if (queues.get(file) === next) {
@@ -83,13 +87,22 @@ export const store = (dir: string): Store => {
     return next;
   };
 
+  const writeText = (file: string, text: string) => inOrder(file, () => put(file, text));
+
+  const read = async <T>(file: string) => {
+    const text = await current(file);
+    return text === undefined ? undefined : parse<T>(text);
+  };
+
   return {
-    read: async <T>(file: string) => {
-      const text = await current(file);
-      return text === undefined ? undefined : parse<T>(text);
-    },
+    read,
     list: async (sub: string) => readdir(path.join(dir, sub)).catch(() => []),
-    write: (file, value) => writeText(file, `${JSON.stringify(value, null, 2)}\n`),
+    write: (file, value) => writeText(file, textOf(value)),
     writeText,
+    update: <T>(file: string, change: (now: T | undefined) => T | undefined) =>
+      inOrder(file, async () => {
+        const next = change(await read<T>(file));
+        return next === undefined ? false : put(file, textOf(next));
+      }),
   };
 };

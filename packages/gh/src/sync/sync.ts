@@ -193,7 +193,7 @@ export const startSync = (options: SyncOptions): Sync => {
       await writeItems(await query(numbers.map(shape.itemField)), numbers);
     },
     run: runFiles.write,
-    jobs: runFiles.details,
+    jobs: runFiles.fill,
     total: runs.total,
     stopped: () => stopped,
     onError: error => onError('history', error),

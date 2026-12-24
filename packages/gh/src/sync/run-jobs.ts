@@ -32,6 +32,10 @@ const orElse =
     return empty;
   };
 
+// Whether the jobs read for one are the other's: a run started again has new ones.
+const sameAttempt = (known: shape.RunFile | undefined, run: shape.RunFile): known is shape.RunFile =>
+  known?.status === 'completed' && run.status === 'completed' && known.attempt === run.attempt;
+
 // A completed run's jobs, with each failed job's step, annotations and test failures from its log.
 export const runJobs = (github: Api, files: Store, at: string) => {
   const log = async (id: number) => {
@@ -99,7 +103,7 @@ export const runJobs = (github: Api, files: Store, at: string) => {
     if (run.status !== 'completed') {
       return run.workflow === TRAIN ? live(run) : undefined;
     }
-    if (known?.jobs && known.status === 'completed' && known.attempt === run.attempt) {
+    if (known?.jobs && sameAttempt(known, run)) {
       return known.jobs;
     }
     const recent = Date.now() - Date.parse(run.updatedAt ?? run.createdAt) < RECENT_MS;
@@ -111,8 +115,23 @@ export const runJobs = (github: Api, files: Store, at: string) => {
     const run: shape.RunFile = shape.runFile(listedRun);
     const file = `runs/${run.id}.json`;
     const jobs = await listed(run, await files.read<shape.RunFile>(file));
-    await files.write(file, jobs ? { ...run, jobs } : run);
+    // The history may have read this run's jobs since.
+    await files.update<shape.RunFile>(file, now => {
+      const kept = jobs ?? (sameAttempt(now, run) ? now.jobs : undefined);
+      return kept ? { ...run, jobs: kept } : run;
+    });
   };
 
-  return { details, write };
+  // Reads the jobs of a run written without them.
+  const fill = async (id: number) => {
+    const file = `runs/${id}.json`;
+    const run = await files.read<shape.RunFile>(file);
+    if (run?.status !== 'completed' || run.jobs) {
+      return;
+    }
+    const jobs = await details(run);
+    await files.update<shape.RunFile>(file, now => (sameAttempt(now, run) ? { ...now, jobs } : undefined));
+  };
+
+  return { fill, write };
 };
