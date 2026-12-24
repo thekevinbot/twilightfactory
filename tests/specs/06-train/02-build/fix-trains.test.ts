@@ -4,7 +4,6 @@
  * GitHub (#3396).
  */
 import { beforeEach, describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import {
   feeder,
   openPull,
@@ -20,6 +19,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { polled, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo, { refreshMs: 100 });
@@ -58,12 +58,7 @@ const conflictingFixTrain = async (left = false) => {
 
 // Polls until origin's `branch` holds `sha`, for up to 600ms.
 const reaches = async (origin: string, branch: string, sha: string) => {
-  const deadline = Date.now() + 600;
-  while (!holds(origin, branch, sha) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
+  await until(() => holds(origin, branch, sha), 600);
   return holds(origin, branch, sha);
 };
 
@@ -141,21 +136,13 @@ describe('A fix train after its run', () => {
       ),
       'runs/9.json': trainRun(repo, 9, 'split-40-b', sha, failed),
     });
-    const rebuilt = async () => {
-      const deadline = Date.now() + 800;
-      while (Date.now() < deadline) {
-        for (const branch of ['split-40-b', 'train']) {
-          if (holds(checkout.origin, branch, main)) {
-            return branch;
-          }
-        }
-        await new Promise(resolve => {
-          setTimeout(resolve, 25);
-        });
-      }
-      return '';
-    };
-    const branch = await rebuilt();
+    const branch = await polled(
+      () =>
+        ['split-40-b', 'train'].find(name =>
+          holds(checkout.origin, name, main),
+        ) ?? '',
+      Boolean,
+    );
     expect(branch).not.toBe('');
     expect(holds(checkout.origin, branch, checkout.heads.get(12) ?? '')).toBe(
       true,
@@ -201,12 +188,7 @@ describe('A fix train after its run', () => {
   test('It rebuilds a fix train without a suspect that conflicts with the new main, and keeps the suspect off the regular train', async () => {
     const { checkout, loop } = await droppedSuspect(false);
     const { origin, heads, main } = checkout;
-    const deadline = Date.now() + 600;
-    while (!holds(origin, 'split-40-a', main) && Date.now() < deadline) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
+    await until(() => holds(origin, 'split-40-a', main), 600);
     expect(holds(origin, 'split-40-a', heads.get(15) ?? '')).toBe(true);
     expect(holds(origin, 'split-40-a', heads.get(12) ?? '')).toBe(false);
     expect(

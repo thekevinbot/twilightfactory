@@ -1,10 +1,10 @@
 /** When tf starts tests on main, read from the sync's copy of GitHub, and the writes it makes to start them (#2463, #3396). */
 import { describe, expect, test } from 'vitest';
-import { until as eventually } from '../../../utils/delivery.ts';
 import type { idleGitHub } from '../../../utils/github.ts';
 import { tfStatus } from '../../../utils/loop.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
+import { until as eventually } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const OLDER = 'a'.repeat(40);

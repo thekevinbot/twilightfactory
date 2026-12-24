@@ -6,11 +6,11 @@
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { seedStore } from '../../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { git, pushCommit, trainCheckout } from '../../../utils/train-git.ts';
 import { closedPull, notices, trackMain } from '../../../utils/worktrees.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);

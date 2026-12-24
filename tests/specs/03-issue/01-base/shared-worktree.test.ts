@@ -8,6 +8,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -22,15 +23,6 @@ const claimed = (number: number) => ({
   url: `https://github.com/${repo}/issues/${number}`,
   createdAt: '2026-12-14T00:00:00Z',
 });
-
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
 
 /** Issue #12's pull request agent works in `.worktrees/issue-12` while #12 and #13 are both claimed. */
 describe('A claimed issue beside its pull request agent', () => {
@@ -56,7 +48,7 @@ describe('A claimed issue beside its pull request agent', () => {
     });
     const started = () =>
       loop.starts().map(({ kind, number }) => `${kind} #${number}`);
-    await waitFor(() => started().includes('issue #13'), 800);
+    await until(() => started().includes('issue #13'));
     expect(started()).toEqual(['issue #13']);
     expect(existsSync(path.join(dir, '.state', 'agent', 'agent.json'))).toBe(
       false,

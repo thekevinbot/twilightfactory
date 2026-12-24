@@ -4,10 +4,10 @@
  * until one is free.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { feeder, trainRun, trainStore } from '../../../utils/train.ts';
 import { git, pushTrain } from '../../../utils/train-git.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const WAIT_MS = 800;

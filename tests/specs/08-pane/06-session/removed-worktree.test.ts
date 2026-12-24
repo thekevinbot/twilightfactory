@@ -8,11 +8,11 @@ import {
   repo,
   shown,
 } from '../../../utils/claude-pool.ts';
-import { until } from '../../../utils/delivery.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { tfBuild } from '../../../utils/tf-build.ts';
 import { git } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 /** The session's worktree is removed, and tf is then rebuilt, so the mod has to start its loop again. */
 describe('A session whose worktree is gone', () => {

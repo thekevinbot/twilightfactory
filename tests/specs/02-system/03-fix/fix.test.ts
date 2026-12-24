@@ -4,10 +4,10 @@
  * GitHub and writes only the issue (#3396).
  */
 import { describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { sameTree } from '../../../utils/repo.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const OLDER = 'a'.repeat(40);

@@ -19,14 +19,10 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const wait = (ms: number) =>
-  new Promise(resolve => {
-    setTimeout(resolve, ms);
-  });
 
 // Train's merges since `main`: the heads merged in.
 const ridersOf = (origin: string, main: string, train: string) =>
@@ -61,10 +57,7 @@ describe('A refused push of train', () => {
       trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
     );
     const said = () => `${loop.output()}${loop.errors()}`;
-    const deadline = Date.now() + 800;
-    while (!/train is locked/.test(said()) && Date.now() < deadline) {
-      await wait(25);
-    }
+    await until(() => /train is locked/.test(said()));
     expect(said()).toMatch(/train is locked/);
     expect(checkout.branch('train')).toBe('');
     expect(await openedTrain(loop.github)).toBe(false);
@@ -97,11 +90,7 @@ describe('A train removed by hand', () => {
     expect(ridersOf(origin, main, rebuilt)).toEqual(
       [...heads.values()].toSorted(),
     );
-    const deadline = Date.now() + 300;
-    while (!(await openedTrain(loop.github)) && Date.now() < deadline) {
-      await wait(25);
-    }
-    expect(await openedTrain(loop.github)).toBe(true);
+    expect(await until(() => openedTrain(loop.github), 300)).toBe(true);
   });
 
   /** Closing the train pull request by hand leaves `train` behind on an older main. tf doesn't take it as a train. */
@@ -120,19 +109,10 @@ describe('A train removed by hand', () => {
       moved,
       trainStore(moved, [feeder(moved, 12), feeder(moved, 15)]),
     );
-    const deadline = Date.now() + 800;
-    while (
-      [stale, ''].includes(checkout.branch('train')) &&
-      Date.now() < deadline
-    ) {
-      await wait(25);
-    }
+    await until(() => ![stale, ''].includes(checkout.branch('train')));
     expect(ridersOf(origin, current, checkout.branch('train'))).toEqual(
       [...heads.values()].toSorted(),
     );
-    while (!(await openedTrain(loop.github)) && Date.now() < deadline) {
-      await wait(25);
-    }
-    expect(await openedTrain(loop.github)).toBe(true);
+    expect(await until(() => openedTrain(loop.github))).toBe(true);
   });
 });

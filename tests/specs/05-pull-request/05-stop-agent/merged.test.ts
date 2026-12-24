@@ -13,18 +13,10 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const waitFor = async (done: () => Promise<boolean>, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!(await done()) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
 
 // Pull request #40 from issue-12 merged at its pushed head, or closed with `state`; its agent, in `agent`, made one
 // more commit after.
@@ -83,7 +75,7 @@ describe('An agent whose pull request merged', () => {
       state: 'complete',
       tries: 1,
     });
-    await waitFor(async () => (await loop.pullWrites()).includes(pulls), 800);
+    await until(async () => (await loop.pullWrites()).includes(pulls));
     const [pull] = await opened(loop);
     expect(pull).toMatchObject({ base: 'main', title: 'Follow up #40' });
     expect(String(pull?.body)).toContain('Edit after the merge');
@@ -108,7 +100,7 @@ describe('An agent whose pull request merged', () => {
       tries: 1,
       pid: process.pid,
     });
-    await waitFor(async () => (await opened(loop)).length > 0, 800);
+    await until(async () => (await opened(loop)).length > 0);
     expect(loop.output()).toMatch(/^agent: stop \{"name":"pr #40"\}$/m);
     expect(git(checkout.cwd, 'rev-parse', 'refs/tf/undelivered/issue-12')).toBe(
       head,
@@ -131,7 +123,7 @@ describe('An agent whose pull request closed', () => {
       { state: 'working', tries: 1, pid: process.pid },
       'closed',
     );
-    await waitFor(
+    await until(
       async () => /^agent: stop \{"name":"pr #40"\}$/m.test(loop.output()),
       800,
     );

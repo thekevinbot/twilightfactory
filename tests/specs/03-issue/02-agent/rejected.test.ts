@@ -13,18 +13,10 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
 
 const commit = (dir: string, file: string, subject: string) => {
   writeFileSync(path.join(dir, file), `${subject}\n`);
@@ -74,7 +66,7 @@ const rejected = async (after: (dir: string) => void, tries: number) => {
       fixes: [12],
     }),
   });
-  await waitFor(() => loop.starts().length > 0, 800);
+  await until(() => loop.starts().length > 0);
   const subjects = git(dir, 'log', '--format=%s', 'origin/main..HEAD')
     .split('\n')
     .filter(Boolean);

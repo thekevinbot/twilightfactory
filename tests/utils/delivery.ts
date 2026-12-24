@@ -6,6 +6,7 @@ import { runLoop } from './loop.ts';
 import { mainRun, seedStore } from './store.ts';
 import { openPull, takeWarm, trainRules } from './train.ts';
 import { git, trainCheckout } from './train-git.ts';
+import { until } from './until.ts';
 
 export const repo = 'acme/widgets';
 export const WAIT_MS = 700;
@@ -17,26 +18,6 @@ interface Sent {
   absoluteUrl: string;
   body: string;
 }
-
-export const until = async (
-  found: () => Promise<boolean> | boolean,
-  ms: number,
-) => {
-  const deadline = Date.now() + ms;
-  while (!(await found()) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 10);
-    });
-  }
-  return found();
-};
-
-// Whether tf printed `line` and then finished all it was doing, so what it hasn't done by then it won't do unasked.
-export const settledAfter = (output: () => string, line: RegExp, ms = 800) =>
-  until(() => {
-    const at = output().search(line);
-    return at >= 0 && /^settled: /m.test(output().slice(at));
-  }, ms);
 
 const sentTo = (sent: Sent[], method: string, route: string) =>
   sent

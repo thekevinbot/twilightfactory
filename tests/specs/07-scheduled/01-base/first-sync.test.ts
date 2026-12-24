@@ -6,13 +6,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
 import { whenDone } from '../../../utils/when-done.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 
@@ -60,7 +60,7 @@ describe('Under trains', () => {
     const { checkout, loop } = tf;
     expect(loop.starts()).toEqual([]);
     await seedStore(checkout.cwd, trainStore(checkout, []));
-    await until(() => loop.starts().length > 0, 800);
+    await until(() => loop.starts().length > 0);
     expect(loop.starts()).toMatchObject([{ kind: 'agent', name: 'qa' }]);
   });
 });
@@ -89,7 +89,7 @@ describe('Without trains', () => {
         createdAt: '2026-12-14T00:00:00Z',
       },
     });
-    await until(() => loop.starts().length > 0, 800);
+    await until(() => loop.starts().length > 0);
     expect(loop.starts()).toMatchObject([{ kind: 'issue', number: 12 }]);
   });
 });

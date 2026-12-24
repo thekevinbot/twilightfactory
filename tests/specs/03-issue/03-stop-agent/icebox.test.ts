@@ -8,18 +8,10 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
 
 /** Issue #12 is iceboxed while its agent works in `.worktrees/issue-12`. */
 describe('An iceboxed issue with a working agent', () => {
@@ -49,7 +41,7 @@ describe('An iceboxed issue with a working agent', () => {
       },
     });
     const state = () => JSON.parse(readFileSync(stateFile, 'utf8')).state;
-    await waitFor(() => state() === 'stopped', 800);
+    await until(() => state() === 'stopped');
     expect(loop.output().match(/^agent: stop .*\n/gm)).toEqual([
       'agent: stop {"name":"issue #12"}\n',
     ]);

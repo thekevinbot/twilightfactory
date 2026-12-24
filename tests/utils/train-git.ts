@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { polled } from './until.ts';
 
 export const git = (cwd: string, ...args: string[]) =>
   dated(cwd, undefined, ...args);
@@ -190,15 +191,8 @@ export const trainCheckout = async (
       .split('\n')
       .filter(Boolean);
   // Origin's `name` once tf has pushed it, or '' after `ms`.
-  const pushed = async (name: string, ms: number) => {
-    const deadline = Date.now() + ms;
-    while (!branch(name) && Date.now() < deadline) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
-    return branch(name);
-  };
+  const pushed = (name: string, ms: number) =>
+    polled(() => branch(name), Boolean, ms);
   return { repo, cwd, origin, main, heads, branch, pushed, otherTrains };
 };
 

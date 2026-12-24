@@ -12,28 +12,13 @@ import {
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { openPull, startTrain, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
+import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 interface Mutation {
   name: string;
   variables: Record<string, string>;
 }
-
-const waitFor = async <T>(
-  read: () => Promise<T>,
-  done: (value: T) => boolean,
-  ms = 800,
-) => {
-  const deadline = Date.now() + ms;
-  let value = await read();
-  while (!done(value) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-    value = await read();
-  }
-  return value;
-};
 
 // tf's loop on `repo`, with `pulls` open in the store, each as pull-requests/<n>.json.
 const loopWith = async (
@@ -93,7 +78,7 @@ describe('Auto-merge on an open pull request', () => {
       35: {},
       36: { draft: true },
     });
-    const sent = await waitFor(
+    const sent = await polled(
       mutations,
       found =>
         found.filter(({ name }) => name === 'enablePullRequestAutoMerge')
@@ -120,7 +105,7 @@ describe('Auto-merge on an open pull request', () => {
   /** A pull request the sync writes after tf started gets auto-merge too: tf reconciles on every change to the store. */
   test('It turns on auto-merge for a pull request opened after start', async () => {
     const { cwd, loop, mutations } = await loopWith({});
-    await waitFor(
+    await polled(
       async () => loop.output(),
       output => output.includes('tick'),
       400,
@@ -128,7 +113,7 @@ describe('Auto-merge on an open pull request', () => {
     await seedStore(cwd, {
       'pull-requests/32.json': openPull(repo, 32, 'issue-32', 'h32'),
     });
-    const sent = await waitFor(mutations, found => found.length > 0);
+    const sent = await polled(mutations, found => found.length > 0);
     expect(sent[0]).toEqual({
       name: 'enablePullRequestAutoMerge',
       variables: mergeVars('PR_32'),
@@ -149,7 +134,7 @@ describe('Auto-merge on an open pull request', () => {
       const { loop, mutations } = await loopWith({ 33: {} }, token =>
         canMergeNow(token, status),
       );
-      const sent = await waitFor(mutations, found =>
+      const sent = await polled(mutations, found =>
         found.some(({ name }) => name === 'mergePullRequest'),
       );
       expect(sent.slice(0, 2)).toEqual([
@@ -176,7 +161,7 @@ describe('Auto-merge on an open pull request', () => {
       [...loop.output().matchAll(/(?<=^tf: pull request #)\d+(?=: )/gm)]
         .map(([number]) => number)
         .toSorted();
-    const sent = await waitFor(
+    const sent = await polled(
       mutations,
       found =>
         found.some(({ variables }) => variables.pullRequestId === 'PR_2') &&
@@ -198,7 +183,7 @@ describe('Auto-merge in another repository', () => {
   /** tf runs its loop in a checkout of any repository and never reaches for its own (#1118). */
   test('It turns on auto-merge for an open pull request of the repository it runs in', async () => {
     const { github, mutations } = await loopWith({ 35: {} }, undefined, other);
-    const sent = await waitFor(mutations, found => found.length > 0);
+    const sent = await polled(mutations, found => found.length > 0);
     expect(sent[0]).toEqual({
       name: 'enablePullRequestAutoMerge',
       variables: mergeVars('PR_35'),

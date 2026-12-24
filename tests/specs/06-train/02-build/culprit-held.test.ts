@@ -4,7 +4,6 @@
  * #1992, #2052, #2580). Read from the sync's copy of GitHub (#3396).
  */
 import { beforeEach, describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { seedStore } from '../../../utils/store.ts';
 import {
   feeder,
@@ -21,6 +20,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { polled, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -91,14 +91,7 @@ describe('A held culprit', () => {
     ).toBeGreaterThanOrEqual(settled + 1);
     const closed = (sent: string[]) =>
       sent.includes(`PATCH https://api.github.com/repos/${repo}/pulls/40`);
-    let writes = await loop.pullWrites();
-    const deadline = Date.now() + 300;
-    while (!closed(writes) && Date.now() < deadline) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-      writes = await loop.pullWrites();
-    }
+    const writes = await polled(loop.pullWrites, closed, 300);
     expect(writes.filter(write => write.startsWith('POST'))).toEqual([]);
     expect(closed(writes)).toBe(true);
     expect(checkout.branch('culprit-12')).toBe(sha);

@@ -14,18 +14,10 @@ import {
   trainStore,
 } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
 
 const job = (id: number, name: string) => ({
   id,
@@ -62,7 +54,7 @@ const agentRun = async (
     `agent-${name}`,
     '.state',
   );
-  await waitFor(
+  await until(
     () => existsSync(path.join(state, 'scheduled', 'agent.json')),
     800,
   );

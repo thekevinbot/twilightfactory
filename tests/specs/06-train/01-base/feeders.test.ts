@@ -13,6 +13,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -24,12 +25,7 @@ describe('A pull request waiting for a train', () => {
   test('It builds a train from a pull request only the store lists', async () => {
     const checkout = await trainCheckout(repo, [12]);
     await startTrain(checkout, trainStore(checkout, [feeder(checkout, 12)]));
-    const deadline = Date.now() + 900;
-    while (checkout.branch('train') === '' && Date.now() < deadline) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
+    await until(() => checkout.branch('train') !== '', 900);
     expect(checkout.branch('train')).not.toBe('');
   });
 

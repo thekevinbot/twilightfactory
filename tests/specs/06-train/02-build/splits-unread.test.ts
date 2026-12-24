@@ -1,6 +1,5 @@
 /** The halves of a failed train between tf opening their pull requests and the sync reading them (#2273, #3396). */
 import { beforeEach, describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import {
   feeder,
   startTrain,
@@ -14,6 +13,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo, { refreshMs: 100 });

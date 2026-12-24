@@ -8,6 +8,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { openPull, startTrain, trainStore } from '../../../utils/train.ts';
 import { dated, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const YEAR = new Date().getUTCFullYear();
@@ -152,15 +153,6 @@ const store = (checkout: History) => ({
 
 const worktree = (cwd: string) => path.join(cwd, '.worktrees', 'agent-review');
 
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
-
 // The review agent's brief once tf has written it, and the loop that wrote it.
 const brief = async (checkout: History) => {
   const loop = await startTrain(checkout, store(checkout));
@@ -171,7 +163,7 @@ const brief = async (checkout: History) => {
     'brief.md',
   );
   // tf starts the agent once its brief is whole.
-  await waitFor(() => loop.starts().length > 0, 10_000);
+  await until(() => loop.starts().length > 0, 10_000);
   return {
     loop,
     dir: worktree(checkout.cwd),

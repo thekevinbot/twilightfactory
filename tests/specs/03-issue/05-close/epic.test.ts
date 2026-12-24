@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
+import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo, { merge: 'main' });
@@ -55,20 +56,9 @@ test('It closes an open epic once every sub-issue is closed, and leaves the othe
         issue: absoluteUrl.replace(/.*\/issues\//, '#'),
         body: JSON.parse(String(body)),
       }));
-  const deadline = Date.now() + 600;
-  while ((await closes()).length === 0 && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
+  await until(async () => (await closes()).length > 0, 600);
   // Then until the loop next goes quiet, for a wrong close to show.
-  const settled = () => (output().match(/^settled: /gm) ?? []).length;
-  const quiet = settled();
-  while (settled() <= quiet && Date.now() < deadline + 300) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
+  await settledAfter(output, output().length, 400);
   const sent = await closes();
   expect(sent[0]).toEqual({
     issue: '#130',

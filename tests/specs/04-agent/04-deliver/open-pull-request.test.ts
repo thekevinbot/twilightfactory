@@ -13,11 +13,11 @@ import {
   type Finished,
   finished,
   STATE_FILE,
-  until,
   WAIT_MS,
 } from '../../../utils/delivery.ts';
 import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const MACHINE = 'packages/state-machines/issue/README.md';
 const readme = (lines: string[]) =>

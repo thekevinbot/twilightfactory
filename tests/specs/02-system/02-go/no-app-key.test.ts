@@ -3,8 +3,8 @@
  * the wrong actor.
  */
 import { expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
+import { until } from '../../../utils/until.ts';
 
 const tf = warmLoop('acme/widgets', { app: 'keyless' });
 

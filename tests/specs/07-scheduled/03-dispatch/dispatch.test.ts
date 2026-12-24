@@ -10,27 +10,12 @@ import { describe, expect, test } from 'vitest';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
 const HOUR_MS = 60 * 60_000;
 const MINUTE_MS = 60_000;
-
-const waitFor = async <T>(
-  read: () => Promise<T> | T,
-  done: (value: T) => boolean,
-  ms = 800,
-) => {
-  const deadline = Date.now() + ms;
-  let value = await read();
-  while (!done(value) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-    value = await read();
-  }
-  return value;
-};
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
@@ -89,7 +74,7 @@ const loop = async ({ flaky, ci }: { flaky: number; ci: number }) => {
   const requests = () => started.github.requests();
   return {
     witnessed: () =>
-      waitFor(
+      polled(
         () =>
           started
             .starts()
@@ -123,7 +108,7 @@ describe('A scheduled agent that dispatches a workflow', () => {
       flaky: 25 * HOUR_MS,
       ci: 40 * MINUTE_MS,
     });
-    expect(await waitFor(dispatches, found => found.length > 0)).toEqual([
+    expect(await polled(dispatches, found => found.length > 0)).toEqual([
       { ref: 'main', inputs: { n: '10' } },
     ]);
   });
@@ -135,7 +120,7 @@ describe('A scheduled agent that dispatches a workflow', () => {
       ci: 10 * MINUTE_MS,
     });
     expect(await witnessed()).toBe(true);
-    expect(await waitFor(dispatches, found => found.length > 0, 150)).toEqual(
+    expect(await polled(dispatches, found => found.length > 0, 150)).toEqual(
       [],
     );
   });
@@ -147,7 +132,7 @@ describe('A scheduled agent that dispatches a workflow', () => {
       ci: 40 * MINUTE_MS,
     });
     expect(await witnessed()).toBe(true);
-    expect(await waitFor(dispatches, found => found.length > 0, 150)).toEqual(
+    expect(await polled(dispatches, found => found.length > 0, 150)).toEqual(
       [],
     );
   });

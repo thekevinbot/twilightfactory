@@ -3,7 +3,6 @@
  * without a word, as every later look waited behind it. Here the call is tf's write of main's ruleset, which comes first.
  */
 import { describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { answerRulesets, oldRules } from '../../../utils/rulesets.ts';
 import {
   feeder,
@@ -12,6 +11,7 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const LATE = /tf: train: tick did not finish/;

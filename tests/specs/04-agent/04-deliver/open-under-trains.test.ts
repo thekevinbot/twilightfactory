@@ -7,10 +7,10 @@ import {
   autoMerged,
   commit,
   finished,
-  until,
   WAIT_MS,
 } from '../../../utils/delivery.ts';
 import { warmTrain } from '../../../utils/train.ts';
+import { until } from '../../../utils/until.ts';
 
 warmTrain('acme/widgets', { merge: 'train' });
 

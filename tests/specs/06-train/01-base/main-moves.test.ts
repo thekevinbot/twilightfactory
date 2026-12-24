@@ -17,6 +17,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -39,12 +40,7 @@ const movedFrom = async (
   from: string,
   ms: number,
 ) => {
-  const deadline = Date.now() + ms;
-  while (branch(name) === from && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
+  await until(() => branch(name) !== from, ms);
   return branch(name);
 };
 
@@ -120,12 +116,7 @@ describe('Trains when main moves', () => {
         conclusion: null,
       }),
     });
-    const deadline = Date.now() + 800;
-    while (checkout.branch('split-40-a') !== '' && Date.now() < deadline) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
+    await until(() => checkout.branch('split-40-a') === '');
     await trainTicks(output, 1, 100);
     expect(checkout.branch('split-40-a')).toBe('');
     expect(checkout.branch('split-40-b')).toBe(testing);

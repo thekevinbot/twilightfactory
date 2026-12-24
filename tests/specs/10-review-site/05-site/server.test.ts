@@ -16,11 +16,11 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
 import { repo } from '../../../utils/claude-pool.ts';
-import { until } from '../../../utils/delivery.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { served } from '../../../utils/serve.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
+import { until } from '../../../utils/until.ts';
 
 // Any 127.x address is this machine, so it stands in for a name only one machine has.
 const HOST = '127.0.0.2';

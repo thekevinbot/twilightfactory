@@ -8,6 +8,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -52,12 +53,7 @@ describe('A scheduled agent run', () => {
         .find(request => (request as { name?: string }).name === name) as
         | Record<string, string>
         | undefined;
-    const deadline = Date.now() + 800;
-    while (!(startOf('qa') && startOf('review')) && Date.now() < deadline) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
+    await until(() => Boolean(startOf('qa') && startOf('review')));
     const qa = startOf('qa');
     expect(qa).toMatchObject({ kind: 'agent', name: 'qa' });
     expect(qa?.model).toBeUndefined();

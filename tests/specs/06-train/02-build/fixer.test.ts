@@ -4,7 +4,7 @@
  * on its own, as a fork, and lands it as soon as its tests pass (#2465). Read from the sync's copy of GitHub (#3396).
  */
 import { beforeEach, describe, expect, test } from 'vitest';
-import { autoMerged, until } from '../../../utils/delivery.ts';
+import { autoMerged } from '../../../utils/delivery.ts';
 import { seedStore } from '../../../utils/store.ts';
 import {
   feeder,
@@ -14,6 +14,7 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);

@@ -9,8 +9,8 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { until } from '../../../utils/delivery.ts';
 import { reviewSite, SOON_MS } from '../../../utils/mod-tab.ts';
+import { until } from '../../../utils/until.ts';
 
 const START_MS = 40_000;
 

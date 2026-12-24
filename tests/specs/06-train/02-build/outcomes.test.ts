@@ -12,6 +12,7 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -57,12 +58,7 @@ describe('A train git cannot build', () => {
       ...trainStore(checkout, [feeder(checkout, 12)]),
     });
     const said = () => `${loop.output()}${loop.errors()}`;
-    const deadline = Date.now() + 800;
-    while (!/gpg failed to sign/.test(said()) && Date.now() < deadline) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
+    await until(() => /gpg failed to sign/.test(said()));
     expect(said()).toMatch(/gpg failed to sign/);
     expect(checkout.branch('train')).toBe('');
     expect(await loop.pullWrites()).toEqual([]);
@@ -91,12 +87,7 @@ describe('A train whose run was cancelled', () => {
    */
   test('It rebuilds a fix train whose run was cancelled', async () => {
     const { checkout, sha } = await cancelledRun([12, 15], 'split-39-a');
-    const deadline = Date.now() + 800;
-    while (checkout.branch('split-39-a') === sha && Date.now() < deadline) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
+    await until(() => checkout.branch('split-39-a') !== sha);
     expect(checkout.branch('split-39-a')).not.toBe(sha);
     expect(fixTrains(checkout.origin)).toBe('split-39-a');
   });

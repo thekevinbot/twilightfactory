@@ -10,6 +10,7 @@ import { describe, expect, test } from 'vitest';
 import { mainRun } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
+import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const tf = warmLoop(repo);
@@ -23,22 +24,6 @@ interface Pull {
   mergeable: 'conflicting' | 'unknown';
   readFor?: string;
 }
-
-const waitFor = async <T>(
-  read: () => Promise<T>,
-  done: (value: T) => boolean,
-  ms = 800,
-) => {
-  const deadline = Date.now() + ms;
-  let value = await read();
-  while (!done(value) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-    value = await read();
-  }
-  return value;
-};
 
 const loopWith = async (
   pulls: Pull[],
@@ -99,7 +84,7 @@ describe('Auto-merge off on a conflict', () => {
     const { mutations, reads } = await loopWith([
       { number: 33, sha: 'h33', autoMerge: true, mergeable: 'conflicting' },
     ]);
-    const sent = await waitFor(mutations, found => found.length > 0);
+    const sent = await polled(mutations, found => found.length > 0);
     expect(sent[0]).toBe('disablePullRequestAutoMerge PR_33');
     expect(sent.filter(mutation => mutation.startsWith('enable'))).toEqual([]);
     expect(await reads()).toEqual([]);
@@ -121,7 +106,7 @@ describe('Auto-merge off on a conflict', () => {
         mergeable: 'unknown',
       },
     ]);
-    const sent = await waitFor(mutations, found =>
+    const sent = await polled(mutations, found =>
       found.includes('disablePullRequestAutoMerge PR_1'),
     );
     expect(sent).toContain('disablePullRequestAutoMerge PR_1');
@@ -192,7 +177,7 @@ describe('Auto-merge off on a conflict', () => {
       },
     );
     // #41 conflicts with no agent beside it, so its start shows the pass that would have started #40.
-    await waitFor(
+    await polled(
       async () => starts(),
       started => started.length > 0,
     );

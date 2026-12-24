@@ -4,9 +4,10 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { commit, finished, until, WAIT_MS } from '../../../utils/delivery.ts';
+import { commit, finished, WAIT_MS } from '../../../utils/delivery.ts';
 import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const refreshMs = 60_000;
 warmTrain('acme/widgets', { merge: 'main', refreshMs });

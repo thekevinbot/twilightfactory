@@ -8,6 +8,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -17,15 +18,6 @@ const YEARLY = '0 0 1 1 *';
 const YEAR = new Date().getUTCFullYear();
 const DUE = `${YEAR}-01-01T00:00:00.000Z`;
 const RUN = `the scheduled agent \`qa\`, on its run due ${DUE}`;
-
-const waitFor = async (done: () => boolean | Promise<boolean>, ms = 800) => {
-  const deadline = Date.now() + ms;
-  while (!(await done()) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
 
 const worktree = (cwd: string) => path.join(cwd, '.worktrees', 'agent-qa');
 
@@ -116,7 +108,7 @@ describe("A scheduled agent's reported issues", () => {
     });
     writeFileSync(path.join(dir, 'comment.md'), 'Nothing to say.\n');
     const loop = await startTrain(checkout, trainStore(checkout, []));
-    await waitFor(
+    await until(
       async () =>
         (await filed(loop)).length === 2 &&
         stateOf(checkout.cwd)?.finished === true,
@@ -149,7 +141,7 @@ describe("A scheduled agent's reported issues", () => {
       ...trainStore(checkout, []),
       ...openIssue,
     });
-    await waitFor(() => stateOf(checkout.cwd)?.finished === true);
+    await until(() => stateOf(checkout.cwd)?.finished === true);
     expect(await filed(loop)).toEqual([
       {
         title: 'Something new',
@@ -169,7 +161,7 @@ describe("A scheduled agent's reported issues", () => {
       ...trainStore(checkout, []),
       ...openIssue,
     });
-    await waitFor(() => stateOf(checkout.cwd)?.finished === true);
+    await until(() => stateOf(checkout.cwd)?.finished === true);
     expect(existsSync(path.join(dir, '.state/issues/stale.md'))).toBe(false);
     expect(existsSync(path.join(dir, '.state/issues/new.md'))).toBe(false);
     expect(await filed(loop)).toHaveLength(1);

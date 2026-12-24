@@ -9,9 +9,9 @@ import {
   rung,
   shown,
 } from '../../../utils/claude-pool.ts';
-import { until } from '../../../utils/delivery.ts';
 import { tfStatus } from '../../../utils/loop.ts';
 import { KEY, takeKeys } from '../../../utils/pane.ts';
+import { until } from '../../../utils/until.ts';
 
 const READ_ONLY = '⚠ read-only: another';
 const RUN = 'trigger plain run';

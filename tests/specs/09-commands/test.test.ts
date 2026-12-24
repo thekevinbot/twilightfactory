@@ -5,10 +5,10 @@
  */
 import { afterEach, describe, expect, test } from 'vitest';
 import { runTf } from '../../utils/command.ts';
-import { until } from '../../utils/delivery.ts';
 import { mainRun, seedStore } from '../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../utils/train.ts';
 import { git, trainCheckout } from '../../utils/train-git.ts';
+import { until } from '../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo, { merge: 'main' });

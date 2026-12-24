@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { takeWarm, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
+import { retried } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo, { merge: 'main' });
@@ -36,23 +37,12 @@ const claimWith = async (state: object | undefined, ...flags: string[]) => {
     writeFileSync(file, JSON.stringify(state));
   }
   // A loop just started answers once its socket is up.
-  const claim = async (ms: number): Promise<void> => {
-    try {
-      await promisify(execFile)('tf', ['claim', '12', ...flags], {
-        cwd,
-        env: { ...process.env, ...github.env, ...loop.env },
-      });
-    } catch (error) {
-      if (ms <= 0) {
-        throw error;
-      }
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-      return claim(ms - 25);
-    }
-  };
-  await claim(600);
+  await retried(() =>
+    promisify(execFile)('tf', ['claim', '12', ...flags], {
+      cwd,
+      env: { ...process.env, ...github.env, ...loop.env },
+    }),
+  );
   const comments = (await github.requests())
     .filter(
       ({ method, absoluteUrl }) =>

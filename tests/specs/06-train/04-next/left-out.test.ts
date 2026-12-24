@@ -17,6 +17,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -69,15 +70,7 @@ describe('A pull request left out of a second train', () => {
         conclusion: null,
       }),
     });
-    const deadline = Date.now() + 800;
-    while (
-      !holds(origin, 'train', heads.get(14) ?? '') &&
-      Date.now() < deadline
-    ) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
+    await until(() => holds(origin, 'train', heads.get(14) ?? ''));
     expect(holds(origin, 'train', heads.get(14) ?? '')).toBe(true);
     expect(holds(origin, 'train', heads.get(13) ?? '')).toBe(false);
   });

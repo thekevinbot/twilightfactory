@@ -6,6 +6,7 @@ import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { mainRun, seedStore } from './store.ts';
 import { whenDone } from './when-done.ts';
+import { polled, until } from './until.ts';
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
@@ -96,26 +97,13 @@ export const trainTicks = async (
   count: number,
   ms: number,
 ) => {
-  const deadline = Date.now() + ms;
-  while (
-    (output().match(/^tick: train \d+$/gm) ?? []).length < count &&
-    Date.now() < deadline
-  ) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-  return (output().match(/^tick: train \d+$/gm) ?? []).length;
+  const ticks = () => output().match(/^tick: train \d+$/gm)?.length ?? 0;
+  return polled(ticks, seen => seen >= count, ms);
 };
 
 // Resolves once the loop has said how its first pull of main went, or after `ms`.
 const pulled = async (output: () => string, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!output().includes('did not pull main') && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
+  await until(() => output().includes('did not pull main'), ms);
 };
 
 // The train harness's store as the sync leaves it for `checkout`: main passed, and `pulls` open with their heads and merge states.

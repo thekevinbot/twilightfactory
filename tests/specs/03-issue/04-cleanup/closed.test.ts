@@ -8,18 +8,10 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
 
 // Issue #12 closed while its agent, in `agent`, had one commit in .worktrees/issue-12.
 const world = async (agent: object) => {
@@ -56,7 +48,7 @@ const world = async (agent: object) => {
     },
   });
   const removed = async () => {
-    await waitFor(
+    await until(
       () =>
         !(existsSync(dir) || git(checkout.cwd, 'branch', '--list', 'issue-12')),
       800,

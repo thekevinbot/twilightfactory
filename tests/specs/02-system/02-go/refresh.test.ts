@@ -1,7 +1,8 @@
 /** `refresh_ms` in `.twilightfactory.toml` sets how often tf looks at main again with nothing new to tell it to (#1904). */
 import { describe, expect, test } from 'vitest';
-import { until, WAIT_MS } from '../../../utils/delivery.ts';
+import { WAIT_MS } from '../../../utils/delivery.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 

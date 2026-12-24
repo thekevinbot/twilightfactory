@@ -10,6 +10,7 @@ import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
+import { retried } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 
@@ -58,24 +59,14 @@ beforeAll(async () => {
 }, 60_000);
 
 // A loop just started answers once its socket is up.
-const tf = async (args: string[], ms = 800): Promise<string> => {
-  try {
-    return (
-      await promisify(execFile)('tf', args, {
-        cwd,
-        env: { ...process.env, ...env },
-      })
-    ).stdout;
-  } catch (error) {
-    if (ms <= 0) {
-      throw error;
-    }
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
+const tf = (args: string[]) =>
+  retried(async () => {
+    const { stdout } = await promisify(execFile)('tf', args, {
+      cwd,
+      env: { ...process.env, ...env },
     });
-    return tf(args, ms - 25);
-  }
-};
+    return stdout;
+  }, 800);
 
 /** An issue's rows carry whether an open issue still blocks it. */
 describe('A blocked issue', () => {

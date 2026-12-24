@@ -3,9 +3,9 @@
  * that read ends, not a refresh, up to a minute, later (#3396).
  */
 import { expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -26,6 +26,6 @@ test('It starts the agent of claimed #12 once the first read of GitHub ends', as
       createdAt: '2026-12-14T00:00:00Z',
     },
   });
-  await until(() => loop.starts().length > 0, 800);
+  await until(() => loop.starts().length > 0);
   expect(loop.starts()).toMatchObject([{ kind: 'issue', number: 12 }]);
 });

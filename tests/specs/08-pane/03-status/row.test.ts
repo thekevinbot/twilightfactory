@@ -11,8 +11,8 @@ import {
   shown,
   unrung,
 } from '../../../utils/claude-pool.ts';
-import { until } from '../../../utils/delivery.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
+import { until } from '../../../utils/until.ts';
 
 const NEWEST = '#91 Newest issue';
 const OLDER = '#90 Older issue';

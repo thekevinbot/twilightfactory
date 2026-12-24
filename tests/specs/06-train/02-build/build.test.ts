@@ -20,6 +20,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo, { refreshMs: 100 });
@@ -30,17 +31,6 @@ interface Sent {
   absoluteUrl: string;
   body: string;
 }
-
-// Polls `found` every 25ms for up to `ms`.
-const until = async (found: () => Promise<boolean> | boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!(await found()) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-  return found();
-};
 
 const opened = (sent: Sent[], head: string) =>
   sent.find(

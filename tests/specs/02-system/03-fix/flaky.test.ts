@@ -4,10 +4,10 @@
  * tests sit in a seeded store, as the sync writes them (#3396), and the specs read what tf sends GitHub.
  */
 import { describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { trainRun } from '../../../utils/train.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const TEST = 'tests/specs/pane.test.ts > The pane > shows the train';
@@ -43,7 +43,7 @@ const posted = async (route: string, files: Record<string, unknown> = {}) => {
           method === 'POST' && absoluteUrl.endsWith(`/repos/${repo}${end}`),
       )
       .map(({ body }) => JSON.parse(body) as { title?: string; body: string });
-  await until(async () => (await to(route)).length > 0, 800);
+  await until(async () => (await to(route)).length > 0);
   return { sent: await to(route), to };
 };
 

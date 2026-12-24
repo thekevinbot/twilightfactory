@@ -5,10 +5,10 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { medianOf, timed } from '../../utils/budget.ts';
 import { runTf } from '../../utils/command.ts';
-import { until } from '../../utils/delivery.ts';
 import { idleGitHub } from '../../utils/github.ts';
 import { runLoop } from '../../utils/loop.ts';
 import { checkout } from '../../utils/repo.ts';
+import { until } from '../../utils/until.ts';
 
 const READY_MS = 750;
 const repo = 'acme/widgets';

@@ -1,10 +1,10 @@
 /** A pull request GitHub has blocked long after its checks passed shows as stuck in its issue's row, read from the sync's store (#1274, #3396). */
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { openPull, startTrain, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const waiting = warmTrain(repo, { merge: 'main' });

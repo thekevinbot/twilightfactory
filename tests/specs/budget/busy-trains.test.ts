@@ -4,11 +4,11 @@
  */
 import { beforeAll, expect, test } from 'vitest';
 import { medianOf, timed } from '../../utils/budget.ts';
-import { until } from '../../utils/delivery.ts';
 import { feeder, startTrain, trainRun, trainStore } from '../../utils/train.ts';
 import { pushTrain, trainCheckout } from '../../utils/train-git.ts';
 import { serveWebPane } from '../../utils/web-pane.ts';
 import { whenDone } from '../../utils/when-done.ts';
+import { until } from '../../utils/until.ts';
 
 const BUDGET_MS = 100;
 const repo = 'acme/widgets';

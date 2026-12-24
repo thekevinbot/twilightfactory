@@ -13,33 +13,21 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
+import { retried } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
 
 // `tf prompt` once the loop's socket answers; it refuses until then.
-const prompt = async (
-  cwd: string,
-  env: Record<string, string>,
-  deadline = Date.now() + 800,
-): Promise<string> => {
-  try {
-    return (
-      await promisify(execFile)('tf', ['prompt', 'issue', '12'], {
-        cwd,
-        env: { ...process.env, ...env },
-      })
-    ).stdout;
-  } catch (error) {
-    if (!String(error).includes('did not answer') || Date.now() > deadline) {
-      throw error;
-    }
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-    return prompt(cwd, env, deadline);
-  }
-};
+const prompt = (cwd: string, env: Record<string, string>) =>
+  retried(async () => {
+    const { stdout } = await promisify(execFile)(
+      'tf',
+      ['prompt', 'issue', '12'],
+      { cwd, env: { ...process.env, ...env } },
+    );
+    return stdout;
+  }, 800);
 
 const comment = (id: number, body: string, createdAt: string) => ({
   id,

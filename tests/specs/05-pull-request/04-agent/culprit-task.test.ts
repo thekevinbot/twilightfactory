@@ -22,6 +22,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo, { refreshMs: 100 });
@@ -57,15 +58,6 @@ const failedRun = (id: number, branch: string, sha: string) =>
 const startsOf = (loop: Loop, number: number) =>
   loop.starts().filter(start => start.kind === 'pr' && start.number === number);
 
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
-
 const task = async (checkout: Checkout, loop: Loop, number: number) =>
   (
     await promisify(execFile)('tf', ['prompt', 'pr', String(number)], {
@@ -92,7 +84,7 @@ describe("A culprit's agent", () => {
       ]),
       'runs/7.json': failedRun(7, 'train', sha),
     });
-    await waitFor(() => startsOf(loop, 12).length > 0, 800);
+    await until(() => startsOf(loop, 12).length > 0);
     const ticks = await trainTicks(loop.output, 0, 0);
     expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
       ticks,
@@ -142,7 +134,7 @@ describe("A culprit's agent", () => {
       ),
       'runs/7.json': failedRun(7, 'train', sha),
     });
-    await waitFor(() => startsOf(loop, 12).length > 0, 800);
+    await until(() => startsOf(loop, 12).length > 0);
     expect(startsOf(loop, 12)).toHaveLength(1);
   });
 
@@ -166,7 +158,7 @@ describe("A culprit's agent", () => {
       ]),
       'runs/9.json': failedRun(9, 'split-40-a', sha),
     });
-    await waitFor(() => startsOf(loop, 12).length > 0, 800);
+    await until(() => startsOf(loop, 12).length > 0);
     pushCommit(checkout.cwd, checkout.main, 'refs/heads/main', 'later.txt');
     expect(await task(checkout, loop, 12)).toContain(
       `https://github.com/${repo}/actions/runs/9`,
@@ -200,7 +192,7 @@ describe("A culprit's agent", () => {
       ]),
       'runs/9.json': failedRun(9, 'split-40-b', sha),
     });
-    await waitFor(() => startsOf(loop, 12).length > 0, 800);
+    await until(() => startsOf(loop, 12).length > 0);
     expect(startsOf(loop, 12)).toHaveLength(1);
     expect(await task(now, loop, 12)).toContain(
       `https://github.com/${repo}/actions/runs/9`,
@@ -242,7 +234,7 @@ describe('A split train whose halves came back mixed', () => {
       }),
       'runs/9.json': failedRun(9, 'split-40-b', failing),
     });
-    await waitFor(() => startsOf(loop, 15).length > 0, 800);
+    await until(() => startsOf(loop, 15).length > 0);
     const ticks = await trainTicks(loop.output, 0, 0);
     expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
       ticks,

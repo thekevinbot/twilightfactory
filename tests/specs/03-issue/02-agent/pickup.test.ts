@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
+import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -46,39 +47,26 @@ const issues = async () => {
   return { checkout, loop, names };
 };
 
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
-
-// The loop's output once it has gone quiet after `from` characters of it.
-const settledAfter = (output: () => string, from: number) => () =>
-  /^settled: /m.test(output().slice(from));
-
 /** tf picks the open issues to start agents on. */
 describe('Picking up issues', () => {
   /** Unclaimed issues wait for a claim, and the iceboxed and blocked ones wait whatever their labels. */
   test('With auto-pickup off, only a claimed issue that is neither iceboxed nor blocked gets an agent', async () => {
     const { loop, names } = await issues();
-    await waitFor(() => names().length > 0, 800);
-    await waitFor(settledAfter(loop.output, loop.output().length), 300);
+    await until(() => names().length > 0);
+    await settledAfter(loop.output, loop.output().length, 300);
     expect(names()).toEqual(['issue #91']);
   });
 
   /** Turning auto-pickup on with `tf set` while the loop runs starts an agent on every other open issue it may work. */
   test('With auto-pickup on, every open issue gets an agent except the iceboxed and the blocked one', async () => {
     const { checkout, loop, names } = await issues();
-    await waitFor(() => names().length > 0, 800);
+    await until(() => names().length > 0);
     await promisify(execFile)('tf', ['set', 'auto-pickup', 'true'], {
       cwd: checkout.cwd,
       env: { ...process.env, ...loop.env },
     });
-    await waitFor(() => names().length >= 3, 800);
-    await waitFor(settledAfter(loop.output, loop.output().length), 300);
+    await until(() => names().length >= 3);
+    await settledAfter(loop.output, loop.output().length, 300);
     expect(names()).toEqual(['issue #91', 'issue #94', 'issue #96']);
   });
 });

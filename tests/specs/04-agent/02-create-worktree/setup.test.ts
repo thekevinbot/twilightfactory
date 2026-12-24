@@ -7,18 +7,10 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const waitFor = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-  }
-};
 
 const claimed = async (setup: string) => {
   const checkout = await trainCheckout(repo, []);
@@ -48,7 +40,7 @@ describe('A new agent worktree', () => {
   test('It runs worktree_setup in the new worktree', async () => {
     const { dir } = await claimed('pwd > set-up');
     const ran = path.join(dir, 'set-up');
-    await waitFor(() => existsSync(ran), 800);
+    await until(() => existsSync(ran));
     expect(readFileSync(ran, 'utf8').trim()).toBe(dir);
   });
 
@@ -60,7 +52,7 @@ describe('A new agent worktree', () => {
       existsSync(stateFile)
         ? JSON.parse(readFileSync(stateFile, 'utf8')).state
         : undefined;
-    await waitFor(() => state() === 'working', 800);
+    await until(() => state() === 'working');
     expect(loop.output()).toMatch(
       /^agent: start .*"kind":"issue","number":12\b/m,
     );

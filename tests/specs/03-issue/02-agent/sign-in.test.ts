@@ -9,11 +9,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { until, WAIT_MS } from '../../../utils/delivery.ts';
+import { WAIT_MS } from '../../../utils/delivery.ts';
 import { admin, idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 

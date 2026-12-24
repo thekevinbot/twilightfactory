@@ -7,7 +7,6 @@ import { spawn } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { seedStore } from '../../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import {
@@ -26,6 +25,7 @@ import {
   pushedWorktree,
   trackMain,
 } from '../../../utils/worktrees.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const WAIT_MS = 800;

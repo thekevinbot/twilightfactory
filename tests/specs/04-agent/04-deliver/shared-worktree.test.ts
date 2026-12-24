@@ -10,11 +10,11 @@ import {
   finished,
   repo,
   STATE_FILE,
-  until,
   WAIT_MS,
 } from '../../../utils/delivery.ts';
 import { git } from '../../../utils/train-git.ts';
 import { warmTrain } from '../../../utils/train.ts';
+import { until } from '../../../utils/until.ts';
 
 const refreshMs = 50;
 warmTrain(repo, { merge: 'main', refreshMs });

@@ -5,7 +5,6 @@
 import type { Page } from 'playwright-core';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { until } from '../../../utils/delivery.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import {
   feeder,
@@ -16,6 +15,7 @@ import {
 import { pushTrain } from '../../../utils/train-git.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
 import { whenDone } from '../../../utils/when-done.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const WAIT_MS = 800;

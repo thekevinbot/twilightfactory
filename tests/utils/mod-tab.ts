@@ -6,13 +6,13 @@ import { beforeAll, beforeEach } from 'vitest';
 import { openPage } from './browser.ts';
 import { chatSession } from './chat-session.ts';
 import { repo } from './claude-pool.ts';
-import { until } from './delivery.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { checkout } from './repo.ts';
 import { mainRun, seedStore } from './store.ts';
 import { serveWebPane } from './web-pane.ts';
 import { whenDone } from './when-done.ts';
+import { until } from './until.ts';
 
 // Inside a test's second, so a wait that fails says what it waited for.
 export const SOON_MS = 800;

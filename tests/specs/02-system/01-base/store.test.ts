@@ -1,10 +1,10 @@
 /** Main's state comes from the sync's copy of GitHub in the checkout, never from tf's own reads of GitHub (#3396). */
 import { beforeAll, expect, test } from 'vitest';
-import { until } from '../../../utils/delivery.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 let github: Awaited<ReturnType<typeof idleGitHub>>;

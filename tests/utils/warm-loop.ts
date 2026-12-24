@@ -1,11 +1,11 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
-import { until } from './delivery.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { checkout } from './repo.ts';
 import { seedStore } from './store.ts';
+import { until } from './until.ts';
 
 type Options = NonNullable<Parameters<typeof idleGitHub>[2]> & {
   // tf's own settings, such as how long a tick may take.

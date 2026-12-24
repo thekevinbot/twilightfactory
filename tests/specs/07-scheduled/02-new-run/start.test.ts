@@ -10,6 +10,7 @@ import { describe, expect, test } from 'vitest';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -19,22 +20,6 @@ const YEARLY = '0 0 1 1 *';
 const YEAR = new Date().getUTCFullYear();
 const DUE = `${YEAR}-01-01T00:00:00.000Z`;
 const LAST_YEAR = `${YEAR - 1}-01-01T00:00:00.000Z`;
-
-const waitFor = async <T>(
-  read: () => T,
-  done: (value: T) => boolean,
-  ms = 800,
-) => {
-  const deadline = Date.now() + ms;
-  let value = read();
-  while (!done(value) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-    value = read();
-  }
-  return value;
-};
 
 // A checkout whose origin/main holds each agent's folder.
 const repoWith = async (agents: Record<string, object>) => {
@@ -119,7 +104,7 @@ describe('A scheduled agent’s new run', () => {
     const loop = await startTrain(checkout, trainStore(checkout, []));
     const { cwd } = checkout;
     expect(
-      await waitFor(
+      await polled(
         () => stateOf(cwd, 'qa'),
         state => state?.due === DUE,
       ),
@@ -128,7 +113,7 @@ describe('A scheduled agent’s new run', () => {
       'agent-qa',
     );
     expect(git(worktree(cwd, 'qa'), 'rev-parse', 'HEAD')).toBe(checkout.main);
-    expect(await waitFor(() => started(loop, 'qa'), Boolean)).toBe(true);
+    expect(await polled(() => started(loop, 'qa'), Boolean)).toBe(true);
     expect(existsSync(worktree(cwd, 'off'))).toBe(false);
   });
 
@@ -143,7 +128,7 @@ describe('A scheduled agent’s new run', () => {
     const main = git(cwd, 'rev-parse', 'HEAD');
     await startTrain(checkout, trainStore({ ...checkout, main }, []));
     expect(
-      await waitFor(
+      await polled(
         () => stateOf(cwd, 'qa'),
         state => state?.due === DUE,
       ),
@@ -159,7 +144,7 @@ describe('A scheduled agent’s new run', () => {
       'runs/1.json': mainRun(1, checkout.main, { conclusion: 'failure' }),
     });
     expect(
-      await waitFor(
+      await polled(
         () => stateOf(checkout.cwd, 'qa'),
         state => state?.due === DUE,
       ),
@@ -179,14 +164,14 @@ describe('A scheduled agent’s new run', () => {
     const loop = await startTrain(checkout, trainStore(checkout, []));
     const { cwd } = checkout;
     expect(
-      await waitFor(
+      await polled(
         () => stateOf(cwd, 'good'),
         state => state?.due !== undefined,
       ),
     ).toMatchObject({
       due: expect.any(String),
     });
-    const errors = await waitFor(
+    const errors = await polled(
       () =>
         new Set(
           loop
@@ -209,17 +194,17 @@ describe('A scheduled agent’s new run', () => {
     const loop = await startTrain(checkout, trainStore(checkout, []));
     const { cwd } = checkout;
     const runAgent = () => askToRun(cwd, loop.env, 'qa');
-    expect(await waitFor(runAgent, answer => answer !== undefined)).toEqual({
+    expect(await polled(runAgent, answer => answer !== undefined)).toEqual({
       queued: true,
       message: "qa runs on tf's next tick",
     });
     expect(
-      await waitFor(
+      await polled(
         () => stateOf(cwd, 'qa'),
         state => state?.due === DUE,
       ),
     ).toMatchObject({ due: DUE });
-    expect(await waitFor(() => started(loop, 'qa'), Boolean)).toBe(true);
+    expect(await polled(() => started(loop, 'qa'), Boolean)).toBe(true);
   });
 
   /**
@@ -233,7 +218,7 @@ describe('A scheduled agent’s new run', () => {
     ranBefore(cwd, 'nightly', { state: 'complete', tries: 1, due: NEXT });
     const loop = await startTrain(checkout, trainStore(checkout, []));
     expect(
-      await waitFor(
+      await polled(
         () => askToRun(cwd, loop.env, 'nightly'),
         answer => answer !== undefined,
       ),
@@ -241,7 +226,7 @@ describe('A scheduled agent’s new run', () => {
       queued: true,
       message: "nightly runs on tf's next tick",
     });
-    expect(await waitFor(() => started(loop, 'nightly'), Boolean)).toBe(true);
+    expect(await polled(() => started(loop, 'nightly'), Boolean)).toBe(true);
     expect(stateOf(cwd, 'nightly')?.due).not.toBe(NEXT);
     expect(askToRun(cwd, loop.env, 'ghost')).toEqual({
       queued: false,

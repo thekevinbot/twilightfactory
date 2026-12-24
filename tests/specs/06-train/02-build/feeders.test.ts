@@ -16,6 +16,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -29,11 +30,6 @@ const contains = (origin: string, sha: string, ref: string) => {
     return false;
   }
 };
-
-const wait = (ms: number) =>
-  new Promise(resolve => {
-    setTimeout(resolve, ms);
-  });
 
 // The failed train's fix trains, #12 on one and #18 on the other, pushed to origin with their pull requests open.
 const halves = ({
@@ -55,7 +51,6 @@ const trainBody = async (
   github: Awaited<ReturnType<typeof startTrain>>['github'],
   ms: number,
 ) => {
-  const deadline = Date.now() + ms;
   const sent = async () =>
     (await github.requests())
       .filter(
@@ -64,25 +59,21 @@ const trainBody = async (
       )
       .map(({ body }) => JSON.parse(body))
       .find(({ head }) => head === 'train')?.body as string | undefined;
-  while ((await sent()) === undefined && Date.now() < deadline) {
-    await wait(25);
-  }
-  return sent();
+  return polled(sent, body => body !== undefined, ms);
 };
 
 // Origin's `name` once tf has pushed it away from `from`, or `from` after `ms`.
-const movedFrom = async (
+const movedFrom = (
   branch: (name: string) => string,
   name: string,
   from: string,
   ms: number,
-) => {
-  const deadline = Date.now() + ms;
-  while (branch(name) === from && Date.now() < deadline) {
-    await wait(25);
-  }
-  return branch(name);
-};
+) =>
+  polled(
+    () => branch(name),
+    sha => sha !== from,
+    ms,
+  );
 
 /** A feeder GitHub marks as conflicting with main waits for its own agent to resolve it, so the train goes without it. */
 describe('A feeder that conflicts with main', () => {

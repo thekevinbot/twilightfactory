@@ -13,9 +13,9 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
-import { until } from '../../../utils/delivery.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const WAIT_MS = 800;

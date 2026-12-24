@@ -11,6 +11,7 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushCommit, trainCheckout } from '../../../utils/train-git.ts';
+import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -67,7 +68,6 @@ describe('A pull request that keeps conflicting with main', () => {
         contains(origin, sha, train),
       ),
     ).toEqual([true, true, false, false]);
-    const deadline = Date.now() + 400;
     const body = async () =>
       (await github.requests())
         .filter(
@@ -76,12 +76,8 @@ describe('A pull request that keeps conflicting with main', () => {
         )
         .map(({ body: sent }) => JSON.parse(sent))
         .find(({ head }) => head === 'train')?.body as string | undefined;
-    while ((await body()) === undefined && Date.now() < deadline) {
-      await new Promise(resolve => {
-        setTimeout(resolve, 25);
-      });
-    }
-    expect(await body()).toBeDefined();
-    expect(await body()).not.toContain('#15');
+    const opened = await polled(body, sent => sent !== undefined, 400);
+    expect(opened).toBeDefined();
+    expect(opened).not.toContain('#15');
   });
 });

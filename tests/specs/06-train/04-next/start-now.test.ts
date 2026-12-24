@@ -10,7 +10,6 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { browser } from '../../../utils/browser.ts';
-import { until } from '../../../utils/delivery.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { seedStore } from '../../../utils/store.ts';
@@ -18,6 +17,7 @@ import { feeder, trainRun, trainStore } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const WAIT_MS = 1000;

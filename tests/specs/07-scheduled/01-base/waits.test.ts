@@ -9,6 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 // Ticks often, so a flipped agent is seen within a test's second.
@@ -19,22 +20,6 @@ const YEARLY = '0 0 1 1 *';
 const YEAR = new Date().getUTCFullYear();
 const DUE = `${YEAR}-01-01T00:00:00.000Z`;
 const LAST_YEAR = `${YEAR - 1}-01-01T00:00:00.000Z`;
-
-const waitFor = async <T>(
-  read: () => T,
-  done: (value: T) => boolean,
-  ms = 800,
-) => {
-  const deadline = Date.now() + ms;
-  let value = read();
-  while (!done(value) && Date.now() < deadline) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 25);
-    });
-    value = read();
-  }
-  return value;
-};
 
 const writeAgent = (cwd: string, name: string, config: object) => {
   mkdirSync(path.join(cwd, 'agents', name), { recursive: true });
@@ -111,7 +96,7 @@ describe('A scheduled agent that waits', () => {
     const finished = { state: 'complete', tries: 1, due: DUE };
     ranBefore(cwd, 'qa', finished);
     const loop = await startTrain(checkout, trainStore(checkout, []));
-    expect(await waitFor(() => started(loop, 'witness'), Boolean)).toBe(true);
+    expect(await polled(() => started(loop, 'witness'), Boolean)).toBe(true);
     expect(stateOf(cwd, 'qa')).toEqual(finished);
     expect(started(loop, 'qa')).toBe(false);
     expect(
@@ -138,7 +123,7 @@ describe('A scheduled agent that waits', () => {
       ...trainStore(checkout, []),
       'runs/1.json': mainRun(1, checkout.main, { conclusion: 'failure' }),
     });
-    expect(await waitFor(() => started(loop, 'running'), Boolean)).toBe(true);
+    expect(await polled(() => started(loop, 'running'), Boolean)).toBe(true);
     expect(stateOf(cwd, 'running')).toMatchObject({ due: DUE });
     expect(existsSync(path.join(worktree(cwd, 'waiting'), STATE_FILE))).toBe(
       false,
@@ -159,11 +144,11 @@ describe('A scheduled agent that waits', () => {
     const finished = { state: 'complete', tries: 1, due: LAST_YEAR };
     ranBefore(cwd, 'qa', finished);
     const loop = await startTrain(checkout, trainStore(checkout, []));
-    expect(await waitFor(() => started(loop, 'witness'), Boolean)).toBe(true);
+    expect(await polled(() => started(loop, 'witness'), Boolean)).toBe(true);
     expect(stateOf(cwd, 'qa')).toEqual(finished);
     expect(existsSync(worktree(cwd, 'never'))).toBe(false);
     writeAgent(cwd, 'qa', { cron: YEARLY, active: true });
-    expect(await waitFor(() => started(loop, 'qa'), Boolean)).toBe(true);
+    expect(await polled(() => started(loop, 'qa'), Boolean)).toBe(true);
     expect(stateOf(cwd, 'qa')).toMatchObject({ due: DUE });
   });
 });

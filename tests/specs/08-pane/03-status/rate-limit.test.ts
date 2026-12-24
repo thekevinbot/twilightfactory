@@ -1,7 +1,7 @@
 /** GitHub's rate limit on the status row: while it is spent tf reads nothing, so the row says so and until when (#594). */
 import { beforeEach, describe, test } from 'vitest';
 import { claudePool, shown } from '../../../utils/claude-pool.ts';
-import { until } from '../../../utils/delivery.ts';
+import { until } from '../../../utils/until.ts';
 
 const HOUR_MS = 3_600_000;
 const reset = new Date(Date.now() + HOUR_MS);
