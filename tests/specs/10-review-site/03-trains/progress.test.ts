@@ -13,7 +13,18 @@ const WAIT_MS = 800;
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
 
-// Run 900 of #40's train started ten minutes ago, with its one job in `step`.
+const runningJob = (id: number, name: string, step: string) => ({
+  id,
+  name,
+  status: 'in_progress',
+  conclusion: '',
+  startedAt: minutesAgo(10),
+  completedAt: '',
+  step,
+});
+
+// Run 900 of #40's train started ten minutes ago, with its main job in `step`. The short job beside it, which runs a few
+// specs on Claude Code itself, comes first in the list.
 const inStep = (sha: string, step: string) =>
   trainRun(repo, 900, 'train', sha, {
     status: 'in_progress',
@@ -23,15 +34,8 @@ const inStep = (sha: string, step: string) =>
     startedAt: minutesAgo(10),
     updatedAt: minutesAgo(1),
     jobs: [
-      {
-        id: 7,
-        name: 'Train tests',
-        status: 'in_progress',
-        conclusion: '',
-        startedAt: minutesAgo(10),
-        completedAt: '',
-        step,
-      },
+      runningJob(9, 'Real Claude Code', 'Set up job'),
+      runningJob(7, 'Train tests', step),
     ],
   });
 
@@ -115,7 +119,7 @@ describe('A running train', () => {
     ).toMatch(/^the run should end in (?:29|30)m$/);
   });
 
-  /** A click on the header goes to the job itself, whose page holds the live log (#2574). */
+  /** A click on the header goes to the job with the specs, whose page holds the live log (#2574), not to the short one beside it (#3396). */
   test('links to its running job', async () => {
     expect(
       await header()
@@ -129,6 +133,8 @@ describe('A running train', () => {
     ['Set up job', 'setting up'],
     ['Timing budgets', 'running timing budgets'],
     ['Spec prose', 'running spec prose'],
+    ['GitHub sync specs', 'running GitHub sync specs'],
+    ['Real Claude Code', 'waiting for the specs on real Claude Code'],
     ['Complete job', 'finishing'],
   ])('in its "%s" step says it is %s', async (step, doing) => {
     await tab().seed({ 'runs/900.json': inStep(train, step) });
