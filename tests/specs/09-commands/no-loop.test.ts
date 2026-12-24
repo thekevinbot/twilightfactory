@@ -50,4 +50,12 @@ describe('With no loop running', () => {
       stderr: `tf: no loop answers for ${repo}\n`,
     });
   });
+
+  /** It once ran the specs itself and polled GitHub for the end, a second reader beside the sync (#1873, #1474). */
+  test('tf test exits 2, says to start the loop and sends GitHub nothing', async () => {
+    const { code, stderr } = await at.tf('test', 'tests/widget.test.ts');
+    expect(stderr).toContain('start it with `tf run`');
+    expect(code).toBe(2);
+    expect(await at.github.requests()).toEqual([]);
+  });
 });
