@@ -138,11 +138,14 @@ describe('With no flags', () => {
 /** The page reads the flags from tf's loop, and has none of its own (#1474). */
 describe('With no loop', () => {
   const site = reviewSite({}, { prepare: cwd => landFlags(cwd, FLAGS) });
+  let page: Page;
+  beforeEach(async () => {
+    page = await openReview(site().url);
+  }, 60_000);
 
   /** An empty deck would read as nothing to review. */
   test("The page says tf isn't running", async () => {
     site().loop.stop();
-    const { page } = await openPage(site().url);
     await expect
       .poll(async () => {
         await page.reload();

@@ -3,7 +3,7 @@
  * (#2536), over the one stream the page already has (#2701), and what the reader is doing survives it (#3021).
  */
 import type { Page } from 'playwright-core';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import {
@@ -84,28 +84,35 @@ describe('The open trains tab', () => {
     ).toEqual([true, true]);
   });
 
-  /** The first view can take seconds to build, and an empty board until then read as a page that never loads (#3225). */
-  test('is never blank while it loads', async () => {
-    const { page } = await openPage('about:blank');
-    await page.addInitScript(() => {
-      const seen = { blank: 0, drawn: 0 };
-      Object.assign(globalThis, { seen });
-      new MutationObserver(() => {
-        const board = document.querySelector('#trains .board');
-        if (board) {
-          seen[board.childElementCount === 0 ? 'blank' : 'drawn'] += 1;
-        }
-      }).observe(document, { childList: true, subtree: true });
+  /** A page opened on the tab, watched from its first frame. */
+  describe('opened anew', () => {
+    let page: Page;
+    beforeEach(async () => {
+      ({ page } = await openPage('about:blank'));
+      await page.addInitScript(() => {
+        const seen = { blank: 0, drawn: 0 };
+        Object.assign(globalThis, { seen });
+        new MutationObserver(() => {
+          const board = document.querySelector('#trains .board');
+          if (board) {
+            seen[board.childElementCount === 0 ? 'blank' : 'drawn'] += 1;
+          }
+        }).observe(document, { childList: true, subtree: true });
+      });
+    }, 60_000);
+
+    /** The first view can take seconds to build, and an empty board until then read as a page that never loads (#3225). */
+    test('is never blank while it loads', async () => {
+      await page.goto(new URL('/trains', tab().url).href);
+      await page.locator(waiting(13)).waitFor({ timeout: WAIT_MS });
+      const seen = await page.evaluate(
+        () =>
+          (globalThis as unknown as { seen: { blank: number; drawn: number } })
+            .seen,
+      );
+      expect(seen).toEqual({ blank: 0, drawn: expect.any(Number) });
+      expect(seen.drawn).toBeGreaterThan(0);
     });
-    await page.goto(new URL('/trains', tab().url).href);
-    await page.locator(waiting(13)).waitFor({ timeout: WAIT_MS });
-    const seen = await page.evaluate(
-      () =>
-        (globalThis as unknown as { seen: { blank: number; drawn: number } })
-          .seen,
-    );
-    expect(seen).toEqual({ blank: 0, drawn: expect.any(Number) });
-    expect(seen.drawn).toBeGreaterThan(0);
   });
 });
 
