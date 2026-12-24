@@ -42,6 +42,8 @@ const boot = async (
     github,
     env: loop.env,
     starts: loop.starts,
+    // Everything tf printed, from its start.
+    log: loop.output,
     // What tf printed since the hook ended.
     output: () => loop.output().slice(before),
     // The sync's first read of GitHub ends with main's head and `files`, and tf acts on it.

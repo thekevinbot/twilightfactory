@@ -65,8 +65,9 @@ export const idleGitHub = async (
     running?: Running;
     // GitHub refuses every request until then: the token's rate limit is spent.
     limitedUntil?: Date;
-    // A GitHub App installation tf can mint tokens for, whose dispatches GitHub allows or denies.
-    app?: 'allowed' | 'denied';
+    // A GitHub App installation tf can mint tokens for, whose dispatches GitHub allows or denies. Without its key, tf
+    // can mint none.
+    app?: 'allowed' | 'denied' | 'keyless';
   } = {},
 ) => {
   const token = `ghp_${randomUUID().replaceAll('-', '')}`;
@@ -270,7 +271,10 @@ export const idleGitHub = async (
       .filter(({ headers }) => headers.Authorization?.includes(token))
       .toSorted((a, b) => a.loggedDate - b.loggedDate)
       .map(({ method, absoluteUrl }) => `404 ${method} ${absoluteUrl}`);
-  const config = await configFolder(app ? installationId : undefined);
+  const config = await configFolder(
+    app ? installationId : undefined,
+    app !== 'keyless',
+  );
   // WireMock needs no second between writes, as GitHub does (#2748).
   return {
     env: { GH_TOKEN: token, TF_GITHUB_LINE_MS: '1', XDG_CONFIG_HOME: config },
