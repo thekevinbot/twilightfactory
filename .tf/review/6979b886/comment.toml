@@ -1,0 +1,14 @@
+target = "file"
+commit = "0177d15a"
+file = "packages/twilight-factory/src/sync.ts"
+line = 20
+column = 1
+level = 1
+comment = """
+Changed: With no GitHub token, the chat now gives the code to sign in with and the page to type it on. Typing it once is enough.
+Why: The code was printed where nobody saw it, and the part of tf that reads GitHub waited for a second code it showed nobody (#3396).
+Risk: It changes how tf gets its token. Without the loop beside it, `tf sync` no longer signs in by itself; it stops and says there is no token.
+Check: nothing, for the record
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T07:32:21Z
