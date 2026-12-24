@@ -108,17 +108,27 @@ describe('With a port in the shared config and a host in the local one', () => {
 
 /**
  * Sites run side by side: one per checkout, and tf's own specs start many. They share the page's built libraries, one
- * set for each NODE_ENV. The page loads the largest of them, which draws a machine, only once it draws one.
+ * set for each NODE_ENV. The page loads the largest of them, which draws a machine, only once it draws one. Sites start
+ * from a terminal and from Claude Code, which the dev server under them tells apart (#3396).
  */
-describe('A site with others starting beside it', () => {
+describe.each<{ beside: string; env: Record<string, string> }>([
+  {
+    beside: 'under another NODE_ENV',
+    env: {
+      NODE_ENV:
+        process.env.NODE_ENV === 'production' ? 'development' : 'production',
+    },
+  },
+  {
+    beside: 'on the other side of Claude Code',
+    env: { CLAUDECODE: process.env.CLAUDECODE ? '' : '1' },
+  },
+])('A site with one starting beside it $beside', ({ env }) => {
   const site = reviewSite(openIssue(7, 'Fix the retry loop'));
   let drawn = '';
   beforeAll(async () => {
     const cwd = await configured('[review.server]\nport = 0\n');
-    const other = serveIn(cwd, {
-      NODE_ENV:
-        process.env.NODE_ENV === 'production' ? 'development' : 'production',
-    });
+    const other = serveIn(cwd, env);
     // Opening a page takes less time than a site takes to start, so the machine is asked for while the other builds.
     const { page } = await openPage(new URL('mod/', site().url).href);
     await rowOf(page, 7).locator('.title').click({ timeout: 20_000 });
@@ -132,7 +142,7 @@ describe('A site with others starting beside it', () => {
     await other;
   }, 60_000);
 
-  /** One site rebuilt the libraries under another's page, which then never drew (#3278, #3454). */
+  /** One site rebuilt the libraries under another's page, which then never drew (#3278, #3454, #3396). */
   test('A machine opened meanwhile draws', () => {
     expect(drawn).toBe('drawn');
   });
