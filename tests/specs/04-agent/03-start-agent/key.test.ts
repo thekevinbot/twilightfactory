@@ -62,6 +62,29 @@ const pressA = async ({
   term.write('a');
 };
 
+// The model is asked, by a tf-worker with tf's brief, to work on #91.
+const briefed = (token: string) =>
+  vi.waitFor(
+    async () => {
+      const { count } = await admin('requests/count', {
+        method: 'POST',
+        body: JSON.stringify({
+          method: 'POST',
+          urlPath: '/v1/messages',
+          headers: { Authorization: { contains: token } },
+          bodyPatterns: [
+            { contains: 'Work on issue #91' },
+            { contains: "You are one of twilight factory's (tf's) agents." },
+          ],
+        }),
+      });
+      if (count === 0) {
+        throw new Error('no tf-worker prompt yet');
+      }
+    },
+    { timeout: 700, interval: 10 },
+  );
+
 /** `a` on #91's row, where an earlier start left its worktree and branch. */
 describe('The a key on an issue whose worktree exists', () => {
   const claude = claudePool({
@@ -78,27 +101,31 @@ describe('The a key on an issue whose worktree exists', () => {
   test("starts the agent there, with tf-worker's brief", async () => {
     const { github, term } = claude();
     await pressA(claude());
-    await vi.waitFor(
-      async () => {
-        const { count } = await admin('requests/count', {
-          method: 'POST',
-          body: JSON.stringify({
-            method: 'POST',
-            urlPath: '/v1/messages',
-            headers: { Authorization: { contains: github.token } },
-            bodyPatterns: [
-              { contains: 'Work on issue #91' },
-              { contains: "You are one of twilight factory's (tf's) agents." },
-            ],
-          }),
-        });
-        if (count === 0) {
-          throw new Error('no tf-worker prompt yet');
-        }
-      },
-      { timeout: 1000, interval: 10 },
-    );
+    await briefed(github.token);
     expect(term.getByText(/tf: no agent on #91/).cells).toEqual([]);
+  });
+});
+
+// A checkout with branch issue-91 and no worktree for it.
+const branchOnly = async () => {
+  const made = await checkout(repo);
+  git(made.cwd, 'branch', 'issue-91');
+  return made;
+};
+
+/** `a` on #91's row, where the issue's branch is left and its worktree is gone. */
+describe('The a key on an issue with only a branch', () => {
+  const claude = claudePool({ tests: 1, modelDelayMs: 0, world: branchOnly });
+
+  /** git makes no branch that exists, so every press failed with a toast and the issue got no agent (#3396). */
+  test('starts the agent in a new worktree on that branch', async () => {
+    const { cwd, github, term } = claude();
+    await pressA(claude());
+    await briefed(github.token);
+    expect(term.getByText(/tf: no agent on #91/).cells).toEqual([]);
+    expect(
+      git(path.join(cwd, '.worktrees/issue-91'), 'branch', '--show-current'),
+    ).toBe('issue-91');
   });
 });
 
