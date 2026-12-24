@@ -12,3 +12,4 @@ move the numbers (#268, #2453). The measuring happens in setup hooks. Each test 
 - `site-routes.test.ts`: each `/api` route of the review site answers in under 0.1 s.
 - `site-paint.test.ts`: each tab of the review site draws within half a second, after a busy month and beside a long chat.
 - `site-load.test.ts`: a new server's first page load, and how soon the files tab shows VS Code's folder tree.
+- `pane-keys.test.ts`: each key pressed in the pane changes the screen in under 0.1 s.
