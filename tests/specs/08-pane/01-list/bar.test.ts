@@ -8,7 +8,7 @@ import {
   rung,
   shown,
 } from '../../../utils/claude-pool.ts';
-import { KEY, takeKeys } from '../../../utils/pane.ts';
+import { KEY, step, takeKeys } from '../../../utils/pane.ts';
 import { openPull } from '../../../utils/train.ts';
 
 const REVIEWED = '#91 Open and in review';
@@ -17,7 +17,7 @@ const ASKING = '#90 Open since last week';
 /** #91, which pull request #92 closes, and #90, where tf asked Kevin a question. The ring starts on #91. */
 describe('The command bar', () => {
   const claude = claudePool({
-    tests: 3,
+    tests: 4,
     modelDelayMs: 0,
     world: storedWorld({
       ...openIssue(91, 'Open and in review'),
@@ -44,19 +44,29 @@ describe('The command bar', () => {
     await takeKeys(term, REVIEWED);
   }, 60_000);
 
-  /** It would name keys that do nothing off the list. Its place is fixed, so it doesn't move with the list's length (#1013). */
-  test('It sits on the last row of the pane, and goes when the ring leaves the list', async () => {
+  /** Its place is fixed, so it doesn't move with the list's length (#1013). */
+  test('It sits on the last row of the pane', () => {
     const { term } = claude();
     const [rule] = term.getByText(/^─{100,}/).cells;
     // The pane keeps its own last row, beside the transcript's footer, for itself.
     expect(term.getByText('x close').cells[0]?.row).toBe(
       (rule?.row ?? Number.NaN) - 2,
     );
-    term.write(KEY.up);
-    await rung(term.getByText('passing'));
-    await expect
-      .poll(() => term.getByText('x close').cells, { interval: 10 })
-      .toEqual([]);
+  });
+
+  /** Up from the first issue puts the ring on main's status. */
+  describe('with the ring off the list', () => {
+    beforeEach(async () => {
+      const { term } = claude();
+      await step(term, KEY.up, term.getByText('passing'));
+    }, 60_000);
+
+    /** It would name keys that do nothing there (#1013). */
+    test('It is gone', async () => {
+      await expect
+        .poll(() => claude().term.getByText('x close').cells, { interval: 10 })
+        .toEqual([]);
+    });
   });
 
   /** Closing only the issue would leave its pull request open to land (#1057). */
