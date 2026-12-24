@@ -33,14 +33,27 @@ async function worktree($: EngineInterface, top: string, dir: string, issue: num
   return added.exitCode === 0 ? undefined : `git ${FAILED[exited($, argv, added)]}`;
 }
 
-// A worktree left by an earlier start with no agent in it gets the new agent (#941). The task and the worker type don't
-// depend on the worktree, so they load alongside it.
-async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
-  if ((await $.agent.list()).some(workingOn(issue))) {
+// The checkout's folder, or nothing, with a toast, when no agent can start on the issue. Read at once: a press waits on it.
+async function checkoutFor($: EngineInterface, cwd: string, issue: number) {
+  const [refused, agents, top] = await Promise.all([refusal($, cwd, 'agent'), $.agent.list(), run($, ['git', 'rev-parse', '--show-toplevel'], { cwd })]);
+  if (refused) {
+    $.ui.toast(`tf: no agent on #${issue}: ${FAILED[refused]}`);
+    return;
+  }
+  if (agents.some(workingOn(issue))) {
     $.ui.toast(`tf: agent already on #${issue}`);
     return;
   }
-  const top = (await run($, ['git', 'rev-parse', '--show-toplevel'], { cwd })).stdout.trim();
+  return top.stdout.trim();
+}
+
+// A worktree left by an earlier start with no agent in it gets the new agent (#941). The task and the worker type don't
+// depend on the worktree, so they load alongside it.
+async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
+  const top = await checkoutFor($, cwd, issue);
+  if (top === undefined) {
+    return;
+  }
   const dir = issueWorktree(top, issue);
   const asked = `/prompt?kind=issue&number=${issue}`;
   const [refused, task, worker] = await Promise.all([worktree($, top, dir, issue), askLoop($, top, 'GET', asked), workerType($)]);
@@ -85,11 +98,6 @@ async function spawnAgent($: EngineInterface, cwd: string, issue: number) {
 export async function startAgent($: EngineInterface, cwd: string, issue: number) {
   markBusy($, `#${issue}`);
   try {
-    const refused = await refusal($, cwd, 'agent');
-    if (refused) {
-      $.ui.toast(`tf: no agent on #${issue}: ${FAILED[refused]}`);
-      return;
-    }
     await spawnAgent($, cwd, issue).catch((error: unknown) => $.ui.toast(`tf: no agent on #${issue}: git ${FAILED[thrown($, ['git'], error)]}`));
   } finally {
     clearBusy($, `#${issue}`);
