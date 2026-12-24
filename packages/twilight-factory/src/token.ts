@@ -34,9 +34,12 @@ export class NoClientIdError extends Error {
 
 let pendingSignIn: Promise<string> | undefined;
 
-// Environment, then gh's login, then a token tf saved, then GitHub's device flow sign-in.
+// Environment, then gh's login, then a token tf saved.
+export const foundToken = async () => process.env.GH_TOKEN || process.env.GITHUB_TOKEN || (await ghCliToken()) || (await fromFile());
+
+// The token found, or else GitHub's device flow sign-in.
 export const githubToken = async (onVerification: (verification: Verification) => void): Promise<string> => {
-  const found = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || (await ghCliToken()) || (await fromFile());
+  const found = await foundToken();
   if (found) {
     return found;
   }

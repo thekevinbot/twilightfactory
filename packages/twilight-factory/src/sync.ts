@@ -3,7 +3,7 @@ import { startSync } from 'twilight-gh';
 import { githubRepo, gitToplevel } from './github-repo.js';
 import { syncAnswers } from './active-session.js';
 import { ALREADY_RUNS, syncSocket } from './loop-socket.js';
-import { githubToken } from './token.js';
+import { foundToken } from './token.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -16,7 +16,11 @@ export const sync = async (cwd: string) => {
     process.exitCode = ALREADY_RUNS;
     return;
   }
-  const token = await githubToken(() => undefined);
+  // A sign-in here would ask for a second code, which nobody sees. The mod starts the sync again once the loop has one.
+  const token = await foundToken();
+  if (!token) {
+    throw new Error('no GitHub token yet: the loop signs in');
+  }
   const dir = path.join(await gitToplevel(cwd), '.twilightfactory');
   const running = startSync({
     dir,

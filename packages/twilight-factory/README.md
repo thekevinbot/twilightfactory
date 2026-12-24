@@ -37,7 +37,8 @@ a child process that exits with Claude Code, and shows its state in a pane.
 tf takes the first token it finds: `GH_TOKEN`, `GITHUB_TOKEN`, `gh auth
 token`, then `$XDG_CONFIG_HOME/twilightfactory/github-token` (default
 `~/.config`). With none, it signs in through GitHub's device flow, which needs
-`TF_GITHUB_CLIENT_ID`, and saves the token to that file.
+`TF_GITHUB_CLIENT_ID`: the chat gives a code and the page to type it on, and tf
+saves the token to that file.
 
 ## What tf does
 

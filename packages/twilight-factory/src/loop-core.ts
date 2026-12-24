@@ -95,7 +95,13 @@ export const loopCore = (
     // The pane reads the release on offer on its next refresh, which a `changed:` line starts.
     releasesChanged: () => process.stdout.write('changed: releases\n'),
     screen: {
-      signIn: verification => print('sign in', verification && `enter ${verification.userCode} at ${verification.verificationUri}`),
+      signIn: verification => {
+        // The mod reads again on this, and starts the sync, which needs the token.
+        if (!verification && last.get('notice')) {
+          process.stdout.write('changed: sign-in\n');
+        }
+        print('notice', verification && `sign in to GitHub: enter ${verification.userCode} at ${verification.verificationUri}`);
+      },
       state: (text, running) => {
         if (text.startsWith(PAUSED) && !last.get('main')?.startsWith(PAUSED)) {
           void logCalls('at rate limit', onError);
