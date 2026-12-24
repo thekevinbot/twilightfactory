@@ -120,7 +120,13 @@ export const startClaude = async (
     cwd,
     env = {},
     plugin = mod,
-  }: { cwd?: string; env?: Record<string, string>; plugin?: string } = {},
+    rows = 30,
+  }: {
+    cwd?: string;
+    env?: Record<string, string>;
+    plugin?: string;
+    rows?: number;
+  } = {},
 ) => {
   const dir = cwd ?? (await mkdtemp(path.join(tmpdir(), 'tf-claude-')));
   // Claude Code asks to trust a git checkout even under the image's trusted /tmp, so each start trusts its own folder.
@@ -140,6 +146,7 @@ export const startClaude = async (
     `${LOW_PRIORITY} env -C ${dir} claude --plugin-dir ${plugin}`,
     {
       cols,
+      rows,
       env: {
         CLAUDE_CONFIG_DIR: config,
         XDG_RUNTIME_DIR: runtime,

@@ -19,7 +19,18 @@ const PR_URL = `https://github.com/${repo}/pull/95`;
 const PR_BODY = 'The pane draws markdown now';
 const DIFF_LINE = '+export const draw = markdown;';
 
-const issue = openIssue(91, 'Draw markdown', { body: BODY, labels: ['bug'] });
+const issue = openIssue(91, 'Draw markdown', {
+  body: BODY,
+  labels: ['bug'],
+  comments: [
+    {
+      id: 2,
+      author: 'thekevinscott',
+      body: 'Looks right to me',
+      createdAt: '2026-11-02T00:00:00Z',
+    },
+  ],
+});
 
 // #91 with pull request #95 open on its branch: one file, two lines added and one removed.
 const inReview = {
@@ -74,7 +85,8 @@ describe('An issue with a pull request', () => {
   /**
    * The tabs share a row with the way back to save a line of a short pane, with a rule under them (#1018). The diff's size
    * shows before Kevin opens it (#1101). With no agent there is no log to show. The issue's title, byline and URL come
-   * under the tabs (#994, #1091), and the pull request's URL waits on its own tab (#993).
+   * under the tabs (#994, #1091), and the pull request's URL waits on its own tab (#993). Comments follow the body, each
+   * with who wrote it and when.
    */
   test('It opens on the issue, under a row of tabs', () => {
     const { term } = claude();
@@ -95,6 +107,11 @@ describe('An issue with a pull request', () => {
       expect.stringContaining(BYLINE),
       expect.stringContaining(ISSUE_URL),
     ]);
+    const comment = rowOf(claude(), 'thekevinscott 2026-11-02') ?? 0;
+    expect(comment).toBeGreaterThan(
+      rowOf(claude(), BODY) ?? Number.POSITIVE_INFINITY,
+    );
+    expect(rowOf(claude(), 'Looks right to me')).toBeGreaterThan(comment);
     expect(term.getByText('Agent log').cells).toEqual([]);
     expect(term.getByText(PR_URL).cells).toEqual([]);
   });

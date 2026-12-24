@@ -176,3 +176,26 @@ if (process.argv[2] === 'run') {
     expect(linesWith(claude(), 'kept .worktrees/issue-719')).toHaveLength(1);
   });
 });
+
+/** tf's loop prints main's state and a notice about #91 before one about main. */
+describe('What tf says about one issue', () => {
+  const claude = claudePool({
+    tests: 1,
+    plugin: modWithCli(
+      `if (process.argv[2] === 'run') {
+  console.log('main: STOP');
+  console.log('notice: #91 has conflicts: started the conflict resolver');
+  console.log('notice: pulled main to abc1234');
+}`,
+    ),
+    started: term =>
+      shown(term.getByText('tf: pulled main to abc1234'), START_MS),
+  });
+
+  /** It belongs to the issue's row. The chat has only what concerns the whole repository, and none of tf's raw lines. */
+  test('stays out of the chat', () => {
+    const { term } = claude();
+    expect(term.getByText('has conflicts').cells).toEqual([]);
+    expect(term.getByText('main: STOP').cells).toEqual([]);
+  });
+});

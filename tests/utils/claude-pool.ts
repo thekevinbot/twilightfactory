@@ -83,6 +83,7 @@ interface Options {
   // repository's. The rest a test seeds itself.
   world?: () => Promise<World>;
   columns?: number;
+  rows?: number;
   // What GitHub holds beside the idle repository.
   gitHub?: Parameters<typeof idleGitHub>[2];
   // An older session's loop runs in the checkout first, so this session isn't the one that writes.
@@ -97,6 +98,7 @@ const boot = async ({
   plugin,
   world = () => checkout(repo),
   columns = FULL_WIDTH,
+  rows,
   gitHub,
   behindOlder = false,
   started = term => shown(term.getByText(/🟢\s+passing/), BOOT_MS / 2),
@@ -129,6 +131,7 @@ const boot = async ({
       cwd,
       env: { ...github.env, ...older?.env, ...model, ...env },
       plugin,
+      rows,
     });
     await started(term);
     return {
