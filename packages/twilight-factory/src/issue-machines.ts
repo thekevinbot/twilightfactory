@@ -22,10 +22,10 @@ import { watchRuns } from './run-watchers.js';
 export { issueAgentPrompt } from './issue-agent-prompt.js';
 
 export interface IssueMachinesOptions {
-  events: Pick<gh.GH, 'on'>;
+  events: gh.Events;
   github: GitHub;
-  // The runs list's GH, which every waiting `tf test` shares.
-  runs: Pick<gh.GH, 'on'>;
+  // The runs' events, which every waiting `tf test` shares.
+  runs: gh.Events;
   repo: string;
   cwd: string;
   // Starts the issue's agent: requestAgent. The mod builds its prompt with issueAgentPrompt (`tf prompt`).

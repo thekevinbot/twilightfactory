@@ -23,43 +23,6 @@ const split = (repo: string) => {
   return { owner, repo: name };
 };
 
-const CLOSED_SHOWN = 5;
-
-const prState = (pr: { closed_at: string | null; merged_at: string | null }): PullRequestSummary['state'] => {
-  if (pr.closed_at === null) {
-    return 'open';
-  }
-  return pr.merged_at === null ? 'closed' : 'merged';
-};
-
-export const pullRequestSummaries = async (github: Octokit, repo: string): Promise<PullRequestSummary[]> => {
-  const [open, closed] = await Promise.all([
-    github.rest.pulls.list({ ...split(repo), state: 'open', per_page: 100 }),
-    github.rest.pulls.list({ ...split(repo), state: 'closed', sort: 'updated', direction: 'desc', per_page: CLOSED_SHOWN }),
-  ]);
-  return [...open.data.filter(pr => pr.closed_at === null), ...closed.data.filter(pr => pr.closed_at !== null)].map(pr => ({
-    number: pr.number,
-    title: pr.title,
-    url: pr.html_url,
-    draft: pr.draft ?? false,
-    author: pr.user?.login ?? '',
-    head: pr.head.ref,
-    state: prState(pr),
-  }));
-};
-
-export const openIssues = async (github: Octokit, repo: string): Promise<IssueSummary[]> => {
-  const { data } = await github.rest.issues.listForRepo({ ...split(repo), state: 'open', per_page: 100 });
-  return data
-    .filter(issue => !issue.pull_request)
-    .map(issue => ({
-      number: issue.number,
-      title: issue.title,
-      url: issue.html_url,
-      labels: issue.labels.map(label => (typeof label === 'string' ? label : (label.name ?? ''))).filter(Boolean),
-    }));
-};
-
 export interface NewIssue {
   title: string;
   body: string;
@@ -79,45 +42,5 @@ export const issueLine = (issue: IssueSummary): string =>
 
 export const runLine = (run: Run): string =>
   [runKind(run), run.status, ...(run.conclusion ? [run.conclusion] : []), run.headSha.slice(0, 7), run.createdAt, run.url].join(' ');
-
-export interface IssueComment {
-  author: string;
-  createdAt: string;
-  body: string;
-}
-
-export interface IssueDetail {
-  number: number;
-  title: string;
-  url: string;
-  state: 'open' | 'closed';
-  stateReason?: string;
-  author: string;
-  labels: string[];
-  body: string;
-  comments: IssueComment[];
-}
-
-export const issueDetail = async (github: Octokit, repo: string, number: number): Promise<IssueDetail> => {
-  const [{ data: issue }, { data: comments }] = await Promise.all([
-    github.rest.issues.get({ ...split(repo), issue_number: number }),
-    github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 }),
-  ]);
-  return {
-    number: issue.number,
-    title: issue.title,
-    url: issue.html_url,
-    state: issue.state === 'closed' ? 'closed' : 'open',
-    stateReason: issue.state_reason ?? undefined,
-    author: issue.user?.login ?? '',
-    labels: issue.labels.map(label => (typeof label === 'string' ? label : (label.name ?? ''))).filter(Boolean),
-    body: issue.body ?? '',
-    comments: comments.map(comment => ({
-      author: comment.user?.login ?? '',
-      createdAt: comment.created_at,
-      body: comment.body ?? '',
-    })),
-  };
-};
 
 // Auto mode reads issues too, from its own file.

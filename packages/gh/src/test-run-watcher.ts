@@ -29,8 +29,6 @@ export const dispatchTests = async (github: Octokit, repo: string, ref: string, 
   return typeof id === 'number' ? id : undefined;
 };
 
-export const isTestRun = (workflow: string, branch: string) => workflow === PR_WORKFLOW && branch.startsWith(TEST_REF_PREFIX);
-
 export const testFailures = (jobs: RunJob[]): string[] =>
   jobs.flatMap(job => {
     if (job.failures !== undefined && job.failures.length > 0) {

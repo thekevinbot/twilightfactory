@@ -35,9 +35,7 @@
     "@octokit/auth-app": "^8.3.1",
     "@octokit/auth-oauth-device": "^8.0.5",
     "@octokit/rest": "^22.0.1",
-    "@octokit/webhooks": "^14.2.0",
-    "lru-cache": "^11.5.3",
-    "p-queue": "^10.0.0"
+    "lru-cache": "^11.5.3"
   },
   "wireit": {
     "build": {
@@ -69,7 +67,7 @@
       ]
     },
     "test": {
-      "command": "vitest run",
+      "command": "vitest run tests",
       "files": [
         "src/**/*.ts",
         "tests/**/*.ts"

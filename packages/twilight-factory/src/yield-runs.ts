@@ -28,7 +28,7 @@ const requeue = async (github: ReturnType<typeof gh.client>, repo: string, cwd: 
   }
 };
 
-export const yieldRuns = (events: Pick<gh.GH, 'on'>, github: ReturnType<typeof gh.client>, repo: string, cwd: string, onError: (error: unknown) => void) => {
+export const yieldRuns = (events: gh.Events, github: ReturnType<typeof gh.client>, repo: string, cwd: string, onError: (error: unknown) => void) => {
   let queue = Promise.resolve();
   return events.on('runs.yield', ({ data }) => {
     for (const run of data) {

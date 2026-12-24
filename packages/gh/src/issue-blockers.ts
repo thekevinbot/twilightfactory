@@ -1,4 +1,4 @@
-import type { GH } from './gh.js';
+import type { Events } from './gh-events.js';
 
 export interface IssueBlockers {
   // The open issues that block it, or undefined while no event has named them.
@@ -8,7 +8,7 @@ export interface IssueBlockers {
 
 // Each open issue's open blockers, as the issue events name them (#2183). Subscribe before the first poll, which names them
 // for every open issue.
-export const issueBlockers = (events: Pick<GH, 'on'>, onChange: () => void = () => undefined): IssueBlockers => {
+export const issueBlockers = (events: Events, onChange: () => void = () => undefined): IssueBlockers => {
   const known = new Map<number, number[]>();
   const stop = events.on('issues', ({ type, data }) => {
     const before = known.get(data.number)?.join(',');

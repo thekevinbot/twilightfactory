@@ -2,14 +2,13 @@ import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { LRUCache } from 'lru-cache';
 import { Octokit } from '@octokit/rest';
-import { type Calls, counted, routeOf, takePoolCallers, takePoolCalls } from './calls.js';
+import { type Calls, counted, routeOf, takePoolRoutes, takePoolCalls } from './calls.js';
 import { holder } from './held.js';
 import { sending } from './quiet.js';
 import { inLine, Line, lineOf, notificationTurn, secondaryWait, slotsOf, stallMs } from './lines.js';
-import { callerOf, PATH_HEADER, pathOf } from './request-path.js';
 import { type Fetch, timed } from './timed-fetch.js';
 
-export { type Calls, takePoolCallers, takePoolCalls } from './calls.js';
+export { type Calls, takePoolRoutes, takePoolCalls } from './calls.js';
 
 type Options = ConstructorParameters<typeof Octokit>[0];
 
@@ -198,8 +197,8 @@ export const pooled = (
     request: { log: silent, ...options.request, ...(timeout === undefined ? {} : { fetch: timed(fetch ?? globalThis.fetch, timeout, spent) }) },
   });
   octokit.hook.wrap('request', async (request, requestOptions) => {
-    requestOptions.headers = { 'x-github-api-version': API_VERSION, [PATH_HEADER]: pathOf(requestOptions), ...requestOptions.headers };
-    const caller = `${callerOf()} ${routeOf(requestOptions.method, requestOptions.url)}`;
+    requestOptions.headers = { 'x-github-api-version': API_VERSION, ...requestOptions.headers };
+    const route = routeOf(requestOptions.method, requestOptions.url);
     checkPaused(pool);
     const hold = holder(pool, requestOptions, octokit.request.endpoint(requestOptions));
     const kept = hold.held(held);
@@ -220,7 +219,7 @@ export const pooled = (
           return counted(
             pool,
             endpoint.url,
-            caller,
+            route,
             slotsOf(pool).schedule(priority, async () => request(requestOptions)),
           );
         });
@@ -276,6 +275,6 @@ const tokenPool = (token: string) => `token:${createHash('sha256').update(token)
 
 export const takeCalls = (token: string): Calls => takePoolCalls(tokenPool(token));
 
-export const takeCallers = (token: string): [string, number][] => takePoolCallers(tokenPool(token));
+export const takeRoutes = (token: string): [string, number][] => takePoolRoutes(tokenPool(token));
 
 export const client = (token: string, options: Options = {}, pacing: Pacing = {}): Octokit => pooled(tokenPool(token), { auth: token, ...options }, pacing);

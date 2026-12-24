@@ -5,8 +5,8 @@ import { pullFamily } from './store-pulls.js';
 import { type Family, type Fire, type Query, text } from './store-rows.js';
 import { runFamily } from './store-runs.js';
 
-// GitHub's changes as GH's events, read from the sync's copy (#3396): the sync is GitHub's one reader, so the loop
-// learns of a change when dirsql sees its file. Each `on` replays what GH's first poll fired, then live changes.
+// GitHub's changes as events, read from the sync's copy (#3396): the sync is GitHub's one reader, so the loop
+// learns of a change when dirsql sees its file. Each `on` fires the current state, then live changes.
 
 type Handler = (event: { type: string; key: string; data: never; via: 'poll' }) => void;
 
@@ -16,7 +16,7 @@ const COALESCE_MS = 10;
 const familyOf = (type: string) => type.split('.')[0] ?? type;
 
 export interface StoreEvents {
-  on: gh.GH['on'];
+  on: gh.Events['on'];
   // Settles once the sync's first full read is in and every family's read of it has reached the handlers so far.
   replayed: () => Promise<void>;
   stop: () => Promise<void>;
@@ -113,7 +113,7 @@ export const storeEvents = (cwd: string): StoreEvents => {
       return () => {
         own.delete(handler);
       };
-    }) as gh.GH['on'],
+    }) as gh.Events['on'],
     replayed: async () => {
       await firstSync();
       for (const family of FAMILIES) {

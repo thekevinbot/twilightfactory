@@ -15,13 +15,7 @@ const openBug = async (cwd: string, test: string) => {
 
 // A train retries a failed spec (#3532), so tf files a bug for each test a train's run passed only on a retry (#3541).
 // Decided on the runs' changes, outside any state machine, as yield-runs is.
-export const fileFlakyBugs = (
-  events: Pick<gh.GH, 'on'>,
-  github: ReturnType<typeof gh.client>,
-  repo: string,
-  cwd: string,
-  onError: (error: unknown) => void,
-) => {
+export const fileFlakyBugs = (events: gh.Events, github: ReturnType<typeof gh.client>, repo: string, cwd: string, onError: (error: unknown) => void) => {
   let queue = Promise.resolve();
   return events.on('runs.run', ({ data: run }) => {
     if (run.workflow !== gh.TRAIN_WORKFLOW || !gh.isTrainBranch(run.branch)) {

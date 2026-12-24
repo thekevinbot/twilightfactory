@@ -1,35 +1,7 @@
-// What an agent's task carries: tf's agents have no GitHub access (#805). The loop builds it for `tf prompt` from
-// what its client holds, so these send only what it doesn't hold yet (#1403).
-import type { Octokit } from '@octokit/rest';
-import { issuePullRequests } from './fix-pull-requests.js';
-import { recentRepoComments } from './issue-lists.js';
-import { RED_LABEL } from './index.js';
-
-const split = (repo: string) => {
-  const [owner = '', name = ''] = repo.split('/');
-  return { owner, repo: name };
-};
-
 export interface ThreadComment {
   body: string;
   createdAt: string;
 }
-
-// A held answer for the thread can predate the comment that started the agent, which the loop saw in the repository's
-// recent comments; those are held too, so the thread takes its comments from both (#1797).
-const threadComments = async (github: Octokit, repo: string, number: number): Promise<ThreadComment[]> => {
-  const [own, recent] = await Promise.all([
-    github.rest.issues.listComments({ ...split(repo), issue_number: number, per_page: 100 }).then(({ data }) => data),
-    recentRepoComments(github, repo).then(
-      comments => comments.filter(({ issue_url }) => issue_url?.endsWith(`/issues/${number}`)),
-      () => [],
-    ),
-  ]);
-  const held = new Set(own.map(({ id }) => id));
-  return [...own, ...recent.filter(({ id }) => !held.has(id))]
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .map(({ body, created_at }) => ({ body: body ?? '', createdAt: created_at }));
-};
 
 export interface IssueThread {
   title: string;
@@ -40,14 +12,3 @@ export interface IssueThread {
   // Its pull requests closed without merging, each with its comments (#1115).
   rejected: { url: string; comments: ThreadComment[] }[];
 }
-
-export const issueThread = async (github: Octokit, repo: string, issue: number): Promise<IssueThread> => {
-  const [{ data }, comments] = await Promise.all([github.rest.issues.get({ ...split(repo), issue_number: issue }), threadComments(github, repo, issue)]);
-  const closed = await issuePullRequests(github, repo, issue, { closed: true }).then(
-    pulls => pulls.filter(pr => pr.closed && !pr.merged),
-    () => [],
-  );
-  const rejected = await Promise.all(closed.map(async pr => ({ url: pr.url, comments: await threadComments(github, repo, pr.number) })));
-  const red = (data.labels ?? []).some(label => (typeof label === 'string' ? label : label.name) === RED_LABEL);
-  return { title: data.title, body: data.body ?? '', comments, red, rejected };
-};

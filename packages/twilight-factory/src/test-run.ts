@@ -25,7 +25,7 @@ interface Remote {
   cwd: string;
   github: ReturnType<typeof gh.client>;
   repo: string;
-  events: Pick<gh.GH, 'on'>;
+  events: gh.Events;
 }
 
 // `tf test`: pushes `sha` to a throwaway ref, runs pr-tests.yml there with the vitest `args`, hears its end from the

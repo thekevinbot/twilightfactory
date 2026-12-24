@@ -153,7 +153,7 @@ export const tfCore = ({ cwd, config = () => loadConfig(cwd), screen, agents, af
     refreshMs(cwd)
       .then(refresh => {
         const { main, pullRequests, agents: tendAgents, scheduled, train } = machines;
-        // Main's own GH reruns it when its runs, head or red issues change; `refresh` stands for the clock.
+        // The store's events rerun it when main's runs, head or red issues change; `refresh` stands for the clock.
         listen(cwd, { timer: refresh }, () => void main());
         // The timer stands for the pull request agents' processes and worktrees.
         listen(cwd, { tables: ['pull_requests', 'merge_states', 'pull_request_comments', 'sync'], timer: refresh }, () => void pullRequests());

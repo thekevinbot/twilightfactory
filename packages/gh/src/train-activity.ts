@@ -1,4 +1,4 @@
-import type { GH } from './gh.js';
+import type { Events } from './gh-events.js';
 import type { RunJob } from './jobs.js';
 import type { TestsProgress } from './progress.js';
 import type { Run } from './runs.js';
@@ -19,7 +19,7 @@ export interface TrainActivity {
 }
 
 // What each running train run is doing, as last read (#2595).
-export const trainActivity = (events: Pick<GH, 'on'>, onChange: () => void = () => undefined): TrainActivity => {
+export const trainActivity = (events: Events, onChange: () => void = () => undefined): TrainActivity => {
   const known = new Map<number, TrainRun>();
   const stop = events.on('train_run.activity', ({ data }) => {
     if (data.run.status === 'completed') {

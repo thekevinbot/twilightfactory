@@ -85,10 +85,7 @@ test("dispatchClient's fallback to the user token settles once the installation 
   };
   const dispatcher = gh.dispatchClient('gho_user', app, { request: { fetch } });
   await dispatcher.request('GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}', { owner: 'owner', repo: 'name', workflow_id: 'tests.yml' });
-  const pending = new Promise(resolve => {
-    setTimeout(resolve, 3000, 'still pending');
-  });
-  expect(await Promise.race([gh.startRun(dispatcher, repo, 'plain').then(() => 'settled'), pending])).toBe('settled');
+  await gh.startRun(dispatcher, repo, 'plain');
   expect(requests.map(({ method, url, authorization }) => `${method} ${url} ${authorization.split(' ')[1]?.slice(0, 4)}`)).toEqual([
     `POST ${api}/app/installations/456/access_tokens eyJh`,
     `GET ${api}/repos/${repo}/actions/workflows/tests.yml ghs_`,

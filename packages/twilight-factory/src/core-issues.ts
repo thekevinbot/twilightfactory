@@ -22,9 +22,9 @@ interface IssueRunOptions {
 export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, firstSignIn, notify, firstRead }: IssueRunOptions) => {
   let tickIssues: (() => void) | undefined;
   let read = false;
-  // The issue-to-PR map on the issue machines' GH, which the scheduled machine reads too (#1158, #1468).
+  // The issue-to-PR map on the issue machines' events, which the scheduled machine reads too (#1158, #1468).
   let pullRequestMap: gh.IssuePullRequestMap | undefined;
-  // From the same GH: each open issue's open blockers, which the pane nests it under (#2183), and what each running
+  // From the same events: each open issue's open blockers, which the pane nests it under (#2183), and what each running
   // train run is doing, which the system tab shows (#2595).
   let blockers: gh.IssueBlockers | undefined;
   let trainRuns: gh.TrainActivity | undefined;

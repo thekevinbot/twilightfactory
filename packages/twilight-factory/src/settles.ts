@@ -1,6 +1,6 @@
 import { machineRunning, onRan } from './machine-runs.js';
 
-// Under `tf run --ticks`, a line each time the loop goes quiet: every GH watch has answered its first poll, no request
+// Under `tf run --ticks`, a line each time the loop goes quiet: no request
 // or socket read is under way and no machine runs. It counts the state reads answered so far, so a spec waits on the
 // quiet after its own read rather than for a set time (#3681).
 export const settles = (print: (stateReads: number) => void, github: Promise<typeof import('twilight-gh')>) => {

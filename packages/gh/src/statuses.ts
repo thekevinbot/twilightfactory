@@ -53,12 +53,6 @@ const toStatus = (status: ApiStatus): CommitStatus => ({
   createdAt: status.created_at ?? new Date().toISOString(),
 });
 
-// A commit's statuses, newest first, for gh's main watcher, which keeps tf's store current.
-export const listStatuses = async (github: Octokit, repo: string, sha: string): Promise<CommitStatus[]> => {
-  const { data } = await github.rest.repos.listCommitStatusesForRef({ ...split(repo), ref: sha, per_page: 100 });
-  return (data as ApiStatus[]).map(toStatus);
-};
-
 // Whether GitHub refused tf's last dispatch of tests, from a commit's statuses, for the pane (#1343).
 export const dispatchFailedIn = (statuses: CommitStatus[]): boolean => statuses.find(({ context }) => context === TESTS_STATUS)?.state === 'error';
 

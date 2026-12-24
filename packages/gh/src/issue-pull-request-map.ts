@@ -1,56 +1,9 @@
-import type { Octokit } from '@octokit/rest';
 import type { IssuePullRequest } from './fix-pull-requests.js';
-import type { GH } from './gh.js';
-
-const split = (repo: string) => {
-  const [owner = '', name = ''] = repo.split('/');
-  return { owner, repo: name };
-};
-
-interface Node {
-  number: number;
-  url: string;
-  headRefName: string;
-  headRefOid: string;
-  merged: boolean;
-  closed: boolean;
-  isDraft: boolean;
-  closingIssuesReferences: { nodes: { number: number }[] };
-}
-
-const fields = 'number url headRefName headRefOid merged closed isDraft closingIssuesReferences(first: 20) { nodes { number } }';
-
-// Every open pull request, and the recently updated ones so a merge or close is in it too.
-const query = `query IssuePullRequestMap($owner: String!, $repo: String!) {
-  repository(owner: $owner, name: $repo) {
-    open: pullRequests(states: OPEN, first: 100) { nodes { ${fields} } }
-    recent: pullRequests(first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { ${fields} } }
-  }
-}`;
+import type { Events } from './gh-events.js';
 
 export interface LinkedPullRequest extends IssuePullRequest {
   closes: number[];
 }
-
-const linked = (node: Node): LinkedPullRequest => ({
-  number: node.number,
-  branch: node.headRefName,
-  headSha: node.headRefOid,
-  merged: node.merged,
-  draft: node.isDraft,
-  url: node.url,
-  closed: node.closed,
-  closes: node.closingIssuesReferences.nodes.map(({ number }) => number),
-});
-
-const read = async (github: Octokit, repo: string): Promise<Map<number, LinkedPullRequest>> => {
-  const result = await github.graphql<{ repository: { open: { nodes: Node[] }; recent: { nodes: Node[] } } }>(query, split(repo));
-  const pulls = new Map<number, LinkedPullRequest>();
-  for (const node of [...result.repository.recent.nodes, ...result.repository.open.nodes]) {
-    pulls.set(node.number, linked(node));
-  }
-  return pulls;
-};
 
 // Opened, edited (a new `Fixes #N`) and closed change who closes what.
 const CHANGES = ['pull_request.opened', 'pull_request.edited', 'pull_request.closed'] as const;
@@ -67,12 +20,8 @@ export interface IssuePullRequestMap {
   stop: () => void;
 }
 
-// Which pull requests close which issues, from one query that reruns only after a pull request event (#1389).
-export const issuePullRequestMap = (events: Pick<GH, 'on'>, github: Octokit, repo: string): IssuePullRequestMap =>
-  linkedPullRequestMap(events, () => read(github, repo));
-
 // The same map over any read of the pull requests, such as the sync's copy.
-export const linkedPullRequestMap = (events: Pick<GH, 'on'>, readAll: () => Promise<Map<number, LinkedPullRequest>>): IssuePullRequestMap => {
+export const linkedPullRequestMap = (events: Events, readAll: () => Promise<Map<number, LinkedPullRequest>>): IssuePullRequestMap => {
   let version = 0;
   let last: { version: number; pulls: Promise<Map<number, LinkedPullRequest>> } | undefined;
   const stale = () => {

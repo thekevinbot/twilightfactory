@@ -33,7 +33,7 @@ const moved = (fire: Fire, was: Pull, { row, conflicted }: Pull) => {
   }
 };
 
-// Pull requests, and which conflict with their base. GH's first poll fired each open one as opened.
+// Pull requests, and which conflict with their base. A new listener first hears each open one as opened.
 export const pullFamily: Family<Pulls> = {
   tables: ['pull_requests', 'merge_states'],
   read: async query => {

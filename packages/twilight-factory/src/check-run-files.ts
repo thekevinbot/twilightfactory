@@ -7,7 +7,7 @@ import { database, SETTINGS_DIR } from './dirsql.js';
 // run's progress is read from (#3395). Derived from GitHub, so ignored by git.
 export const CHECK_RUNS_DIR = path.join(SETTINGS_DIR, 'check-runs');
 
-export const checkRunFiles = (events: Pick<gh.GH, 'on'>, cwd: string, onError: (error: unknown) => void) => {
+export const checkRunFiles = (events: gh.Events, cwd: string, onError: (error: unknown) => void) => {
   const dir = path.join(cwd, CHECK_RUNS_DIR);
   return events.on('runs.check_runs', ({ data }) => {
     try {

@@ -1,20 +1,4 @@
 import { stripVTControlCharacters } from 'node:util';
-import type { Octokit } from '@octokit/rest';
-import { asEvent } from './request-path.js';
-
-const split = (repo: string) => {
-  const [owner = '', name = ''] = repo.split('/');
-  return { owner, repo: name };
-};
-
-export interface FailedJob {
-  name: string;
-  conclusion: string;
-  step: string;
-  testsRan: boolean;
-  error?: string | undefined;
-  failingTests?: string[];
-}
 
 export const STEP_FAILED = new Set(['failure', 'timed_out', 'cancelled']);
 
@@ -86,72 +70,6 @@ export const failureText = ({ test, message }: FailingTest): string =>
       .map(text => `  ${text}`),
   ].join('\n');
 
-const failingTests = (log: string): string[] => failures(log).map(failureText);
-
-// A job's log, read for tf's local store, which every reader of a log reads (#3393). It goes as a store fill, not a plain read.
-export const jobLog = async (github: Octokit, repo: string, jobId: number): Promise<string> => {
-  const { data } = await asEvent(() => github.rest.actions.downloadJobLogsForWorkflowRun({ ...split(repo), job_id: jobId }), 'job logs');
-  return String(data);
-};
-
-// Reads a job's log by its id: tf passes its store's, so a log is read from GitHub once.
-export type JobLogReader = (jobId: number) => Promise<string>;
-
-// Every failed job of a run, with the line that says why its tests never ran, or its failing tests.
-export const failedJobs = async (github: Octokit, repo: string, runId: number, log: JobLogReader): Promise<FailedJob[]> => {
-  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
-  const jobs = data.jobs.filter(job => job.conclusion !== null && STEP_FAILED.has(job.conclusion));
-  return Promise.all(
-    jobs.map(async job => {
-      const steps = (job.steps ?? []).map(({ name, conclusion }) => ({ name, conclusion }));
-      const failedAt = steps.findIndex(({ conclusion }) => conclusion !== null && STEP_FAILED.has(conclusion));
-      const failedStep = steps[failedAt]?.name ?? 'unknown';
-      const failed: FailedJob = { name: job.name, conclusion: job.conclusion ?? '', step: failedStep, testsRan: true };
-      const text = await log(job.id).catch(() => '');
-      if (failedAt < 0 || !skippedTests(steps, failedAt)) {
-        const tests = failingTests(text);
-        if (tests.length > 0) {
-          failed.failingTests = tests;
-        }
-        return failed;
-      }
-      failed.testsRan = false;
-      failed.error = errorLine(text, failedStep);
-      return failed;
-    }),
-  );
-};
-
-export interface Job {
-  id: number;
-  name: string;
-  url: string;
-  status: string;
-  conclusion: string;
-  startedAt: string;
-  completedAt: string;
-  steps: { name: string; status: string }[];
-}
-
-export type ApiJob = Awaited<ReturnType<Octokit['rest']['actions']['listJobsForWorkflowRun']>>['data']['jobs'][number];
-
-export const toJob = (job: ApiJob): Job => ({
-  id: job.id,
-  name: job.name,
-  url: job.html_url ?? '',
-  status: job.status,
-  conclusion: job.conclusion ?? '',
-  startedAt: job.started_at,
-  completedAt: job.completed_at ?? '',
-  steps: (job.steps ?? []).map(({ name, status }) => ({ name, status })),
-});
-
-// Every job of a run's latest attempt, with when it started and finished.
-export const runJobs = async (github: Octokit, repo: string, runId: number): Promise<Job[]> => {
-  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
-  return data.jobs.map(toJob);
-};
-
 export interface RunJob {
   id: number;
   name: string;
@@ -168,55 +86,3 @@ export interface RunJob {
   // Tests that failed and then passed on a retry, when its log was read (#3541).
   flaky?: FailingTest[];
 }
-
-// They fill tf's copy of the run, which gh keeps current, so they go as event reads, not plain ones (#3394).
-const jobAnnotations = async (github: Octokit, repo: string, jobId: number): Promise<string[]> => {
-  const { data } = await asEvent(() => github.rest.checks.listAnnotations({ ...split(repo), check_run_id: jobId, per_page: 100 }), 'runs annotations');
-  return data.map(({ message }) => message ?? '').filter(Boolean);
-};
-
-const withFlaky = (job: RunJob, text: string): RunJob => {
-  const flaky = flakyTests(text);
-  return flaky.length > 0 ? { ...job, flaky } : job;
-};
-
-// Every job of a run's latest attempt, and for each failed one its log's reason or failing tests (#2688). With
-// `passedLogs`, a passed job's log is read too, for the tests it passed only on a retry (#3541).
-export const runJobDetails = async (
-  github: Octokit,
-  repo: string,
-  runId: number,
-  log: JobLogReader = jobId => jobLog(github, repo, jobId),
-  { passedLogs = false } = {},
-): Promise<RunJob[]> => {
-  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...split(repo), run_id: runId, filter: 'latest', per_page: 100 });
-  return Promise.all(
-    data.jobs.map(async job => {
-      const found: RunJob = {
-        id: job.id,
-        name: job.name,
-        status: job.status,
-        conclusion: job.conclusion ?? '',
-        startedAt: job.started_at,
-        completedAt: job.completed_at ?? '',
-      };
-      if (job.conclusion === 'success' && passedLogs) {
-        return withFlaky(found, await log(job.id).catch(() => ''));
-      }
-      if (job.conclusion === null || !STEP_FAILED.has(job.conclusion)) {
-        return found;
-      }
-      const steps = (job.steps ?? []).map(({ name, conclusion }) => ({ name, conclusion }));
-      const failedAt = steps.findIndex(({ conclusion }) => conclusion !== null && STEP_FAILED.has(conclusion));
-      found.step = steps[failedAt]?.name ?? 'unknown';
-      found.annotations = await jobAnnotations(github, repo, job.id).catch(() => []);
-      const text = await log(job.id).catch(() => '');
-      if (failedAt >= 0 && skippedTests(steps, failedAt)) {
-        found.error = errorLine(text, found.step);
-      } else {
-        found.failures = failures(text);
-      }
-      return withFlaky(found, text);
-    }),
-  );
-};

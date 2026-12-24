@@ -42,7 +42,7 @@ const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions)
 };
 
 // Each pass reruns when an input it reads changes, and once at start to catch what changed while tf was down.
-// No list read shows a pull request becoming conflicted (GitHub computes it after main moves), so GH's event does.
+// No list read shows a pull request becoming conflicted (GitHub computes it after main moves), so its event does.
 export const pullRequestEvents = async (
   cwd: string,
   onError: (error: unknown) => void,

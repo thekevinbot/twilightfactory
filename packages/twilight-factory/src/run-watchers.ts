@@ -5,7 +5,7 @@ import { backfillRun, backfillTrains } from './train-backfill.js';
 import { yieldRuns } from './yield-runs.js';
 
 // Not the issues', but they live as long as the issue machines do, beside #2659's issues (#2688). Returns their stops.
-export const watchRuns = (runs: Pick<gh.GH, 'on'>, github: GitHub, repo: string, cwd: string, onError: (error: unknown) => void) => {
+export const watchRuns = (runs: gh.Events, github: GitHub, repo: string, cwd: string, onError: (error: unknown) => void) => {
   void backfillTrains(cwd).catch(() => undefined);
   // Each new run gives lineage to a train build tf has no record of (#2739).
   runs.on('runs.run', ({ data }) => void backfillRun(cwd, data));

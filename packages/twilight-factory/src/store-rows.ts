@@ -1,10 +1,10 @@
-// What each family of the sync's copy shares: how its rows read, and how a change fires as one of GH's events.
+// What each family of the sync's copy shares: how its rows read, and how a change fires as an event.
 
 export type Row = Record<string, unknown>;
 export type Query = (sql: string, params?: unknown[]) => Promise<Row[]>;
 export type Fire = (type: string, key: string, data: unknown) => void;
 
-// One family of tables: what it reads, the events a change between two reads fires, and what GH's first poll fired.
+// One family of tables: what it reads, the events a change between two reads fires, and what a new listener hears first.
 export interface Family<S> {
   tables: string[];
   read: (query: Query) => Promise<S>;

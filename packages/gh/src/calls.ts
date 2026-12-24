@@ -29,30 +29,30 @@ const callKind = (url: string): keyof Calls => {
   return 'other';
 };
 
-const count = (pool: string, url: string, caller: string) => {
+const count = (pool: string, url: string, route: string) => {
   const counts = calls.get(pool) ?? noCalls();
   counts[callKind(url)] += 1;
   calls.set(pool, counts);
-  countCaller(pool, caller);
+  countRoute(pool, route);
 };
 
 // A 304 and a call that never got an answer cost no rate limit.
-export const counted = async <T>(pool: string, url: string, caller: string, sent: T | Promise<T>): Promise<T> => {
+export const counted = async <T>(pool: string, url: string, route: string, sent: T | Promise<T>): Promise<T> => {
   try {
     const answer = await sent;
-    count(pool, url, caller);
+    count(pool, url, route);
     return answer;
   } catch (error) {
     const { status } = error as { status?: number };
     if (status !== undefined && status !== 304) {
-      count(pool, url, caller);
+      count(pool, url, route);
     }
     throw error;
   }
 };
 
-// Calls per caller and route since the last take, so the log says which watcher or read spends them (#2954).
-const byCaller = new Map<string, Map<string, number>>();
+// Calls per route since the last take, so the log says what spends them (#2954).
+const byRoute = new Map<string, Map<string, number>>();
 
 // The route with its repository left out, as `GET /pulls/{pull_number}`.
 export const routeOf = (method: string, url: string) => {
@@ -60,16 +60,16 @@ export const routeOf = (method: string, url: string) => {
   return `${method} ${decodeURIComponent(path) || '/'}`;
 };
 
-const countCaller = (pool: string, caller: string) => {
-  const counts = byCaller.get(pool) ?? new Map<string, number>();
-  counts.set(caller, (counts.get(caller) ?? 0) + 1);
-  byCaller.set(pool, counts);
+const countRoute = (pool: string, route: string) => {
+  const counts = byRoute.get(pool) ?? new Map<string, number>();
+  counts.set(route, (counts.get(route) ?? 0) + 1);
+  byRoute.set(pool, counts);
 };
 
 // Most calls first.
-export const takePoolCallers = (pool: string): [string, number][] => {
-  const counts = byCaller.get(pool) ?? new Map<string, number>();
-  byCaller.delete(pool);
+export const takePoolRoutes = (pool: string): [string, number][] => {
+  const counts = byRoute.get(pool) ?? new Map<string, number>();
+  byRoute.delete(pool);
   return [...counts].sort(([a, one], [b, other]) => other - one || a.localeCompare(b));
 };
 

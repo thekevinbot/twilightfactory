@@ -1,5 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { isWrite, type Sent } from './request-path.js';
+
+interface Sent {
+  method?: string;
+  url?: string;
+  query?: unknown;
+}
+
+const isWrite = ({ method, url, query }: Sent) =>
+  url === '/graphql' ? typeof query === 'string' && /^\s*mutation\b/.test(query) : method !== 'GET' && method !== 'HEAD';
 
 interface Job {
   priority: number;

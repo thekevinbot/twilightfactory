@@ -1,4 +1,5 @@
-import type { Issue, IssueComment, LabeledIssue } from './issue-watchers.js';
+import type { Handler } from './events.js';
+import type { Issue, IssueComment, LabeledIssue } from './issue-changes.js';
 import type { MainValues } from './main-watcher.js';
 import type { MergeStates } from './merge-state-watcher.js';
 import type { PullRequestRecord } from './pull-request-records.js';
@@ -72,4 +73,9 @@ export interface GHEvents {
   'merge_states.read': MergeStates;
   releases: Release[];
   'releases.changed': Release[];
+}
+
+// Hears an event type until the function it returns is called.
+export interface Events {
+  on: <K extends keyof GHEvents>(type: K, handler: Handler<GHEvents[K]>) => () => void;
 }

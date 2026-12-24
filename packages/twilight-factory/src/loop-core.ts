@@ -27,10 +27,10 @@ const logCalls = (when: string, onError: (error: unknown) => void) =>
   githubToken(() => undefined).then(token => {
     const { pr, issue, run, graphql, other } = gh.takeCalls(token);
     process.stdout.write(`github calls: ${when}: pr ${pr}, issue ${issue}, run ${run}, graphql ${graphql}, other ${other}\n`);
-    const callers = gh.takeCallers(token);
-    if (callers.length > 0) {
-      const spent = callers.map(([caller, count]) => [caller, count].join(' ')).join(', ');
-      process.stdout.write(`github calls by caller: ${when}: ${spent}\n`);
+    const routes = gh.takeRoutes(token);
+    if (routes.length > 0) {
+      const spent = routes.map(([route, count]) => [route, count].join(' ')).join(', ');
+      process.stdout.write(`github calls by route: ${when}: ${spent}\n`);
     }
   }, onError);
 

@@ -1,5 +1,4 @@
 import type { Octokit } from '@octokit/rest';
-import { type Detail, PER_PAGE, pullRequest } from './pull-request-watchers.js';
 
 export interface PullRequest {
   number: number;
@@ -75,52 +74,6 @@ export const disableAutoMerge = async (github: Octokit, { nodeId }: Pick<PullReq
   await github.graphql(disableAutoMergeMutation, { pullRequestId: nodeId });
 };
 
-// Each open pull request's head branch and commit, drafts included.
-export const openHeads = async (github: Octokit, repo: string) => {
-  const [owner = '', name = ''] = repo.split('/');
-  const { data } = await github.rest.pulls.list({ owner, repo: name, state: 'open', per_page: PER_PAGE });
-  return data.map(({ number, head }) => ({ number, head: head.ref, headSha: head.sha }));
-};
-
 export interface ConflictedPullRequest extends PullRequest {
   headSha: string;
 }
-
-export interface Mergeability {
-  conflicted: ConflictedPullRequest[];
-  // GitHub has not computed these yet; a later read will tell.
-  unknown: number[];
-  open: number[];
-  // Open drafts. Their mergeability is never read.
-  drafts: number[];
-}
-
-// The open pull requests that are not drafts, read one by one because the list omits mergeability. ETags make unchanged ones free.
-export const openMergeability = async (github: Octokit, repo: string): Promise<Mergeability> => {
-  const [owner = '', name = ''] = repo.split('/');
-  const { data } = await github.rest.pulls.list({ owner, repo: name, state: 'open', per_page: PER_PAGE });
-  const result: Mergeability = { conflicted: [], unknown: [], open: [], drafts: [] };
-  for (const { number, draft } of data) {
-    if (draft) {
-      result.drafts.push(number);
-      continue;
-    }
-    result.open.push(number);
-    const item = (await github.rest.pulls.get({ owner, repo: name, pull_number: number })).data as unknown as Detail;
-    if (item.mergeable_state === 'dirty') {
-      result.conflicted.push({ ...pullRequest(item), headSha: item.head.sha });
-    }
-    if (item.mergeable_state === 'unknown') {
-      result.unknown.push(number);
-    }
-  }
-  return result;
-};
-
-// The open pull requests and drafts, from the list alone: a pull request's own REST read embeds the repository, which
-// every push changes, so it costs rate limit each time (#1139).
-export const openPullRequestNumbers = async (github: Octokit, repo: string): Promise<{ open: number[]; drafts: number[] }> => {
-  const [owner = '', name = ''] = repo.split('/');
-  const { data } = await github.rest.pulls.list({ owner, repo: name, state: 'open', per_page: PER_PAGE });
-  return { open: data.filter(({ draft }) => !draft).map(({ number }) => number), drafts: data.filter(({ draft }) => draft).map(({ number }) => number) };
-};

@@ -87,7 +87,7 @@ const parentMoved = (fire: Fire, all: Issues, was: Issue, issue: Issue) => {
 
 const edited = (was: Issue, issue: Issue) => was.title !== issue.title || was.body !== issue.body || was.blockedBy !== issue.blockedBy;
 
-// Issues and their sub-issues. GH's first poll fired each open issue as opened, and each open epic's sub-issues.
+// Issues and their sub-issues. A new listener first hears each open issue as opened, and each open epic's sub-issues.
 export const issueFamily: Family<Issues> = {
   tables: ['issues'],
   read: async query => {
@@ -129,7 +129,7 @@ export const issueFamily: Family<Issues> = {
   },
 };
 
-// Comments on issues and pull requests. GH's first poll fired none, so only those new since the watch began fire.
+// Comments on issues and pull requests. Only those new since the watch began fire.
 export const commentFamily: Family<Map<string, Row>> = {
   tables: ['issue_comments', 'pull_request_comments'],
   read: async query => {
