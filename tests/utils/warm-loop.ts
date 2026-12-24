@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { afterEach, beforeEach } from 'vitest';
 import { until } from './delivery.ts';
 import { idleGitHub } from './github.ts';
@@ -8,10 +10,18 @@ import { seedStore } from './store.ts';
 type Options = NonNullable<Parameters<typeof idleGitHub>[2]> & {
   // tf's own settings, such as how long a tick may take.
   env?: Record<string, string>;
+  // The checkout's .twilightfactory.toml.
+  config?: string;
 };
 
-const boot = async (repo: string, { env = {}, ...options }: Options = {}) => {
+const boot = async (
+  repo: string,
+  { env = {}, config, ...options }: Options = {},
+) => {
   const { cwd, sha } = await checkout(repo);
+  if (config) {
+    await writeFile(path.join(cwd, '.twilightfactory.toml'), config);
+  }
   const github = await idleGitHub(repo, sha, options);
   const loop = await runLoop(cwd, { ...github.env, ...env });
   const stop = async () => {

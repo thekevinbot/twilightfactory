@@ -52,23 +52,27 @@ export const runReads = (
     run_started_at: began,
     html_url: `https://github.com/${repo}/actions/runs/2`,
   };
+  // Two shards that each did half, the first failure in one and the rest in the other.
+  const [done, total] = [running.done / 2, running.total / 2];
+  const shards = [
+    { done, total, failed: running.failed.slice(0, 1) },
+    { done, total, failed: running.failed.slice(1) },
+  ];
   return [
     stub(1, 'GET', runs, { total_count: 2, workflow_runs: [live, passed] }),
     stub(1, 'GET', `${base}/commits/${sha}/check-runs`, {
-      total_count: 1,
-      check_runs: [
-        {
-          id: 11,
-          name: 'tests progress',
-          head_sha: sha,
-          status: 'in_progress',
-          conclusion: null,
-          output: {
-            title: `${running.done}/${running.total}`,
-            summary: running.failed.join('\n'),
-          },
+      total_count: shards.length,
+      check_runs: shards.map((shard, index) => ({
+        id: 11 + index,
+        name: `tests progress (${index + 1}/${shards.length})`,
+        head_sha: sha,
+        status: 'in_progress',
+        conclusion: null,
+        output: {
+          title: `${shard.done}/${shard.total}`,
+          summary: shard.failed.join('\n'),
         },
-      ],
+      })),
     }),
   ];
 };

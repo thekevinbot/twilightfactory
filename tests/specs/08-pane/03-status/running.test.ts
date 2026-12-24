@@ -31,7 +31,7 @@ describe('A run with no failures', () => {
   });
 });
 
-/** Two of the 412 tests done have failed. */
+/** Two of the 412 tests done have failed, one in each of the run's two shards, which report apart (#1024). */
 describe('A run with failures', () => {
   const claude = claudePool({
     tests: 1,
