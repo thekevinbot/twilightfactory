@@ -76,6 +76,7 @@ export const issueMachines = ({
       () => false,
     );
   let autoPickup = readAutoPickup();
+  let looked = false;
 
   const agent = (number: number, entry: Tracked) => async () => {
     if (entry.issue === undefined) {
@@ -232,6 +233,10 @@ export const issueMachines = ({
     if ((type === 'issues.labeled' || type === 'issues.unlabeled') && 'label' in data && data.label === 'claim') {
       entry.claimed = type === 'issues.labeled';
     }
+    // Filed with claim on it, as a failing main's fixer is. Not before the first tick: the store may be half read.
+    if (type === 'issues.opened' && looked && data.labels.includes('claim')) {
+      entry.claimed = true;
+    }
     entry.issue = data;
     entry.inputs.issue.push(data.state);
     entry.inputs.labels.push(data.labels);
@@ -257,6 +262,7 @@ export const issueMachines = ({
       return epic?.state === 'open' && epic.labels.includes('claim');
     },
     tick: () => {
+      looked = true;
       autoPickup = readAutoPickup();
       return Promise.all(
         [...tracked.values()].map(entry => {

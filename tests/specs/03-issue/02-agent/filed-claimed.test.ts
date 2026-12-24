@@ -53,10 +53,10 @@ describe('An issue filed while tf runs', () => {
   /** Icebox holds an issue back whatever else it is labeled (#2377). */
   test('It starts none for an issue filed with claim and icebox', async () => {
     const { cwd, loop } = at;
-    const from = loop.output().length;
+    const before = loop.output().length;
+    const since = () => loop.output().slice(before);
     await seedStore(cwd, filed(['claim', 'icebox']));
-    await until(() => /^changed: issues$/m.test(loop.output().slice(from)));
-    expect(await settledAfter(loop.output, loop.output().length)).toBe(true);
+    expect(await settledAfter(since, /^changed: issues$/m)).toBe(true);
     expect(loop.starts()).toEqual([]);
   });
 });
