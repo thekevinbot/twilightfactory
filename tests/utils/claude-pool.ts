@@ -21,14 +21,17 @@ const WAIT_MS = 15_000;
 
 // curtaincall's own wait polls every 100ms, a tenth of a spec's budget.
 export const shown = (locator: Locator, timeout = WAIT_MS) =>
-  vi.waitFor(
-    () => {
-      if (!locator.isVisible()) {
-        throw new Error(`not shown: ${locator}`);
-      }
-    },
-    { timeout, interval: 10 },
-  );
+  vi
+    .waitFor(
+      () => {
+        if (!locator.isVisible()) {
+          throw new Error('not shown');
+        }
+      },
+      { timeout, interval: 10 },
+    )
+    // Its error names the text and prints the screen.
+    .catch(() => expectTerminal(locator).toBeVisible({ timeout: 0 }));
 
 export const gone = (term: Terminal, text: string | RegExp) =>
   vi.waitFor(

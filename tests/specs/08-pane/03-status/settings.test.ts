@@ -13,7 +13,7 @@ import {
   rung,
   shown,
 } from '../../../utils/claude-pool.ts';
-import { KEY, press, takeKeys } from '../../../utils/pane.ts';
+import { KEY, press, step, takeKeys } from '../../../utils/pane.ts';
 import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
 const NEWEST = '#91 Newest issue';
@@ -49,14 +49,17 @@ const world = (settings?: Record<string, unknown>) => async () => {
 type Claude = ReturnType<ReturnType<typeof claudePool>>;
 
 // Up from the first issue to the status, then right past review, release and the robot. Each key waits for the last one's
-// ring: on a busy box Claude Code drops arrows sent at a held key's pace, and the pane never hears them.
+// ring: on a busy box Claude Code drops arrows sent at a held key's pace.
 const STOPS = ['passing', /review(?= +release)/, /release due/, '🤖', BUTTON];
 const ringButton = async ({ term }: Claude) => {
   await shown(term.getByText(LAST), 30_000);
   await takeKeys(term, NEWEST);
   for (const stop of STOPS) {
-    term.write(stop === 'passing' ? KEY.up : KEY.right);
-    await rung(term.getByText(stop), 5000);
+    await step(
+      term,
+      stop === 'passing' ? KEY.up : KEY.right,
+      term.getByText(stop),
+    );
   }
 };
 

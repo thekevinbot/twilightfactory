@@ -8,7 +8,7 @@ import {
   rung,
   shown,
 } from '../../../utils/claude-pool.ts';
-import { KEY, takeKeys } from '../../../utils/pane.ts';
+import { KEY, step, takeKeys } from '../../../utils/pane.ts';
 
 // Newest first: #160 at the top, #101 at the bottom. No terminal here has 60 rows.
 const FIRST = 160;
@@ -38,8 +38,7 @@ const walkToEdge = async (
   if (!drawn(term, next)) {
     return from;
   }
-  term.write(key);
-  await rung(term.getByText(label(next)), 10_000);
+  await step(term, key, term.getByText(label(next)));
   return walkToEdge(term, key, next);
 };
 

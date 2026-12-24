@@ -17,7 +17,6 @@ import {
   gone,
   openIssue,
   repo,
-  rung,
   shown,
 } from '../../../utils/claude-pool.ts';
 import { takeKeys } from '../../../utils/pane.ts';
@@ -236,10 +235,7 @@ describe('Sub-issues in a narrow pane', () => {
     },
   });
   beforeEach(async () => {
-    const { term } = claude();
-    term.write('\x18');
-    term.write('\t');
-    await rung(term.getByText('#120'), BOOT_MS);
+    await takeKeys(claude().term, '#120');
   }, HOOK_MS);
 
   /** The gap before a number shrank with a long title on some rows, so they started a column apart (#2163). */

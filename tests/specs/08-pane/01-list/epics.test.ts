@@ -8,7 +8,7 @@ import {
   shown,
   unrung,
 } from '../../../utils/claude-pool.ts';
-import { click, KEY, press, takeKeys } from '../../../utils/pane.ts';
+import { click, KEY, press, step, takeKeys } from '../../../utils/pane.ts';
 import { viewTakesInput } from '../../../utils/claude-deaf.ts';
 
 const EPIC = '#120 Nest the pane';
@@ -17,7 +17,7 @@ const PLAIN = '#90 A plain issue';
 /** Epic #120 with #121 and #122 open and #123 closed, then plain issue #90. The ring starts on the epic. */
 describe('An epic with open and closed sub-issues', () => {
   const claude = claudePool({
-    tests: 6,
+    tests: 7,
     world: storedWorld({
       ...openIssue(120, 'Nest the pane', { body: 'What the epic is for' }),
       ...openIssue(121, 'First child', { parent: 120 }),
@@ -55,15 +55,30 @@ describe('An epic with open and closed sub-issues', () => {
   });
 
   /** Handed on to Claude Code, Left puts the session in the background and the pane goes with it (#947). */
-  test('Left on the epic or a sub-issue leaves the ring there', async () => {
+  test('Left on the epic leaves the ring there', async () => {
     const { term } = claude();
+    // Only a ring still on the epic, in a pane with the keys, opens it.
     await press(term, KEY.left, 'e');
     await shown(term.getByText('#121 First child'));
-    await press(term, 'j', 'j');
-    await rung(term.getByText('#121 First child'));
-    // Only a ring still on #121, in a pane with the keys, moves down to #122.
-    await press(term, KEY.left, 'j');
-    await rung(term.getByText('#122 Second child'));
+  });
+
+  /** The epic is open and the ring on its first open sub-issue. */
+  describe('with the ring on a sub-issue', () => {
+    beforeEach(async () => {
+      const { term } = claude();
+      term.write('e');
+      await shown(term.getByText('#121 First child'));
+      await step(term, 'j', term.getByText('show 1 closed'));
+      await step(term, 'j', term.getByText('#121 First child'));
+    }, 60_000);
+
+    /** As on the epic itself, Left goes no further than the pane (#947). */
+    test('Left leaves the ring there', async () => {
+      const { term } = claude();
+      // Only a ring still on #121, in a pane with the keys, moves down to #122.
+      await press(term, KEY.left, 'j');
+      await rung(term.getByText('#122 Second child'));
+    });
   });
 
   /** The order and the two-cell indent say what belongs to the epic (#570, #2163). */

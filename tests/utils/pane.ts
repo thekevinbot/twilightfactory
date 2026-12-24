@@ -1,4 +1,4 @@
-import type { Terminal } from 'curtaincall-cli';
+import type { Locator, Terminal } from 'curtaincall-cli';
 import { rung, shown } from './claude-pool.ts';
 
 export const KEY = {
@@ -31,6 +31,16 @@ export const takeKeys = async (term: Terminal, first: string | RegExp) => {
   term.write('\t');
   await rung(term.getByText(first));
   await shown(term.getByText('x close'));
+};
+
+// For a setup hook: one key that moves the ring to `next`, pressed again if it got lost, as Claude Code drops a key the
+// pane is slow to take. A test presses its own keys once.
+export const step = async (term: Terminal, key: string, next: Locator) => {
+  term.write(key);
+  await rung(next, 3000).catch(() => {
+    term.write(key);
+    return rung(next, 10_000);
+  });
 };
 
 // A left click on the first cell of `text`.
