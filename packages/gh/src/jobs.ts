@@ -159,7 +159,7 @@ export interface RunJob {
   conclusion: string;
   startedAt: string;
   completedAt: string;
-  // A failed job's: the step it failed in, the line that says why its tests never ran, or its failing tests.
+  // A running train's job: the step it is in. A failed job's: the step it failed in, the line that says why its tests never ran, or its failing tests.
   step?: string;
   error?: string | undefined;
   failures?: FailingTest[];

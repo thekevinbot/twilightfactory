@@ -9,11 +9,14 @@ interface Read {
 }
 interface Runs {
   all: Read[];
+  typicalMs: number | undefined;
   yieldable: gh.LowPriorityRun[];
 }
 
 // A run that ended longer ago than this is no news to a tf that just started, nor to a waiting `tf test`.
 const RECENT_MS = 60 * 60_000;
+
+const RECENT_GREEN = 10;
 
 const toRun = (row: Row): gh.Run => ({
   id: Number(row.id),
@@ -86,12 +89,33 @@ const yieldableOf = (all: Read[]) => {
 
 const endedLately = ({ run }: Read) => run.status === 'completed' && Date.now() - Date.parse(run.updatedAt ?? run.createdAt) < RECENT_MS;
 
-const ran = (fire: Fire, read: Read) => {
-  const { run, row, progress, key } = read;
-  fire('runs.run', `${run.id}:${key}`, run);
+const median = (values: number[]) => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const above = sorted[middle];
+  return above === undefined || sorted.length % 2 === 1 ? above : ((sorted[middle - 1] ?? above) + above) / 2;
+};
+
+// How long the newest green train runs took (#2725).
+const typicalOf = (all: Read[]) =>
+  median(
+    all
+      .filter(({ run }) => run.workflow === gh.TRAIN_WORKFLOW && run.conclusion === 'success')
+      .toSorted((a, b) => b.run.id - a.run.id)
+      .slice(0, RECENT_GREEN)
+      .map(({ run }) => Date.parse(run.updatedAt ?? '') - Date.parse(run.startedAt ?? run.createdAt))
+      .filter(ms => ms > 0),
+  );
+
+const activity = (fire: Fire, { run, row, progress, key }: Read, typicalMs: number | undefined) => {
   if (run.workflow === gh.TRAIN_WORKFLOW) {
-    fire('train_run.activity', `${run.id}:${key}`, { run: toRun(row), jobs: [], progress } satisfies gh.TrainRun);
+    fire('train_run.activity', `${run.id}:${key}`, { run: toRun(row), jobs: run.jobs ?? [], progress, typicalMs } satisfies gh.TrainRun);
   }
+};
+
+const ran = (fire: Fire, read: Read) => {
+  const { run, row, key } = read;
+  fire('runs.run', `${run.id}:${key}`, run);
   if (run.workflow === gh.PR_WORKFLOW && endedLately(read)) {
     fire('test_run.completed', `${run.id}`, {
       ...toRun(row),
@@ -126,7 +150,7 @@ export const runFamily: Family<Runs> = {
       );
       return { run, row, progress, key: JSON.stringify([run, progress]) };
     });
-    return { all, yieldable: yieldableOf(all) };
+    return { all, typicalMs: typicalOf(all), yieldable: yieldableOf(all) };
   },
   changes: (before, now, fire) => {
     if (JSON.stringify(before.yieldable) !== JSON.stringify(now.yieldable) && now.yieldable.length > 0) {
@@ -136,12 +160,21 @@ export const runFamily: Family<Runs> = {
     for (const read of now.all) {
       if (known.get(read.run.id) !== read.key) {
         ran(fire, read);
+        activity(fire, read, now.typicalMs);
       }
     }
   },
   replay: (state, type, fire) => {
     if (type === 'runs.yield' && state.yieldable.length > 0) {
       fire('runs.yield', JSON.stringify(state.yieldable), state.yieldable);
+    }
+    // A train already running when tf starts has nothing new to say until its next step.
+    if (type === 'train_run.activity') {
+      for (const read of state.all) {
+        if (read.run.status !== 'completed') {
+          activity(fire, read, state.typicalMs);
+        }
+      }
     }
     // One that ended while tf was down, or before `tf test` listened, is still news (#3541).
     if (type === 'runs.run' || type === 'test_run.completed') {

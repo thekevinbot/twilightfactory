@@ -10,7 +10,7 @@ import type { Run } from './runs.js';
 import type { ActionsRun, CommitCheckRuns, RunsValues } from './runs-watcher.js';
 import type { SubIssueChange } from './sub-issues.js';
 import type { TestRun } from './test-run-watcher.js';
-import type { TrainRun } from './train-run-watcher.js';
+import type { TrainRun } from './train-activity.js';
 
 // What each event type carries. A family (`pull_request`) gets every event of its types.
 export interface GHEvents {

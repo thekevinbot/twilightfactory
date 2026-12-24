@@ -31,21 +31,20 @@ const timing = (run: gh.Run, typicalMs: number | undefined, now: number): { elap
   return typicalMs ? { elapsed, due: { ends: new Date(started + typicalMs).toISOString(), totalMs: typicalMs } } : { elapsed };
 };
 
-// From gh's train watch, so the tab sends no read of its own (#2595).
+// From the sync's copy, so the tab sends no read of its own (#2595).
 const doing = (run: gh.Run, activity: gh.TrainRun | undefined) => {
   const { jobs = [], progress, typicalMs } = activity ?? {};
   const job = jobs.find(({ status }) => status === 'in_progress');
-  const step = job?.steps.find(({ status }) => status === 'in_progress')?.name;
   let now = 'running';
   if (gh.waitingForRunner(run) || (!job && jobs.some(({ status }) => gh.waitingForRunner({ status })))) {
     now = 'waiting for a runner';
-  } else if (step) {
-    now = stepDoing(step, progress);
+  } else if (job?.step) {
+    now = stepDoing(job.step, progress);
   } else if (progress) {
     now = specs(progress);
   }
   const { elapsed, due } = timing(run, typicalMs, Date.now());
-  return { doing: [now, ...elapsed].join(', '), runUrl: job?.url || run.url, ...(due ? { due } : {}) };
+  return { doing: [now, ...elapsed].join(', '), runUrl: job ? `${run.url}/job/${job.id}` : run.url, ...(due ? { due } : {}) };
 };
 
 const failures = (activity: gh.TrainRun | undefined) => {

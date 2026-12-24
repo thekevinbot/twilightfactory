@@ -1,0 +1,14 @@
+target = "file"
+commit = "d84642c0"
+file = "packages/gh/src/sync/run-jobs.ts"
+line = 32
+column = 1
+level = 2
+comment = """
+Changed: While a train runs, tf reads its jobs from GitHub on every sync, so the trains tab again says which step it is in, links its running job and counts down to its end. It also says so at once when tf starts mid-train.
+Why: Reading everything from the local copy (#3396) had dropped all three, leaving only "running" and the spec count.
+Risk: It is one more GitHub request per running train on each sync. GitHub doesn't count an unchanged answer against the rate limit, but a step change does count.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T02:25:46Z

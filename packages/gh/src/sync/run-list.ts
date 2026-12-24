@@ -3,6 +3,7 @@ import type { families } from './families.js';
 import type * as shape from './shapes.js';
 
 const TESTS = 'tests.yml';
+const TRAIN = 'train-tests.yml';
 
 interface Reads extends Pick<ReturnType<typeof families>, 'statuses' | 'checkRuns'> {
   github: Api;
@@ -34,6 +35,9 @@ export const runList = ({ github, at, main, write, statuses, checkRuns }: Reads)
       if (due) {
         await Promise.all(all.map(write));
         due = false;
+      } else {
+        // A running train's jobs move on while the list stays the same.
+        await Promise.all(live.filter(run => run.path.endsWith(TRAIN)).map(write));
       }
     },
   };

@@ -13,7 +13,7 @@ interface ListedJob {
   conclusion: string | null;
   started_at: string;
   completed_at: string | null;
-  steps?: { name: string; conclusion: string | null }[];
+  steps?: { name: string; status?: string; conclusion: string | null }[];
 }
 
 interface Annotation {
@@ -60,18 +60,32 @@ export const runJobs = (github: Api, files: Store, at: string) => {
     return withFlaky({ ...found, step, annotations: notes, ...detail }, text);
   };
 
+  const jobOf = (job: ListedJob) => ({
+    id: job.id,
+    name: job.name,
+    status: job.status,
+    conclusion: job.conclusion ?? '',
+    startedAt: job.started_at,
+    completedAt: job.completed_at ?? '',
+  });
+
+  const jobsAt = (run: shape.RunFile) => `${at}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`;
+
+  // A running train's jobs, each with the step it is in, which the trains tab shows (#2574). Read on every cycle, so
+  // the read is conditional.
+  const live = async (run: shape.RunFile) => {
+    const { data } = await github.get<{ jobs: ListedJob[] }>(jobsAt(run));
+    return data.jobs.map(job => {
+      const step = job.steps?.find(({ status }) => status === 'in_progress')?.name;
+      return Object.assign(jobOf(job), step ? { step } : {});
+    });
+  };
+
   const details = async (run: shape.RunFile) => {
-    const listed = await github.pages<ListedJob>(`${at}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`, 'once');
+    const listed = await github.pages<ListedJob>(jobsAt(run), 'once');
     return Promise.all(
       listed.data.map(async job => {
-        const found = {
-          id: job.id,
-          name: job.name,
-          status: job.status,
-          conclusion: job.conclusion ?? '',
-          startedAt: job.started_at,
-          completedAt: job.completed_at ?? '',
-        };
+        const found = jobOf(job);
         if (job.conclusion === 'success' && run.workflow === TRAIN) {
           return withFlaky(found, await log(job.id));
         }
@@ -80,10 +94,10 @@ export const runJobs = (github: Api, files: Store, at: string) => {
     );
   };
 
-  // Jobs are read once a run completes. An old passed run's wait for the history, so they don't slow the first read.
+  // Jobs are read once a run completes, but a running train's as it goes. An old passed run's wait for the history, so they don't slow the first read.
   const listed = async (run: shape.RunFile, known: shape.RunFile | undefined) => {
     if (run.status !== 'completed') {
-      return;
+      return run.workflow === TRAIN ? live(run) : undefined;
     }
     if (known?.jobs && known.status === 'completed' && known.attempt === run.attempt) {
       return known.jobs;

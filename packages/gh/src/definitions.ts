@@ -8,7 +8,6 @@ import { pullRequestHeadWatcher } from './pull-request-head-watchers.js';
 import { pullRequestRecordWatcher } from './pull-request-records.js';
 import { releaseWatcher } from './release-watcher.js';
 import { activityWatcher, conflictWatcher, pullRequestWatcher } from './pull-request-watchers.js';
-import { trainRunWatcher } from './train-run-watcher.js';
 import { workflowRunWatcher } from './workflow-run-watcher.js';
 
 // Every event `GH.on` supports. Each `GH` calls each factory once, so a watcher can keep state between its polls.
@@ -21,7 +20,6 @@ export const definitions: (() => Watcher)[] = [
   workflowRunWatcher as () => Watcher,
   runsWatcher as () => Watcher,
   pullRequestHeadWatcher as () => Watcher,
-  trainRunWatcher as () => Watcher,
   pullRequestRecordWatcher as () => Watcher,
   rulesetWatcher as () => Watcher,
   mergeStateWatcher as () => Watcher,
