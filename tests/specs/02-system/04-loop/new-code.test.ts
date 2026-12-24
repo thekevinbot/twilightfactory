@@ -65,6 +65,29 @@ describe('A build that changes one package', () => {
   });
 });
 
+/** A merge lands while tf is loading its code, so some of what it runs may be from before the build, and some from after. */
+describe('A build that lands while tf starts', () => {
+  let code: number | null = null;
+  let lines: string[] = [];
+  beforeAll(async () => {
+    const build = tfBuild();
+    build.rebuild(
+      `if (process.argv[2] === 'run') { (await import('node:fs')).appendFileSync(${JSON.stringify(build.file('core.js'))}, '\\n// rebuilt'); }`,
+    );
+    const loop = await started(await trainCheckout(repo, []), build.cli);
+    const late = setTimeout(loop.stop, 15_000);
+    code = await loop.exited;
+    lines = loop.output().split('\n');
+    clearTimeout(late);
+  }, 60_000);
+
+  /** tf took the new build for the one it was running, and stayed on the old code until the next merge (#3396). */
+  test('tf ends as it does for any new build', () => {
+    expect(code).toBe(0);
+    expect(lines).toContain(EXIT);
+  });
+});
+
 /** Main moved, and `after_pull` writes one file, holds still for longer than tf takes to notice, then writes another. */
 describe('A build still running', () => {
   let code: number | null = null;
