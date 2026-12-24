@@ -28,7 +28,7 @@ export async function isSpare($: EngineInterface) {
 
 // Says the mod decided, so a spec can wait on it rather than wait out a session's start (#1320).
 export function offInBackground<T>($: EngineInterface, next: () => T) {
-  $.ui.log('tf: off in a background session');
+  $.ui.log('off in a background session');
   return next();
 }
 

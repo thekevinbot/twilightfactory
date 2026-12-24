@@ -58,7 +58,7 @@ export async function followNotices(
     }
     const notice = chatNotice(text);
     if (!earlier.has(notice.text)) {
-      $.ui.log(`tf: ${notice.text}`);
+      $.ui.log(notice.text);
     }
     thisRun.add(notice.text);
     if (notice.output) {
