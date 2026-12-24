@@ -2,6 +2,7 @@
  * The keys that move around the pane: Up from an empty prompt takes them and Escape gives them back (#573), and vim's
  * motions work as the arrows do (#709).
  */
+import { setTimeout as sleep } from 'node:timers/promises';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
@@ -60,9 +61,14 @@ describe('An issue opened from the list', () => {
     await takeKeys(term, NEWEST);
     term.write(KEY.enter);
     await shown(term.getByText('Last line of the body'), 30_000);
+    // As long as Kevin takes to read it. Left sooner, the pane never lost the keys.
+    await sleep(1000);
   }, 60_000);
 
-  /** Escape goes back to the list (#593), and so does the left arrow, so Kevin can back out with arrows alone (#645). */
+  /**
+   * Escape goes back to the list (#593), and so does the left arrow, so Kevin can back out with arrows alone (#645). The
+   * ring is on the issue he left and the pane keeps the keys, or his next one would be typed into the prompt (#3396).
+   */
   test.each([
     ['Escape', KEY.escape],
     ['Left', KEY.left],
@@ -72,6 +78,9 @@ describe('An issue opened from the list', () => {
     term.write(key);
     await shown(term.getByText('#90 Older issue'));
     expect(term.getByText('Last line of the body').cells).toEqual([]);
+    await rung(term.getByText(NEWEST));
+    term.write('j');
+    await rung(term.getByText('#90 Older issue'));
   });
 });
 
