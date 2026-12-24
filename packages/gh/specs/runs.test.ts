@@ -153,6 +153,37 @@ describe('runs', () => {
     expect((await gh.requests()).filter(request => request.url.includes('/runs/11/jobs'))).toHaveLength(1);
   });
 
+  /** The trains tab says what a running train is doing and links its job, so the step it is in follows each read (#2574, #2724, #3396). */
+  test('It writes the step a running train is in, and the next one after it', async () => {
+    gh = await github();
+    const inStep = (name: string) => ({
+      body: {
+        jobs: [
+          job(130, {
+            status: 'in_progress',
+            conclusion: null,
+            completed_at: null,
+            steps: [
+              { name: 'Set up job', status: 'completed', conclusion: 'success' },
+              { name, status: 'in_progress', conclusion: null },
+            ],
+          }),
+        ],
+      },
+    });
+    await gh.rest('GET', '/actions/runs\\?.*', {
+      body: { workflow_runs: [run(13, { path: '.github/workflows/train-tests.yml', head_branch: 'train', status: 'in_progress', conclusion: null })] },
+    });
+    await gh.rest('GET', '/actions/runs/13/jobs.*', inStep('Specs'));
+    const jobs = async () => (await gh.file<{ jobs?: { id: number; status: string; step?: string }[] }>('runs/13.json'))?.jobs;
+    const sync = gh.start();
+    await sync.cycle();
+    expect(await jobs()).toMatchObject([{ id: 130, status: 'in_progress', step: 'Specs' }]);
+    await gh.rest('GET', '/actions/runs/13/jobs.*', inStep('Timing budgets'));
+    await sync.cycle();
+    expect(await jobs()).toMatchObject([{ id: 130, status: 'in_progress', step: 'Timing budgets' }]);
+  });
+
   /** A running run's progress comes from its commit's check runs, which the pane shows. */
   test('It writes the check runs of a run in progress', async () => {
     gh = await github();
