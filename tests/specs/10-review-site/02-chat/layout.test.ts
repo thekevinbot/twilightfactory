@@ -67,6 +67,14 @@ describe("The chat's border", () => {
 
   const chatWidth = async () => (await boxOf(chatOf(page))).width;
 
+  /** One turn leaves most of the column empty, and the prompt box still belongs at its end, as in Claude Code (#2101). */
+  test('has the prompt box at the foot of the window under a short session', async () => {
+    const prompt = await boxOf(chatOf(page).getByRole('textbox'));
+    const height = page.viewportSize()?.height ?? 0;
+    expect(prompt.y + prompt.height).toBeLessThanOrEqual(height);
+    expect(prompt.y + prompt.height).toBeGreaterThan(height - 120);
+  });
+
   /** The border replaced the arrow that collapsed the chat (#2174). */
   test('is the only way to resize it: there is no collapse button', async () => {
     expect(
