@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { retried } from './until.ts';
+import { printedOnFailure } from './when-done.ts';
 
 // tf's loop in `cwd`, printing its ticks. `env` carries its runtime folder, so a tf started with it finds this loop.
 // Each agent start is answered as the mod answers it, its state file saying working, unless `answers` is false. `cli` is another build's.
@@ -58,6 +59,7 @@ export const runLoop = async (
   loop.stderr.on('data', chunk => {
     errors += chunk;
   });
+  printedOnFailure('What tf printed', () => `${output}${errors}`);
   const stop = () => {
     loop.kill('SIGKILL');
   };
