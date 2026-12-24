@@ -6,6 +6,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { seedStore } from '../../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
 import { settledAfter, until } from '../../../utils/until.ts';
@@ -71,6 +72,15 @@ describe('Picking up issues', () => {
     });
     await until(() => names().length >= 3);
     await settledAfter(loop.output, loop.output().length, 300);
+    expect(names()).toEqual(['issue #91', 'issue #94', 'issue #96']);
+  });
+
+  /** tf reads the setting from `.twilightfactory/state.json`, so a change to that file counts as soon as tf has read it, not at the next minute's look (#3396). */
+  test('Auto-pickup turned on in the settings file starts the agents at once', async () => {
+    const { checkout, names } = at;
+    const saved = { 'state.json': { 'auto-pickup': true } };
+    await seedStore(checkout.cwd, saved, false);
+    await until(() => names().length >= 3);
     expect(names()).toEqual(['issue #91', 'issue #94', 'issue #96']);
   });
 });
