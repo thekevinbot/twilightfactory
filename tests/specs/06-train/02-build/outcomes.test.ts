@@ -5,14 +5,14 @@
 import { describe, expect, test } from 'vitest';
 import {
   feeder,
+  LOOKED,
   startTrain,
   trainRun,
   trainStore,
-  trainTicks,
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
-import { until } from '../../../utils/until.ts';
+import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -70,14 +70,14 @@ describe('A train whose run was cancelled', () => {
   /** Counted as failed, a cancel would split innocent riders. */
   test('It makes no fix trains of a cancelled train of two', async () => {
     const { checkout, loop } = await cancelledRun([12, 15], 'train');
-    await trainTicks(loop.output, 2, 600);
+    expect(await settledAfter(loop.output, LOOKED)).toBe(true);
     expect(fixTrains(checkout.origin)).toBe('');
   });
 
   /** Counted as failed, a cancel would hold a lone rider as its culprit. */
   test('It holds no culprit of a cancelled train of one', async () => {
     const { checkout, loop } = await cancelledRun([12], 'train');
-    await trainTicks(loop.output, 2, 600);
+    expect(await settledAfter(loop.output, LOOKED)).toBe(true);
     expect(fixTrains(checkout.origin)).toBe('');
   });
 

@@ -9,7 +9,7 @@ import { agentsOnMain } from '../../../utils/scheduled.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
-import { polled } from '../../../utils/until.ts';
+import { polled, settledAfter } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo, {
@@ -54,14 +54,8 @@ const loop = async ({ flaky, ci }: { flaky: number; ci: number }) => {
   });
   const requests = () => started.github.requests();
   return {
-    witnessed: () =>
-      polled(
-        () =>
-          started
-            .starts()
-            .some(request => (request as { name?: string }).name === 'witness'),
-        Boolean,
-      ),
+    // Whether tf started the witness and then finished all it was doing.
+    witnessed: () => settledAfter(started.output, /^agent: start .*"witness"/m),
     dispatches: async () =>
       (await requests())
         .filter(
@@ -101,9 +95,7 @@ describe('A scheduled agent that dispatches a workflow', () => {
       ci: 10 * MINUTE_MS,
     });
     expect(await witnessed()).toBe(true);
-    expect(await polled(dispatches, found => found.length > 0, 150)).toEqual(
-      [],
-    );
+    expect(await dispatches()).toEqual([]);
   });
 
   /** It runs at most once a day, so a run 20 hours ago holds the next one back however quiet CI is. */
@@ -113,9 +105,7 @@ describe('A scheduled agent that dispatches a workflow', () => {
       ci: 40 * MINUTE_MS,
     });
     expect(await witnessed()).toBe(true);
-    expect(await polled(dispatches, found => found.length > 0, 150)).toEqual(
-      [],
-    );
+    expect(await dispatches()).toEqual([]);
   });
 
   /** The sync feeds the flaky run and the last CI run, so no tick lists runs itself (#2652, #3396). */

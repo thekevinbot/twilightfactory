@@ -4,9 +4,11 @@ import type { idleGitHub } from '../../../utils/github.ts';
 import { tfStatus } from '../../../utils/loop.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
-import { until as eventually } from '../../../utils/until.ts';
+import { until as eventually, settledAfter } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
+// Main's state, which tf prints on its first look with a synced store.
+const MAIN_SAID = /^main: /m;
 const OLDER = 'a'.repeat(40);
 
 // The head's statuses as the sync lists them; `marks` are tf/tests marks made at those times.
@@ -42,6 +44,7 @@ const seeded = async (
     sha,
     github,
     until,
+    writes,
     output,
     status: () => tfStatus(cwd, env),
   };
@@ -89,7 +92,7 @@ describe('One run at a time', () => {
 
   /** A run on an older commit is still in progress, so the newer head waits for it. */
   test('tf starts no run beside one in progress on main', async () => {
-    const { until, status } = await seeded(tf(), head => ({
+    const { output, status, writes } = await seeded(tf(), head => ({
       'runs/9.json': mainRun(9, OLDER, {
         status: 'in_progress',
         conclusion: null,
@@ -97,33 +100,33 @@ describe('One run at a time', () => {
       ...statuses(head),
     }));
     expect(await status()).toContain('plain run in progress');
-    expect(await until(dispatched, 200)).toEqual([]);
+    expect(await settledAfter(output, MAIN_SAID, 500)).toBe(true);
+    expect(await writes()).toEqual([]);
   });
 
   /** The run in progress ends, and the newer head's run starts at once, not at tf's next look a minute later (#448). */
   test('tf starts the next run as soon as the one in progress ends', async () => {
     const { seed } = tf();
-    const { until, output } = await seeded(tf(), head => ({
+    const { until, output, writes } = await seeded(tf(), head => ({
       'runs/9.json': mainRun(9, OLDER, {
         status: 'in_progress',
         conclusion: null,
       }),
       ...statuses(head),
     }));
-    await until(() => /^main: /m.test(output()), 400);
-    expect(await until(dispatched, 0)).toEqual([]);
+    expect(await settledAfter(output, MAIN_SAID, 400)).toBe(true);
+    expect(await writes()).toEqual([]);
     await seed({ 'runs/9.json': mainRun(9, OLDER) });
     expect(dispatched(await until(dispatched, 500))).toBe(true);
   });
 
   /** A tf/tests mark made moments ago means a dispatch is on its way to GitHub's run list (#1486). */
   test('A fresh tf does not dispatch tests on a head that already carries a recent tf/tests status', async () => {
-    const { until, output } = await seeded(tf(), head =>
+    const { output, writes } = await seeded(tf(), head =>
       statuses(head, new Date().toISOString()),
     );
-    await until(() => /^main: /m.test(output()), 900);
-    expect(output()).toMatch(/^main: /m);
-    expect(await until(dispatched, 100)).toEqual([]);
+    expect(await settledAfter(output, MAIN_SAID)).toBe(true);
+    expect(await writes()).toEqual([]);
   });
 
   /** The skipped GO prints why, so a loop that does not dispatch doesn't look stuck (#1486). */
