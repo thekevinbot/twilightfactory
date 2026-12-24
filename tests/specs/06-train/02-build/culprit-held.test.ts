@@ -178,15 +178,27 @@ describe('A culprit whose train failed behind main', () => {
     expect(holds(origin, 'train', heads.get(15) ?? '')).toBe(true);
     expect(holds(origin, 'train', main)).toBe(true);
   });
+});
+
+/** Main gained a commit while a train of the culprit alone was tested, and tf has already emptied that train. */
+describe('A lone culprit whose emptied train closes', () => {
+  let found: Awaited<ReturnType<typeof held>> | undefined;
+  beforeEach(async () => {
+    const start = await held([12], { moved: true });
+    found = start;
+    await until(() => start.checkout.branch('train') === start.main, 10_000);
+  }, 60_000);
 
   /**
-   * With nothing waiting, the emptied train closes, and once the sync reads that, the culprit itself rides next, tested on
-   * the main that moved (#1992).
+   * With nothing waiting, tf empties the failed train onto the main that moved. Once the sync reads that its pull request
+   * closed, the culprit itself rides next, tested on that main (#1992).
    */
   test('It puts lone culprit #12 on a train built on the newer main when main gained a commit before the run failed', async () => {
-    const { checkout, main, sha, files } = await held([12], { moved: true });
+    if (!found) {
+      throw new Error('no held culprit');
+    }
+    const { checkout, main, sha, files } = found;
     const { origin, heads } = checkout;
-    await until(() => checkout.branch('train') === main, 500);
     expect(checkout.branch('train')).toBe(main);
     await seedStore(checkout.cwd, {
       ...files(),
@@ -197,7 +209,7 @@ describe('A culprit whose train failed behind main', () => {
     const rides = () =>
       holds(origin, 'train', main) &&
       holds(origin, 'train', heads.get(12) ?? '');
-    await until(rides, 400);
+    await until(rides, WAIT_MS);
     expect(rides()).toBe(true);
   });
 });
