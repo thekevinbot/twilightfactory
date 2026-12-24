@@ -61,11 +61,16 @@ const shareOfDayLeft = () => {
 };
 
 /** The mod tab draws the same pane, so the row once came with it alone. */
-describe.each(['files', 'trains', 'system'])('Opened on the %s tab', name => {
+describe.each([
+  ['files', '.explorer-folders-view'],
+  ['trains', '#trains'],
+  ['system', '#system figure[data-machine="train"] svg'],
+])('Opened on the %s tab', (name, content) => {
   let page: Page;
   beforeEach(async () => {
     ({ page } = await openPage(new URL(`${name}/`, site().url).href));
     await bar(page).getByText('🟢').waitFor({ timeout: 20_000 });
+    await page.locator(content).waitFor({ timeout: 20_000 });
     page.setDefaultTimeout(SOON_MS);
   }, 60_000);
 
