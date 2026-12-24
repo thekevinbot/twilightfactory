@@ -1,28 +1,29 @@
 /** The status row's release button: it says when a release is due and cuts one at main's head once Kevin confirms (#571). */
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { Terminal } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
   claudePool,
+  gone,
   openIssue,
   rung,
   shown,
 } from '../../../utils/claude-pool.ts';
 import { KEY, takeKeys } from '../../../utils/pane.ts';
+import { mainRun } from '../../../utils/store.ts';
 
 const DUE = /release due/;
+const TAG = 'v2026.11.01-aaaaaaa';
+// Main is 3 commits of code past the newest release.
+const released = { tag: TAG, commits: 3, files: ['src/index.ts'] };
 
 /** Main's head passed its tests and is 3 commits past the newest release. Enter on the release button has opened its question. */
 describe('The release button', () => {
   const claude = claudePool({
-    tests: 1,
+    tests: 2,
     world: storedWorld(openIssue(91, 'Newest issue')),
-    gitHub: {
-      released: {
-        tag: 'v2026.11.01-aaaaaaa',
-        commits: 3,
-        files: ['src/index.ts'],
-      },
-    },
+    gitHub: { released },
   });
   beforeEach(async () => {
     const { term } = claude();
@@ -40,6 +41,17 @@ describe('The release button', () => {
     await shown(term.getByText('❯ 1. Release'), 10_000);
   }, 60_000);
 
+  /** Kevin can look at what a release would hold and back out (#571). */
+  test('Escape on its question cuts nothing', async () => {
+    const { github, term } = claude();
+    term.write(KEY.escape);
+    await gone(term, '❯ 1. Release');
+    // Nothing on the screen follows an Escape, so give a wrong release time to reach GitHub.
+    await sleep(300);
+    expect((await github.writes()).join()).not.toContain('/releases');
+    await shown(term.getByText(DUE));
+  });
+
   /** Main only moves on a passing train, so its head is the release (#1810). A release can't be taken back, so nothing is posted before the answer. */
   test("It asks first, naming the commit and what's new, and confirming cuts the release at main's head", async () => {
     const { github, sha, term } = claude();
@@ -49,7 +61,7 @@ describe('The release button', () => {
         ({ method, absoluteUrl }) =>
           method === 'POST' && absoluteUrl.endsWith('/releases'),
       );
-    await shown(term.getByText('3 commits since v2026.11.01-aaaaaaa'));
+    await shown(term.getByText(`3 commits since ${TAG}`));
     await shown(
       term.getByText(
         new RegExp(`Release ${short} as v\\d{4}\\.\\d{2}\\.\\d{2}-${short}\\?`),
@@ -71,5 +83,44 @@ describe('The release button', () => {
         { interval: 50 },
       )
       .toEqual([{ at: sha, tagged: true }]);
+  });
+});
+
+/** The button says a release is due, as main is 3 commits of code past the newest one, until something changes. */
+describe('A release that is due', () => {
+  const claude = claudePool({
+    tests: 2,
+    gitHub: { released },
+    started: term => shown(term.getByText(DUE), 30_000),
+  });
+  const quiet = async (term: Terminal) => {
+    await gone(term, DUE);
+    await shown(term.getByText(/review +release/));
+  };
+
+  /** Tests, docs and workflows reach nobody who runs tf, so they call for no release (#571). */
+  test('goes quiet when main has gained only tests, docs and workflows', async () => {
+    const { seed, sha, term } = claude();
+    await seed({
+      'release-since.json': {
+        tag: TAG,
+        sha,
+        commits: 4,
+        files: [
+          'tests/a.test.ts',
+          'docs/b.png',
+          '.github/workflows/c.yml',
+          'README.md',
+        ],
+      },
+    });
+    await quiet(term);
+  });
+
+  /** Without trains main can move untested, so a release waits for its newest run to pass (#571). */
+  test("goes quiet when main's newest run fails", async () => {
+    const { seed, sha, term } = claude();
+    await seed({ 'runs/2.json': mainRun(2, sha, { conclusion: 'failure' }) });
+    await quiet(term);
   });
 });

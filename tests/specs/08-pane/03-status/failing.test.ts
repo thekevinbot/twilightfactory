@@ -47,3 +47,25 @@ describe('Main fails and has its issue', () => {
     expect(rows.slice(prompt).join('\n')).not.toMatch(/\btf\b|fixing|failing/);
   });
 });
+
+/** Main's newest run hit GitHub's time limit, and no issue is open for it. */
+describe('Main fails and has no issue', () => {
+  const claude = claudePool({
+    tests: 1,
+    world: storedWorld({
+      'runs/2.json': mainRun(2, 'a'.repeat(40), { conclusion: 'timed_out' }),
+    }),
+    started: term => shown(term.getByText('failing'), 30_000),
+  });
+
+  /** Nobody is on it yet, so the row must not claim a fix. The word is failing, never red (#612). */
+  test('The row says failing, and not that anything is fixing it', () => {
+    const { term } = claude();
+    const screen = term
+      .getBuffer()
+      .map(row => row.join(''))
+      .join('\n');
+    expect(screen).toMatch(/🔴 +◯? *failing/);
+    expect(screen).not.toMatch(/fixing|\bred\b/);
+  });
+});

@@ -28,6 +28,16 @@ export const shown = (locator: Locator, timeout = 1000) =>
     { timeout, interval: 10 },
   );
 
+export const gone = (term: Terminal, text: string | RegExp) =>
+  vi.waitFor(
+    () => {
+      if (term.getByText(text).isVisible()) {
+        throw new Error(`still shown: ${text}`);
+      }
+    },
+    { timeout: 1000, interval: 10 },
+  );
+
 // Shown in reverse video, as the pane marks the item the keyboard is on.
 export const rung = (locator: Locator, timeout = 1000) =>
   vi.waitFor(

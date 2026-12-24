@@ -1,6 +1,8 @@
 /** While tests run on main, the status row says how far the run has got and what has failed so far (#1027). */
 import { describe, expect, test } from 'vitest';
-import { claudePool, shown } from '../../../utils/claude-pool.ts';
+import { claudePool, repo, shown } from '../../../utils/claude-pool.ts';
+import { checkout } from '../../../utils/repo.ts';
+import { mainRun } from '../../../utils/store.ts';
 
 const WIDE = 260;
 const RUNNING = /tests running \(plain\)/;
@@ -49,5 +51,31 @@ describe('A run with failures', () => {
     await shown(
       claude().term.getByText(/412\/840 · 2 failed.* review +release due/),
     );
+  });
+});
+
+/** A run began 6 minutes ago, and the last one that passed took 5. */
+describe('A run past its usual time', () => {
+  const claude = claudePool({
+    tests: 1,
+    columns: WIDE,
+    started,
+    world: async () => ({
+      ...(await checkout(repo)),
+      files: {
+        'runs/2.json': mainRun(2, 'a'.repeat(40), {
+          status: 'in_progress',
+          conclusion: null,
+          startedAt: new Date(Date.now() - 6 * 60_000).toISOString(),
+        }),
+      },
+    }),
+  });
+
+  /** An estimate it has already passed would tell Kevin nothing (#1023). */
+  test('The row shows its time alone', async () => {
+    const { term } = claude();
+    await shown(term.getByText(/tests running \(plain\) · 6:\d\d/));
+    expect(term.getByText('~5:00').cells).toEqual([]);
   });
 });

@@ -4,8 +4,8 @@
  */
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect as expectTerminal, type Terminal } from 'curtaincall-cli';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { expect as expectTerminal } from 'curtaincall-cli';
+import { beforeEach, describe, expect, test } from 'vitest';
 import {
   agentAtWork,
   agentWorld,
@@ -14,6 +14,7 @@ import {
 } from '../../../utils/agent-world.ts';
 import {
   claudePool,
+  gone,
   openIssue,
   repo,
   rung,
@@ -30,16 +31,6 @@ const BOOT_MS = 30_000;
 const WARNING = 'ffc107';
 const SUCCESS = '4eba65';
 const SUGGESTION = 'b1b9f9';
-
-const gone = (term: Terminal, text: string | RegExp) =>
-  vi.waitFor(
-    () => {
-      if (term.getByText(text).isVisible()) {
-        throw new Error(`still shown: ${text}`);
-      }
-    },
-    { timeout: 1000, interval: 10 },
-  );
 
 /** Tests run on main, tf has asked Kevin a question on #90, and #90 blocks #89 and #88, which has a pull request. */
 describe('The icon and dot of a waiting issue', () => {
