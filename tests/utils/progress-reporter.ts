@@ -54,21 +54,13 @@ const flakyBlock = (name: string, error: AttemptError | undefined) => {
 
 // Writes the run's progress to a file; .github/scripts/tests-progress.mjs posts it from the runner, since the container has no network (#1025).
 // Not under test-results/: the durations job reads every JSON file there as a test report.
+// vitest hands a reporter an options object, so it takes no path of its own.
+const FILE = 'tests-progress/progress.json';
+
 export default class ProgressReporter implements Reporter {
-  private readonly file: string;
   private done = 0;
   private total = 0;
   private readonly failed: string[] = [];
-
-  private readonly print: (text: string) => void;
-
-  constructor(
-    file = 'tests-progress/progress.json',
-    print = (text: string) => void process.stdout.write(text),
-  ) {
-    this.file = file;
-    this.print = print;
-  }
 
   onTestModuleCollected(module: TestModule) {
     this.total += [...module.children.allTests()].length;
@@ -88,7 +80,7 @@ export default class ProgressReporter implements Reporter {
       result.state === 'passed' &&
       (testCase.diagnostic?.()?.retryCount ?? 0) > 0
     ) {
-      this.print(
+      process.stdout.write(
         flakyBlock(
           `${testCase.module.relativeModuleId} > ${testCase.fullName}`,
           result.errors?.[0] as AttemptError | undefined,
@@ -118,9 +110,9 @@ export default class ProgressReporter implements Reporter {
       ok,
     };
     try {
-      mkdirSync(dirname(this.file), { recursive: true });
-      writeFileSync(`${this.file}.tmp`, JSON.stringify(progress));
-      renameSync(`${this.file}.tmp`, this.file);
+      mkdirSync(dirname(FILE), { recursive: true });
+      writeFileSync(`${FILE}.tmp`, JSON.stringify(progress));
+      renameSync(`${FILE}.tmp`, FILE);
     } catch {
       // Progress is a nicety; a failed write must not touch the run.
     }
