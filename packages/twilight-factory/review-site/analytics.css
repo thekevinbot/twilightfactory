@@ -1,4 +1,10 @@
 @layer review {
+  .analytics .part {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.1rem;
+  }
+
   .analytics .card {
     padding-block: 0.5rem 1rem;
   }

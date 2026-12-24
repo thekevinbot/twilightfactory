@@ -163,24 +163,37 @@ export const analyticsView = ({ throughput, events, queue, filed, agents, bugs, 
 const bone = kind => `<div class="bone ${kind}"></div>`;
 const SKELETON = `<div class="skeleton" aria-busy="true" aria-label="loading"><section class="card"><h2>throughput</h2>${bone('zoom')}${['queue', ...METRICS].map(() => bone('chart')).join('')}${bone('table')}</section><section class="card"><h2>tokens</h2>${bone('table')}</section></div>`;
 
+// A part of the tab, laid out as if its cards were the tab's own. `write` is true when the HTML changed.
+const part = () => {
+  const element = document.createElement('div');
+  element.className = 'part';
+  let drawn;
+  const write = html => {
+    if (html === drawn) {
+      return false;
+    }
+    element.innerHTML = html;
+    drawn = html;
+    return true;
+  };
+  return { element, write };
+};
+
 // The throughput beside the machines' diagrams and counts, which left the trains tab (#3238). The numbers move only
 // when something merges, so a slow poll is enough; a zoom redraws from the last read, and the machines follow the
 // loop's one stream (#2701).
 export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
+  // Drawn apart, so a machine's change leaves the charts and the focus alone.
+  const numbers = part();
+  const machines = part();
+  view.replaceChildren(numbers.element, machines.element);
   let throughput = SKELETON;
-  let machines = '';
-  let drawn;
   let body;
   let zoom = 'hour';
   let now = Date.now();
   const show = () => {
-    const html = throughput + machines;
-    if (html !== drawn) {
-      view.innerHTML = html;
-      drawn = html;
-      if (body) {
-        drawCharts(view, body, zoom, now).catch(() => undefined);
-      }
+    if (numbers.write(throughput) && body) {
+      drawCharts(view, body, zoom, now).catch(() => undefined);
     }
   };
   const zoomTo = name => {
@@ -226,8 +239,7 @@ export const mountAnalytics = (view, { pollMs = 60_000 } = {}) => {
   let latest;
   const drawMachines = system => {
     latest = system;
-    machines = machinesView(system, () => drawMachines(latest));
-    show();
+    machines.write(machinesView(system, () => drawMachines(latest)));
   };
   poll();
   // The stream may have drawn something newer while the first read was out.
