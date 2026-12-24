@@ -5,6 +5,7 @@
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
+import { runLoop } from '../../../utils/loop.ts';
 import { reviewSite, SOON_MS } from '../../../utils/mod-tab.ts';
 import {
   cardOf,
@@ -13,6 +14,8 @@ import {
   openReview,
   writeFlag,
 } from '../../../utils/review-tab.ts';
+import { until } from '../../../utils/until.ts';
+import { whenDone } from '../../../utils/when-done.ts';
 
 const flag = (severity: number, comment: string, source: string): Flag => ({
   level: severity,
@@ -132,6 +135,32 @@ describe('With no flags', () => {
   test('A flag written while the page is open shows without a reload', async () => {
     writeFlag(site().cwd, 'ab12', flag(3, 'Shows by itself.', 'issue #40'));
     await shows(page, 'Shows by itself.');
+  });
+});
+
+/** tf's loop restarts on every new build of itself, with agents at work and the page open (#3221). */
+describe('With tf restarting', () => {
+  const site = reviewSite({});
+  let page: Page;
+  beforeEach(async () => {
+    const { cwd, loop, url } = site();
+    ({ page } = await openPage(url));
+    await page
+      .getByText('No review files in .tf/review/.')
+      .waitFor({ timeout: 20_000 });
+    page.setDefaultTimeout(SOON_MS);
+    loop.stop();
+    const running = async () =>
+      (await fetch(new URL('api/reviews', url)).catch(() => undefined))?.ok;
+    await until(async () => !(await running()), 20_000);
+    writeFlag(cwd, 'ab13', flag(3, 'Written meanwhile.', 'issue #41'));
+    whenDone((await runLoop(cwd, loop.env)).stop);
+    await until(async () => (await running()) === true, 20_000);
+  }, 60_000);
+
+  /** The new loop has read the flag by the time it answers, so nothing it says later tells the page of it (#3396). */
+  test('A flag written meanwhile shows without a reload', async () => {
+    await shows(page, 'Written meanwhile.');
   });
 });
 
