@@ -1,0 +1,11 @@
+target = "commit"
+commit = "e95d8871"
+level = 2
+comment = """
+Changed: The old guardrail checks are replaced by ones that run a real agent and real git commits and pushes. Some have no replacement: the wording of the brief tf gives its agents (when to use subagents, never wait on Kevin, what to do when refused), that CI runs no lint, that no CODEOWNERS entry asks for reviews of package changes, and that lint refuses GitHub calls outside its package.
+Why: Specs now go through what tf shows and does (#2367, #3396). These read the text of files in the repository. Several others were already switched off, among them the prompt before an edit to the signing check.
+Risk: This was decided without Kevin. Someone could reword the brief, or loosen the lint rule on GitHub calls, with no spec failing.
+Check: Whether any of these rules matters enough to have its check back.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T05:51:42Z

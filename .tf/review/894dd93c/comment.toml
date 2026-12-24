@@ -1,0 +1,11 @@
+target = "commit"
+commit = "e95d8871"
+level = 2
+comment = """
+Changed: Nothing now stops a spec from waiting a fixed time, and about 20 of the new specs do, for 100 to 2000 milliseconds. Many more look again every 25 milliseconds until something happens, which the old check refused too.
+Why: The old check of this rule (#3658) listed its exceptions by file, and those files are gone. Some of the new waits sit out a delay Claude Code shows nowhere, and others give tf time to do something it should not do.
+Risk: This goes against Kevin's rule. A fixed wait can be too short on a slow runner, so a spec could fail there or miss a real bug.
+Check: Nothing yet. The work on this branch still has to go through these waits and put the rule back as lint.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T05:51:42Z
