@@ -1,0 +1,11 @@
+target = "commit"
+commit = "91c3356e"
+level = 2
+comment = """
+Changed: Some checks on this repository's own text files are gone: the prompts and schedules of its scheduled agents (tests-speed, review, refactor, tests-coverage, tests-flaky), the sample repository used for QA, the wording of AGENTS.md, and the fields of each review file.
+Why: They read files as text and say nothing about what tf does, and specs now go through what tf shows and does (#2367, #3396). What tf tells its agents is still checked, by reading the tasks and prompts it sends.
+Risk: This was decided without Kevin. A scheduled agent's prompt can now lose one of his quotes, or a review file a field, with no spec failing.
+Check: Whether any of those files should have its own check back, outside the specs.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T05:16:29Z
