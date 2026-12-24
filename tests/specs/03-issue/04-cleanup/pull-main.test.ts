@@ -99,6 +99,42 @@ describe('Main moved on origin', () => {
   );
 });
 
+/** Main gains a second commit while tf builds the first, and neither builds. */
+describe('A second pull whose build fails the same way', () => {
+  const ERROR = 'a.ts: error TS2304';
+  const FAILED = `notice: after_pull failed: ${ERROR}`;
+  let world: Behind;
+  let output: () => string;
+  beforeEach(async () => {
+    world = await behind();
+    const { checkout, cwd, ahead } = world;
+    pushCommit(cwd, ahead, 'refs/heads/next', 'next.txt');
+    appendFileSync(
+      path.join(cwd, CONFIG),
+      `after_pull = "git push -q origin origin/next:main; echo '${ERROR}'; exit 2"\n`,
+    );
+    ({ output } = await startTrain(checkout, trainStore(checkout, [])));
+    if (!(await until(() => output().includes(FAILED), 30_000))) {
+      throw new Error(`the first build did not fail:\n${output()}`);
+    }
+  }, 60_000);
+
+  /**
+   * The pane drops a failed build's error once tf pulls again, so tf has to say it again. It took the second for a
+   * repeat of the first, and the pane showed no error over a broken build (#3396).
+   */
+  test('tf says so again', async () => {
+    const { checkout, cwd } = world;
+    await seedStore(cwd, closedPull(checkout, 44, 'merged'));
+    await until(() => notices(output(), PULL).length >= 4, WAIT_MS);
+    const pulled = (ref: string) =>
+      `notice: pulled main to ${git(cwd, 'rev-parse', '--short', ref)}`;
+    expect(notices(output(), PULL)).toEqual(
+      [pulled(world.ahead), FAILED, pulled('origin/next'), FAILED].toSorted(),
+    );
+  });
+});
+
 /** tf leaves the checkout as it is. */
 describe('A main tf cannot pull', () => {
   /** The new commit changes the file edited here. Pulling it would lose the edit (#1742). */
