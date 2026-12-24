@@ -1,0 +1,14 @@
+target = "file"
+commit = "a12e4fa73"
+file = "packages/twilight-factory/src/worktrees.ts"
+line = 139
+column = 1
+level = 1
+comment = """
+Changed: When a pull request lands, tf now deletes its local branch along with its worktree even if the checkout has not pulled the new main yet. Before, the branch could stay behind for good.
+Why: tf asked git to delete the branch only if the local main had it, which is false until the next pull (#3396).
+Risk: Git's own check no longer backs up tf's. tf still confirms first that every commit is on GitHub, but a commit made in the moment between that check and the delete would lose its branch.
+Check: Nothing, for the record. Closed pull requests' branches were already deleted this way.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T16:50:00Z
