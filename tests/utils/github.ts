@@ -242,19 +242,21 @@ export const idleGitHub = async (
       }),
     }).catch(() => undefined);
   // Filtered by WireMock, as the journal holds every spec running at once.
-  const requests = async () => {
+  const requests = async (urlPathPattern = '.*') => {
     const { requests: logged } = (await admin('requests/find', {
       method: 'POST',
       body: JSON.stringify({
         method: 'ANY',
+        urlPathPattern,
         headers: { Authorization: { contains: token } },
       }),
     })) as { requests: Logged[] };
     return logged.toSorted((a, b) => a.loggedDate - b.loggedDate);
   };
-  // A write is anything but a GET or a GraphQL query.
+  // A write is anything but a GET or a GraphQL query. The model's calls go to another host, and each holds its whole
+  // conversation, so reading them back would slow a spec that waits on a write.
   const writes = async () =>
-    (await requests())
+    (await requests('^(?!/v1/messages).*'))
       .filter(
         ({ method, absoluteUrl, body }) =>
           method !== 'GET' &&
@@ -276,7 +278,7 @@ export const idleGitHub = async (
     env: { GH_TOKEN: token, TF_GITHUB_LINE_MS: '1', XDG_CONFIG_HOME: config },
     token,
     appToken,
-    requests,
+    requests: () => requests(),
     writes,
     unanswered,
     refusePulls,
