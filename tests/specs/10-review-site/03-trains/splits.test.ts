@@ -77,8 +77,11 @@ describe('A failed train and its halves', () => {
     await page
       .locator('section.lane[data-branch="train"] .place-in-line')
       .waitFor({ timeout: 20_000 });
+    // The card comes once #40's new head is in the store too, whichever file the page read first.
     await page
-      .locator('section.lane[data-branch="split-40-a"] li.cell.culprit')
+      .locator(
+        'section.family[data-pull="40"] section.lane[data-branch="split-40-a"] li.cell.culprit',
+      )
       .waitFor({ timeout: 20_000 });
     await page.waitForFunction(() => !document.querySelector('.flight'));
   }, 60_000);

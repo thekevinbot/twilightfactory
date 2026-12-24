@@ -136,7 +136,7 @@ describe('An issue that closes', () => {
     });
     await shown(term.getByText(/✅ +● #41 Gets fixed/));
     await shown(term.getByText(/🚫 +● #40 Gets dropped/));
-    // #43 is in the same read, so its row says the pane has drawn it.
+    // #43 is written last, so its row says the pane has drawn #41's stale read too.
     await seed({
       ...openIssue(41, 'Gets fixed'),
       ...openIssue(43, 'Filed just now'),

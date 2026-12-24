@@ -1,27 +1,26 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 // The sync's copy of GitHub in a checkout, .twilightfactory/, written as the sync writes it. Each key is a path under
-// that folder; `synced` marks the first full read done, which tf waits for.
-export const seedStore = async (
+// that folder; `synced` marks the first full read done, which tf waits for. The files are written in order with nothing
+// between them, as a loop may already be reading.
+export const seedStore = (
   cwd: string,
   files: Record<string, unknown>,
   synced = true,
 ) => {
   const dir = path.join(cwd, '.twilightfactory');
-  const write = async (file: string, content: unknown) => {
-    await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
-    await writeFile(
+  const last =
+    synced && !('sync.json' in files)
+      ? { 'sync.json': { syncedAt: '2026-12-14T00:00:00Z' } }
+      : {};
+  const all = Object.entries({ ...files, ...last });
+  for (const [file, content] of all) {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(
       path.join(dir, file),
       typeof content === 'string' ? content : JSON.stringify(content),
     );
-  };
-  await Promise.all(
-    Object.entries(files).map(([file, content]) => write(file, content)),
-  );
-  // Last, as a loop may already be waiting for it.
-  if (synced && !('sync.json' in files)) {
-    await write('sync.json', { syncedAt: '2026-12-14T00:00:00Z' });
   }
 };
 

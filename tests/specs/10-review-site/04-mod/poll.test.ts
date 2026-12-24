@@ -7,6 +7,7 @@ import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openIssue } from '../../../utils/claude.ts';
 import { modTab, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
+import { until } from '../../../utils/until.ts';
 
 const FILES = {
   ...openIssue(5, 'Another'),
@@ -27,12 +28,17 @@ describe('A read that brings nothing new', () => {
     await page.locator(READY).waitFor({ timeout: 20_000 });
   }, 60_000);
 
-  // The next read of the pane, once the page has drawn it.
-  const poll = async (page: Page) => {
-    const read = page.waitForResponse('**/api/pane*');
-    await page.clock.fastForward(3000);
-    await (await read).finished();
-    await page.clock.runFor(100);
+  // Whether the page read the pane again and drew it: only then does it ask once more. It sets each read's timer once
+  // the one before is drawn, so its clock goes on until both are out.
+  const readAgain = (page: Page) => {
+    let asked = 0;
+    page.on('request', request => {
+      asked += Number(new URL(request.url()).pathname === '/api/pane');
+    });
+    return until(async () => {
+      await page.clock.fastForward(3000);
+      return asked >= 2;
+    });
   };
 
   /** The text Kevin is copying stays selected. */
@@ -43,9 +49,8 @@ describe('A read that brings nothing new', () => {
     await body.selectText();
     expect(await selected(page)).toBe('Some text to select.');
     const again = page.waitForResponse('**/api/issue?*');
-    await poll(page);
-    await (await again).finished();
-    await page.clock.runFor(100);
+    expect(await readAgain(page)).toBe(true);
+    await again;
     expect(await selected(page)).toBe('Some text to select.');
   });
 
@@ -65,8 +70,7 @@ describe('A read that brings nothing new', () => {
       });
       return seen;
     });
-    await poll(page);
-    await poll(page);
+    expect(await readAgain(page)).toBe(true);
     expect(await changes.jsonValue()).toEqual([]);
     await page.keyboard.press('Enter');
     await page

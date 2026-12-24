@@ -91,7 +91,7 @@ export const warmLoop = (repo: string, options?: Options) => {
 // leave nothing behind.
 export const sharedLoop = (
   repo: string,
-  ready: (tf: Booted) => Promise<unknown>,
+  ready: (tf: Booted) => unknown,
   options?: Options,
 ) => {
   const { start, stop, current } = holding(repo, options);
