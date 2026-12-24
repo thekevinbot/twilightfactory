@@ -1,13 +1,13 @@
-import { afterAll, onTestFailed, onTestFinished, TestRunner } from 'vitest';
+import { onTestFailed, onTestFinished, TestRunner } from 'vitest';
 
 const pending: (() => unknown)[] = [];
-afterAll(async () => {
+export const stopPending = async () => {
   for (const stop of pending.splice(0).reverse()) {
     await stop();
   }
-}, 60_000);
+};
 
-// Runs `stop` when the test ends, or when the file does if called from a beforeAll.
+// Runs `stop` when the test ends, or when the file does (file-end.ts) if called from a beforeAll.
 export const whenDone = (stop: () => unknown) => {
   if (TestRunner.getCurrentTest()) {
     onTestFinished(async () => {
