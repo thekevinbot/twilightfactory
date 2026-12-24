@@ -5,7 +5,7 @@ import type * as gh from 'twilight-gh';
 // must not push or call GitHub beside the newer tick from its old reads (#2384), so those check the tick's signal first.
 const scope = new AsyncLocalStorage<AbortSignal>();
 
-export class LateTickError extends Error {}
+class LateTickError extends Error {}
 
 export const inTrainTick = <T>(signal: AbortSignal, run: () => Promise<T>) => scope.run(signal, run);
 

@@ -5,7 +5,7 @@ import type { ConflictReactions } from './conflicts.js';
 import type { ClosedReactions } from './pull-request-events.js';
 import type { Verification } from './token.js';
 
-// tf's loop with no screen of its own: the machines, what reruns them and the pull request passes. A host draws what it reports. Pi's is extension.ts; `tf run` prints it (run.ts).
+// tf's loop with no screen of its own: the machines, what reruns them and the pull request passes. A host draws what it reports; `tf run` prints it (loop-core.ts).
 export interface Screen {
   // Nothing once signed in.
   signIn: (verification: Verification | undefined) => void;

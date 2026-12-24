@@ -89,10 +89,10 @@ program
   .command('fork <pullRequest>')
   .description('start a fix train with only this pull request, built on main, and take it off the regular train')
   .action(async (pullRequest: string) => {
-    const [{ askLoop }, { githubRepo }] = await Promise.all([import('./loop-socket.js'), import('./github-repo.js')]);
+    const [{ askLoop, NO_LOOP }, { githubRepo }] = await Promise.all([import('./loop-socket.js'), import('./github-repo.js')]);
     try {
       const answer = await askLoop(await githubRepo(process.cwd()), 'POST', `/fork?${new URLSearchParams({ number: pullRequest })}`).catch(() => {
-        throw new Error("tf's loop did not answer: start it with `tf run`");
+        throw new Error(NO_LOOP);
       });
       if (answer.status !== 200) {
         throw new Error(String(answer.body.error));
