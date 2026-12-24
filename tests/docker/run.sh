@@ -56,7 +56,7 @@ fi
 sid=/tmp/run-$$.sid
 # The specs' temporary folders go with the run: the container stays up, and 300,000 of them had piled up in its /tmp.
 # The name is short because the specs' sockets live there, and a socket's path has a limit.
-scratch=/tmp/r$$
+scratch=/run/r$$
 trap 'docker exec "$tests" sh -c "kill -- -\$(cat $sid); rm -f $sid" >/dev/null 2>&1; docker exec -d "$tests" rm -rf "$scratch" >/dev/null 2>&1' EXIT
 trap 'exit 143' INT TERM HUP
 docker exec $([ -t 1 ] && echo -t) -e SUITE="${SUITE:-}" -e REAL_CLAUDE="${REAL_CLAUDE:-}" -e TEST_RECIPE="${TEST_RECIPE:-_test-host}" -e RETRY="${RETRY:-0}" -e TMPDIR="$scratch" -w "$WORKTREE" "$tests" \

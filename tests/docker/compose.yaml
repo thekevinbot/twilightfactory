@@ -38,6 +38,9 @@ services:
     volumes:
       - ${REPOSITORY}:${REPOSITORY}
       - ${TEST_CACHE}/xdg:/tmp/cache
+    # The specs' checkouts, stores and homes live in memory: on a busy disk a train's git work took twice as long.
+    tmpfs:
+      - /run:exec,mode=1777,size=4g
     networks: ["${EGRESS:-nowhere}"]
 
 networks:
