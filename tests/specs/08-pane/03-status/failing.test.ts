@@ -37,12 +37,13 @@ describe('Main fails and has its issue', () => {
   /** The fix never waits on Kevin, so the row doesn't say it does (#1481). tf's state stays out of Claude Code's own footer, so it is on the screen once (#743). */
   test('The row says which issue is fixing it, and nothing else on the screen does', () => {
     const { term } = claude();
-    const screen = term
-      .getBuffer()
-      .map(row => row.join(''))
-      .join('\n');
+    const rows = term.getBuffer().map(row => row.join(''));
+    const screen = rows.join('\n');
+    const prompt = rows.findLastIndex(row => row.includes('❯'));
+    expect(prompt).toBeGreaterThan(0);
     expect(screen.split(FIXING)).toHaveLength(2);
     expect(screen).not.toContain('waiting on Kevin');
-    expect(screen).not.toContain('tf: ');
+    // Above the prompt is the chat, where tf's notices belong.
+    expect(rows.slice(prompt).join('\n')).not.toMatch(/\btf\b|fixing|failing/);
   });
 });
