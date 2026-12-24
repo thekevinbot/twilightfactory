@@ -57,7 +57,7 @@ const waitingSignIn = () =>
 /** Neither the environment nor gh has a token, and tf has saved none. */
 describe('No GitHub token', () => {
   const claude = claudePool({
-    tests: 2,
+    tests: 3,
     env: {
       GH_TOKEN: '',
       GITHUB_TOKEN: '',
@@ -83,6 +83,11 @@ describe('No GitHub token', () => {
     await shown(
       claude().term.getByText(`sign in to GitHub: enter ${code()} at ${PAGE}`),
     );
+  });
+
+  /** The part of tf that reads GitHub can't start without a token. The sign-in says that already, so it is no crash. */
+  test('The pane shows no failure', () => {
+    expect(claude().term.getByText('tf crashed').isVisible()).toBe(false);
   });
 
   /** The code in the chat has been typed in on GitHub's page. */

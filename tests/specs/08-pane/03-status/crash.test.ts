@@ -7,6 +7,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
 import { claudePool, openIssue, shown } from '../../../utils/claude-pool.ts';
+import { until } from '../../../utils/until.ts';
 
 const START_MS = 15_000;
 const world = storedWorld(openIssue(91, 'Newest issue'));
@@ -125,11 +126,39 @@ const crashed = new URL('crashed', import.meta.url);
 if (process.argv[2] === 'sync' && !existsSync(crashed)) { writeFileSync(crashed, ''); throw new Error('boom'); }`,
     ),
     // The store holds no release to start with, so one is due only once GitHub is read.
-    started: term => settled(term.getByText('release due')),
+    started: async term => {
+      await settled(term.getByText('release due'));
+      await until(() => !term.getByText('tf crashed').isVisible(), START_MS);
+    },
   });
 
-  /** Without it the pane would go on showing what GitHub held when the reads stopped, with nothing to say so. */
-  test('reads GitHub again', () => {
-    expect(claude().term.getByText('release due').isVisible()).toBe(true);
+  /** Without it the pane would go on showing what GitHub held when the reads stopped. Once they work, no failure stays. */
+  test('reads GitHub again, and shows no failure', () => {
+    const { term } = claude();
+    expect(term.getByText('release due').isVisible()).toBe(true);
+    expect(term.getByText('tf crashed').isVisible()).toBe(false);
+  });
+});
+
+/** The process that reads GitHub dies on every start, as on a broken build of its part of tf. */
+describe('A tf whose reads of GitHub keep crashing', () => {
+  const claude = claudePool({
+    tests: 1,
+    world,
+    plugin: modWithCli(
+      `if (process.argv[2] === 'sync') { throw new Error('boom in the sync'); }`,
+    ),
+    started: async term => {
+      await settled(term.getByText(/#91 /));
+      await settled(term.getByText('boom in the sync'));
+    },
+  });
+
+  /** The loop still answers, so the pane would show a list that never changes again, and look like a quiet repository (#3396). */
+  test('shows "tf crashed" with the reason under ERROR, and keeps the issues', () => {
+    const { term } = claude();
+    for (const text of ['tf crashed', 'ERROR', 'boom in the sync', /#91 /]) {
+      expect(term.getByText(text).isVisible(), String(text)).toBe(true);
+    }
   });
 });
