@@ -16,10 +16,15 @@ const opened = async (
   pulls: number[],
   files: (checkout: Checkout) => Record<string, unknown>,
   ready: string,
+  options: Parameters<typeof trainCheckout>[2] = {},
 ) => {
-  const checkout = await trainCheckout(repo, pulls);
+  const checkout = await trainCheckout(repo, pulls, options);
   const { cwd } = checkout;
-  const { env, github } = await startTrain(checkout, files(checkout));
+  const {
+    env,
+    github,
+    stop: stopLoop,
+  } = await startTrain(checkout, files(checkout));
   const { url, stop } = await serveWebPane({ cwd, env });
   whenDone(stop);
   await until(
@@ -32,7 +37,9 @@ const opened = async (
   await page.locator(ready).waitFor({ timeout: 20_000 });
   return {
     checkout,
+    env,
     github,
+    stopLoop,
     page,
     url,
     // Changes the store, as the sync does while the tab is open.
