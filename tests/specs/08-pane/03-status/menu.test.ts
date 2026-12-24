@@ -63,30 +63,34 @@ describe("The status row's menu", () => {
     await rung(term.getByText(RUN));
   });
 
-  /** It says so in the chat, since a new run takes a while to show as running. */
-  test("Picking the run starts main's tests and says so", async () => {
-    const { term } = claude();
-    await takeKeys(term, NEWEST);
-    await press(term, KEY.up, KEY.enter);
-    await rung(term.getByText(RUN));
-    term.write(KEY.enter);
-    await shown(term.getByText('tf: started a plain run on main'));
-    expect(await dispatches()).toEqual([
-      ['tests.yml', { ref: 'main', inputs: { kind: 'plain' } }],
-    ]);
-  });
+  /** Opened from the status before each test, so its second goes to what the menu does. */
+  describe('Once it is open', () => {
+    beforeEach(async () => {
+      const { term } = claude();
+      await takeKeys(term, NEWEST);
+      await press(term, KEY.up, KEY.enter);
+      await rung(term.getByText(RUN));
+    }, 60_000);
 
-  /** A safe way out: the ring goes back to where the menu was opened from (#952). */
-  test('Escape closes it, starts nothing and rings the status again', async () => {
-    const { term } = claude();
-    await takeKeys(term, NEWEST);
-    await press(term, KEY.up, KEY.enter);
-    await rung(term.getByText(RUN));
-    term.write(KEY.escape);
-    await rung(term.getByText(/passing(?= +review)/));
-    await expect
-      .poll(() => term.getByText(RUN).cells, { interval: 10 })
-      .toEqual([]);
-    expect(await dispatches()).toEqual([]);
+    /** It says so in the chat, since a new run takes a while to show as running. */
+    test("Picking the run starts main's tests and says so", async () => {
+      const { term } = claude();
+      term.write(KEY.enter);
+      await shown(term.getByText('tf: started a plain run on main'));
+      expect(await dispatches()).toEqual([
+        ['tests.yml', { ref: 'main', inputs: { kind: 'plain' } }],
+      ]);
+    });
+
+    /** A safe way out: the ring goes back to where the menu was opened from (#952). */
+    test('Escape closes it, starts nothing and rings the status again', async () => {
+      const { term } = claude();
+      term.write(KEY.escape);
+      await rung(term.getByText(/passing(?= +review)/));
+      await expect
+        .poll(() => term.getByText(RUN).cells, { interval: 10 })
+        .toEqual([]);
+      expect(await dispatches()).toEqual([]);
+    });
   });
 });
