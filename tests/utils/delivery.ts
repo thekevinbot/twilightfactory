@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { onTestFinished } from 'vitest';
+import { beforeEach, onTestFinished } from 'vitest';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { mainRun, seedStore } from './store.ts';
@@ -68,8 +68,9 @@ export interface Finished {
   refreshMs?: number;
 }
 
-// Issue #12, claimed, or its pull request #40, with an agent done in its worktree after `commits`.
-export const finished = async ({
+// Issue #12, claimed, or its pull request #40, with an agent done in its worktree after `commits`. What it returns puts
+// them in the store, which is when tf first sees them.
+const agentDone = async ({
   merge = 'main',
   agent = 'issue',
   commits,
@@ -98,67 +99,86 @@ export const finished = async ({
     path.join(dir, stateFile),
     `${JSON.stringify({ state: 'complete', tries: 1, ...state })}\n`,
   );
-  const warm = takeWarm(
-    cwd,
-    waiting => waiting.merge === merge && waiting.refreshMs === refreshMs,
-  );
-  const github = warm?.github ?? (await idleGitHub(repo, main));
   before?.(made);
-  await seedStore(cwd, {
-    ...(merge === 'train' ? trainRules : {}),
-    'main.json': { branch: 'main', sha: main },
-    'runs/1.json': mainRun(1, main),
-    [`statuses/${main}.json`]: { sha: main, statuses: [] },
-    'issues/12.json': {
-      number: 12,
-      title: 'Issue 12',
-      body: '',
-      state: 'open',
-      labels: agent === 'issue' ? ['claim'] : [],
-      author: 'thekevinbot',
-      url: `https://github.com/${repo}/issues/12`,
-      createdAt: '2026-12-14T00:00:00Z',
-    },
-    ...(open
-      ? {
-          'pull-requests/40.json': openPull(repo, 40, 'issue-12', open, {
-            fixes: [12],
-            ...pull,
-          }),
-        }
-      : {}),
-    ...store(open),
-  });
-  const loop =
-    warm?.loop ??
-    (await runLoop(cwd, {
-      ...github.env,
-      ...(refreshMs ? { TF_REFRESH_MS: String(refreshMs) } : {}),
-    }));
-  if (!warm) {
-    onTestFinished(async () => {
-      loop.stop();
-      await github.stop();
+  return async () => {
+    const warm = takeWarm(
+      cwd,
+      waiting => waiting.merge === merge && waiting.refreshMs === refreshMs,
+    );
+    const github = warm?.github ?? (await idleGitHub(repo, main));
+    await seedStore(cwd, {
+      ...(merge === 'train' ? trainRules : {}),
+      'main.json': { branch: 'main', sha: main },
+      'runs/1.json': mainRun(1, main),
+      [`statuses/${main}.json`]: { sha: main, statuses: [] },
+      'issues/12.json': {
+        number: 12,
+        title: 'Issue 12',
+        body: '',
+        state: 'open',
+        labels: agent === 'issue' ? ['claim'] : [],
+        author: 'thekevinbot',
+        url: `https://github.com/${repo}/issues/12`,
+        createdAt: '2026-12-14T00:00:00Z',
+      },
+      ...(open
+        ? {
+            'pull-requests/40.json': openPull(repo, 40, 'issue-12', open, {
+              fixes: [12],
+              ...pull,
+            }),
+          }
+        : {}),
+      ...store(open),
     });
-  }
-  const sent = (method: string, route: string) => async () =>
-    sentTo(await github.requests(), method, route);
-  return {
-    ...made,
-    dir,
-    github,
-    loop,
-    // Resolves once the agents' tick has run `count` more times.
-    ticks: (count: number) => {
-      const done = () =>
-        (loop.output().match(/^tick: agents \d+$/gm) ?? []).length;
-      const target = done() + count;
-      return until(() => done() >= target, 900);
-    },
-    stateFile: path.join(dir, stateFile),
-    head: git(dir, 'rev-parse', 'HEAD'),
-    opened: sent('POST', '/pulls'),
-    edited: sent('PATCH', '/pulls/40'),
-    closed: sent('PATCH', '/issues/12'),
+    const loop =
+      warm?.loop ??
+      (await runLoop(cwd, {
+        ...github.env,
+        ...(refreshMs ? { TF_REFRESH_MS: String(refreshMs) } : {}),
+      }));
+    if (!warm) {
+      onTestFinished(async () => {
+        loop.stop();
+        await github.stop();
+      });
+    }
+    const sent = (method: string, route: string) => async () =>
+      sentTo(await github.requests(), method, route);
+    return {
+      ...made,
+      dir,
+      github,
+      loop,
+      // Resolves once the agents' tick has run `count` more times.
+      ticks: (count: number) => {
+        const done = () =>
+          (loop.output().match(/^tick: agents \d+$/gm) ?? []).length;
+        const target = done() + count;
+        return until(() => done() >= target, 900);
+      },
+      stateFile: path.join(dir, stateFile),
+      head: git(dir, 'rev-parse', 'HEAD'),
+      opened: sent('POST', '/pulls'),
+      edited: sent('PATCH', '/pulls/40'),
+      closed: sent('PATCH', '/issues/12'),
+    };
+  };
+};
+
+export const finished = async (options: Finished) =>
+  (await agentDone(options))();
+
+// The same with its git work done in a hook of the describe, as it took up to half of a test's second.
+export const finishedInHook = (options: Finished) => {
+  let ready: Awaited<ReturnType<typeof agentDone>> | undefined;
+  beforeEach(async () => {
+    ready = await agentDone(options);
+  }, 60_000);
+  return () => {
+    if (!ready) {
+      throw new Error('not in a test');
+    }
+    return ready();
   };
 };
