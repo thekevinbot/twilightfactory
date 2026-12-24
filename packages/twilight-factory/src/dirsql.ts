@@ -1,13 +1,8 @@
 import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { DirSQL, type RowEvent } from 'dirsql';
-import { SETTINGS } from './store-tables/settings.js';
-import { AGENTS } from './store-tables/agents.js';
-import { TRAINS } from './store-tables/trains.js';
-import { PULL_REQUESTS } from './store-tables/pull-requests.js';
-import { RUNS } from './store-tables/runs.js';
-import { ISSUES } from './store-tables/issues.js';
-import { STATUSES } from './store-tables/statuses.js';
+import { writeCliConfig } from './store-tables/cli-config.js';
+import { TABLES } from './store-tables/tables.js';
 
 // Per-checkout settings, kept apart from actions (#959). The folder is gitignored, so they have no history.
 export const SETTINGS_DIR = '.twilightfactory';
@@ -26,10 +21,6 @@ const ANCHORS = [
   path.join(SETTINGS_DIR, 'releases'),
 ];
 
-// tf's data as SQL, each table parsing its files in-process (#1214). A file caught mid-write gives no row, and the end of
-// the write is another event.
-const TABLES = [...SETTINGS, ...AGENTS, ...TRAINS, ...PULL_REQUESTS, ...RUNS, ...ISSUES, ...STATUSES];
-
 const IGNORE = ['.worktrees', 'agents', '.tf/review'].flatMap(dir => [`${dir}/*/[!.]*/**`, `${dir}/*/.[!s]*/**`]);
 
 const open = new Map<string, DirSQL>();
@@ -47,6 +38,7 @@ export const database = (root: string) => {
   for (const dir of ANCHORS) {
     mkdirSync(path.join(key, dir), { recursive: true });
   }
+  writeCliConfig(path.join(key, SETTINGS_DIR));
   // `.worktrees/` and `.twilightfactory/` are often gitignored.
   // Only `.state/` in each worktree; the rest of a checkout is thousands of files no table reads.
   const db = new DirSQL({ root: key, tables: TABLES, ignore: IGNORE, noIgnore: true });
