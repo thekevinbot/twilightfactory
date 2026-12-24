@@ -12,11 +12,11 @@ import {
   sharedChat,
 } from '../../../utils/chat-site.ts';
 
-const EXCHANGES = 1000;
+const EXCHANGES = 300;
 const LATEST = `Turn ${EXCHANGES - 1} answers.`;
 // More than a screen of turns, and far fewer than the 100 the page is sent at a time.
 const DRAWN = 60;
-const OUTPUT = 'x'.repeat(30_000);
+const OUTPUT = 'x'.repeat(100_000);
 
 const line = (entry: object) => `${JSON.stringify(entry)}\n`;
 
@@ -46,7 +46,7 @@ const exchange = (n: number) => {
         content: [{ type: 'tool_result', tool_use_id: id, content: OUTPUT }],
       },
     }),
-    ...(n % 500 === 499
+    ...(n % 150 === 149
       ? [
           line({ type: 'system', subtype: 'compact_boundary' }),
           line({

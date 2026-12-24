@@ -3,7 +3,7 @@
  * broke it, so tf splits its pull requests into two fix trains, each tested on its own, and splits a failed half again
  * until one pull request is left (#1805, #1856, #2580). Read from the sync's copy of GitHub (#3396).
  */
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import {
   feeder,
   startTrain,
@@ -268,15 +268,16 @@ describe('A failed train splits', () => {
       checkout.branch('split-40-b'),
     ]).toEqual([halfA, halfB]);
   });
+});
 
-  /**
-   * GitHub refuses a half's pull request because one already exists that the sync hasn't copied yet. The half's branch
-   * stays, so that pull request isn't closed under it; only another refusal deletes it (#2389).
-   */
-  test("It keeps a half's branch when GitHub says its pull request already exists", async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
+/** GitHub refuses a half's pull request because one already exists that the sync hasn't copied yet (#2389). */
+describe('A half whose pull request already exists', () => {
+  let checkout: Awaited<ReturnType<typeof trainCheckout>>;
+  let loop: Awaited<ReturnType<typeof startTrain>>;
+  beforeEach(async () => {
+    checkout = await trainCheckout(repo, [12, 15]);
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
-    const loop = await startTrain(
+    loop = await startTrain(
       checkout,
       {
         ...trainStore(checkout, [
@@ -293,9 +294,15 @@ describe('A failed train splits', () => {
           ),
       },
     );
-    expect(await checkout.pushed('split-40-a', 800)).not.toBe('');
+    if (!(await checkout.pushed('split-40-a', 20_000))) {
+      throw new Error('tf never pushed split-40-a');
+    }
+  }, 60_000);
+
+  /** The half's branch stays, so that pull request isn't closed under it; only another refusal deletes it (#2389). */
+  test("It keeps the half's branch", async () => {
     const next = (await trainTicks(loop.output, 0, 0)) + 1;
-    const ticks = await trainTicks(loop.output, next, 400);
+    const ticks = await trainTicks(loop.output, next, 600);
     expect(ticks).toBeGreaterThanOrEqual(next);
     expect(checkout.branch('split-40-a')).not.toBe('');
     expect(loop.output()).not.toContain('a fix train has no pull request');

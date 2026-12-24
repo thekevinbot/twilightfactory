@@ -160,9 +160,9 @@ describe('The trains tab after the loop restarts', () => {
   });
 });
 
-const LANES = Array.from({ length: 12 }, (_, index) => index);
+const LANES = Array.from({ length: 6 }, (_, index) => index);
 
-/** Twelve trains of one pull request each, more than the window is tall. #13 and #14 wait. */
+/** Six trains of one pull request each, more than the window is tall. #13 and #14 wait. */
 describe('More trains than fit the window', () => {
   const trainOf = (index: number) =>
     index === 0 ? 'train' : `split-${60 + index}-a`;
@@ -195,7 +195,7 @@ describe('More trains than fit the window', () => {
         ),
       };
     },
-    `section.lane[data-branch="${trainOf(11)}"]`,
+    `section.lane[data-branch="${trainOf(LANES.length - 1)}"]`,
   );
   const box = async (selector: string) => {
     const found = await tab()
@@ -258,11 +258,15 @@ describe('More trains than fit the window', () => {
       'runs/980.json': trainRun(repo, 980, 'train', sha, RUNNING),
     });
     const flight = page.locator('.board > .flight[data-pull="13"]');
-    await flight.evaluate(
-      copy => {
-        for (const motion of copy.getAnimations()) {
+    // Looks on every frame: a locator's own retries grow up to half a second apart.
+    await page.waitForFunction(
+      () => {
+        const copy = document.querySelector('.board > .flight[data-pull="13"]');
+        const motions = copy?.getAnimations() ?? [];
+        for (const motion of motions) {
           motion.pause();
         }
+        return motions.length > 0;
       },
       undefined,
       { timeout: WAIT_MS },

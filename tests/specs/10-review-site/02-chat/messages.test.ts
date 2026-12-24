@@ -159,28 +159,57 @@ describe('The chat', () => {
   });
 
   /** Each tab was once a page load, which dropped a half-typed message (#2224). */
-  test('keeps its draft and its place as the tabs change', async () => {
-    await box.fill('a half-typed question');
-    await scrollTo(120);
+  describe('with a half-typed message, scrolled back', () => {
     const state = async () => ({
       draft: await box.inputValue(),
       scroll: await log.evaluate(element => element.scrollTop),
     });
-    const before = await state();
-    expect(before.scroll).toBeGreaterThan(0);
-    const tabs = page.getByRole('navigation', { name: 'tabs' });
-    for (const [name, content] of [
+    const show = async (name: string, content: string) => {
+      await page
+        .getByRole('navigation', { name: 'tabs' })
+        .getByRole('link', { name, exact: true })
+        .click();
+      await page.locator(content).waitFor();
+    };
+    let before: Awaited<ReturnType<typeof state>>;
+    beforeEach(async () => {
+      await box.fill('a half-typed question');
+      await scrollTo(120);
+      before = await state();
+      if (before.scroll === 0) {
+        throw new Error('the chat did not scroll');
+      }
+    }, HOOK_MS);
+
+    /** The chat stays as it was beside each of the other tabs. */
+    test.each([
       ['trains', '#trains'],
       ['files', '#workbench'],
-      ['review', '#reviews'],
-    ] as const) {
-      await tabs.getByRole('link', { name, exact: true }).click();
-      await page.locator(content).waitFor();
-      expect(await state(), name).toEqual(before);
-    }
-    await page.goBack();
-    await page.locator('#workbench').waitFor();
-    expect(await state()).toEqual(before);
+    ])('keeps its draft and its place on the %s tab', async (name, content) => {
+      await show(name, content);
+      expect(await state()).toEqual(before);
+    });
+
+    /** Kevin has two ways back to the tab he left. */
+    describe('back on a tab he left', () => {
+      beforeEach(async () => {
+        await show('trains', '#trains');
+        await show('files', '#workbench');
+      }, HOOK_MS);
+
+      /** The tab's own link. */
+      test('keeps its draft and its place after a click on the tab', async () => {
+        await show('review', '#reviews');
+        expect(await state()).toEqual(before);
+      });
+
+      /** The browser's back button, as the tabs are addresses of their own (#2224). */
+      test("keeps its draft and its place after the browser's back button", async () => {
+        await page.goBack();
+        await page.locator('#trains').waitFor();
+        expect(await state()).toEqual(before);
+      });
+    });
   });
 });
 
