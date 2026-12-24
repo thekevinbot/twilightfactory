@@ -22,7 +22,7 @@ const drag = (page: Page, x: number) =>
   dragTo(page, page.getByRole('separator', { name: 'Resize chat' }), x);
 
 /** Every tab has the same chat beside it, so moving between them never moves it. */
-describe.each(['/mod/', '/', '/files/', '/trains/'])(
+describe.each(['/mod/', '/', '/files/', '/trains/', '/system/'])(
   'The tab at %s',
   address => {
     let page: Page;
