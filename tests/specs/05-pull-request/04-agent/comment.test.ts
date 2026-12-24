@@ -3,6 +3,7 @@
  * comments from GitHub itself.
  */
 import { execFile } from 'node:child_process';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
 import {
@@ -27,16 +28,14 @@ const comment = (id: number, body: string, createdAt: string, bot = false) => ({
   bot,
 });
 
-// Pull request #95 from `fix-widget`, its head committed long before `comments`, with tf's loop on it.
-const commented = async (comments: ReturnType<typeof comment>[]) => {
-  const checkout = await trainCheckout(repo, [95], {
-    committed: new Date('2026-12-01T00:00:00Z'),
-  });
-  const sha = checkout.heads.get(95) ?? '';
-  git(checkout.cwd, 'push', '-q', 'origin', `${sha}:refs/heads/fix-widget`);
-  const store = trainStore(checkout, []);
-  const loop = await startTrain(checkout, {
-    ...store,
+// tf's loop on `checkout`, with pull request #95 at `sha` holding `comments`.
+const looked = (
+  checkout: Parameters<typeof startTrain>[0],
+  sha: string,
+  comments: ReturnType<typeof comment>[],
+) =>
+  startTrain(checkout, {
+    ...trainStore(checkout, []),
     'pull-requests/95.json': openPull(repo, 95, 'fix-widget', sha, {
       comments,
     }),
@@ -51,7 +50,15 @@ const commented = async (comments: ReturnType<typeof comment>[]) => {
       ],
     },
   });
-  return { checkout, loop };
+
+// Pull request #95 from `fix-widget`, its head committed long before `comments`, with tf's loop on it.
+const commented = async (comments: ReturnType<typeof comment>[]) => {
+  const checkout = await trainCheckout(repo, [95], {
+    committed: new Date('2026-12-01T00:00:00Z'),
+  });
+  const sha = checkout.heads.get(95) ?? '';
+  git(checkout.cwd, 'push', '-q', 'origin', `${sha}:refs/heads/fix-widget`);
+  return { checkout, loop: await looked(checkout, sha, comments) };
 };
 
 /** A comment newer than the pull request's head, from a person, is work for its agent. */
@@ -89,5 +96,25 @@ describe('A new comment on a pull request', () => {
     ]);
     expect(await settledAfter(loop.output, /^watching: .*#95$/m)).toBe(true);
     expect(loop.starts()).toEqual([]);
+  });
+});
+
+/** tf reads from git when a head was committed, to tell whether a comment came after it. */
+describe('A comment on a head that git cannot fetch yet', () => {
+  /** Taken as new, a comment already acted on would start the agent again. Left for good, a new one would never be heard (#3396). */
+  test('It starts no agent and says so, until the head arrives', async () => {
+    const checkout = await trainCheckout(repo, []);
+    const elsewhere = path.join(checkout.cwd, '../elsewhere');
+    git(checkout.cwd, 'push', '-q', 'origin', 'HEAD:refs/heads/fix-widget');
+    git(checkout.cwd, 'clone', '-q', checkout.origin, elsewhere);
+    git(elsewhere, 'commit', '-q', '--allow-empty', '-m', 'Widget');
+    const loop = await looked(checkout, git(elsewhere, 'rev-parse', 'HEAD'), [
+      comment(1, 'Please also handle a null input.', '2099-12-14T12:00:00Z'),
+    ]);
+    const failed = /^tf: pull request #95: /m;
+    await until(() => loop.starts().length > 0 || failed.test(loop.output()));
+    expect(loop.starts()).toEqual([]);
+    git(elsewhere, 'push', '-q', 'origin', 'HEAD:refs/heads/fix-widget');
+    await until(() => loop.starts().length > 0);
   });
 });
