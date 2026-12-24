@@ -1,5 +1,6 @@
 /** After tf writes to GitHub, it asks the sync to read what it changed now, over the sync's socket, instead of waiting for the next poll. */
 import { mkdtemp } from 'node:fs/promises';
+import { get } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -31,6 +32,20 @@ describe('asks', () => {
     await gh.mainAt('main9');
     await askSync(socket, []);
     expect((await gh.file('main.json'))?.sha).toBe('main9');
+  });
+
+  /** Each open session asks every few seconds whether a sync runs, before it starts one. A read each time would spend the token's calls (#3396). */
+  test('It says it runs without reading GitHub', async () => {
+    gh = await github();
+    const socket = await socketIn();
+    await gh.start({ socket }).cycle();
+    const before = (await gh.file('main.json'))?.sha;
+    await gh.mainAt('main9');
+    const status = await new Promise((resolve, reject) => {
+      get({ socketPath: socket, path: '/' }, res => resolve(res.resume().statusCode)).on('error', reject);
+    });
+    expect(status).toBe(200);
+    expect((await gh.file('main.json'))?.sha).toBe(before);
   });
 
   /** With no sync running, a write still succeeds; the sync reads it when it starts. */

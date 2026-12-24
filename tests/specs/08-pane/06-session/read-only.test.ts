@@ -19,42 +19,58 @@ const READ_ONLY = '⚠ read-only: another';
 const RUN = 'trigger plain run';
 const QUESTION = '❯ 1. Release';
 
-/** An older session's loop runs, and this session's own has given way to it twice. */
+/** An older session's loop runs, and this session has read it several times since it opened. */
 describe('A later session opened beside it', () => {
   const claude = claudePool({
-    tests: 1,
+    tests: 2,
     behindOlder: true,
-    // Marks each time this session's loop ends. The older one, which isn't started by the mod, runs on.
+    world: storedWorld(openIssue(91, 'Newest issue')),
+    // Marks each start of a tf process of this session's. The older one isn't started by the mod.
     plugin: modWithCli(`
       const { appendFileSync } = await import('node:fs');
-      if (process.argv[2] === 'run') {
-        process.on('exit', () => appendFileSync('.git/gave-way', '.'));
-      }
+      appendFileSync('.git/started-' + process.argv[2], '.');
     `),
     started: term => shown(term.getByText(READ_ONLY), 30_000),
   });
   // Whether the pane ever showed a crash meanwhile, as the next read would clear one.
   let crashed = false;
-  // The mod starts its loop again only after it has dealt with the last one's end.
-  beforeEach(async () => {
-    const marks = path.join(claude().cwd, '.git/gave-way');
-    const ends = () => (existsSync(marks) ? readFileSync(marks, 'utf8') : '');
-    const before = ends().length;
-    const gaveWay = await until(() => {
-      crashed ||= claude().term.getByText('tf crashed').isVisible();
-      return ends().length > before + 1;
-    }, 30_000);
-    if (!gaveWay) {
-      throw new Error('its own loop never gave way');
+  // Nothing tells this session of a change, so each one it shows is a look of its own at the older session's loop.
+  const showsChange = async (title: string) => {
+    const { seed, term } = claude();
+    await seed(openIssue(91, title));
+    const drawn = await until(() => {
+      crashed ||= term.getByText('tf crashed').isVisible();
+      return term.getByText(title).isVisible();
+    }, 15_000);
+    if (!drawn) {
+      throw new Error(`never showed "${title}"`);
     }
+  };
+  beforeEach(async () => {
+    await showsChange('First change');
+    await showsChange('Second change');
+    await showsChange('Third change');
   }, 60_000);
 
-  /** Its own loop gives way to the older session's, which is no crash: the pane reads that one and says how main is. */
+  /** The older session's loop answers for this one too, which is no crash: the pane reads it and says how main is. */
   test("shows main's state, not a crash", () => {
     const { term } = claude();
     expect(crashed).toBe(false);
     expect(term.getByText('already runs').cells).toEqual([]);
     expect(term.getByText('passing').cells).not.toEqual([]);
+  });
+
+  /**
+   * It used to start a loop every few seconds, which found the older one and ended. Each open session cost two starts of
+   * node every time, on a machine that runs short (#3396).
+   */
+  test('starts no loop of its own, and reads GitHub in one process', () => {
+    const starts = (command: string) => {
+      const marks = path.join(claude().cwd, `.git/started-${command}`);
+      return existsSync(marks) ? readFileSync(marks, 'utf8').length : 0;
+    };
+    expect(starts('run')).toBe(0);
+    expect(starts('sync')).toBe(1);
   });
 });
 
