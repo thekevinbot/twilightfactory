@@ -1,56 +1,63 @@
 /**
  * tf without a GitHub token, as on a new machine. It signs in through GitHub's device flow, where a person types a code
- * into GitHub's page, so the code has to reach them (#3396).
+ * into GitHub's page, so the code has to reach them, and typing it once has to be enough (#3396).
  */
 import { randomUUID } from 'node:crypto';
-import { describe, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { claudePool, repo, shown } from '../../../utils/claude-pool.ts';
 import { admin } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
+import { until } from '../../../utils/until.ts';
 
 const BOOT_MS = 30_000;
-const CODE = 'WDJB-MJHT';
+const PAGE = 'https://github.com/login/device';
+const TOKEN_URL = '/login/oauth/access_token';
 const clientId = `Iv1.${randomUUID().replaceAll('-', '')}`;
 
-// GitHub's device flow for this client id: a code, which nobody has typed in yet.
-const waitingSignIn = () => {
-  const post = (urlPath: string, jsonBody: object) => ({
-    priority: 1,
-    request: {
-      method: 'POST',
-      urlPath,
-      bodyPatterns: [{ contains: clientId }],
-    },
-    response: {
-      status: 200,
-      jsonBody,
-      headers: { 'content-type': 'application/json' },
-    },
-  });
-  return admin('mappings/import', {
+const answer = (
+  urlPath: string,
+  about: string,
+  priority: number,
+  jsonBody: object,
+) => ({
+  priority,
+  request: { method: 'POST', urlPath, bodyPatterns: [{ contains: about }] },
+  response: {
+    status: 200,
+    jsonBody,
+    headers: { 'content-type': 'application/json' },
+    transformers: ['response-template'],
+  },
+});
+
+const answers = (...mappings: ReturnType<typeof answer>[]) =>
+  admin('mappings/import', {
     method: 'POST',
-    body: JSON.stringify({
-      mappings: [
-        post('/login/device/code', {
-          device_code: clientId,
-          user_code: CODE,
-          verification_uri: 'https://github.com/login/device',
-          expires_in: 900,
-          interval: 5,
-        }),
-        post('/login/oauth/access_token', {
-          error: 'authorization_pending',
-          error_description: 'The user has not entered the code yet.',
-        }),
-      ],
-    }),
+    body: JSON.stringify({ mappings }),
   });
-};
+
+// GitHub's device flow for this client id. Each asker gets a code of its own, as on GitHub, and nobody has typed one in.
+const waitingSignIn = () =>
+  answers(
+    answer('/login/device/code', clientId, 2, {
+      device_code:
+        // biome-ignore lint/security/noSecrets: a template for a made-up code.
+        "{{#assign 'code'}}{{randomValue length=8 type='ALPHABETIC' uppercase=true}}{{/assign}}{{code}}",
+      user_code: '{{code}}',
+      verification_uri: PAGE,
+      expires_in: 900,
+      interval: 1,
+    }),
+    answer(TOKEN_URL, clientId, 2, {
+      error: 'authorization_pending',
+      error_description: 'The user has not entered the code yet.',
+    }),
+  );
 
 /** Neither the environment nor gh has a token, and tf has saved none. */
 describe('No GitHub token', () => {
   const claude = claudePool({
-    tests: 1,
+    tests: 2,
     env: {
       GH_TOKEN: '',
       GITHUB_TOKEN: '',
@@ -61,17 +68,45 @@ describe('No GitHub token', () => {
       await waitingSignIn();
       return checkout(repo);
     },
-    started: async term => {
-      await shown(term.getByText(CODE), BOOT_MS);
-    },
+    started: term => shown(term.getByText('sign in to GitHub'), BOOT_MS),
   });
+  const line = () =>
+    claude()
+      .term.getBuffer()
+      .map(row => row.join(''))
+      .join('\n');
+  const code = () => /enter (?<code>[A-Z]{8}) at/.exec(line())?.groups?.code;
 
   /** Until the code is typed in tf can do nothing, so the chat gives it with the page to type it on. */
   test('The chat gives the code and where to enter it', async () => {
+    expect(code()).toBeDefined();
     await shown(
-      claude().term.getByText(
-        `sign in to GitHub: enter ${CODE} at https://github.com/login/device`,
-      ),
+      claude().term.getByText(`sign in to GitHub: enter ${code()} at ${PAGE}`),
     );
+  });
+
+  /** The code in the chat has been typed in on GitHub's page. */
+  describe('Once the code is entered', () => {
+    let read = false;
+    beforeEach(async () => {
+      const { github } = claude();
+      await answers(
+        answer(TOKEN_URL, code() ?? 'no code', 1, {
+          access_token: github.token,
+          token_type: 'bearer',
+          scope: 'repo',
+        }),
+      );
+      read = await until(
+        async () =>
+          (await github.requests()).some(({ method }) => method === 'GET'),
+        20_000,
+      );
+    }, 60_000);
+
+    /** The part of tf that reads GitHub asked for a code of its own, which it showed nobody, and waited for that one. */
+    test('tf reads GitHub', () => {
+      expect(read).toBe(true);
+    });
   });
 });
