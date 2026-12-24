@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
   claudePool,
+  gone,
   openIssue,
   repo,
   shown,
@@ -96,40 +97,47 @@ describe("An issue row's agent", () => {
     );
   });
 
-  /** After /clear the pane comes back and nothing claims #91, whose agent finished (#1461). */
-  test('After /clear the mod starts no agent on an issue whose agent finished', async () => {
-    const { cwd, github, term } = claude();
-    const stateFile = path.join(
-      cwd,
-      '.worktrees/issue-91/.state/agent/agent.json',
-    );
-    git(
-      cwd,
-      'worktree',
-      'add',
-      '-q',
-      path.join(cwd, '.worktrees/issue-91'),
-      '-b',
-      'issue-91',
-    );
-    mkdirSync(path.dirname(stateFile), { recursive: true });
-    writeFileSync(stateFile, JSON.stringify({ state: 'complete', tries: 1 }));
-    await answerModel(github.token, { has: 'Anyone there?' }, 'Only me.');
-    await shown(term.getByText(/#91 /));
-    term.write('/clear');
-    await shown(term.getByText('/clear'));
-    term.write('\r');
-    await shown(term.getByText(/#91 /));
-    // By the new session's first answer, whatever it does at its start is done.
-    term.submit('Anyone there?');
-    await shown(term.getByText('Only me.'));
-    expect(
-      (await github.writes()).filter(write =>
-        /\/issues\/91\/labels$/.test(write),
-      ),
-    ).toEqual([]);
-    expect(JSON.parse(readFileSync(stateFile, 'utf8'))).toMatchObject({
-      state: 'complete',
+  /** #91's agent has finished, and Kevin has said something and typed /clear, so the chat is empty again. */
+  describe('after /clear, once it has finished', () => {
+    const stateFile = () =>
+      path.join(claude().cwd, '.worktrees/issue-91/.state/agent/agent.json');
+    beforeEach(async () => {
+      const { cwd, github, term } = claude();
+      const worktree = path.join(cwd, '.worktrees/issue-91');
+      git(cwd, 'worktree', 'add', '-q', worktree, '-b', 'issue-91');
+      mkdirSync(path.dirname(stateFile()), { recursive: true });
+      writeFileSync(
+        stateFile(),
+        JSON.stringify({ state: 'complete', tries: 1 }),
+      );
+      await answerModel(github.token, { has: 'Anyone there?' }, 'Only me.');
+      await answerModel(
+        github.token,
+        { has: 'Before the clear', without: 'Anyone there?' },
+        'Heard you.',
+      );
+      await shown(term.getByText(/#91 /));
+      term.submit('Before the clear');
+      await shown(term.getByText('Heard you.'));
+      term.submit('/clear');
+      await gone(term, 'Heard you.');
+    }, 60_000);
+
+    /** After /clear the pane comes back and nothing claims #91, whose agent finished (#1461). */
+    test('The mod starts no agent on the issue', async () => {
+      const { github, term } = claude();
+      // By the new session's first answer, whatever it does at its start is done.
+      term.submit('Anyone there?');
+      await shown(term.getByText('Only me.'));
+      await shown(term.getByText(/#91 /));
+      expect(
+        (await github.writes()).filter(write =>
+          /\/issues\/91\/labels$/.test(write),
+        ),
+      ).toEqual([]);
+      expect(JSON.parse(readFileSync(stateFile(), 'utf8'))).toMatchObject({
+        state: 'complete',
+      });
     });
   });
 });
