@@ -1,0 +1,14 @@
+target = "file"
+commit = "c67ccaad"
+file = "packages/twilight-factory/mod/hooks/status-row.tsx"
+line = 209
+column = 1
+level = 3
+comment = """
+Changed: Enter on the review, scheduled agents and settings buttons is now taken by tf's pane itself, as it already was on the status.
+Why: On a busy machine an Enter on review did nothing, and the pane lost the keyboard (#3396).
+Risk: The cause is inferred from one failed run and never reproduced, so the press could still get lost. Enter on release still goes through Claude Code's own button and can be lost the same way.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T01:15:34Z

@@ -13,7 +13,7 @@ import { SEARCH, searchField, searchKeys, searchOpen, searched } from './search'
 import { MENU } from './menu';
 import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
-import { STATUS_KEYS, askMenu, statusRow } from './status-row';
+import { STATUS_KEYS, askView, statusRow } from './status-row';
 import { workerGuard } from './worker-guard';
 import { sessionHooks } from './session-hooks';
 import type { Fading, Running, Snapshot } from '../types';
@@ -201,8 +201,7 @@ export const register: Register = on => {
     }
     // Taken here, not left to the button: Enter right behind the Up that rang the status reached whatever Claude Code
     // still had focused (#2782). With the menu open, its own items take Enter.
-    if (session.ringed === 'status' && shownForKeys().listed && drawn.every(key => !(MENU as readonly string[]).includes(key))) {
-      askMenu();
+    if (shownForKeys().listed && drawn.every(key => !(MENU as readonly string[]).includes(key)) && askView(session.ringed)) {
       return {};
     }
     return enterKey($, session.ringed, shownForKeys().listed) ? {} : next(e);

@@ -15,7 +15,7 @@ import { PANE, TITLE, refreshAgents, resize, session } from './pane';
 import { isSpare, offInBackground } from './session';
 import { keepShownReviewServed } from './review';
 import { relayAgain, relayChat } from './session-chat';
-import { serveMenu } from './status-row';
+import { serveViews } from './status-row';
 import { about } from './prompts';
 import { withPremise } from './worker-guard';
 import type { Opened, Snapshot } from '../types';
@@ -54,7 +54,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     session.cwd = home;
     void serveStarts($, home);
     void serveToggles($);
-    void serveMenu($);
+    void serveViews($);
     const cli = cliPath($.plugin.root);
     const sync = () => {
       if (syncing) {
