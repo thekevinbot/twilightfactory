@@ -29,7 +29,7 @@ export const askLoop = (repo: string, method: 'GET' | 'POST', pathname: string) 
 // Exit code of a second loop or sync for a repository: the first keeps running, so nothing failed (#623). mod/hooks/loop.ts reads it.
 export const ALREADY_RUNS = 3;
 
-const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
+export const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
 // The loop answers at once from its last read; with none yet it answers once its first read ends or passes its
 // deadline (BUILD_MS). So a loop that is up is waited for, never timed out: a busy one is slow, not missing (#1462).
 const NO_READ = "tf's loop could not read GitHub";

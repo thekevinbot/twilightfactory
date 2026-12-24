@@ -3,6 +3,7 @@ import * as gh from 'twilight-gh';
 import { runFile } from './run-file.js';
 import { syncSocket } from './loop-socket.js';
 import { type StoreEvents, storeEvents } from './store-events.js';
+import type { TestResult } from './test-report.js';
 
 // A pr-tests.yml run takes minutes; one that never ends must not hold its ref and its command forever.
 const WAIT_MS = 30 * 60 * 1000;
@@ -23,12 +24,6 @@ export const testWatch = (cwd: string) => {
     },
   };
 };
-
-export interface TestResult {
-  conclusion: string;
-  url: string;
-  failures: string[];
-}
 
 interface Remote {
   cwd: string;
@@ -64,29 +59,5 @@ export const testRemotely = async ({ cwd, github, repo, events }: Remote, sha: s
   } finally {
     stop();
     await git(cwd, 'push', '-q', 'origin', '--delete', ref).catch(() => undefined);
-  }
-};
-
-export const testReport = ({ conclusion, url, failures }: TestResult) =>
-  [`tf test: ${conclusion === 'success' ? 'passed' : conclusion || 'failed'}: ${url}`, ...failures].join('\n');
-
-// For a loop that predates POST /test, or none: the command dispatches and watches the run itself (#1873).
-export const testWithoutLoop = async (cwd: string, sha: string, args: string[]): Promise<TestResult> => {
-  const [{ githubToken }, { githubRepo }, { timing }] = await Promise.all([import('./token.js'), import('./github-repo.js'), import('./config.js')]);
-  const token = await githubToken(({ userCode, verificationUri }) => {
-    process.stderr.write(`sign in to GitHub: enter ${userCode} at ${verificationUri}\n`);
-  });
-  const repo = await githubRepo(cwd);
-  const github = gh.client(token);
-  const events = new gh.GH({
-    github,
-    repo,
-    interval: (await timing(cwd)).poll,
-    onError: error => process.stderr.write(`tf: tests: ${error instanceof Error ? error.message : String(error)}\n`),
-  });
-  try {
-    return await testRemotely({ cwd, github, repo, events }, sha, args);
-  } finally {
-    void events.stop();
   }
 };

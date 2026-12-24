@@ -1,0 +1,14 @@
+target = "file"
+commit = "46280a1f"
+file = "packages/twilight-factory/src/main.ts"
+line = 128
+column = 1
+level = 1
+comment = """
+Changed: `tf test` needs tf's loop running. With no loop it stops at once and says to start one, where it used to start the run and watch GitHub itself.
+Why: Only one part of tf may read GitHub, and this was a second reader (#1474).
+Risk: It undoes a fallback made for #1873. An agent whose loop is down, or older than this command, can't test on Actions until the loop is back, and one waiting when the loop restarts gets the same error and has to run the command again.
+Check: That losing `tf test` while the loop is down is acceptable.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-24T00:35:47Z
