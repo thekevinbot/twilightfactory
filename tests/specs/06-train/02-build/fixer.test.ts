@@ -3,7 +3,7 @@
  * request fixes main, so it must not wait behind a train in flight or ride with others that could fail it. tf tests it
  * on its own, as a fork, and lands it as soon as its tests pass (#2465). Read from the sync's copy of GitHub (#3396).
  */
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { autoMerged, until } from '../../../utils/delivery.ts';
 import { seedStore } from '../../../utils/store.ts';
 import {
@@ -58,12 +58,17 @@ const holds = (checkout: Checkout, branch: string, pull: number) => {
 
 /** A fixer's pull request under trains (#2465). */
 describe("Under merge = train, the fixer's pull request", () => {
+  let checkout: Checkout;
+
+  beforeEach(async () => {
+    checkout = await trainCheckout(repo, [12, 15]);
+  }, 60_000);
+
   /**
    * A train in flight leaves `train` alone, so any other pull request waits for it. The fixer's doesn't: it gets a fork
    * of its own on main at once, whose pull request into main lands it when its run passes.
    */
   test('gets a fork of its own with auto-merge on while a train is in flight, and the train is left alone', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
     const train = pushTrain(
       checkout.cwd,
       checkout.main,
@@ -102,7 +107,6 @@ describe("Under merge = train, the fixer's pull request", () => {
 
   /** With no train open, the next train is built without the fixer's pull request, which is tested on its own. */
   test('stays off the regular train built beside it', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
     const pulls = [feeder(checkout, 12), fixer(checkout)];
     await startTrain(checkout, {
       ...trainStore(checkout, pulls),

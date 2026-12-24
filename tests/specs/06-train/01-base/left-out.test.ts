@@ -4,7 +4,7 @@
  * The writer's line here and the reader's in `feeders.test.ts` are the same, so drift between them, which rebuilds the
  * train on every tick, fails one of the two. Read from the sync's copy of GitHub (#3396).
  */
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import {
   feeder,
   startTrain,
@@ -26,20 +26,27 @@ const LEFT_OUT = "Left out, as they don't merge cleanly:";
 
 /** Main holds a change that clashes with #12's in git, so the build ends with no pull request on the train (#2053). */
 describe('A failed train whose only pull request conflicts on merge', () => {
-  /**
-   * GitHub still calls #12 clean; only git finds the conflict. The tick names #12's head under "Left out", in the line
-   * `feeders.test.ts` seeds to show the next tick reads it back and leaves the train alone.
-   */
-  test('It writes the left-out pull request under "Left out" in the train pull request', async () => {
-    const checkout = await trainCheckout(repo, [12]);
-    const main = pushCommit(
+  let checkout: Awaited<ReturnType<typeof trainCheckout>>;
+  let main: string;
+  let train: string;
+
+  beforeEach(async () => {
+    checkout = await trainCheckout(repo, [12]);
+    main = pushCommit(
       checkout.cwd,
       checkout.main,
       'refs/heads/main',
       'pr-12.txt',
     );
+    train = pushTrain(checkout.cwd, main, new Map());
+  }, 60_000);
+
+  /**
+   * GitHub still calls #12 clean; only git finds the conflict. The tick names #12's head under "Left out", in the line
+   * `feeders.test.ts` seeds to show the next tick reads it back and leaves the train alone.
+   */
+  test('It writes the left-out pull request under "Left out" in the train pull request', async () => {
     const moved = { ...checkout, main };
-    const train = pushTrain(checkout.cwd, main, new Map());
     const left = feeder(checkout, 12);
     const { github, output } = await startTrain(moved, {
       ...trainStore(moved, [
