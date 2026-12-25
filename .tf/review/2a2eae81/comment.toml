@@ -1,0 +1,14 @@
+target = "file"
+commit = "e227cdb9e"
+file = "packages/twilight-factory/src/settings.ts"
+line = 38
+column = 1
+level = 3
+comment = """
+Changed: Saving a setting now answers once tf's own store has the new value, up to 5 ms later on a busy box.
+Why: The settings popover reads the value right back, and sometimes still showed the old one though the new one was saved (#3396).
+Risk: Small. If the store never heard of the write, the save would time out and the pane would say so, though the setting was saved.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T01:10:00Z

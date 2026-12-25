@@ -1,0 +1,14 @@
+target = "file"
+commit = "f9a22bbdd"
+file = "packages/twilight-factory/mod/hooks/search.tsx"
+line = 20
+column = 1
+level = 3
+comment = """
+Changed: After you type /, tf keeps the letters you type until the search field has the keys, then opens the field with them in it. x, a and j typed in a search no longer act on the ringed issue.
+Why: On a busy box the first letters went to Claude Code's prompt, which took the keys away from the search (#3396). A search starting with x could close an issue.
+Risk: Only letters, digits and # are kept. A space or other sign typed within a few ms of / is still lost.
+Check: That / and a word typed fast all lands in the field.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T01:10:00Z
