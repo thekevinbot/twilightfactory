@@ -1,0 +1,14 @@
+target = "commit"
+commit = "d015cf367"
+file = "packages/twilight-factory/src/core.ts"
+line = 45
+column = 9
+level = 0
+comment = """
+Changed: When tf can't read its config, it now starts no agent, turns on no auto-merge and builds no train until the file is fixed. It still pulls main and cleans up worktrees, so a fix can arrive.
+Why: A wrong value used to crash the loop, or let tf go on as if the config said to merge straight into main. A typo in the merge setting of a repository that merges by train would have turned on auto-merge for every pull request (#3396).
+Risk: This was decided without Kevin: the README said a wrong value holds tf back, while comments in the code said tf falls back to the default. If holding back is wrong, one typo stops all work until someone fixes it.
+Check: That stopping is what you want on a config tf can't read, rather than going on with the defaults.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T08:32:22Z

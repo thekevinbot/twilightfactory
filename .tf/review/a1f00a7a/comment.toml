@@ -1,0 +1,14 @@
+target = "commit"
+commit = "64441e9d1"
+file = "packages/twilight-factory/src/implementors/agent.ts"
+line = 257
+column = 14
+level = 1
+comment = """
+Changed: A pull request's agent now starts as soon as its worktree is ready, or as soon as its push was refused or conflicted. It used to wait for tf's next look, up to a minute later.
+Why: tf stopped after preparing the agent and only started it when it looked again. An issue's agent already started at once (#1115, #1333, #3396).
+Risk: It touches how agents start and restart after a refused push. If it is wrong, an agent whose push keeps being refused would use up its six tries faster.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T08:32:22Z
