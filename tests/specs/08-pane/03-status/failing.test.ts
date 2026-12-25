@@ -67,3 +67,38 @@ describe('Main fails and has no issue', () => {
     expect(screen).not.toMatch(/fixing|\bred\b/);
   });
 });
+
+/** Main's newest commit has no run yet, and GitHub refuses to start one. */
+describe('GitHub refuses to start the tests on main', () => {
+  const claude = claudePerTest({
+    gitHub: { refuseDispatch: true },
+    world: storedWorld({ 'runs/1.json': mainRun(1, 'a'.repeat(40)) }),
+    started: term => shown(term.getByText('tests dispatch failed'), 30_000),
+  });
+
+  /** "tests due" would read as if they were about to start, while nothing on main gets tested until the refusal ends (#1343). */
+  test('The row says the dispatch failed, and not that tests are due', () => {
+    const { term } = claude();
+    expect(term.getByText(/🔴 +◯? *tests dispatch failed/).cells).not.toEqual(
+      [],
+    );
+    expect(term.getByText('tests due').cells).toEqual([]);
+  });
+});
+
+/** Somebody cancelled main's newest run. The one before it passed on the same commit. */
+describe('A tests run on main was cancelled', () => {
+  const claude = claudePerTest({
+    world: storedWorld({
+      'runs/2.json': mainRun(2, 'a'.repeat(40), { conclusion: 'cancelled' }),
+    }),
+    started: term => shown(term.getByText(/passing|failing/), 30_000),
+  });
+
+  /** A cancelled run says nothing about main, so the row must not call it a failure (#349). */
+  test('The row goes by the run before it', () => {
+    const { term } = claude();
+    expect(term.getByText('passing').cells).not.toEqual([]);
+    expect(term.getByText('failing').cells).toEqual([]);
+  });
+});
