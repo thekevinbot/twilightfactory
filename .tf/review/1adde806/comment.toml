@@ -1,0 +1,14 @@
+target = "file"
+commit = "43e3fa664"
+file = "packages/twilight-factory/mod/hooks/session-hooks.ts"
+line = 64
+column = 1
+level = 3
+comment = """
+Changed: The pane keeps saying tf is restarting until the new loop is up. Before, the line could vanish halfway.
+Why: The old loop still answers for a moment after it says it is restarting, and that answer took the line away (#3396).
+Risk: If the new loop crashes right after it starts, the line can hide that crash for up to a minute.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T02:27:39Z

@@ -1,0 +1,14 @@
+target = "file"
+commit = "35d534da1"
+file = "packages/twilight-factory/src/code-version.ts"
+line = 72
+column = 1
+level = 2
+comment = """
+Changed: tf now restarts on a rebuild that lands in the instant it checks which build it is running. Before, it missed that rebuild and kept running the old code.
+Why: It showed as a spec that failed about one run in eight on real Claude Code (#3396).
+Risk: tf lists its built files twice per check instead of once. If a build never stops changing, tf waits for it to settle, as it did before.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T02:27:39Z

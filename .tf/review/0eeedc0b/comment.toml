@@ -1,0 +1,14 @@
+target = "file"
+commit = "1eaf712f1"
+file = "packages/twilight-factory/src/leave.ts"
+line = 6
+column = 1
+level = 1
+comment = """
+Changed: When tf restarts on new code or crashes, it first lets the reads of its store finish, then exits. Before, it could hang for good, with nothing to start it again.
+Why: dirsql answers a read only after tf has parsed the files that changed, and an exiting tf parses nothing more, so each waited for the other (#3396).
+Risk: This works around a flaw in dirsql, which is better fixed there. If a read never finishes, tf still hangs on its way out.
+Check: Whether you want this fixed in dirsql. No issue is filed there.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T02:27:39Z
