@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { configFolder } from './github-app.ts';
+import { type Issue, issueAnswers } from './github-issues.ts';
 import { refusals } from './github-limit.ts';
 import { type Released, releaseReads } from './github-release.ts';
 import { type Running, runReads } from './github-run.ts';
@@ -37,11 +38,6 @@ interface Logged {
   body: string;
   headers: Record<string, string>;
   loggedDate: number;
-}
-
-interface Issue {
-  number: number;
-  title: string;
 }
 
 // GitHub, as WireMock answers it for one repository: main's head has passed its tests, and nothing is open but `issues`.
@@ -107,23 +103,7 @@ export const idleGitHub = async (
           jobs: [],
         }),
         stub(1, 'GET', `${base}/git/ref/heads/main`, { object: { sha } }),
-        stub(
-          1,
-          'GET',
-          `${base}/issues`,
-          issues.map(({ number, title }) => ({
-            number,
-            title,
-            state: 'open',
-            body: null,
-            user: { login: 'thekevinbot' },
-            labels: [],
-            html_url: `https://github.com/${repo}/issues/${number}`,
-            created_at: '2026-12-14T00:00:00Z',
-            updated_at: '2026-12-14T00:00:00Z',
-            closed_at: null,
-          })),
-        ),
+        ...issueAnswers(stub, repo, issues),
         stub(1, 'POST', '/graphql', {
           data: {
             repository: {
@@ -199,26 +179,11 @@ export const idleGitHub = async (
         stub(
           1,
           'POST',
-          // An issue tf files, or a comment it posts.
-          `${base}/issues(/[0-9]+/comments)?`,
-          {
-            number: 900,
-            id: 900,
-            html_url: `https://github.com/${repo}/issues/900`,
-          },
-          201,
-        ),
-        stub(1, 'POST', `${base}/issues/[0-9]+/labels`, []),
-        stub(1, 'DELETE', `${base}/issues/[0-9]+/labels/[^/]+`, []),
-        stub(
-          1,
-          'POST',
           `${base}/releases`,
           { id: 2, html_url: `https://github.com/${repo}/releases/2` },
           201,
         ),
         ...releaseReads(stub, repo, sha, released),
-        stub(1, 'PATCH', `${base}/issues/[0-9]+`, {}),
         stub(2, 'GET', `${base}/.*`, []),
         ...refusals(token, { limitedUntil, revoked }),
       ],

@@ -67,6 +67,18 @@ export interface Finished {
   refreshMs?: number;
 }
 
+export const issue12 = (labels: string[], more = {}) => ({
+  number: 12,
+  title: 'Issue 12',
+  body: '',
+  state: 'open',
+  labels,
+  author: 'thekevinbot',
+  url: `https://github.com/${repo}/issues/12`,
+  createdAt: '2026-12-14T00:00:00Z',
+  ...more,
+});
+
 // Issue #12, claimed, or its pull request #40, with an agent done in its worktree after `commits`. What it returns puts
 // them in the store, which is when tf first sees them.
 const agentDone = async ({
@@ -110,16 +122,7 @@ const agentDone = async ({
       'main.json': { branch: 'main', sha: main },
       'runs/1.json': mainRun(1, main),
       [`statuses/${main}.json`]: { sha: main, statuses: [] },
-      'issues/12.json': {
-        number: 12,
-        title: 'Issue 12',
-        body: '',
-        state: 'open',
-        labels: agent === 'issue' ? ['claim'] : [],
-        author: 'thekevinbot',
-        url: `https://github.com/${repo}/issues/12`,
-        createdAt: '2026-12-14T00:00:00Z',
-      },
+      'issues/12.json': issue12(agent === 'issue' ? ['claim'] : []),
       ...(open
         ? {
             'pull-requests/40.json': openPull(repo, 40, 'issue-12', open, {
@@ -161,6 +164,13 @@ const agentDone = async ({
       opened: sent('POST', '/pulls'),
       edited: sent('PATCH', '/pulls/40'),
       closed: sent('PATCH', '/issues/12'),
+      filed: sent('POST', '/issues'),
+      linked: sent('POST', '/issues/12/dependencies/blocked_by'),
+      // On the issue, and on its pull request.
+      commented: async () => [
+        ...(await sent('POST', '/issues/12/comments')()),
+        ...(await sent('POST', '/issues/40/comments')()),
+      ],
     };
   };
 };
