@@ -75,13 +75,17 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
   // Each pull request is an entity of its own: its looks never overlap, and one that waits for its agent to start holds
   // up no other's (#3396).
   const looks = new Map<number, Look>();
-  const lookAt = async (tick: PullRequestTick, number: number) => {
+  const lookAt = async (own: Look, number: number) => {
+    const { tick } = own;
     const pr = (await tick.open()).get(number);
     if (pr) {
       await tickPullRequest(tick, pr);
       return;
     }
-    // Closed, maybe while its last look was starting its agent.
+    // Closed, maybe while its last look was starting its agent. A newer tick has a look of its own coming.
+    if (own.tick === tick) {
+      looks.delete(number);
+    }
     forget('pull-request', number);
     forget('agent', `pr #${number}`);
     void stopClosed();
@@ -89,7 +93,7 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
   const look = (tick: PullRequestTick, number: number) => {
     const own: Look = looks.get(number) ?? {
       tick,
-      run: entity(() => lookAt(own.tick, number).catch((error: unknown) => pullRequestFailed(number, error))),
+      run: entity(() => lookAt(own, number).catch((error: unknown) => pullRequestFailed(number, error))),
     };
     own.tick = tick;
     looks.set(number, own);
