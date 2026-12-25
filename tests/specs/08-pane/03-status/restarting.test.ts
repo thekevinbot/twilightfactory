@@ -4,11 +4,21 @@
  */
 // biome-ignore lint/plugin: tf hides a new loop's failed reads for five seconds, and only time ends that.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from 'vitest';
 import { modWithCli, storedWorld } from '../../../utils/agent-world.ts';
 import {
   bootClaude,
   claudePerTest,
+  gone,
   openIssue,
   shown,
 } from '../../../utils/claude.ts';
@@ -50,14 +60,17 @@ describe('A tf that was rebuilt', () => {
   });
 });
 
-/** tf's loop says it is exiting on new code, and goes on answering the pane for a while as it winds down. */
+/** tf's loop says it is exiting on new code, and goes on answering the pane until a file named `ended` is there. */
 describe('A tf that still answers as it exits', () => {
   const claude = claudePerTest({
     plugin: modWithCli(
-      `if (process.argv[2] === 'run') {
+      `import { existsSync } from 'node:fs';
+if (process.argv[2] === 'run' && !existsSync('ended')) {
   const write = process.stdout.write.bind(process.stdout);
   process.stdout.write = (text, ...rest) =>
     write(String(text).replace('changed: loop\\n', '$&tf: exiting: its code changed\\n'), ...rest);
+  // Ends with 0 at once: a plain exit waits for the store's threads.
+  setInterval(() => existsSync('ended') && process.execve('/bin/true', ['true']), 10);
 }`,
     ),
     // Wide enough that the status row doesn't cut the label.
@@ -72,5 +85,22 @@ describe('A tf that still answers as it exits', () => {
    */
   test('shows that tf is restarting', async () => {
     await shown(claude().term.getByText(RESTARTING));
+  });
+
+  /** The new loop, once it has started. */
+  describe('and is up again', () => {
+    beforeEach(async () => {
+      const { cwd, term } = claude();
+      await shown(term.getByText(RESTARTING), 10_000);
+      writeFileSync(path.join(cwd, 'ended'), '');
+      await gone(term, RESTARTING).catch(() => undefined);
+    }, 60_000);
+
+    /** A line that stayed would have Kevin wait for a tf that already runs (#3396). */
+    test('no longer shows it, and still shows the issues', () => {
+      const { term } = claude();
+      expect(term.getByText(RESTARTING).isVisible()).toBe(false);
+      expect(term.getByText(ROW).isVisible()).toBe(true);
+    });
   });
 });

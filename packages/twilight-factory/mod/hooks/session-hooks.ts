@@ -9,6 +9,7 @@ import { nextChange, readPane, runsAlready } from './pane-read';
 import { cliPath, wanted } from './format';
 import { STALE_MS, restarting, snapshotAge } from './pane-look';
 import { closedStatuses, rereadCrashedIssue, resumeFading, trackClosed } from './issue-list';
+import { messageOf } from './failure';
 import { findHome } from './home';
 import { claudeProcess, loopOutput, originRepo, runSync } from './loop';
 import { followNotices } from './notices';
@@ -60,14 +61,19 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     void serveToggles($);
     void serveViews($);
     const cli = cliPath($.plugin.root);
-    // The newest notice's output. Every write takes it from here: of writes made at once an older one can land last, or one
-    // not at all (#3396).
-    let { noticeDetail } = await read($, snapshot);
+    // What the loop said last. Every write takes it from here: of writes made at once an older one can land last, or one not
+    // at all, and a loop still answers reads after it said it is restarting (#3396).
+    const { noticeDetail, restarting: since } = await read($, snapshot);
+    let said: Pick<Snapshot, 'noticeDetail' | 'restarting'> = { noticeDetail, restarting: since };
     // The next notice or read draws what a failed update missed.
     const mark = (change: Partial<Snapshot>) =>
-      void update($, snapshot, last => ({ ...last, ...change, noticeDetail }))
+      void update($, snapshot, last => ({ ...last, ...change, ...said }))
         .then(() => resize($))
         .catch(() => undefined);
+    const say = (change: typeof said) => {
+      said = { ...said, ...change };
+      mark({});
+    };
     const sync = () => {
       if (syncing) {
         return;
@@ -80,10 +86,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
           void refresh('github');
         }
       })
-        .then(
-          () => undefined,
-          (error: unknown) => (error instanceof Error ? error.message : String(error)),
-        )
+        .then(() => undefined, messageOf)
         .then(crash => {
           syncing = false;
           syncCrash = crash;
@@ -102,17 +105,21 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       loopStarted = Date.now();
       void followNotices($, loopOutput($, cli, home), {
         onChange: () => void refresh('github'),
-        onRestart: () => mark({ restarting: Date.now() }),
-        onLine: line => void agentRequest($, home, line),
-        onOutput: output => {
-          noticeDetail = output;
-          mark({});
+        onRestart: () => say({ restarting: Date.now() }),
+        onLine: line => {
+          // The new loop listens, so the read this line brings is its own.
+          if (line === 'changed: loop') {
+            said = { ...said, restarting: undefined };
+          }
+          void agentRequest($, home, line);
         },
+        onOutput: output => say({ noticeDetail: output }),
       })
-        .catch((error: unknown) => mark({ failure: 'crashed', failureDetail: error instanceof Error ? error.message : String(error) }))
+        .catch((error: unknown) => mark({ failure: 'crashed', failureDetail: messageOf(error) }))
         .then(() => {
           // The next refresh starts it again: after a crash, or beside an older session, whose loop may have ended with it.
           looping = false;
+          said = { ...said, restarting: undefined };
           retry();
         });
     };
@@ -188,7 +195,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       // Nor while a loop just started has yet to listen: its `changed: loop` line brings the next read.
       const starting = Date.now() - loopStarted < STEADY_MS && /ECONNREFUSED|ENOENT/.test(detail ?? '');
       const failed = (last: Snapshot) => (restarting(last) || starting ? last : { ...last, failure, failureDetail: detail });
-      await update($, snapshot, last => (value ? { ...value, ...syncFailure(), noticeDetail } : failed(last)));
+      await update($, snapshot, last => (value ? { ...value, ...syncFailure(), ...said } : failed(last)));
       if (statuses) {
         await trackClosed($, previous, listed, statuses);
       }

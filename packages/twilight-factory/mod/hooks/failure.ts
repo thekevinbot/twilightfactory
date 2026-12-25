@@ -55,7 +55,9 @@ export const stderrLine = (stderr: string, exitCode: number) => {
   return oneLine(line?.replace(/^tf: /, '') || `exit ${exitCode}`);
 };
 
-const message = (error: unknown) => oneLine((error instanceof Error ? error.message : String(error)).split('\n')[0] ?? '');
+export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const message = (error: unknown) => oneLine(messageOf(error).split('\n')[0] ?? '');
 
 // A command's stdout parsed as JSON, or why it gave none.
 export async function runJson<T>($: Runs, argv: readonly string[], init?: Init): Promise<{ value?: T; failure?: Failure; detail?: string }> {
