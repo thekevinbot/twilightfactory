@@ -1,11 +1,7 @@
 import type * as gh from 'twilight-gh';
 import { after, type Family, type Fire, type Row, text } from './store-rows.js';
 
-interface Pull {
-  row: Row;
-  conflicted: boolean;
-}
-type Pulls = Map<number, Pull>;
+type Pulls = Map<number, Row>;
 
 const toPullRequest = (row: Row): gh.PullRequest => ({
   number: Number(row.number),
@@ -22,37 +18,33 @@ const EDITS = ['title', 'body', 'draft', 'base', 'labels', 'head_sha'];
 
 const closed = (fire: Fire, row: Row) => fire('pull_request.closed', `${row.number}:closed`, { ...toPullRequest(row), merged: Boolean(row.merged_at) });
 
-const moved = (fire: Fire, was: Pull, { row, conflicted }: Pull) => {
-  if (was.row.state === 'open' && row.state !== 'open') {
+const moved = (fire: Fire, was: Row, row: Row) => {
+  if (was.state === 'open' && row.state !== 'open') {
     closed(fire, row);
-  } else if (EDITS.some(key => was.row[key] !== row[key])) {
+  } else if (EDITS.some(key => was[key] !== row[key])) {
     fire('pull_request.edited', `${row.number}:${text(row.head_sha)}`, toPullRequest(row));
-  }
-  if (conflicted && !was.conflicted) {
-    fire('pull_request.conflicted', `${row.number}:${text(row.head_sha)}`, { ...toPullRequest(row), headSha: text(row.head_sha) });
   }
 };
 
-// Pull requests, and which conflict with their base. A new listener first hears each open one as opened.
+// Pull requests. A new listener first hears each open one as opened. Which conflict comes from the merge states instead
+// (merge-states.ts).
 export const pullFamily: Family<Pulls> = {
-  tables: ['pull_requests', 'merge_states'],
+  tables: ['pull_requests'],
   read: async query => {
-    const [rows, states] = await Promise.all([
-      query('SELECT number, node_id, title, body, url, draft, author, head, base, head_sha, state, merged_at, closed_at, labels FROM pull_requests'),
-      query("SELECT number FROM merge_states WHERE mergeable = 'CONFLICTING'"),
-    ]);
-    const conflicting = new Set(states.map(state => Number(state.number)));
-    return new Map(rows.map(row => [Number(row.number), { row, conflicted: conflicting.has(Number(row.number)) }] as const));
+    const rows = await query(
+      'SELECT number, node_id, title, body, url, draft, author, head, base, head_sha, state, merged_at, closed_at, labels FROM pull_requests',
+    );
+    return new Map(rows.map(row => [Number(row.number), row] as const));
   },
   changes: (before, now, fire, started) => {
-    for (const [number, pull] of now) {
+    for (const [number, row] of now) {
       const was = before.get(number);
       if (was) {
-        moved(fire, was, pull);
-      } else if (pull.row.state === 'open') {
-        fire('pull_request.opened', `${number}`, toPullRequest(pull.row));
-      } else if (after(pull.row.closed_at || pull.row.merged_at, started)) {
-        closed(fire, pull.row);
+        moved(fire, was, row);
+      } else if (row.state === 'open') {
+        fire('pull_request.opened', `${number}`, toPullRequest(row));
+      } else if (after(row.closed_at || row.merged_at, started)) {
+        closed(fire, row);
       }
     }
   },
@@ -60,7 +52,7 @@ export const pullFamily: Family<Pulls> = {
     if (type !== 'pull_request' && type !== 'pull_request.opened') {
       return;
     }
-    for (const { row } of all.values()) {
+    for (const row of all.values()) {
       if (row.state === 'open') {
         fire('pull_request.opened', `${row.number}`, toPullRequest(row));
       }

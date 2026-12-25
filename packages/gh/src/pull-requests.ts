@@ -65,7 +65,3 @@ mutation DisableAutoMerge($pullRequestId: ID!) {
 export const disableAutoMerge = async (github: Octokit, { nodeId }: Pick<PullRequest, 'nodeId'>) => {
   await github.graphql(disableAutoMergeMutation, { pullRequestId: nodeId });
 };
-
-export interface ConflictedPullRequest extends PullRequest {
-  headSha: string;
-}

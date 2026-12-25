@@ -43,7 +43,7 @@ const closedPullRequests = (cwd: string, { onNotice }: ClosedReactions) => {
 };
 
 // Each pass reruns when an input it reads changes, and once at start to catch what changed while tf was down.
-// No list read shows a pull request becoming conflicted (GitHub computes it after main moves), so its event does.
+// GitHub finds a pull request conflicted some time after main moves, so the merge states run the machines too.
 export const pullRequestEvents = async (
   cwd: string,
   onError: (error: unknown) => void,
