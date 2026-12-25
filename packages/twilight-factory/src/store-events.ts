@@ -120,31 +120,6 @@ export const storeEvents = (cwd: string): StoreEvents => {
   };
 };
 
-// Which pull requests close which issues, from the sync's copy of each pull request and its `Fixes #N` links.
-export const storedLinkedPullRequests = async (cwd: string): Promise<Map<number, gh.LinkedPullRequest>> => {
-  const db = database(cwd);
-  await db.ready;
-  const [rows, fixes] = await Promise.all([
-    db.query('SELECT number, url, head, head_sha, state, merged_at, draft FROM pull_requests ORDER BY number DESC'),
-    db.query('SELECT pull_request, issue FROM pull_request_fixes'),
-  ]);
-  return new Map(
-    rows.map(row => [
-      Number(row.number),
-      {
-        number: Number(row.number),
-        branch: text(row.head),
-        headSha: text(row.head_sha),
-        merged: Boolean(row.merged_at),
-        draft: Boolean(row.draft),
-        url: text(row.url),
-        closed: row.state !== 'open',
-        closes: fixes.filter(fix => fix.pull_request === row.number).map(fix => Number(fix.issue)),
-      },
-    ]),
-  );
-};
-
 // The pull requests from `branch`, open or closed, newest first, from the sync's copy.
 export const storedBranchPullRequests = async (cwd: string, branch: string): Promise<gh.IssuePullRequest[]> => {
   const db = database(cwd);

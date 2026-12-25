@@ -5,6 +5,7 @@ import * as gh from 'twilight-gh';
 import { latestFire, type ScheduledState, type ScheduledStateFile, scheduledState } from 'twilight-scheduled-machine';
 import type { Launch } from './agent-requests.js';
 import { agentWorktree, ensureWorktree, scheduledBranch } from './agent-worktree.js';
+import type { Config } from './config.js';
 import { database } from './dirsql.js';
 import { type GitHub, git, pushed } from './implementors/action.js';
 import { type AgentTarget, agentStep } from './implementors/agent.js';
@@ -14,6 +15,7 @@ import { type Threads, writeMergedBrief } from './merged-brief.js';
 import { dispatchAction, dispatchInput, dispatchInputs } from './scheduled-dispatch.js';
 import { fileReportedIssues, REPORTED_ISSUES_DIR } from './reported-issues.js';
 import { writeScheduledRuns } from './scheduled-runs.js';
+import { storedBranchPullRequests } from './store-events.js';
 
 // An agent in agents/<name>/ that tf starts on its cron (packages/state-machines/scheduled/README.md).
 export interface ScheduledAgent {
@@ -72,7 +74,7 @@ export const scheduledAgentPrompt = async (cwd: string, name: string) => {
   return [
     `You are the scheduled agent \`${name}\`. tf starts you as \`agents/${name}/agent.json\` says.`,
     '',
-    `You are in your own worktree, on branch \`${scheduledBranch(name)}\`, fresh from main. Commit what you change there; tf pushes it and opens a pull request with auto-merge on.`,
+    `You are in your own worktree, on branch \`${scheduledBranch(name)}\`, fresh from main. Commit what you change there; tf pushes it and opens a pull request, which merges without review.`,
     `To report something you can't fix, write one markdown file per finding under \`${REPORTED_ISSUES_DIR}/\` in this worktree: the title on its first line, the body after. Once you finish, tf files each as an issue labeled \`${row?.label ?? name}\`. Never call GitHub yourself.`,
     `You have a notes folder, \`agents/${name}/notes/\`, to use if you want: a long-running log of ideas, what broke before and what fixed it, in any form. Whatever you write there is committed with your work.`,
     'When all is well, commit nothing and write nothing, unless you choose to update your notes.',
@@ -89,8 +91,7 @@ export interface ScheduledContext {
   cwd: string;
   // Starts the agent's run: requestAgent with `agent <name>`, on agent.json's model when it names one.
   launch: (name: string, model?: string) => Launch;
-  // gh's issue-to-PR map, which reads again only after a pull request event (#1468).
-  pullRequests: Pick<gh.IssuePullRequestMap, 'branch' | 'refresh'>;
+  merge: Config['merge'];
   // Whether main's tests are failing (#1625).
   failing: () => Promise<boolean>;
   // The loop's inputs from gh's events, which a dispatching agent's runs come from (#2652).
@@ -102,9 +103,9 @@ const reportsLeft = async (dir: string) => (await readdir(path.join(dir, REPORTE
 const ahead = (dir: string) => git(dir, 'rev-list', '--count', 'origin/main..HEAD').then(Number, () => 0);
 
 // The pull requests from this run's commits.
-const runPulls = async ({ pullRequests }: ScheduledContext, dir: string, branch: string) => {
+const runPulls = async ({ cwd }: ScheduledContext, dir: string, branch: string) => {
   const head = await git(dir, 'rev-parse', 'HEAD');
-  return (await pullRequests.branch(branch)).filter(pr => pr.headSha === head);
+  return (await storedBranchPullRequests(cwd, branch)).filter(pr => pr.headSha === head);
 };
 
 // A run is going until it is complete, its commits' pull request has merged or closed, and its reports are filed.
@@ -157,19 +158,18 @@ const reportedRun = (agent: ScheduledAgent, due: string | undefined) => `the sch
 
 // Each run starts from main, so the branch holds only this run's commits and a force push drops the last run's.
 const deliver = (context: ScheduledContext, agent: ScheduledAgent, branch: string, due: string | undefined) => async (dir: string) => {
-  const { github, repo, pullRequests } = context;
+  const { github, repo, cwd, merge } = context;
   await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`);
-  // No event reports a push, nor at once the pull request opened below.
-  pullRequests.refresh();
-  const open = (await pullRequests.branch(branch)).some(pr => !pr.closed);
-  if (!open) {
-    const [first = 'HEAD'] = (await git(dir, 'rev-list', '--reverse', 'origin/main..HEAD')).split('\n');
-    const title = (await git(dir, 'log', '-1', '--format=%s', first)) || branch;
-    const body = await git(dir, 'log', '-1', '--format=%b', first);
-    const footer = `From ${reportedRun(agent, due)} (agents/${agent.name}/).`;
-    const opened = await gh.openPullRequest(github, repo, { head: branch, base: 'main', title, body: [body.trim(), footer].filter(Boolean).join('\n\n') });
+  if ((await storedBranchPullRequests(cwd, branch)).some(pr => !pr.closed)) {
+    return;
+  }
+  const [first = 'HEAD'] = (await git(dir, 'rev-list', '--reverse', 'origin/main..HEAD')).split('\n');
+  const title = (await git(dir, 'log', '-1', '--format=%s', first)) || branch;
+  const body = await git(dir, 'log', '-1', '--format=%b', first);
+  const footer = `From ${reportedRun(agent, due)} (agents/${agent.name}/).`;
+  const opened = await gh.openPullRequest(github, repo, { head: branch, base: 'main', title, body: [body.trim(), footer].filter(Boolean).join('\n\n') });
+  if (merge !== 'train') {
     await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
-    pullRequests.refresh();
   }
 };
 

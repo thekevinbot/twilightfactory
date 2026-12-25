@@ -68,7 +68,6 @@ export const issueMachines = ({
   config = () => loadConfig(cwd),
 }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
-  const epicOf = new Map<number, number>();
   // Read once per tick, shared by every issue.
   const readAutoPickup = () =>
     readSetting(cwd, 'auto-pickup', false).then(
@@ -242,12 +241,7 @@ export const issueMachines = ({
     entry.inputs.labels.push(data.labels);
     entry.inputs.blocked.push((data.blockedBy ?? 0) > 0);
   });
-  events.on('sub_issues', ({ type, data }) => {
-    if (type !== 'sub_issues.sub_issue_removed') {
-      epicOf.set(data.sub, data.parent);
-    } else if (epicOf.get(data.sub) === data.parent) {
-      epicOf.delete(data.sub);
-    }
+  events.on('sub_issues', ({ data }) => {
     track(data.parent).inputs.subIssues.push(data.subIssues);
   });
   events.on('issue_comment.created', ({ data }) => {
@@ -255,12 +249,6 @@ export const issueMachines = ({
   });
 
   return {
-    // Its parent epic is open and labeled claim. #1130 feeds it to the issue machine.
-    epicClaimed: (number: number) => {
-      const parent = epicOf.get(number);
-      const epic = parent === undefined ? undefined : tracked.get(parent)?.issue;
-      return epic?.state === 'open' && epic.labels.includes('claim');
-    },
     tick: () => {
       looked = true;
       autoPickup = readAutoPickup();

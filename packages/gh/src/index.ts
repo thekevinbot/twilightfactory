@@ -59,7 +59,6 @@ export * from './issues.js';
 export * from './issue-blockers.js';
 export * from './flaky-bugs.js';
 export * from './mark-ready.js';
-export * from './issue-pull-request-map.js';
 export * from './sign-in.js';
 export * from './agent-prompts.js';
 export type { Issue, IssueComment, LabeledIssue } from './issue-changes.js';

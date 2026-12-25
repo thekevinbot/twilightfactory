@@ -117,14 +117,15 @@ export const tfCore = ({
         agents: whenSignedIn((token, repo) => agents.tend(token, repo)),
         // The scheduled machine, once per agent in agents/ (#1125).
         scheduled: whenSignedIn(async (token, repo) => {
-          const pullRequests = issueRun.pullRequests();
-          if (!(agentRequests && pullRequests)) {
+          // Before the first full read, the store may lack a run's open pull request.
+          if (!(agentRequests && issueRun.read())) {
             return;
           }
           const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
           const first = inputFor(token, repo);
+          const { merge } = await config();
           await tickScheduledAgents(
-            { github: clientFor(token), repo, cwd, launch, pullRequests, first, failing: async () => mainFailing(first, (await config()).merge === 'train') },
+            { github: clientFor(token), repo, cwd, launch, merge, first, failing: () => mainFailing(first, merge === 'train') },
             unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)),
           );
         }),

@@ -5,7 +5,7 @@ import { listen } from './entity.js';
 import { issueMachines } from './issue-machines.js';
 import { message } from './messages.js';
 import { unlessRateLimit } from './rate-limit.js';
-import { storedLinkedPullRequests, storeEvents } from './store-events.js';
+import { storeEvents } from './store-events.js';
 
 interface IssueRunOptions {
   cwd: string;
@@ -22,9 +22,7 @@ interface IssueRunOptions {
 // One issue machine per issue, from GitHub's events (#781). The timer stands for worktrees and agents' processes.
 export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, firstSignIn, notify, firstRead }: IssueRunOptions) => {
   let read = false;
-  // The issue-to-PR map on the issue machines' events, which the scheduled machine reads too (#1158, #1468).
-  let pullRequestMap: gh.IssuePullRequestMap | undefined;
-  // From the same events: each open issue's open blockers, which the pane nests it under (#2183), and what each running
+  // From the issue machines' events: each open issue's open blockers, which the pane nests it under (#2183), and what each running
   // train run is doing, which the system tab shows (#2595).
   let blockers: gh.IssueBlockers | undefined;
   let trainRuns: gh.TrainActivity | undefined;
@@ -64,7 +62,6 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, fir
       onError: failed,
       config,
     });
-    pullRequestMap = gh.linkedPullRequestMap(events, () => storedLinkedPullRequests(cwd));
     // An issue claimed while tf was down starts its agent once the store is read, not a refresh later.
     void events.replayed().then(() => {
       read = true;
@@ -77,8 +74,7 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, fir
   };
   return {
     run,
-    // Undefined until the first read, as an empty map would say no pull request is open.
-    pullRequests: () => (read ? pullRequestMap : undefined),
+    read: () => read,
     blockers: (issue: number) => blockers?.of(issue),
     trainRun: (runId: number) => trainRuns?.of(runId),
   };
