@@ -7,15 +7,16 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runTf } from '../../../utils/command.ts';
 import { autoMerged } from '../../../utils/delivery.ts';
-import { mainRun, storedIssue } from '../../../utils/store.ts';
+import { given } from '../../../utils/given.ts';
+import { storedIssue } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
 import { until } from '../../../utils/until.ts';
 import { sharedLoop, warmLoop } from '../../../utils/warm-loop.ts';
 
 const repo = 'acme/widgets';
 const CONFIG = '.twilightfactory.toml';
-// tf looks too often here to ever fall quiet, so a few looks after the change stand for all it will do.
-const LOOKED = /^changed: issues\n(?:[\s\S]*?^tick: main \d+$){3}/m;
+// tf looks too often here to ever fall quiet, so a few looks at a full store stand for all it will do.
+const LOOKS = /(?:^tick: main \d+\n[\s\S]*?){3}/m;
 
 /**
  * `merge` is neither of the two values tf knows, while main has no test run, a pull request is open and an issue is
@@ -26,20 +27,36 @@ describe('A loop whose config has a wrong value', () => {
     config: 'merge = "trains"\n',
     env: { TF_REFRESH_MS: '50' },
   });
+  // Held back, tf ticks before it has opened its store. It gives its state only after.
+  const held = given(async () => {
+    const { cwd, env, github, log, output, seed, sha, starts } = tf();
+    await seed({
+      [`statuses/${sha}.json`]: { sha, statuses: [] },
+      'issues/12.json': storedIssue(repo, 12, { labels: ['claim'] }),
+      'pull-requests/34.json': openPull(repo, 34, 'issue-34', 'h34'),
+    });
+    await runTf(cwd, env, 'state', '--json');
+    const read = output().length;
+    await until(() => LOOKS.test(output().slice(read)));
+    return {
+      log,
+      starts,
+      tested: async () =>
+        (await github.writes()).some(write => write.endsWith('/dispatches')),
+      merging: async () => autoMerged(await github.requests()),
+      fix: () => writeFile(path.join(cwd, CONFIG), 'merge = "main"\n'),
+    };
+  });
 
   /** A run on main is part of how pull requests land, which the config decides (#1798). */
   test('says so, and starts no test run on main until it is fixed', async () => {
-    const { cwd, github, log, output, seed, sha } = tf();
-    const started = async () =>
-      (await github.writes()).some(write => write.endsWith('/dispatches'));
-    await seed({ [`statuses/${sha}.json`]: { sha, statuses: [] } });
-    await until(() => /^tick: main \d+$/m.test(output()));
+    const { fix, log, tested } = held();
     expect(log()).toContain(
       `main: error: ${CONFIG}: merge: expected "main" or "train"\n`,
     );
-    expect(await started()).toBe(false);
-    await writeFile(path.join(cwd, CONFIG), 'merge = "main"\n');
-    expect(await until(started)).toBe(true);
+    expect(await tested()).toBe(false);
+    await fix();
+    expect(await until(tested)).toBe(true);
   });
 
   /**
@@ -47,16 +64,9 @@ describe('A loop whose config has a wrong value', () => {
    * that lands them by train (#1798, #3396).
    */
   test('turns on no auto-merge and starts no agent until it is fixed', async () => {
-    const { cwd, github, output, seed, sha, starts } = tf();
-    const merging = async () => autoMerged(await github.requests());
-    await seed({
-      'runs/1.json': mainRun(1, sha),
-      'issues/12.json': storedIssue(repo, 12, { labels: ['claim'] }),
-      'pull-requests/34.json': openPull(repo, 34, 'issue-34', 'h34'),
-    });
-    expect(await until(() => LOOKED.test(output()))).toBe(true);
+    const { fix, merging, starts } = held();
     expect([await merging(), starts()]).toEqual([false, []]);
-    await writeFile(path.join(cwd, CONFIG), 'merge = "main"\n');
+    await fix();
     expect(await until(async () => starts().length > 0 && merging())).toBe(
       true,
     );

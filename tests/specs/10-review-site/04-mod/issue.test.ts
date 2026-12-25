@@ -158,12 +158,17 @@ describe('An issue in the mod tab', () => {
   });
 
   /** A sub-issue is listed under its epic, and is worked like any other while it is open (#2120). */
-  test('An open sub-issue offers an agent, and a closed one none', async () => {
+  test('An open sub-issue offers an agent', async () => {
     const { page } = tab();
     await rowOf(page, 9).locator('.disclosure').click();
     await click(page, 10, 'A part');
     expect(await start(page).textContent()).toBe('start agent');
-    await page.keyboard.press('Escape');
+  });
+
+  /** #5 is done, so there is nothing for an agent to do (#2120). */
+  test('A closed sub-issue offers none', async () => {
+    const { page } = tab();
+    await rowOf(page, 9).locator('.disclosure').click();
     await page.locator('.mod-pane .closed-toggle').click();
     await click(page, 5, 'Done already');
     expect(await start(page).count()).toBe(0);
