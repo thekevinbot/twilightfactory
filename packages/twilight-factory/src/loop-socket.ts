@@ -33,8 +33,8 @@ export const ALREADY_RUNS = 3;
 export const NO_TOKEN = 4;
 
 export const NO_LOOP = "tf's loop did not answer: start it with `tf run`";
-// The loop answers at once from its last read; with none yet it answers once its first read ends or passes its
-// deadline (BUILD_MS). So a loop that is up is waited for, never timed out: a busy one is slow, not missing (#1462).
+// The loop answers at once from its last read; with none yet it answers once its first read ends. So a loop that is up
+// is waited for, never timed out: a busy one is slow, not missing (#1462).
 const NO_READ = "tf's loop could not read GitHub";
 
 // The loop's answer to a read. It throws when no loop runs, or when the loop's read failed with nothing to answer with.

@@ -6,7 +6,7 @@ import { paneRead } from './pane-read.js';
 import { answerWarnings } from './main-label.js';
 import { Missing } from './missing.js';
 import { askLoop, socketPath, syncSocket } from './loop-socket.js';
-import { BUILD_MS, latest } from './latest-build.js';
+import { latest } from './latest-build.js';
 import { LOOP_HOST, listenPort, portFor } from './loop-port.js';
 import { answerReviewSite } from './review-api.js';
 import { parseValue } from './setting-value.js';
@@ -30,7 +30,7 @@ export const loopUrl = async (repo: string) => {
 };
 
 // The loop is the child of the Claude Code session that started it, so that session writes.
-export const activeSession = async (_repo: string): Promise<string | undefined> => String(process.ppid);
+export const activeSession = () => String(process.ppid);
 
 export type { LoopReads } from './loop-reads.js';
 export { askLoop, fromLoop, socketPath } from './loop-socket.js';
@@ -44,12 +44,9 @@ const sameOrigin = (req: IncomingMessage) => {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // The snapshot with the warnings only its answer knows ahead of the ones it was built with.
-const withAnswerWarnings = async (repo: string, answer: () => Promise<object>, asking: string | undefined) => {
-  const [body, active] = await Promise.all([
-    answer() as Promise<{ builtAt?: string; warnings?: object[] }>,
-    asking ? activeSession(repo).catch(() => undefined) : undefined,
-  ]);
-  return { ...body, warnings: [...answerWarnings({ asking, active, builtAt: body.builtAt, now: Date.now() }), ...(body.warnings ?? [])] };
+const withAnswerWarnings = async (answer: () => Promise<object>, asking: string | undefined) => {
+  const body = (await answer()) as { builtAt?: string; warnings?: object[] };
+  return { ...body, warnings: [...answerWarnings({ asking, active: activeSession(), builtAt: body.builtAt, now: Date.now() }), ...(body.warnings ?? [])] };
 };
 
 const PROBE_MS = 2000;
@@ -185,14 +182,14 @@ const addThroughput = (readsAt: Map<string, (url: URL) => Promise<object>>, read
   }
 };
 
-export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = BUILD_MS, listening }: { buildMs?: number; listening?: () => void } = {}) => {
+export const serveActiveSession = (repo: string, reads?: LoopReads, listening?: () => void) => {
   const file = socketPath(repo);
-  const state = reads && latest(reads.state, buildMs);
-  const lines = reads && latest(async () => ({ lines: await reads.status() }), buildMs);
+  const state = reads && latest(reads.state);
+  const lines = reads && latest(async () => ({ lines: await reads.status() }));
   const readsAt = new Map<string, (url: URL) => Promise<object>>(
     state && lines
       ? [
-          ['/state', url => withAnswerWarnings(repo, state, url.searchParams.get('session') ?? undefined)],
+          ['/state', url => withAnswerWarnings(state, url.searchParams.get('session') ?? undefined)],
           ['/status', lines],
         ]
       : [],
@@ -279,7 +276,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
       return read(() => answer(url));
     }
     const answered = await answerReviewSite(reads, req, res, url)
-      .then(review => review || answerSessionChat(req, res, url, () => activeSession(repo)))
+      .then(review => review || answerSessionChat(req, res, url, activeSession()))
       .catch((error: unknown) => {
         reply(500, { error: message(error) });
         return true;
@@ -287,7 +284,7 @@ export const serveActiveSession = (repo: string, reads?: LoopReads, { buildMs = 
     if (answered) {
       return;
     }
-    const active = (await activeSession(repo).catch(() => undefined)) ?? null;
+    const active = activeSession();
     if (req.method === 'GET' && url.pathname === '/active') {
       return reply(200, { session: active });
     }

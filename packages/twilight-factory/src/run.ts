@@ -1,6 +1,6 @@
 import { resolve as absolute } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { activeSession, type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
+import { type LoopReads, loopAnswers, serveActiveSession } from './active-session.js';
 import { onRan } from './machine-runs.js';
 import { githubRepo } from './github-repo.js';
 import { nextChange, sayChanged } from './changed-lines.js';
@@ -78,10 +78,7 @@ export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: bool
       },
     },
     agents: async () => (await import('./scheduled-list.js')).listScheduledAgents(cwd),
-    live: async () => {
-      const session = await activeSession(await githubRepo(cwd)).catch(() => undefined);
-      return (await import('./live-agents.js')).liveAgents(cwd, session);
-    },
+    live: async () => (await import('./live-agents.js')).liveAgents(cwd, process.ppid),
     runAgent: later('runAgent'),
     test: later('test'),
     reviews: {
@@ -141,11 +138,9 @@ export const run = (cwd: string, { ticks = false, pane = false }: { ticks?: bool
       };
     };
     // The mod's pane reads at once on this line, not on a timer, and shows no failure for a socket not yet up.
-    serveActiveSession(repo, reads, {
-      listening: () => {
-        sayChanged('changed: loop');
-        listened.resolve();
-      },
+    serveActiveSession(repo, reads, () => {
+      sayChanged('changed: loop');
+      listened.resolve();
     });
     await listened.promise;
     // Loading the machines blocks the event loop, so under the mod it waits for the pane's first read, or a moment.

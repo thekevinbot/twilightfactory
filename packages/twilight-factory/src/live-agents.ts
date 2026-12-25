@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { processAlive } from './agent-requests.js';
 import { agentTable } from './agent-table.js';
 import { branchIssue, worktreesDir } from './agent-worktree.js';
 
@@ -12,13 +11,12 @@ const nameOf = (worktree: string, kind: 'agent' | 'pr') => {
 
 // The session's subagents at work, in the shape of the mod's agent list (#2144). The mod keeps a subagent's pid in its
 // state file while it runs (#906), so the review site's pane marks rows from the same agents the mod's pane does.
-// Its session must be alive; given the session that runs tf, only its own count, as only they are in its list. The mod
-// lists an agent from its ask on (#1334), and marks the ask as `starting` until the subagent works (#2283).
-export const liveAgents = async (cwd: string, session?: string) => {
+// Only the agents of `session`, the one that runs tf, count, as only they are in its list. The mod lists an agent from
+// its ask on (#1334), and marks the ask as `starting` until the subagent works (#2283).
+export const liveAgents = async (cwd: string, session: number) => {
   const [rows, dir] = await Promise.all([agentTable(cwd).then(({ rows: read }) => read()), worktreesDir(cwd)]);
-  const at = (pid: number | null) => processAlive(pid ?? undefined) && (session === undefined || pid === Number(session));
   return rows
-    .filter(row => (row.state === 'working' && at(row.pid)) || at(row.starting))
+    .filter(row => (row.state === 'working' && row.pid === session) || row.starting === session)
     .map(({ worktree, kind }) => ({ description: nameOf(worktree, kind), cwd: path.join(dir, worktree) }))
     .sort((a, b) => a.description.localeCompare(b.description));
 };

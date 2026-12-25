@@ -156,14 +156,13 @@ const bridge = (res: ServerResponse, url: URL) => {
 export const STREAM_RETRY_MS = 250;
 
 // GET `/chat/stream`: the active session's turns as server-sent events, `reset` first whenever the session changes.
-const stream = (res: ServerResponse, active: () => Promise<string | undefined>) => {
+const stream = (res: ServerResponse, active: string) => {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
   res.write(`retry: ${STREAM_RETRY_MS}\n: tf\n\n`);
   let following: string | undefined;
   let stopFollowing: () => void = () => undefined;
-  const follow = async () => {
-    const pid = await active().catch(() => undefined);
-    const transcript = pid === undefined ? undefined : bridges.get(pid)?.transcript;
+  const follow = () => {
+    const transcript = bridges.get(active)?.transcript;
     if (transcript === following || !open(res)) {
       return;
     }
@@ -179,21 +178,19 @@ const stream = (res: ServerResponse, active: () => Promise<string | undefined>) 
     followTurns(transcript, turn => open(res) && res.write(`event: turn\ndata: ${JSON.stringify(turn)}\n\n`), stop);
     followAgents(transcript, agents => open(res) && res.write(`event: agents\ndata: ${JSON.stringify(agents)}\n\n`), stop);
   };
-  const onChange = () => void follow();
-  bridged.on('change', onChange);
+  bridged.on('change', follow);
   res.on('close', () => {
-    bridged.off('change', onChange);
+    bridged.off('change', follow);
     stopFollowing();
   });
-  void follow();
+  follow();
 };
 
 // GET `/chat/earlier?before=<byte>`: the page of the active session's turns whose lines start before `before`, the
 // `at` of the oldest turn the page has. An empty page means it has reached the session's start.
-const earlier = async (res: ServerResponse, url: URL, active: () => Promise<string | undefined>) => {
+const earlier = (res: ServerResponse, url: URL, active: string) => {
   const before = Number(url.searchParams.get('before'));
-  const pid = await active().catch(() => undefined);
-  const transcript = pid === undefined ? undefined : bridges.get(pid)?.transcript;
+  const transcript = bridges.get(active)?.transcript;
   if (!Number.isSafeInteger(before) || before < 0 || transcript === undefined) {
     return json(res, transcript === undefined ? 409 : 400, { turns: [] });
   }
@@ -211,9 +208,8 @@ const earlier = async (res: ServerResponse, url: URL, active: () => Promise<stri
 };
 
 // GET `/chat/agent?id=<id>`: the latest turns of one of the active session's subagents.
-const agent = async (res: ServerResponse, url: URL, active: () => Promise<string | undefined>) => {
-  const pid = await active().catch(() => undefined);
-  const transcript = pid === undefined ? undefined : bridges.get(pid)?.transcript;
+const agent = (res: ServerResponse, url: URL, active: string) => {
+  const transcript = bridges.get(active)?.transcript;
   if (transcript === undefined) {
     return json(res, 409, { turns: [] });
   }
@@ -243,7 +239,7 @@ const isImage = (image: Image) => typeof image?.data === 'string' && image.data 
 
 // POST `/chat` with `{ message, images? }`: into the active session, as if Kevin typed it there. Each image is
 // `{ type, data }`, its MIME type and base64 bytes.
-const send = async (req: IncomingMessage, res: ServerResponse, active: () => Promise<string | undefined>) => {
+const send = async (req: IncomingMessage, res: ServerResponse, active: string) => {
   const parsed = await readBody(req)
     .then(body => JSON.parse(body) as { message?: unknown; images?: unknown })
     .catch(() => undefined);
@@ -252,8 +248,7 @@ const send = async (req: IncomingMessage, res: ServerResponse, active: () => Pro
   if (message === undefined || !images.every(isImage) || (message === '' && images.length === 0)) {
     return json(res, 400, {});
   }
-  const pid = await active().catch(() => undefined);
-  const to = pid === undefined ? undefined : bridges.get(pid);
+  const to = bridges.get(active);
   if (!to) {
     return json(res, 409, { error: 'no Claude Code session runs tf here' });
   }
@@ -262,7 +257,7 @@ const send = async (req: IncomingMessage, res: ServerResponse, active: () => Pro
 };
 
 // The chat's routes. False when the URL is none of them.
-export const answerSessionChat = async (req: IncomingMessage, res: ServerResponse, url: URL, active: () => Promise<string | undefined>) => {
+export const answerSessionChat = async (req: IncomingMessage, res: ServerResponse, url: URL, active: string) => {
   const method = req.method ?? '';
   if (method === 'GET' && url.pathname === '/chat/session') {
     bridge(res, url);
@@ -273,11 +268,11 @@ export const answerSessionChat = async (req: IncomingMessage, res: ServerRespons
     return true;
   }
   if (method === 'GET' && url.pathname === '/chat/earlier') {
-    await earlier(res, url, active);
+    earlier(res, url, active);
     return true;
   }
   if (method === 'GET' && url.pathname === '/chat/agent') {
-    await agent(res, url, active);
+    agent(res, url, active);
     return true;
   }
   if (method === 'POST' && url.pathname === '/chat') {
