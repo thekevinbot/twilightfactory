@@ -232,8 +232,8 @@ export const register: Register = on => {
       start = over?.start;
       reviewRow = over?.row ?? [];
       session.over = over?.kind;
-      session.searching = false;
       if (over) {
+        session.searching = false;
         drawn = [];
         table = [];
         modal = [];
@@ -246,6 +246,7 @@ export const register: Register = on => {
       const open = await read($, expanded);
       const commands = await ringedCommands($, shown, barFor, open);
       const [live, withClosed, searching] = [await read($, agents), await read($, closedShown), await searchOpen($)];
+      const fieldDrawn = session.searching;
       session.searching = searching;
       const room = listRoom(e.props.scroll.bodyRows, shown, searching, commands !== undefined);
       const { shown: listed, faded } = await searched($, shown, await read($, fading));
@@ -266,7 +267,7 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column" flexGrow={1} minHeight={columnHeight(e.props.placement, e.props.scroll.bodyRows, popover?.rows)}>
           {statusRow($, ui, shown, e.props.bodyColumns, faded.now)}
-          {await searchField($, ui)}
+          {await searchField($, ui, fieldDrawn)}
           {issueRows($, ui, listed, faded, open, withClosed, room, live, e.props.bodyColumns)}
           {failureRows(ui, shown)}
           <Box flexGrow={1} />

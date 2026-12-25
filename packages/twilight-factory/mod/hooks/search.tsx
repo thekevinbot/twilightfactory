@@ -15,6 +15,17 @@ const search = atom({ plugin: 'tf', key: 'search' } as const, { open: false, tex
 
 const REFOCUS_MS = 50;
 
+// What a search starts with. A key hook must name its keys.
+const A_TO_Z = [...'qwertyuiop', ...'asdfghjkl', ...'zxcvbnm'];
+const LETTERS = [...A_TO_Z, ...A_TO_Z.map(letter => letter.toUpperCase()), ...'0123456789#'];
+
+// Set from / until the field has the keys. A letter typed meanwhile would go to the prompt, and take the keys there.
+let opening: Promise<unknown> | undefined;
+// The letters typed before the field is drawn, which it is drawn with.
+let early: string | undefined;
+// Drawn with what is typed in it, the field would lose the letters typed since, so its value stays the one it opened with.
+let openedWith = '';
+
 // Claude Code skips the pane's own ui.focus hook for a focus the mod raises off a key, so the ring is recorded here.
 function refocus($: EngineInterface, key: string | undefined) {
   $.clock.after(REFOCUS_MS, () => {
@@ -35,10 +46,17 @@ const listShown = () => session.over === undefined || session.over === 'menu';
 async function openSearch($: EngineInterface) {
   // At once: a letter typed before the field is drawn and has the keys would act on the row that had the ring.
   session.ringed = SEARCH;
+  early = session.searching ? undefined : '';
   await update($, search, last => ({ open: true, text: last.text }));
+  $.ui.invalidate('ui.render');
+  // Waits until the field is drawn.
+  await $.ui.focus({ requestId: PANE, key: SEARCH }).catch(() => undefined);
+}
+
+async function searchOpened($: EngineInterface) {
+  await update($, search, last => ({ ...last, text: last.text || openedWith }));
   await resize($);
   $.ui.invalidate('ui.render');
-  refocus($, SEARCH);
 }
 
 async function closeSearch($: EngineInterface) {
@@ -60,8 +78,21 @@ export function searchKeys(on: Parameters<Register>[0]) {
     if (e.ctrl || e.meta || session.ringed === SEARCH || !listShown()) {
       return next(e);
     }
-    void openSearch($);
+    const opened = openSearch($);
+    opening = opened;
+    void opened.then(() => {
+      opening = undefined;
+      return searchOpened($);
+    });
     return {};
+  });
+  on('ui.key', { component: 'Pane', requestId: PANE, key: LETTERS }, async (_$, e, next) => {
+    if (opening && early !== undefined && !(e.ctrl || e.meta)) {
+      early += e.key;
+      return {};
+    }
+    await opening;
+    return next(e);
   });
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async ($, e, next) => {
     if (!(session.searching && listShown())) {
@@ -97,16 +128,20 @@ export async function searchOpen($: EngineInterface) {
 
 // The field's row, under the status row. Claude Code marks a ringed Input only by its cursor, so its label is drawn
 // here, reversed while ringed. Enter puts the ring on the first row left.
-export async function searchField($: EngineInterface, { Box, Input, Text }: Ui) {
+export async function searchField($: EngineInterface, { Box, Input, Text }: Ui, wasDrawn: boolean) {
   const { open, text } = await read($, search);
   if (!open) {
     return null;
+  }
+  if (!wasDrawn) {
+    openedWith = early || text;
+    early = undefined;
   }
   return (
     <Box key="search-row" flexDirection="row" height={1} overflow="hidden">
       <Text inverse={session.ringed === SEARCH}>{LABEL}</Text>
       <Text> </Text>
-      <Input key={SEARCH} label="" value={text} submitLabel="go" onInput={value => void setText($, value)} onSubmit={() => refocus($, session.rows[0])} />
+      <Input key={SEARCH} label="" value={openedWith} submitLabel="go" onInput={value => void setText($, value)} onSubmit={() => refocus($, session.rows[0])} />
     </Box>
   );
 }
