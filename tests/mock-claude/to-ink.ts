@@ -13,10 +13,10 @@ export interface Rect {
 }
 
 interface Drawing {
-  // The key of the control the ring is on, while the pane has the keys.
-  ringed: string | undefined;
+  // The control the ring is on, while the pane has the keys. Two may share a key, and only one has the ring.
+  ringed: Control | undefined;
   fieldOf: (control: Control) => Field;
-  place: (key: string, element: DOMElement) => void;
+  place: (control: Control, element: DOMElement) => void;
 }
 
 const rectOf = (element: DOMElement): Rect => {
@@ -51,10 +51,10 @@ const drawText = ({ props, children }: Element, drawing: Drawing, inverse: boole
 };
 
 const placing =
-  (key: string, { place }: Drawing) =>
+  (control: Control, { place }: Drawing) =>
   (element: DOMElement | null) => {
     if (element) {
-      place(key, element);
+      place(control, element);
     }
   };
 
@@ -63,10 +63,10 @@ const drawButton = (button: Control, drawing: Drawing) => {
   if (!plain) {
     throw new Error(`the mock draws only plain buttons, not "${key}"`);
   }
-  const ringed = drawing.ringed === key;
+  const ringed = drawing.ringed === button;
   return createElement(
     Box,
-    { ref: placing(key, drawing), flexShrink: 0 },
+    { ref: placing(button, drawing), flexShrink: 0 },
     hotkey ? createElement(Text, { key: 'hotkey', inverse: ringed }, createElement(Text, { color: ACCENT }, hotkey), ': ') : null,
     ...button.children.map((child, at) =>
       typeof child === 'object'
@@ -77,15 +77,15 @@ const drawButton = (button: Control, drawing: Drawing) => {
 };
 
 const drawInput = (input: Control, drawing: Drawing) => {
-  const { key, label, placeholder = '', submitLabel = 'submit' } = input.props;
-  const ringed = drawing.ringed === key;
+  const { label, placeholder = '', submitLabel = 'submit' } = input.props;
+  const ringed = drawing.ringed === input;
   const { text, cursor } = drawing.fieldOf(input);
   const parts = ringed
     ? [text.slice(0, cursor), createElement(Text, { key: 'cursor', inverse: true }, text[cursor] ?? ' '), text.slice(cursor + 1)]
     : [text || createElement(Text, { key: 'placeholder', color: DIM }, placeholder)];
   return createElement(
     Box,
-    { ref: placing(key, drawing) },
+    { ref: placing(input, drawing) },
     createElement(
       Text,
       { wrap: 'truncate-end' },
@@ -120,9 +120,9 @@ const draw = (element: Element, drawing: Drawing, inverse: boolean, at: number):
 
 // The tree's lines at its full height, and where each control is on them.
 export const drawTree = (tree: Child, columns: number, drawing: Omit<Drawing, 'place'>) => {
-  const rects = new Map<string, Rect>();
+  const rects = new Map<Control, Rect>();
   // Ink has laid the tree out by the time it hands over an element.
-  const place = (key: string, element: DOMElement) => rects.set(key, rectOf(element));
+  const place = (control: Control, element: DOMElement) => rects.set(control, rectOf(element));
   const lines = renderToString(inText(tree, { ...drawing, place }, false, 0), { columns }).split('\n');
   return { lines, rects };
 };

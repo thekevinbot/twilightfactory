@@ -15,7 +15,8 @@ export const colorOf = (name: unknown) => {
   if (name === undefined) {
     return;
   }
-  const color = /^#[\da-f]{6}$/i.test(String(name)) ? String(name) : COLORS[String(name)];
+  // One that starts with # is Ink's to read, as in Claude Code: it draws a malformed one black.
+  const color = String(name).startsWith('#') ? String(name) : COLORS[String(name)];
   if (color === undefined) {
     throw new Error(`the mock's theme has no color "${String(name)}"`);
   }

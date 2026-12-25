@@ -27,7 +27,7 @@ let ringMoves = 0;
 let waiting: (() => void)[] = [];
 let scroll = 0;
 let lines: string[] = [];
-let rects = new Map<string, Rect>();
+let rects = new Map<Control, Rect>();
 let readByRender = new Set<string>();
 let stale = false;
 let rendering: Promise<void> | undefined;
@@ -41,13 +41,17 @@ export const paneId = () => id;
 export const panes = () => (id === '' ? [] : [{ id, title, isPlaced: placed }]);
 export const ringedControl = () => order[ring];
 export const controlBeside = (by: 1 | -1) => order[ring + by];
+const ringedRect = () => {
+  const ringed = ringedControl();
+  return ringed && rects.get(ringed);
+};
 // The nearest control on the next row that has one, up or down.
 export const controlAcross = (by: 1 | -1) => {
-  const from = rects.get(ringedControl()?.props.key ?? '');
+  const from = ringedRect();
   const away = (rect: Rect) => (from ? [(rect.row - from.row) * by, Math.abs(rect.column - from.column)] : [0, 0]);
   const [nearest] = order
     .flatMap(control => {
-      const rect = rects.get(control.props.key);
+      const rect = rects.get(control);
       const [rows = 0, columns = 0] = rect ? away(rect) : [];
       return rows > 0 ? [{ control, rows, columns }] : [];
     })
@@ -66,7 +70,7 @@ const paintPane = () => {
   if (!placed || tree === undefined) {
     return;
   }
-  ({ lines, rects } = drawTree(tree, room().columns, { ringed: focused ? order[ring]?.props.key : undefined, fieldOf: fieldIn }));
+  ({ lines, rects } = drawTree(tree, room().columns, { ringed: focused ? ringedControl() : undefined, fieldOf: fieldIn }));
   scroll = clamped(scroll);
   repaint();
 };
@@ -138,14 +142,15 @@ export const valueChanged = (atom: string) => {
 };
 
 const keepInView = () => {
-  const rect = rects.get(order[ring]?.props.key ?? '');
+  const rect = ringedRect();
   if (rect) {
     scroll = clamped(Math.max(rect.row + rect.height - room().rows, Math.min(scroll, rect.row)));
   }
 };
 
-const ringOn = (key: string) => {
-  const at = order.findIndex(({ props }) => props.key === key);
+// Two controls may share a key: a person's move goes to the one at the `place` they went to, the mod's to the first.
+const ringOn = (key: string, place: number) => {
+  const at = order[place]?.props.key === key ? place : order.findIndex(({ props }) => props.key === key);
   if (at < 0) {
     return { deny: `no element "${key}"` };
   }
@@ -161,14 +166,14 @@ type Origin = { kind: 'person' } | { kind: 'plugin'; name: string };
 const MOD: Origin = { kind: 'plugin', name: 'tf' };
 
 // A move loses to one made since it was asked for.
-const moveRing = (key: string, origin: Origin, { raised = raise, moves = ringMoves } = {}) =>
+const moveRing = (key: string, origin: Origin, { raised = raise, moves = ringMoves, place = -1 } = {}) =>
   raised<{ deny?: string }>('ui.focus', { component: 'Pane', requestId: id, plugin: 'tf', element: key, origin }, e =>
-    ringMoves === moves ? ringOn(String(e.element)) : { deny: 'the focus moved meanwhile' },
+    ringMoves === moves ? ringOn(String(e.element), place) : { deny: 'the focus moved meanwhile' },
   );
 
 export const focusByPerson = async (control: Control | undefined) => {
   if (control) {
-    await moveRing(control.props.key, { kind: 'person' });
+    await moveRing(control.props.key, { kind: 'person' }, { place: order.indexOf(control) });
   }
 };
 
@@ -253,7 +258,7 @@ export const pressControl = (control: Control) => {
 
 // The control drawn at a cell of the pane's body. One drawn later is on top.
 export const controlAt = (row: number, column: number) =>
-  order.findLast(({ props }) => {
-    const rect = rects.get(props.key);
+  order.findLast(control => {
+    const rect = rects.get(control);
     return rect && row + scroll >= rect.row && row + scroll < rect.row + rect.height && column >= rect.column && column < rect.column + rect.width;
   });
