@@ -1,0 +1,14 @@
+target = "file"
+commit = "79a30b9e"
+file = "packages/twilight-factory/src/store-snapshot.ts"
+line = 168
+column = 1
+level = 2
+comment = """
+Changed: The pane's line about main now always says the same as `tf status`. It says "tests dispatch failed" when GitHub refuses to start the tests, "tests due" when main has commits no run has tested, and ignores a cancelled run.
+Why: Since the pane reads tf's local copy of GitHub, it had its own rules for main, and they missed those three cases (#3396, #1343).
+Risk: Main reads "tests due" for the moment between a merge and its run starting, where this branch said "passing". Two specs had main's failed run on an older commit and now have it on main's newest one.
+Check: That "tests due" for a short while after each merge is what you want to see.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T04:31:58Z
