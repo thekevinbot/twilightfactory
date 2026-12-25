@@ -12,17 +12,19 @@ warmTrain('acme/widgets', { merge: 'train', refreshMs });
 
 /** Issue #12 with its pull request #40 open at the agent's last commit. */
 describe('A delivered issue', () => {
+  const finishedAgent = finished({
+    merge: 'train',
+    refreshMs,
+    commits: dir => {
+      commit(dir, 'a.txt', 'a\n', 'Fix the thing');
+      git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/issue-12');
+    },
+    open: dir => git(dir, 'rev-parse', 'HEAD'),
+  });
+
   /** The sync's copy already shows the pull request, so tf asks GitHub nothing, and opens and changes nothing (#2956). */
   test('costs no read of GitHub, however often tf looks', async () => {
-    const { github, ticks, opened, edited } = await finished({
-      merge: 'train',
-      refreshMs,
-      commits: dir => {
-        commit(dir, 'a.txt', 'a\n', 'Fix the thing');
-        git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/issue-12');
-      },
-      open: dir => git(dir, 'rev-parse', 'HEAD'),
-    });
+    const { github, ticks, opened, edited } = await finishedAgent();
     expect(await ticks(3)).toBe(true);
     expect(
       (await github.requests()).filter(

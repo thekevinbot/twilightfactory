@@ -109,8 +109,8 @@ const posted = async () =>
 
 /** #5 asks to paint the widget, and #6 is about something else. */
 describe('tf issue create', () => {
-  /** Haiku says #5 asks for the same. Only #5 is shown, and `--confirm` files the new one all the same. */
-  test('shows a duplicate and files nothing until confirmed', async () => {
+  /** Haiku says #5 asks for the same. Only #5 is shown, and nothing is filed. */
+  test('shows a duplicate and files nothing', async () => {
     await at.haikuSays('yes');
     const refused = await at.create(...SAME);
     expect(refused.code).toBe(1);
@@ -126,6 +126,11 @@ describe('tf issue create', () => {
       ],
     });
     expect(await posted()).toEqual([]);
+  });
+
+  /** `--confirm` is for one who has read the similar issues and still wants it filed (#2661). */
+  test('files a duplicate once confirmed', async () => {
+    await at.haikuSays('yes');
     const filed = await at.create(...SAME, '--confirm');
     expect(JSON.parse(filed.stdout)).toEqual(FILED);
     expect(await posted()).toHaveLength(1);

@@ -11,14 +11,16 @@ warmTrain('acme/widgets', { merge: 'train' });
 
 /** An issue's agent that finished with commits, under trains. */
 describe('A finished issue agent under trains', () => {
+  const finishedAgent = finished({
+    merge: 'train',
+    commits: dir => {
+      commit(dir, 'a.txt', 'a\n', 'Fix');
+    },
+  });
+
   /** Under trains a train lands the pull request, so tf opens it ready without auto-merge (#1802, #1864). */
   test('has a ready pull request opened that fixes the issue, without auto-merge', async () => {
-    const { github, opened } = await finished({
-      merge: 'train',
-      commits: dir => {
-        commit(dir, 'a.txt', 'a\n', 'Fix');
-      },
-    });
+    const { github, opened } = await finishedAgent();
     expect(await until(async () => (await opened()).length > 0)).toBe(true);
     const [pull] = await opened();
     expect(pull).toMatchObject({ head: 'issue-12', base: 'main' });

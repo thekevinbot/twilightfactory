@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { commit, type Finished, finishedInHook } from './delivery.ts';
+import { commit, type Finished, finished } from './delivery.ts';
 import { git } from './train-git.ts';
 
 export const PUSH_REFRESH_MS = 100;
@@ -13,7 +13,7 @@ export const pushedOnce = (
   message = 'Keep a tab picked while the issue loads',
 ) => {
   let pushed = '';
-  return finishedInHook({
+  return finished({
     refreshMs: PUSH_REFRESH_MS,
     ...options,
     agent: 'pull',

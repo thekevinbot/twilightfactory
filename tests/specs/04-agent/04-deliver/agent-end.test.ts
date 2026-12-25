@@ -16,33 +16,35 @@ const BRANCH = 'issue-12';
 
 /** A pull request agent's end, seen as it happens. */
 describe('A pull request agent that ends', () => {
+  let pushed = '';
+  const finishedAgent = finished({
+    agent: 'pull',
+    // As the worktree's creation leaves it, so the first tick starts the agent.
+    state: { state: 'not-started', tries: 0 },
+    commits: worktree => {
+      git(worktree, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
+      pushed = git(worktree, 'rev-parse', 'HEAD');
+    },
+    open: () => pushed,
+    pull: { mergeable: 'conflicting' },
+    store: sha => ({
+      'merge-states.json': {
+        pullRequests: [
+          {
+            number: 40,
+            head: sha,
+            mergeable: 'CONFLICTING',
+            mergeStateStatus: 'DIRTY',
+          },
+        ],
+      },
+    }),
+    refreshMs,
+  });
+
   /** Marking the state file complete is enough for the commit to reach origin within moments, so a fix doesn't sit for a minute. */
   test('with commits is pushed without waiting for the next tick', async () => {
-    let pushed = '';
-    const { origin, dir, loop, stateFile } = await finished({
-      agent: 'pull',
-      // As the worktree's creation leaves it, so the first tick starts the agent.
-      state: { state: 'not-started', tries: 0 },
-      commits: worktree => {
-        git(worktree, 'push', '-q', 'origin', `HEAD:refs/heads/${BRANCH}`);
-        pushed = git(worktree, 'rev-parse', 'HEAD');
-      },
-      open: () => pushed,
-      pull: { mergeable: 'conflicting' },
-      store: sha => ({
-        'merge-states.json': {
-          pullRequests: [
-            {
-              number: 40,
-              head: sha,
-              mergeable: 'CONFLICTING',
-              mergeStateStatus: 'DIRTY',
-            },
-          ],
-        },
-      }),
-      refreshMs,
-    });
+    const { origin, dir, loop, stateFile } = await finishedAgent();
     // The tick that started the agent prints this once it watches for the agent's end (#3681, #3764).
     const sinceStart = () =>
       loop.output().slice(loop.output().indexOf('agent: start'));

@@ -15,41 +15,43 @@ warmTrain(repo, { merge: 'main', refreshMs });
 
 /** Two finished agents in one worktree: the issue's and its pull request's. */
 describe('An issue and its pull request sharing a worktree', () => {
+  let pushed = '';
+  const finishedAgent = finished({
+    agent: 'pull',
+    commits: dir => {
+      git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/issue-12');
+      pushed = git(dir, 'rev-parse', 'HEAD');
+      commit(dir, 'change.txt', 'change\n', 'Fix the failing spec');
+      mkdirSync(path.dirname(path.join(dir, STATE_FILE)), {
+        recursive: true,
+      });
+      writeFileSync(
+        path.join(dir, STATE_FILE),
+        JSON.stringify({ state: 'complete', tries: 1 }),
+      );
+    },
+    open: () => pushed,
+    store: () => ({
+      'issues/12.json': {
+        number: 12,
+        title: 'Issue 12',
+        body: '',
+        state: 'open',
+        labels: ['claim', 'red'],
+        author: 'thekevinscott',
+        url: `https://github.com/${repo}/issues/12`,
+        createdAt: '2026-12-14T00:00:00Z',
+      },
+    }),
+    refreshMs,
+  });
+
   /**
    * The issue's machine once pushed the PR agent's commits, so the PR's machine found none and posted "The agent finished with no
    * commits". Now the issue side pushes nothing, and the PR's machine delivers its own agent's commits without a comment (#1768).
    */
   test("have the pull request agent's finished commits pushed, with no comment", async () => {
-    let pushed = '';
-    const { origin, github, ticks } = await finished({
-      agent: 'pull',
-      commits: dir => {
-        git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/issue-12');
-        pushed = git(dir, 'rev-parse', 'HEAD');
-        commit(dir, 'change.txt', 'change\n', 'Fix the failing spec');
-        mkdirSync(path.dirname(path.join(dir, STATE_FILE)), {
-          recursive: true,
-        });
-        writeFileSync(
-          path.join(dir, STATE_FILE),
-          JSON.stringify({ state: 'complete', tries: 1 }),
-        );
-      },
-      open: () => pushed,
-      store: () => ({
-        'issues/12.json': {
-          number: 12,
-          title: 'Issue 12',
-          body: '',
-          state: 'open',
-          labels: ['claim', 'red'],
-          author: 'thekevinscott',
-          url: `https://github.com/${repo}/issues/12`,
-          createdAt: '2026-12-14T00:00:00Z',
-        },
-      }),
-      refreshMs,
-    });
+    const { origin, github, ticks } = await finishedAgent();
     expect(
       await until(
         () =>

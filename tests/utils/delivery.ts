@@ -165,11 +165,8 @@ const agentDone = async ({
   };
 };
 
-export const finished = async (options: Finished) =>
-  (await agentDone(options))();
-
-// The same with its git work done in a hook of the describe, as it took up to half of a test's second.
-export const finishedInHook = (options: Finished) => {
+// The git work is done before each test of the describe, as it took up to half of a test's second.
+export const finished = (options: Finished) => {
   let ready: Awaited<ReturnType<typeof agentDone>> | undefined;
   beforeEach(async () => {
     ready = await agentDone(options);

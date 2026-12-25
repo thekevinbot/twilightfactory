@@ -12,7 +12,7 @@ import { until } from '../../../utils/until.ts';
 const refreshMs = 50;
 warmTrain('acme/widgets', { merge: 'main', refreshMs });
 
-type World = Awaited<ReturnType<typeof finished>>;
+type World = Awaited<ReturnType<ReturnType<typeof finished>>>;
 
 // Whether any pull request body tf wrote says `Fixes #12`, or tf closed the issue itself.
 const closesIssue = async ({ opened, edited, closed }: World) =>
@@ -56,47 +56,59 @@ const emptiedAndOpen = () => {
   };
 };
 
-/** An agent's branch that ends with no diff from main. */
-describe('An agent whose branch has no diff from main', () => {
-  /** An agent that finds nothing to change may still commit an empty note. That branch must not get a pull request saying `Fixes #12`. */
+/** An agent that finds nothing to change may still commit an empty note. */
+describe('An agent whose only commit is empty', () => {
+  const finishedAgent = finished({
+    refreshMs,
+    commits: dir => {
+      git(
+        dir,
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        'Note that nothing needed fixing',
+      );
+    },
+  });
+
+  /** That branch must not get a pull request saying `Fixes #12`. */
   test('opens a pull request that leaves the issue open', async () => {
-    const world = await finished({
-      refreshMs,
-      commits: dir => {
-        git(
-          dir,
-          'commit',
-          '-q',
-          '--allow-empty',
-          '-m',
-          'Note that nothing needed fixing',
-        );
-      },
-    });
+    const world = await finishedAgent();
     expect(await until(async () => (await world.opened()).length > 0)).toBe(
       true,
     );
     expect((await world.opened())[0]?.body).toContain('Refs #12');
     expect(await closesIssue(world)).toBe(false);
   });
+});
 
-  /** An agent can revert its own pushed work. Once the branch is empty again, the open pull request's body loses its `Fixes` line. */
+/** An agent can revert its own pushed work, which leaves its open pull request with no diff from main. */
+describe('An issue agent that reverted its pushed work', () => {
+  const finishedAgent = finished({ ...emptiedAndOpen(), refreshMs });
+
+  /** Once the branch is empty again, the open pull request's body loses its `Fixes` line. */
   test("has `Fixes` dropped from its open pull request's body", async () => {
-    const world = await finished({ ...emptiedAndOpen(), refreshMs });
+    const world = await finishedAgent();
     expect(await rewritten(world)).toEqual({
       remote: world.head,
       body: expect.stringContaining('Refs #12'),
       closes: false,
     });
   });
+});
 
-  /** The same holds when the pull request's own agent empties the branch, since it also rewrites the body of an issue's pull request. */
-  test("has `Fixes` dropped from the body when it is the pull request's agent", async () => {
-    const world = await finished({
-      agent: 'pull',
-      ...emptiedAndOpen(),
-      refreshMs,
-    });
+/** The pull request's own agent also rewrites the body of an issue's pull request. */
+describe("A pull request's agent that reverted the branch's work", () => {
+  const finishedAgent = finished({
+    agent: 'pull',
+    ...emptiedAndOpen(),
+    refreshMs,
+  });
+
+  /** So the same holds when it is the one that empties the branch. */
+  test('has `Fixes` dropped from the body, and it stays dropped', async () => {
+    const world = await finishedAgent();
     expect(await rewritten(world)).toEqual({
       remote: world.head,
       body: expect.stringContaining('Refs #12'),

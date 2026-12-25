@@ -10,7 +10,6 @@ import { describe, expect, test } from 'vitest';
 import {
   autoMerged,
   commit,
-  type Finished,
   finished,
   STATE_FILE,
 } from '../../../utils/delivery.ts';
@@ -42,29 +41,31 @@ warmTrain('acme/widgets', {
   },
 });
 
-// The pull request tf opens for `commits`.
-const firstPull = async (commits: Finished['commits']) => {
-  const { opened } = await finished({ commits });
+const opens = async ({
+  opened,
+}: Awaited<ReturnType<ReturnType<typeof finished>>>) => {
   // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
   expect(await until(async () => (await opened()).length > 0)).toBe(true);
   const [pull] = await opened();
   return pull;
 };
 
-/** An issue's agent that finished with commits. */
+/** An issue's agent that finished with commits written by two models. */
 describe('A finished issue agent', () => {
+  const finishedAgent = finished({
+    commits: dir => {
+      commit(dir, 'a.txt', 'a\n', 'Fix', 'Model: anthropic/claude-opus-5-5');
+      commit(dir, 'b.txt', 'b\n', 'Test', 'Model: anthropic/claude-sonnet-5');
+      commit(dir, 'c.txt', 'c\n', 'Tidy', 'Model: anthropic/claude-opus-5-5');
+    },
+  });
+
   /**
    * The pull request targets main from `issue-12`, takes the issue's title, opens ready and says `Fixes #12`. The models
    * behind the commits go in one `Model:` line, each named once in order (#1359). Without trains, auto-merge goes on.
    */
   test('has its branch pushed and a pull request opened that fixes the issue, names its models and has auto-merge on', async () => {
-    const { github, branch, head, opened } = await finished({
-      commits: dir => {
-        commit(dir, 'a.txt', 'a\n', 'Fix', 'Model: anthropic/claude-opus-5-5');
-        commit(dir, 'b.txt', 'b\n', 'Test', 'Model: anthropic/claude-sonnet-5');
-        commit(dir, 'c.txt', 'c\n', 'Tidy', 'Model: anthropic/claude-opus-5-5');
-      },
-    });
+    const { github, branch, head, opened } = await finishedAgent();
     expect(await until(async () => autoMerged(await github.requests()))).toBe(
       true,
     );
@@ -81,29 +82,34 @@ describe('A finished issue agent', () => {
       /^Model: anthropic\/claude-opus-5-5, anthropic\/claude-sonnet-5$/m,
     );
   });
+});
 
-  /** With its pull request open, delivery is a push and a new body, never a second pull request for the same branch (#1188). */
-  test('with its pull request open has its new commits pushed there and the body rewritten from the branch', async () => {
-    const { branch, head, opened, edited } = await finished({
-      commits: dir => {
-        commit(
-          dir,
-          'a.txt',
-          'a\n',
-          'Fix the thing',
-          'The thing now returns early on empty input.',
-        );
-        git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/issue-12');
-        commit(
-          dir,
-          'b.txt',
-          'b\n',
-          'Rework the thing',
-          'The thing now throws on empty input.',
-        );
-      },
-      open: dir => git(dir, 'rev-parse', 'HEAD~1'),
-    });
+/** An issue's agent that committed again after its pull request opened. */
+describe('A finished issue agent with its pull request open', () => {
+  const finishedAgent = finished({
+    commits: dir => {
+      commit(
+        dir,
+        'a.txt',
+        'a\n',
+        'Fix the thing',
+        'The thing now returns early on empty input.',
+      );
+      git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/issue-12');
+      commit(
+        dir,
+        'b.txt',
+        'b\n',
+        'Rework the thing',
+        'The thing now throws on empty input.',
+      );
+    },
+    open: dir => git(dir, 'rev-parse', 'HEAD~1'),
+  });
+
+  /** Delivery is a push and a new body, never a second pull request for the same branch (#1188). */
+  test('has its new commits pushed there and the body rewritten from the branch', async () => {
+    const { branch, head, opened, edited } = await finishedAgent();
     expect(await until(async () => (await edited()).length > 0)).toBe(true);
     expect(branch('issue-12')).toBe(head);
     // The summary follows the agent's latest work, not the commit that opened the pull request.
@@ -112,10 +118,12 @@ describe('A finished issue agent', () => {
     );
     expect(await opened()).toEqual([]);
   });
+});
 
-  /** The first commit's body is the pull request's summary, ahead of the subjects it would otherwise repeat (#251). */
-  test("opens a pull request whose body opens with the first commit's body", async () => {
-    const pull = await firstPull(dir => {
+/** An issue's agent whose first commit says what it did and why. */
+describe('A finished issue agent whose first commit has a body', () => {
+  const finishedAgent = finished({
+    commits: dir => {
       commit(
         dir,
         'a.txt',
@@ -124,18 +132,22 @@ describe('A finished issue agent', () => {
         'The thing crashed on empty input, so it now returns early.',
       );
       git(dir, 'commit', '-q', '--allow-empty', '-m', 'Tidy', '-m', 'Later.');
-    });
+    },
+  });
+
+  /** The first commit's body is the pull request's summary, ahead of the subjects it would otherwise repeat (#251). */
+  test('opens a pull request whose body opens with it', async () => {
+    const pull = await opens(await finishedAgent());
     expect(pull.body).toBe(
       'The thing crashed on empty input, so it now returns early.\n\nFixes #12',
     );
   });
+});
 
-  /**
-   * No pull request waits on Kevin, so one whose commit still says it needs his approval opens ready like any other, and
-   * the approval line never reaches its body (#1207).
-   */
-  test("keeps a commit's approval line out of its pull request, which opens ready", async () => {
-    const pull = await firstPull(dir => {
+/** An issue's agent whose commit still says it needs Kevin's approval, from when some did. */
+describe('A finished issue agent whose commit asks for approval', () => {
+  const finishedAgent = finished({
+    commits: dir => {
       commit(
         dir,
         'a.txt',
@@ -144,14 +156,21 @@ describe('A finished issue agent', () => {
         'Agents wait on review now.',
         "Needs Kevin's approval: changes the state machine",
       );
-    });
+    },
+  });
+
+  /** No pull request waits on Kevin, so it opens ready like any other, and the approval line never reaches its body (#1207). */
+  test('opens a ready pull request without the approval line', async () => {
+    const pull = await opens(await finishedAgent());
     expect(pull.draft ?? false).toBe(false);
     expect(pull.body).toBe('Agents wait on review now.\n\nFixes #12');
   });
+});
 
-  /** A pull request that changes a machine carries its diagram, Before and After, with what changed colored (#867, #1207). */
-  test("opens a pull request that changes a machine's diagram with it Before and After", async () => {
-    const pull = await firstPull(dir => {
+/** An issue's agent that changed a state machine's README. */
+describe("A finished issue agent that changed a machine's diagram", () => {
+  const finishedAgent = finished({
+    commits: dir => {
       commit(
         dir,
         MACHINE,
@@ -162,7 +181,12 @@ describe('A finished issue agent', () => {
         ]),
         'Wait on an open issue',
       );
-    });
+    },
+  });
+
+  /** Its pull request carries the diagram, Before and After, with what changed colored (#867, #1207). */
+  test('opens a pull request with it Before and After', async () => {
+    const pull = await opens(await finishedAgent());
     const body: string = pull.body;
     const before = old.split('```mermaid')[1]?.split('```')[0];
     expect(body).toContain(`### Before\n\n\`\`\`mermaid${before}\`\`\``);
@@ -179,18 +203,23 @@ describe('A finished issue agent', () => {
     expect(body).toMatch(/Removed:.*C -- no --> O/s);
     expect(body).toContain('Fixes #12');
   });
+});
+
+/** An issue's agent that finished again after a push of its commits was refused. */
+describe('A finished issue agent with an old push refusal', () => {
+  const finishedAgent = finished({
+    commits: worktree => {
+      commit(worktree, 'a.txt', 'a\n', 'Fix the thing');
+    },
+    state: { refused: 'lint: tab.ts is unformatted' },
+  });
 
   /**
    * An issue agent keeps its state file, so a push that goes through must drop the reason an earlier push was refused
    * (#1383). Otherwise the next restart sends the agent after a refusal that no longer applies.
    */
-  test('drops an old push refusal from its state file once its push goes through', async () => {
-    const { dir, opened } = await finished({
-      commits: worktree => {
-        commit(worktree, 'a.txt', 'a\n', 'Fix the thing');
-      },
-      state: { refused: 'lint: tab.ts is unformatted' },
-    });
+  test('has it dropped from its state file once its push goes through', async () => {
+    const { dir, opened } = await finishedAgent();
     const state = () =>
       JSON.parse(readFileSync(path.join(dir, STATE_FILE), 'utf8'));
     expect(
