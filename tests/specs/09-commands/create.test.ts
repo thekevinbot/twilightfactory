@@ -88,6 +88,7 @@ const boot = async () => {
         `printf '%s\\n' "$@" >> ${file('asked')}\necho ${answer}`,
       ),
     asked: () => readFile(file('asked'), 'utf8'),
+    searchFails: () => script('uvx', "echo 'no network' >&2\nexit 1"),
     create: (...args: string[]) =>
       runTf(cwd, env, 'issue', 'create', '--json', ...args),
   };
@@ -153,5 +154,27 @@ describe('tf issue create', () => {
     expect(asked).toContain('haiku');
     expect(asked).toContain('#5 (open): Paint the widget');
     expect(asked).not.toContain('Ship on Fridays');
+  });
+
+  /** With no `uvx` or no network there is nothing to compare with, and a possible duplicate beats a lost issue (#2661). */
+  test('files the issue when the search fails, and says the search failed', async () => {
+    await at.searchFails();
+    const filed = await at.create(...SAME);
+    expect(filed.stderr).toMatch(
+      /^tf: couldn't search for similar issues: .*no network/s,
+    );
+    expect(JSON.parse(filed.stdout)).toEqual(FILED);
+    expect(filed.code).toBe(0);
+  });
+
+  /** The agent that filed it must know there is no issue (#2662). */
+  test('says so when GitHub refuses the issue', async () => {
+    await at.github.refuseIssues();
+    const { code, stdout, stderr } = await at.create(...SAME, '--confirm');
+    expect(stderr).toMatch(
+      /^tf: couldn't file the issue: .*No issues today.*\n$/,
+    );
+    expect(stdout).toBe('');
+    expect(code).toBe(1);
   });
 });

@@ -32,6 +32,8 @@ const openedPull = <T extends { response: object }>(
   },
 });
 
+const OLDER = 'a'.repeat(40);
+
 interface Logged {
   method: string;
   absoluteUrl: string;
@@ -55,6 +57,7 @@ export const idleGitHub = async (
     app,
   }: {
     issues?: Issue[];
+    // GitHub starts no run, and the one that passed was on an older commit, so main's head is due one.
     refuseDispatch?: boolean;
     // The newest release, and what main has gained since it. Without it, nothing was ever released.
     released?: Released;
@@ -97,7 +100,7 @@ export const idleGitHub = async (
     method: 'POST',
     body: JSON.stringify({
       mappings: [
-        ...runReads(stub, repo, sha, running),
+        ...runReads(stub, repo, refuseDispatch ? OLDER : sha, running),
         stub(1, 'GET', `${base}/actions/runs/[0-9]+/jobs`, {
           total_count: 0,
           jobs: [],
@@ -201,6 +204,9 @@ export const idleGitHub = async (
       message: 'Validation Failed',
       errors: [{ resource: 'PullRequest', code: 'custom', message }],
     });
+  // Every new issue.
+  const refuseIssues = () =>
+    refuse('POST', '/issues', { message: 'No issues today' });
   // Every change to this pull request.
   const refuseClose = (number: number) =>
     refuse('PATCH', `/pulls/${number}`, { message: 'No closing today' });
@@ -258,6 +264,7 @@ export const idleGitHub = async (
     writes,
     unanswered,
     refusePulls,
+    refuseIssues,
     refuseClose,
     refuseLabels,
     stop,
