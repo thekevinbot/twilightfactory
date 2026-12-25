@@ -19,6 +19,8 @@ import { describe, expect, test } from 'vitest';
 import { commit } from '../../../utils/delivery.ts';
 import {
   BRANCH,
+  beforeStart,
+  looked,
   pushedOnce,
   starts,
   stateOf,
@@ -95,11 +97,13 @@ describe("A pull request agent's push", () => {
 
     /**
      * A push refused for any reason but a conflict, such as a pre-push hook, failed on every tick and never told the agent
-     * (#1271). tf now starts the agent again, and its task carries the hook's output so it can fix what was rejected.
+     * (#1271). tf now starts the agent again, and its task carries the hook's output so it can fix what was rejected. It
+     * does so in the look that had the push refused, as the next one can be a minute away (#3396).
      */
     test("starts the agent again with the refusal's reason in its task", async () => {
       const { cwd, loop, stateFile } = await deliver();
       expect(await until(() => starts(loop.output()) === 1)).toBe(true);
+      expect(beforeStart(loop.output())).not.toContain(looked(40));
       expect(stateOf(stateFile)).toMatchObject({ state: 'working', tries: 2 });
       const { stdout } = await promisify(execFile)(
         'tf',

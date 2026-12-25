@@ -45,3 +45,11 @@ export const starts = (output: string) =>
   [...output.matchAll(/^agent: start (?<request>.*)$/gm)].filter(
     ([, request]) => JSON.parse(request ?? '{}').number === 40,
   ).length;
+
+// What tf printed before it asked for the agent. A finished look at a pull request prints `watching: …`, and the next
+// one can be a minute away.
+export const beforeStart = (output: string) =>
+  output.split(/^agent: start /m)[0];
+
+export const looked = (number: number) =>
+  `watching: agent end of pull request #${number}\n`;
