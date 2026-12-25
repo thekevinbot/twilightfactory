@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { DirSQL } from 'dirsql';
 import { gitCommonDir } from './github-repo.js';
+import { answered } from './leave.js';
 
 export interface AgentStarts {
   target: string;
@@ -67,7 +68,7 @@ export const agentStarts = async (cwd: string, from: string): Promise<AgentStart
   });
   try {
     await db.ready;
-    const rows = (await db.query('SELECT target, at FROM starts ORDER BY at')) as { target: string; at: number }[];
+    const rows = (await answered(() => db.query('SELECT target, at FROM starts ORDER BY at'))) as { target: string; at: number }[];
     const since = Date.parse(from);
     const targets = new Map<string, AgentStarts>();
     for (const { target, at } of rows) {

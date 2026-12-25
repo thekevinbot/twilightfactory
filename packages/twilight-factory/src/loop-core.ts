@@ -8,6 +8,7 @@ import { journalRequests } from './agent-requests.js';
 import { tfCore } from './core.js';
 import { type IssueQuery, issueBackend } from './issue-backend.js';
 import { afterFirstSync } from './store-events.js';
+import { leave } from './leave.js';
 import { orMissing } from './missing.js';
 import { storedQueue } from './pull-request-files.js';
 import { storedMainVerdicts } from './actions-runs.js';
@@ -248,8 +249,7 @@ export const loopCore = (
     exiting = true;
     process.stdout.write('tf: exiting: its code changed\n');
     await logCalls('at exit', onError);
-    // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and exiting is how it restarts on new code.
-    process.exit(0);
+    await leave(0);
   });
   void import('./test-run.js').then(({ deleteEndedTestRefs }) => deleteEndedTestRefs(cwd)).catch(onError);
   void core.show();

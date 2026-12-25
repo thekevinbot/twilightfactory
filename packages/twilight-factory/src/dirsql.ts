@@ -1,6 +1,7 @@
 import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { DirSQL, type RowEvent } from 'dirsql';
+import { DirSQL, type QueryParams, type RowEvent } from 'dirsql';
+import { answered } from './leave.js';
 import { writeCliConfig } from './store-tables/cli-config.js';
 import { TABLES } from './store-tables/tables.js';
 
@@ -23,6 +24,12 @@ const ANCHORS = [
 
 const IGNORE = ['.worktrees', 'agents', '.tf/review'].flatMap(dir => [`${dir}/*/[!.]*/**`, `${dir}/*/.[!s]*/**`]);
 
+class Store extends DirSQL {
+  override query(sql: string, params?: QueryParams) {
+    return answered(() => super.query(sql, params));
+  }
+}
+
 const open = new Map<string, DirSQL>();
 
 // One instance per checkout for the life of the process: each runs a thread, and each watch on one held a libuv
@@ -41,7 +48,7 @@ export const database = (root: string) => {
   writeCliConfig(path.join(key, SETTINGS_DIR));
   // `.worktrees/` and `.twilightfactory/` are often gitignored.
   // Only `.state/` in each worktree; the rest of a checkout is thousands of files no table reads.
-  const db = new DirSQL({ root: key, tables: TABLES, ignore: IGNORE, noIgnore: true });
+  const db = new Store({ root: key, tables: TABLES, ignore: IGNORE, noIgnore: true });
   open.set(key, db);
   db.ready.catch(() => {
     if (open.get(key) === db) {

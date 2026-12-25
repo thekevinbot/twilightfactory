@@ -38,7 +38,8 @@ const crash = async (error: unknown) => {
   crashed = true;
   process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
   await rebuild().catch(() => undefined);
-  // biome-ignore lint/nursery/noProcessExit: the loop's timers never end, and a crashed loop must still exit.
+  await import('./leave.js').then(({ leave }) => leave(1)).catch(() => undefined);
+  // biome-ignore lint/nursery/noProcessExit: a half-built tf may have no such file, and a crashed loop must still exit.
   process.exit(1);
 };
 
