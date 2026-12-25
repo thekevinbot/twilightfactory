@@ -75,6 +75,15 @@ const heldInHook = (
 
 const holding = ({ checkout }: Held) => checkout.pushed('culprit-12', 10_000);
 
+// tf closes the pull request of a train with nothing left on it, then puts its branch back on main.
+const emptied = ({ checkout, main }: Held) =>
+  until(() => checkout.branch('train') === main, 10_000);
+const closedTrain = (sha: string) => ({
+  'pull-requests/40.json': openPull(repo, 40, 'train', sha, {
+    state: 'closed',
+  }),
+});
+
 /** While its agent works, the culprit stays off train and the pull requests behind it move on. */
 describe('A held culprit with #15 waiting', () => {
   const start = heldInHook([12, 15], {}, holding);
@@ -120,16 +129,16 @@ describe('A held culprit alone', () => {
   });
 });
 
-/** What puts a held culprit back on a train, once tf holds it. */
+/** What puts a held culprit back on a train, once tf holds it and has closed the train it was alone on. */
 describe('Releasing a held culprit', () => {
-  const lone = heldInHook([12], {}, holding);
+  const lone = heldInHook([12], {}, emptied);
 
   /**
    * A culprit that failed only on flaky specs gets no commit from its agent. Main moving on releases it, to be tested
    * with the new main rather than at the head that failed (#1992).
    */
   test('It releases culprit #12 onto a train built on main once main gains a commit', async () => {
-    const { checkout, files } = lone();
+    const { checkout, sha, files } = lone();
     expect(checkout.branch('culprit-12')).not.toBe('');
     const later = pushCommit(
       checkout.cwd,
@@ -139,6 +148,7 @@ describe('Releasing a held culprit', () => {
     );
     await seedStore(checkout.cwd, {
       ...files(),
+      ...closedTrain(sha),
       'main.json': { branch: 'main', sha: later },
       [`statuses/${later}.json`]: { sha: later, statuses: [] },
     });
@@ -157,7 +167,7 @@ describe('Releasing a held culprit', () => {
    * repo where main never moves (#2052).
    */
   test('It puts culprit #12 back on train once its agent pushes a fix', async () => {
-    const { checkout, files } = lone();
+    const { checkout, sha, files } = lone();
     expect(checkout.branch('culprit-12')).not.toBe('');
     const fixed = pushCommit(
       checkout.cwd,
@@ -165,7 +175,10 @@ describe('Releasing a held culprit', () => {
       'refs/heads/issue-12',
       'fix-12.txt',
     );
-    await seedStore(checkout.cwd, files(new Map([[12, fixed]])));
+    await seedStore(checkout.cwd, {
+      ...files(new Map([[12, fixed]])),
+      ...closedTrain(sha),
+    });
     checkout.heads.set(12, fixed);
     await until(() => ridersOn(checkout, 'train').length > 0);
     expect(ridersOn(checkout, 'train')).toEqual([12]);
@@ -190,9 +203,7 @@ describe('A culprit whose train failed behind main', () => {
 
 /** Main gained a commit while a train of the culprit alone was tested, and tf has already emptied that train. */
 describe('A lone culprit whose emptied train closes', () => {
-  const start = heldInHook([12], { moved: true }, ({ checkout, main }) =>
-    until(() => checkout.branch('train') === main, 10_000),
-  );
+  const start = heldInHook([12], { moved: true }, emptied);
 
   /**
    * With nothing waiting, tf empties the failed train onto the main that moved. Once the sync reads that its pull request
@@ -203,9 +214,7 @@ describe('A lone culprit whose emptied train closes', () => {
     expect(checkout.branch('train')).toBe(main);
     await seedStore(checkout.cwd, {
       ...files(),
-      'pull-requests/40.json': openPull(repo, 40, 'train', sha, {
-        state: 'closed',
-      }),
+      ...closedTrain(sha),
     });
     await rebuilt(checkout, 'train', main);
     expect(commitsOn(checkout.origin, 'train')).toContain(main);

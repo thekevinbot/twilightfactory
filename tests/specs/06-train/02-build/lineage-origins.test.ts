@@ -47,7 +47,8 @@ interface Lane {
   };
 }
 
-// The builds arrive one by one: #12 to #14 on the train, its half and its quarter, then #15 and #16 on a train each.
+// The builds arrive one by one: #12 to #14 on the train, its half and its quarter, then #15 and #16 on a train each. tf
+// also builds a new regular train, which isn't counted.
 const RIDERS = 3 + 2 + 1 + 1 + 1;
 const ridersOf = ({ lineage }: Lane) =>
   lineage?.chain.flatMap(({ members }) => members) ?? [];
@@ -100,7 +101,9 @@ const site = given(async () => {
       );
       return response?.ok ? (await response.json()).lanes : [];
     },
-    seen => seen.flatMap(ridersOf).length === RIDERS,
+    seen =>
+      seen.filter(({ branch }) => branch !== 'train').flatMap(ridersOf)
+        .length === RIDERS,
   );
   return (branch: string) =>
     lanes.find(lane => lane.branch === branch)?.lineage;

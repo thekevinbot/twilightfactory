@@ -1,7 +1,7 @@
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
 import { storedHeadRun, storedMainPasses } from './actions-runs.js';
-import { storedOpenPulls, storedPullBody } from './pull-request-files.js';
+import { storedOpenPulls, storedPullBody, writeOpenedPull } from './pull-request-files.js';
 import { storedRedCommits } from './issue-files.js';
 import type { Config } from './config.js';
 import { commitGit, originHeads } from './commit-git.js';
@@ -116,7 +116,8 @@ const build = async ({ cwd, github, repo }: Context, candidates: Rider[], open: 
     record(open.number);
   } else {
     // GitHub refuses a pull request with nothing to merge, as when every candidate was left out.
-    const opened = await gh.openPullRequest(github, repo, { head: TRAIN_BRANCH, base: 'main', title: 'Train', body }).catch((error: { status?: number }) => {
+    const asked = { head: TRAIN_BRANCH, base: 'main', title: 'Train', body };
+    const opened = await gh.openPullRequest(github, repo, asked).catch((error: { status?: number }) => {
       if (error.status === 422) {
         return null;
       }
@@ -125,6 +126,8 @@ const build = async ({ cwd, github, repo }: Context, candidates: Rider[], open: 
     if (!opened) {
       return;
     }
+    // Unknown to the next look, the train would be built and opened again.
+    writeOpenedPull(cwd, { ...opened, ...asked, headSha: built.sha });
     record(opened.number);
     await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
   }
@@ -201,6 +204,11 @@ const tickFixTrains = async (
   return started;
 };
 
+// The sync's copy trails tf's own push of a train. Judged by the copy's head, a train just built would answer for the run
+// of the one it replaced: built again when that was cancelled, or its lone rider held as the culprit when it failed.
+const atBranchHeads = (heads: Heads, pulls: gh.OpenPull[]) =>
+  pulls.map(pull => (isTrain(pull) ? { ...pull, headSha: heads.get(pull.head) ?? pull.headSha } : pull));
+
 // Each open train's run on its head, read once per tick from the sync's copy of the runs (#3387).
 const trainHeadRun = async ({ cwd }: Context, sha: string) => storedHeadRun(cwd, sha, TRAIN_WORKFLOW);
 
@@ -214,12 +222,12 @@ export const trainCulprits = async ({ cwd }: Pick<Context, 'cwd'>, { onOldMain =
     return new Map();
   }
   const pulls = await storedOpenPulls(cwd);
-  const trains = pulls.filter(isTrain);
   const culprits = new Map<number, gh.Run>();
   const openFeeders = pulls.filter(isFeeder);
   const fetched = await fetchRefs(cwd, openFeeders);
   const listed = openFeeders.filter(({ number }) => fetched.has(number));
   const heads = await originHeads(cwd);
+  const trains = atBranchHeads(heads, pulls.filter(isTrain));
   const main = mainOf(heads);
   for (const open of trains) {
     const head = heads.get(open.head);
@@ -274,11 +282,13 @@ export const trainTick = async ({ cwd, github, repo, merge, onRulesError = () =>
   }
   // Without the rules, a pull request can land on main beside the train (#1877).
   await setUpRules(cwd, github, repo).catch(onRulesError);
-  const pulls = await storedOpenPulls(cwd);
-  const open = pulls.find(pull => pull.head === TRAIN_BRANCH && pull.base === 'main');
-  const openFeeders = pulls.filter(isFeeder);
+  const stored = await storedOpenPulls(cwd);
+  const openFeeders = stored.filter(isFeeder);
   const fetched = await fetchRefs(cwd, openFeeders);
   const listed = openFeeders.filter(({ number }) => fetched.has(number));
+  const heads = await originHeads(cwd);
+  const pulls = atBranchHeads(heads, stored);
+  const open = pulls.find(pull => pull.head === TRAIN_BRANCH && pull.base === 'main');
   const fixTrains = pulls.filter(pull => isTrain(pull) && pull.head !== TRAIN_BRANCH);
   const runs = await headRuns({ cwd, github, repo }, pulls.filter(isTrain));
   // A run that waits for a runner means the runners are full, whatever their limit in this repository. A run started
@@ -291,7 +301,6 @@ export const trainTick = async ({ cwd, github, repo, merge, onRulesError = () =>
     return false;
   }
   const { conflicting } = states;
-  const heads = await originHeads(cwd);
   // Released before the build, so a culprit freed by main moving on rides the train rebuilt for that main.
   await releaseHeld(cwd, heads, new Set(fixTrains.map(({ head }) => head)), head => membersOf(cwd, head, listed, mainOf(heads)));
   const { fixerBranches, fixerForks, failing, dropped } = await mainFailing(context, heads, pulls, listed, runs);
