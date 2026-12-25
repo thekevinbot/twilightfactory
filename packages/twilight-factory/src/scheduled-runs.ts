@@ -39,11 +39,9 @@ const pick = async (cwd: string, count: number, workflow: string | undefined, tr
   const db = database(cwd);
   await db.ready;
   const timedOut = storeTimedOut(cwd);
-  const settle = async (run: gh.Run & { headBranch: string }) =>
-    run.status === 'completed' && run.conclusion === 'cancelled' && (await timedOut(run.id)) ? { ...run, conclusion: 'timed_out' } : run;
   if (!trains) {
     const rows = (await db.query(`${RUNS} AND branch = 'main' ORDER BY id DESC LIMIT ?`, [workflow ?? gh.WORKFLOW, count])) as unknown as RunRow[];
-    return Promise.all(rows.map(row => settle(toRun(row))));
+    return Promise.all(rows.map(row => gh.settle(toRun(row), timedOut)));
   }
   const rows = (await db.query(`${RUNS} AND status = 'completed' ORDER BY id DESC`, [workflow ?? gh.TRAIN_WORKFLOW])) as unknown as RunRow[];
   const found: (gh.Run & { headBranch: string })[] = [];
@@ -51,7 +49,7 @@ const pick = async (cwd: string, count: number, workflow: string | undefined, tr
     if (found.length === count) {
       break;
     }
-    const run = await settle(toRun(row));
+    const run = await gh.settle(toRun(row), timedOut);
     if (gh.isTrainBranch(run.headBranch) && gh.tested(run)) {
       found.push(run);
     }

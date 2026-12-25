@@ -1,5 +1,6 @@
 import * as gh from 'twilight-gh';
 import { database } from './dirsql.js';
+import { storeTimedOut } from './run-annotations.js';
 
 // `tf status`'s issues, pull requests and runs on main, from the sync's copy of GitHub (#3273, #1474).
 
@@ -35,22 +36,17 @@ export const storeStatus = async (cwd: string) => {
     ]),
   ]);
   const on = str(branch[0]?.branch) || 'main';
-  const timedOut = async (id: number) =>
-    Number((await db.query("SELECT count(*) AS n FROM run_annotations WHERE run = ? AND message LIKE ? || '%'", [id, gh.TIMEOUT_ANNOTATION]))[0]?.n) > 0;
-  const toRun = async (row: Row): Promise<gh.Run> => {
-    const run: gh.Run = {
-      id: Number(row.id),
-      status: str(row.status),
-      conclusion: str(row.conclusion),
-      createdAt: str(row.created),
-      headSha: str(row.sha),
-      displayTitle: str(row.title),
-      url: str(row.url),
-      ...(row.started ? { startedAt: str(row.started) } : {}),
-      ...(row.ended ? { updatedAt: str(row.ended) } : {}),
-    };
-    return run.status === 'completed' && run.conclusion === 'cancelled' && (await timedOut(run.id)) ? { ...run, conclusion: 'timed_out' } : run;
-  };
+  const toRun = (row: Row): gh.Run => ({
+    id: Number(row.id),
+    status: str(row.status),
+    conclusion: str(row.conclusion),
+    createdAt: str(row.created),
+    headSha: str(row.sha),
+    displayTitle: str(row.title),
+    url: str(row.url),
+    ...(row.started ? { startedAt: str(row.started) } : {}),
+    ...(row.ended ? { updatedAt: str(row.ended) } : {}),
+  });
   const toPull = (row: Row): gh.PullRequestSummary => ({
     number: Number(row.number),
     title: str(row.title),
@@ -67,7 +63,7 @@ export const storeStatus = async (cwd: string) => {
       runs
         .filter(row => str(row.branch) === on)
         .slice(0, RUNS_SHOWN)
-        .map(toRun),
+        .map(row => gh.settle(toRun(row), storeTimedOut(cwd))),
     ),
   };
 };

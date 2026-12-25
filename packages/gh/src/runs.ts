@@ -35,12 +35,10 @@ const split = (repo: string) => {
 // GitHub reports a job that hit `timeout-minutes` as cancelled, same as a manual cancel; only this annotation tells them apart.
 export const TIMEOUT_ANNOTATION = 'The job has exceeded the maximum execution time';
 
-// Whether a cancelled run's jobs hit their timeout. Plain readers ask tf's copy of the run's annotations (#3394); none
-// asked, a cancelled run stays cancelled.
+// Whether a cancelled run's jobs hit their timeout, from tf's copy of the run's annotations (#3394).
 export type TimedOut = (runId: number) => Promise<boolean>;
-const neverTimedOut: TimedOut = async () => false;
 
-const settle = async (run: Run, timedOut: TimedOut): Promise<Run> =>
+export const settle = async <R extends Run>(run: R, timedOut: TimedOut): Promise<R> =>
   run.status === 'completed' && run.conclusion === 'cancelled' && (await timedOut(run.id)) ? { ...run, conclusion: 'timed_out' } : run;
 
 // How long a finished run took, in seconds, or null when GitHub did not say.
@@ -51,14 +49,14 @@ export const duration = ({ startedAt, updatedAt }: Run) => {
 
 export const isRed = (run: Run) => run.status === 'completed' && (run.conclusion === 'failure' || run.conclusion === 'timed_out');
 
-// Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
 // Created but no job started: on a run tf just started, the runners are full (#2330).
 export const waitingForRunner = (run: Pick<Run, 'status'>) => ['queued', 'pending', 'requested'].includes(run.status);
 
+// Cancelled, skipped and similar runs never finished testing, so tf acts as if they never happened.
 export const tested = (run: Run) => run.status !== 'completed' || run.conclusion === 'success' || isRed(run);
 
 // Picks from one listing, settling each candidate once however many picks read it.
-export const picker = (listedRuns: Run[], timedOut: TimedOut = neverTimedOut) => {
+export const picker = (listedRuns: Run[], timedOut: TimedOut) => {
   const settled = new Map<number, Promise<Run>>();
   const settledRun = (listed: Run) => {
     const known = settled.get(listed.id) ?? settle(listed, timedOut);

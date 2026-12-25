@@ -21,6 +21,7 @@ export {
   duration,
   isRed,
   picker,
+  settle,
   type Kind,
   dispatchWorkflow,
   PR_WORKFLOW,

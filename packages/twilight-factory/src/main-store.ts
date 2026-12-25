@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as gh from 'twilight-gh';
 import { database, onRowChange } from './dirsql.js';
+import { storeTimedOut } from './run-annotations.js';
 
 // Main's inputs read from the sync's copy of GitHub (#3396): no read of GitHub of its own.
 export type MainValues = Pick<
@@ -67,10 +68,7 @@ export const mainStore = (cwd: string) => {
     const [rows, on] = await Promise.all([listed(), branch()]);
     return rows.filter(row => row.workflow === gh.WORKFLOW && row.branch === on).map(toRun);
   };
-  // GitHub reports a job that hit its timeout as cancelled; only its annotation tells them apart.
-  const timedOut: gh.TimedOut = async id =>
-    (await query<{ n: number }>("SELECT count(*) AS n FROM run_annotations WHERE run = ? AND message LIKE ? || '%'", [id, gh.TIMEOUT_ANNOTATION]))[0]?.n !== 0;
-  const pick = async (keep: (run: gh.Run) => boolean) => gh.picker(await mainRuns(), timedOut)(keep);
+  const pick = async (keep: (run: gh.Run) => boolean) => gh.picker(await mainRuns(), storeTimedOut(cwd))(keep);
   const completed = () => pick(run => run.status === 'completed' && gh.tested(run));
   const statusesOf = async (sha: string) =>
     query<{ context: string; state: string }>('SELECT context, state FROM commit_statuses WHERE sha = ? ORDER BY created_at DESC', [sha]);
