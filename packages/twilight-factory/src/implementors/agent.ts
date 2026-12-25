@@ -10,6 +10,7 @@ import { decided } from '../machine-states.js';
 import { type Launch, processAlive } from '../agent-requests.js';
 import { type Action, type GitHub, git, MergeConflict, nothing, pushed } from './action.js';
 import { parseReport } from '../reported-issues.js';
+import { oneStartAt } from './one-start-at.js';
 import { PushRefused } from './push-refused.js';
 import { runFile } from '../run-file.js';
 
@@ -59,22 +60,6 @@ const readState = async (file: string) => JSON.parse(await readFile(file, 'utf8'
 // A branch never pushed, as when its first push is refused, has no origin/<branch> to go back to.
 const resetTo = async (dir: string, { branch, from }: AgentTarget) =>
   (await git(dir, 'rev-parse', '-q', '--verify', `refs/remotes/origin/${branch}`).catch(() => undefined)) ? `origin/${branch}` : `origin/${from}`;
-
-// An issue's agent and its pull request's share a worktree, and both machines can start theirs in one tick. Starts there
-// run one at a time, and one finds the other's agent working first (#1499). Held only until the launch returns.
-const starting = new Map<string, Promise<void>>();
-
-const oneStartAt = (dir: string, start: () => Promise<void>) => {
-  const run = (starting.get(dir) ?? Promise.resolve()).then(start);
-  const settled = run.catch(() => undefined);
-  starting.set(dir, settled);
-  void settled.then(() => {
-    if (starting.get(dir) === settled) {
-      starting.delete(dir);
-    }
-  });
-  return run;
-};
 
 const anotherWorking = async (dir: string, own: string) => {
   const kinds = await readdir(path.join(dir, '.state')).catch(() => []);
@@ -245,9 +230,7 @@ const merged = async (dir: string, { number, branch, from }: Pick<AgentTarget, '
 const agentId = ({ number, branch, stateFile }: AgentTarget) =>
   number === undefined ? branch : `${stateFile.startsWith('.state/pr/') ? 'pr' : 'issue'} #${number}`;
 
-// One tick of the agent machine with the parent's parameters: reads the rest of its inputs from the worktree, the state
-// file and the OS, then acts on the state. Resolves with the state it acted on.
-export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput): Promise<AgentState> => {
+const oneStep = async (target: AgentTarget, { lastChange }: TargetInput): Promise<AgentState> => {
   const dir = await agentWorktree(target.cwd, target.branch);
   const stateFile = await readStateFile(path.join(dir, target.stateFile));
   const alive = processAlive(stateFile?.pid);
@@ -265,6 +248,21 @@ export const agentStep = async (target: AgentTarget, { lastChange }: TargetInput
   const state = agentState(input);
   decided('agent', agentId(target), state, input);
   await agentImplementor(target, lastChange)[state]();
+  return state;
+};
+
+// One tick of the agent machine with the parent's parameters: reads the rest of its inputs from the worktree, the state
+// file and the OS, then acts on the state. It steps on past a fresh worktree, and past commits it couldn't deliver, so
+// the agent starts now rather than a refresh later (#1115, #1333). Resolves with the last state it acted on.
+export const agentStep = async (target: AgentTarget, input: TargetInput): Promise<AgentState> => {
+  let state = await oneStep(target, input);
+  if (state === 'CREATE_WORKTREE') {
+    state = await oneStep(target, input);
+  }
+  if (state === 'DELIVER') {
+    const file = await readStateFile(path.join(await agentWorktree(target.cwd, target.branch), target.stateFile));
+    return file?.state === 'not-started' ? oneStep(target, input) : state;
+  }
   return state;
 };
 

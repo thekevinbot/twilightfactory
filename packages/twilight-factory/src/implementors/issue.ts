@@ -8,7 +8,7 @@ import type { IssueState } from 'twilight-issue-machine';
 import type { Implementor } from 'twilight-state-machine';
 import { agentWorktree, dropWorktree, issueBranch } from '../agent-worktree.js';
 import { type Action, type GitHub, git, nothing, push, pushed } from './action.js';
-import { type AgentTarget, agentStep, type TargetInput } from './agent.js';
+import type { AgentTarget } from './agent.js';
 import { pullRequestBody } from './pull-request-body.js';
 import { storedBranchPullRequests } from '../store-events.js';
 
@@ -190,18 +190,4 @@ export const issueAgent = (context: IssueAgentContext): AgentTarget => {
     keepStateFile: true,
     restarts: true,
   };
-};
-
-// Steps on past a fresh worktree, and past a rejected branch's reset, whose new try starts now rather than a refresh
-// later (#1115).
-export const stepThrough = async (target: AgentTarget, input: TargetInput) => {
-  let state = await agentStep(target, input);
-  if (state === 'CREATE_WORKTREE') {
-    state = await agentStep(target, input);
-  }
-  const stateFile = path.join(await agentWorktree(target.cwd, target.branch), ISSUE_STATE_FILE);
-  if (state === 'DELIVER' && (await agentStateOf(stateFile)) === 'not-started') {
-    state = await agentStep(target, input);
-  }
-  return state;
 };
