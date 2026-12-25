@@ -64,3 +64,36 @@ describe('Forking a pull request off a train in flight', () => {
     );
   });
 });
+
+/** #15 rides a fork of its own, #41, which GitHub allows one pull request for. */
+describe('Forking a pull request that is on a fork already', () => {
+  const forked = given(async () => {
+    const checkout = await trainCheckout(repo, [15]);
+    const { cwd, main, heads } = checkout;
+    const sha = pushTrain(cwd, main, heads, 'fork-15');
+    const loop = await startTrain(
+      checkout,
+      trainStore(checkout, [
+        feeder(checkout, 15),
+        { number: 41, head: 'fork-15', sha },
+      ]),
+      {
+        answer: github =>
+          github.refusePulls('A pull request already exists for acme:fork-15.'),
+      },
+    );
+    await trainTicks(loop.output, 1);
+    return { checkout, loop };
+  });
+
+  /** Asked twice, by hand or by a script, it keeps the fork's branch and pull request rather than fail (#2233, #2447). */
+  test('`tf fork 15` starts it over on the same branch and pull request', async () => {
+    const { checkout, loop } = forked();
+    await promisify(execFile)('tf', ['fork', '15'], {
+      cwd: checkout.cwd,
+      env: { ...process.env, ...loop.env },
+    });
+    expect(ridersOn(checkout, 'fork-15')).toEqual([15]);
+    expect((await loop.pullWrites()).at(-1)).toMatch(/^PATCH .*\/pulls\/41$/);
+  });
+});
