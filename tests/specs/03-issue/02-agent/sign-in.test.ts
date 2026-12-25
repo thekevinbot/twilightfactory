@@ -10,7 +10,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { admin, idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
+import { runLoop, startedLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { timeLeft, until } from '../../../utils/until.ts';
@@ -92,18 +92,6 @@ const ghOnPath = async (answer: string) => {
   return `${bin}:${process.env.PATH}`;
 };
 
-// tf's loop, waiting for its first sync.
-const started = async (cwd: string, env: Record<string, string>) => {
-  const loop = await runLoop(cwd, env);
-  if (
-    !(await until(() => /^tick: scheduled 1$/m.test(loop.output()), 30_000))
-  ) {
-    loop.stop();
-    throw new Error(`tf did not start:\n${loop.output()}${loop.errors()}`);
-  }
-  return loop;
-};
-
 // Main untested, so a signed-in tf starts its tests.
 const seedUntested = (cwd: string, sha: string) =>
   seedStore(cwd, {
@@ -139,7 +127,7 @@ const restarted = async () => {
     throw new Error(`tf did not sign in:\n${first.output()}${first.errors()}`);
   }
   const { cwd, sha } = await checkout(repo);
-  const loop = await started(cwd, env);
+  const loop = await startedLoop(cwd, env);
   return { cwd, sha, github, loop, acted: await dispatches(github) };
 };
 
@@ -147,7 +135,7 @@ const restarted = async () => {
 const withGh = async () => {
   const { cwd, sha } = await checkout(repo);
   const github = await idleGitHub(repo, sha);
-  const loop = await started(cwd, {
+  const loop = await startedLoop(cwd, {
     ...github.env,
     ...NO_TOKEN,
     PATH: await ghOnPath(`echo ${github.token}`),

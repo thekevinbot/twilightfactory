@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { runtimeDir } from './runtime-dir.ts';
-import { retried } from './until.ts';
+import { retried, until } from './until.ts';
 import { printedOnFailure } from './when-done.ts';
 
 // tf's loop in `cwd`, printing its ticks. `env` carries its runtime folder, so a tf started with it finds this loop.
@@ -79,6 +79,17 @@ export const runLoop = async (
     stop,
     term: () => loop.kill('SIGTERM'),
   };
+};
+
+// `runLoop` once tf is up: signed in, with every machine listening. Main's machine prints no tick until the first sync is
+// done, the scheduled one does. A hook that returns sooner leaves tf's start to the test's second.
+export const startedLoop = async (...args: Parameters<typeof runLoop>) => {
+  const loop = await runLoop(...args);
+  if (!(await until(() => /^tick: scheduled 1$/m.test(loop.output())))) {
+    loop.stop();
+    throw new Error(`tf did not start:\n${loop.output()}${loop.errors()}`);
+  }
+  return loop;
 };
 
 // `tf status`, which asks the loop in `cwd` for its state, as a person or agent reads it. A loop just started answers once its socket is up.

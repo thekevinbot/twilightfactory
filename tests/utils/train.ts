@@ -3,7 +3,7 @@ import path from 'node:path';
 import { beforeEach } from 'vitest';
 import { git, type trainCheckout, warmCheckout } from './train-git.ts';
 import { idleGitHub } from './github.ts';
-import { runLoop } from './loop.ts';
+import { startedLoop } from './loop.ts';
 import { mainRun, seedStore } from './store.ts';
 import { whenDone } from './when-done.ts';
 import { polled, until } from './until.ts';
@@ -176,7 +176,7 @@ const boot = async (
 ) => {
   const github = await idleGitHub(repo, main);
   await answer?.(github);
-  const loop = await runLoop(
+  const loop = await startedLoop(
     cwd,
     {
       ...github.env,

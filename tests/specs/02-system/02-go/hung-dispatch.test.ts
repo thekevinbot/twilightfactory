@@ -4,8 +4,9 @@
  */
 import { expect, test } from 'vitest';
 import { admin } from '../../../utils/github.ts';
+import { given } from '../../../utils/given.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
-import { timeLeft } from '../../../utils/until.ts';
+import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const DISPATCHES = `/repos/${repo}/actions/workflows/tests.yml/dispatches`;
@@ -17,8 +18,8 @@ const tf = warmLoop(repo, {
   },
 });
 
-/** GitHub takes the dispatch and stays silent: tf gives up on it and sends it again, so main still gets its run (#1575). */
-test('tf dispatches again when GitHub never answers its dispatch', async () => {
+// GitHub takes each dispatch and stays silent.
+const silent = given(async () => {
   const { github, sha, seed } = tf();
   const { token } = github;
   await admin('mappings', {
@@ -34,13 +35,16 @@ test('tf dispatches again when GitHub never answers its dispatch', async () => {
       response: { status: 204, fixedDelayMilliseconds: 60_000 },
     }),
   });
+  const dispatches = async () =>
+    (await github.writes()).filter(write => write.endsWith(DISPATCHES)).length;
+  return { sha, seed, dispatches };
+});
+
+/** tf gives up on the first and sends it again, so main still gets its run (#1575). */
+test('tf dispatches again when GitHub never answers its dispatch', async () => {
+  const { sha, seed, dispatches } = silent();
   await seed({ [`statuses/${sha}.json`]: { sha, statuses: [] } });
-  await expect
-    .poll(
-      async () =>
-        (await github.writes()).filter(write => write.endsWith(DISPATCHES))
-          .length,
-      { timeout: timeLeft(), interval: 25 },
-    )
-    .toBeGreaterThanOrEqual(2);
+  expect(await polled(dispatches, count => count >= 2)).toBeGreaterThanOrEqual(
+    2,
+  );
 });

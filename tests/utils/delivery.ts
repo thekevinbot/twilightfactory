@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, onTestFinished } from 'vitest';
 import { idleGitHub } from './github.ts';
-import { runLoop } from './loop.ts';
+import { startedLoop } from './loop.ts';
 import { mainRun, seedStore } from './store.ts';
 import { openPull, takeWarm, trainRules } from './train.ts';
 import { git, trainCheckout } from './train-git.ts';
@@ -135,7 +135,7 @@ const agentDone = async ({
     });
     const loop =
       warm?.loop ??
-      (await runLoop(cwd, {
+      (await startedLoop(cwd, {
         ...github.env,
         ...(refreshMs ? { TF_REFRESH_MS: String(refreshMs) } : {}),
       }));

@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
+import { startedLoop } from '../../../utils/loop.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { trainStore } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
@@ -37,12 +37,11 @@ const waiting = async (merge: 'main' | 'train') => {
   git(cwd, 'fetch', '-q', 'origin');
   const main = git(cwd, 'rev-parse', 'HEAD');
   const github = await idleGitHub(repo, main);
-  const loop = await runLoop(cwd, github.env);
+  const loop = await startedLoop(cwd, github.env);
   whenDone(async () => {
     loop.stop();
     await github.stop();
   });
-  await until(() => /^tick: scheduled 1$/m.test(loop.output()), 30_000);
   // Its second look, if it takes one before the read ends, comes well within this.
   await until(() => /^tick: scheduled 2$/m.test(loop.output()), 2000);
   return { checkout: { ...checkout, main }, loop };

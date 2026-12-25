@@ -3,14 +3,12 @@
  * a closed blocker in its total, so only the open count may mark a row. Read from `tf state` and `tf pane`, which ask
  * tf's loop as the mod does, with the issues in the sync's store (#3396).
  */
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { runTf } from '../../../utils/command.ts';
 import { idleGitHub } from '../../../utils/github.ts';
-import { runLoop } from '../../../utils/loop.ts';
+import { startedLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
-import { retried } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 
@@ -50,7 +48,7 @@ beforeAll(async () => {
     'issues/90.json': issue(90, { parent: 120, blockedBy: 1, blockers: [5] }),
     'issues/122.json': issue(122, { parent: 120, blockedBy: 0, blockers: [6] }),
   });
-  const loop = await runLoop(cwd, github.env);
+  const loop = await startedLoop(cwd, github.env);
   ({ env } = loop);
   return async () => {
     loop.stop();
@@ -58,25 +56,17 @@ beforeAll(async () => {
   };
 }, 60_000);
 
-// A loop just started answers once its socket is up.
-const tf = (args: string[]) =>
-  retried(async () => {
-    const { stdout } = await promisify(execFile)('tf', args, {
-      cwd,
-      env: { ...process.env, ...env },
-    });
-    return stdout;
-  });
+const read = async (command: 'pane' | 'state') =>
+  JSON.parse((await runTf(cwd, env, command, '--json')).stdout);
 
 /** An issue's rows carry whether an open issue still blocks it. */
 describe('A blocked issue', () => {
   /** #3 has an open blocker and is marked blocked. #4's only blocker has closed, so it is not. */
   test('tf state marks an issue only while an open issue blocks it', async () => {
-    const rows: { number: number; blocked?: true }[] = JSON.parse(
-      await tf(['state', '--json']),
-    ).issues;
+    const { issues }: { issues: { number: number; blocked?: true }[] } =
+      await read('state');
     expect(
-      rows
+      issues
         .filter(({ number }) => number === 3 || number === 4)
         .map(({ number, blocked }) => ({ number, blocked }))
         .toSorted((a, b) => a.number - b.number),
@@ -92,7 +82,7 @@ describe('A blocked issue', () => {
       number: number;
       blocked?: boolean;
       subIssues?: { number: number; blocked?: boolean }[];
-    }[] = JSON.parse(await tf(['pane', '--json'])).state.issues;
+    }[] = (await read('pane')).state.issues;
     const rows = [
       ...issues,
       ...issues.flatMap(({ subIssues = [] }) => subIssues),
