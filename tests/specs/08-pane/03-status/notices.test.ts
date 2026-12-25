@@ -65,6 +65,32 @@ describe('A failed rebuild', () => {
   });
 });
 
+/** tf pulls main and fails to rebuild fifty times in a row, all in one go. */
+describe('Many failed rebuilds at once', () => {
+  const FAILED = 50;
+  const claude = claudePerTest({
+    plugin: modWithCli(
+      `if (process.argv[2] === 'run') {
+  for (let at = 1; at <= ${FAILED}; at += 1) {
+    console.log('notice: pulled main to abc123' + at);
+    console.log('notice: after_pull failed: error ' + at + ' of ${FAILED}');
+  }
+}`,
+    ),
+    started: term =>
+      shown(term.getByText(`tf: pulled main to abc123${FAILED}`), START_MS),
+  });
+
+  /**
+   * A pull clears the last error and a failure sets one, and Claude Code may write the two in either order. So a rebuild
+   * that failed right after its pull was sometimes in the chat with no error on the pane, and nothing brought it back
+   * (#3396).
+   */
+  test('leave the newest error in the pane', async () => {
+    await shown(claude().term.getByText(`error ${FAILED} of ${FAILED}`));
+  });
+});
+
 /** Main tracks a remote that isn't there, as when GitHub can't be reached. */
 describe('A main tf cannot pull', () => {
   const LABEL = "couldn't pull main";
