@@ -106,6 +106,26 @@ describe('With a port in the shared config and a host in the local one', () => {
   });
 });
 
+/** A terminal restored with two sessions in one checkout starts the site twice in the same moment (#1401, #3396). */
+describe('Two starts at once in one checkout', () => {
+  let port = 0;
+  let urls: string[] = [];
+  beforeAll(async () => {
+    port = await freePort();
+    const cwd = await configured(
+      `[review.server]\nhost = "${HOST}"\nport = ${port}\n`,
+    );
+    urls = await Promise.all([serveIn(cwd), serveIn(cwd)]);
+  }, 60_000);
+
+  /** One of them loses the port. It waits for the other to answer, so it never prints an error or a dead address. */
+  test('Both print the one address, and the site answers there', async () => {
+    const url = `http://${HOST}:${port}/`;
+    expect(urls).toEqual([url, url]);
+    expect(await title(url)).toBe('tf review');
+  });
+});
+
 /**
  * Sites run side by side: one per checkout, and tf's own specs start many. They share the page's built libraries, one
  * set for each NODE_ENV. The page loads the largest of them, which draws a machine, only once it draws one. Sites start
