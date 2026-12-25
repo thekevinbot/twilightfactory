@@ -18,7 +18,7 @@ export const admin = async (route: string, init?: RequestInit) => {
   return text ? JSON.parse(text) : undefined;
 };
 
-// Each pull request tf opens gets a number of its own, as on GitHub.
+// Each pull request tf opens gets a number of its own, higher than the last, as on GitHub.
 const openedPull = <T extends { response: object }>(
   mapping: T,
   repo: string,
@@ -27,7 +27,7 @@ const openedPull = <T extends { response: object }>(
   response: {
     ...mapping.response,
     transformers: ['response-template'],
-    body: `{{#assign 'n'}}{{randomInt lower=1000 upper=999999}}{{/assign}}{"number":{{n}},"node_id":"PR_{{n}}","html_url":"https://github.com/${repo}/pull/{{n}}"}`,
+    body: `{{#assign 'n'}}{{math (now format='epoch') '-' ${Date.now() - 1000}}}{{/assign}}{"number":{{n}},"node_id":"PR_{{n}}","html_url":"https://github.com/${repo}/pull/{{n}}"}`,
   },
 });
 
