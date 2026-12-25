@@ -1,4 +1,6 @@
 import type { idleGitHub } from './github.ts';
+import { seedStore } from './store.ts';
+import { trainTicks } from './train.ts';
 import { git, type trainCheckout } from './train-git.ts';
 import { polled } from './until.ts';
 
@@ -50,3 +52,26 @@ export const openedPulls = async ({
         method === 'POST' && absoluteUrl.endsWith('/pulls'),
     )
     .map(({ body }) => JSON.parse(body) as OpenedPull);
+
+// Whether tf closed pull request `number`.
+export const closedPullOn = async (
+  { requests }: Pick<Awaited<ReturnType<typeof idleGitHub>>, 'requests'>,
+  number: number,
+) =>
+  (await requests()).some(
+    ({ method, absoluteUrl, body }) =>
+      method === 'PATCH' &&
+      absoluteUrl.endsWith(`/pulls/${number}`) &&
+      JSON.parse(body).state === 'closed',
+  );
+
+// Whether tf looked at its trains again once the sync wrote `files`.
+export const looksAgain = async (
+  cwd: string,
+  output: () => string,
+  files: Record<string, unknown>,
+) => {
+  const ticks = await trainTicks(output, 1);
+  seedStore(cwd, files);
+  return (await trainTicks(output, ticks + 1)) > ticks;
+};

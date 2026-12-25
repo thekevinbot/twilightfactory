@@ -57,19 +57,25 @@ const onMain = ({ origin, main }: Checkout) =>
 
 /** A pull request made on top of another carries the other's commits, so the two can ride one train (#3396). */
 describe('A feeder made on top of another', () => {
-  /** #12 already brings all of #15's commits, so #15 needs no merge of its own, but the train still lands it. */
-  test('It names both on the train and merges the shared commits once', async () => {
+  const stacked = given(async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
-    const { origin, cwd, main, heads } = checkout;
+    const { cwd, heads } = checkout;
     const onTop = heads.get(15) ?? '';
     heads.set(12, pushCommit(cwd, onTop, 'refs/pull/12/head', 'pr-12.txt'));
+    return checkout;
+  });
+
+  /** #12 already brings all of #15's commits, so #15 needs no merge of its own, but the train still lands it. */
+  test('It names both on the train and merges the shared commits once', async () => {
+    const checkout = stacked();
+    const { origin, main, heads } = checkout;
     const { github } = await startTrain(
       checkout,
       trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
     );
     const body = await trainBody(github);
     expect(body).toContain(`#12 at ${heads.get(12)}`);
-    expect(body).toContain(`#15 at ${onTop}`);
+    expect(body).toContain(`#15 at ${heads.get(15)}`);
     expect(ridersOn(checkout, 'train')).toEqual([12, 15]);
     expect(
       git(origin, 'rev-list', '--merges', '--count', 'train', '--not', main),
@@ -79,9 +85,11 @@ describe('A feeder made on top of another', () => {
 
 /** Two agents can make the same fix, so the second changes nothing once the first is merged in (#3396). */
 describe('Two feeders with the same change', () => {
+  const alike = given(() => trainCheckout(repo, [12, 15], { same: [12, 15] }));
+
   /** GitHub closes a pull request as merged once main has its commits, so each still gets a merge of its own. */
   test('It merges both', async () => {
-    const checkout = await trainCheckout(repo, [12, 15], { same: [12, 15] });
+    const checkout = alike();
     const { origin, main, heads } = checkout;
     const { github } = await startTrain(
       checkout,
@@ -98,9 +106,11 @@ describe('Two feeders with the same change', () => {
 
 /** A feeder GitHub marks as conflicting with main waits for its own agent to resolve it, so the train goes without it. */
 describe('A feeder that conflicts with main', () => {
+  const two = given(() => trainCheckout(repo, [12, 15]));
+
   /** With another feeder open, tf builds the train from that one alone and never names the conflicting one (#1799). */
   test('It leaves a feeder GitHub marks as conflicting off the train it builds', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
+    const checkout = two();
     const { heads } = checkout;
     const { github } = await startTrain(
       checkout,
@@ -122,9 +132,13 @@ describe('A feeder that conflicts with main', () => {
  * lists it as left out in the train pull request's body, so the next tick knows not to rebuild for it (#2053).
  */
 describe('A feeder that conflicts with another feeder', () => {
+  const clashing = given(() =>
+    trainCheckout(repo, [12, 15], { clash: [12, 15] }),
+  );
+
   /** The lower pull request rides; the other is left off `train` and listed under "Left out". */
   test('It merges the first of two clashing feeders and lists the second as left out in the train body', async () => {
-    const checkout = await trainCheckout(repo, [12, 15], { clash: [12, 15] });
+    const checkout = clashing();
     const { heads } = checkout;
     const { github } = await startTrain(
       checkout,

@@ -14,6 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   startTrain,
@@ -35,22 +36,20 @@ const riders = (origin: string) =>
 
 /** One bad ref, on origin or in the checkout, beside pull requests that are fine (#2238, #3633). */
 describe('What git cannot fetch', () => {
+  const checkedOut = given(() => trainCheckout(repo, [12]));
+
   /**
    * GitHub can list a pull request a second before its head can be fetched. That one missing head once failed the whole
    * build (#2238). Now the train goes without it, and it rides a later one.
    */
   test('A pull request whose head is not there yet waits, and the train is built from the others', async () => {
-    const checkout = await trainCheckout(repo, [12]);
+    const checkout = checkedOut();
     const { origin, heads } = checkout;
-    const author = await mkdtemp(path.join(tmpdir(), 'tf-author-'));
-    git(author, 'clone', '-q', origin, '.');
-    git(author, 'commit', '-q', '--allow-empty', '-m', 'pull request 15');
-    const late = git(author, 'rev-parse', 'HEAD');
     await startTrain(
       checkout,
       trainStore(checkout, [
         feeder(checkout, 12),
-        { number: 15, head: 'issue-15', sha: late },
+        { number: 15, head: 'issue-15', sha: '15'.repeat(20) },
       ]),
     );
     await checkout.pushed('train');
@@ -62,7 +61,7 @@ describe('What git cannot fetch', () => {
    * tf clears a lock an hour old and builds the train.
    */
   test('A lock left behind by a dead git process does not stop the train', async () => {
-    const checkout = await trainCheckout(repo, [12]);
+    const checkout = checkedOut();
     const { cwd, origin, main } = checkout;
     git(origin, 'update-ref', 'refs/heads/train-3', main);
     const refs = path.join(cwd, '.git/refs/remotes/origin');
@@ -78,11 +77,7 @@ describe('What git cannot fetch', () => {
 
 /** Main has moved on origin, and `after_pull` is set to a command that outlasts the spec (#2261). */
 describe('tf rebuilding itself after a pull of main', () => {
-  /**
-   * tf pulls main and runs `after_pull`, a build that can take minutes. It once held up every train meanwhile (#2261).
-   * Here it is still running when the train is pushed.
-   */
-  test('The train is built while after_pull still runs', async () => {
+  const pulling = given(async () => {
     const checkout = await trainCheckout(repo, [12]);
     const { cwd } = checkout;
     const marks = await mkdtemp(path.join(tmpdir(), 'tf-after-pull-'));
@@ -95,8 +90,16 @@ describe('tf rebuilding itself after a pull of main', () => {
       '[branch "main"]\n\tremote = origin\n\tmerge = refs/heads/main\n',
     );
     const main = pushCommit(cwd, checkout.main, 'refs/heads/main', 'new.txt');
-    const moved = { ...checkout, main };
-    await startTrain(moved, trainStore(moved, [feeder(moved, 12)]));
+    return { checkout: { ...checkout, main }, marks };
+  });
+
+  /**
+   * tf pulls main and runs `after_pull`, a build that can take minutes. It once held up every train meanwhile (#2261).
+   * Here it is still running when the train is pushed.
+   */
+  test('The train is built while after_pull still runs', async () => {
+    const { checkout, marks } = pulling();
+    await startTrain(checkout, trainStore(checkout, [feeder(checkout, 12)]));
     await expect
       .poll(() => existsSync(`${marks}/started`), {
         timeout: timeLeft(),

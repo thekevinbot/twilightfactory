@@ -5,6 +5,7 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   startTrain,
@@ -38,14 +39,19 @@ const openedTrain = async (
 
 /** The origin can refuse the push of `train`, as a server-side rule does. */
 describe('A refused push of train', () => {
-  /** A train pull request would test nothing tf built, so tf opens none and says why. */
-  test('It opens no pull request and shows git’s refusal', async () => {
+  const locked = given(async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
     writeFileSync(
       path.join(checkout.origin, 'hooks', 'update'),
       '#!/bin/sh\nif [ "$1" = refs/heads/train ]; then echo "train is locked" >&2; exit 1; fi\n',
       { mode: 0o755 },
     );
+    return checkout;
+  });
+
+  /** A train pull request would test nothing tf built, so tf opens none and says why. */
+  test('It opens no pull request and shows git’s refusal', async () => {
+    const checkout = locked();
     const loop = await startTrain(
       checkout,
       trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
@@ -60,11 +66,17 @@ describe('A refused push of train', () => {
 
 /** A train branch or train pull request removed by hand: tf starts over from main, as nothing is stored. */
 describe('A train removed by hand', () => {
+  // `train` with #12 and #15 on it, at its old main.
+  const removed = given(async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
+    const { cwd, main, heads } = checkout;
+    return { checkout, train: pushTrain(cwd, main, heads) };
+  });
+
   /** Deleting `train` mid-run closes its pull request. Its heads are still open, so tf builds a new train from main. */
   test('With train deleted and its pull request closed mid-run, it builds a new train from main and opens a new pull request', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
+    const { checkout, train } = removed();
     const { cwd, origin, main, heads } = checkout;
-    const train = pushTrain(cwd, main, heads);
     const loop = await startTrain(checkout, {
       ...trainStore(checkout, [
         feeder(checkout, 12),
@@ -89,9 +101,8 @@ describe('A train removed by hand', () => {
 
   /** Closing the train pull request by hand leaves `train` behind on an older main. tf doesn't take it as a train. */
   test('With the train pull request closed and train left behind, it builds a new train on the current main and opens a pull request', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
+    const { checkout, train: stale } = removed();
     const { cwd, origin, heads } = checkout;
-    const stale = pushTrain(cwd, checkout.main, heads);
     const current = pushCommit(
       cwd,
       checkout.main,

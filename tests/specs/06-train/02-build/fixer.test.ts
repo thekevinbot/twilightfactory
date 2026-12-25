@@ -15,7 +15,11 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
-import { openedPulls, ridersOn } from '../../../utils/train-outcome.ts';
+import {
+  openedPulls,
+  rebuilt,
+  ridersOn,
+} from '../../../utils/train-outcome.ts';
 import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
@@ -45,19 +49,20 @@ const redIssue = {
 
 /** A fixer's pull request under trains (#2465). */
 describe("Under merge = train, the fixer's pull request", () => {
-  const open = given(() => trainCheckout(repo, [12, 15]));
+  // A train of #12 alone is on origin. It is in flight once the store lists its pull request.
+  const open = given(async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
+    const { cwd, main, heads } = checkout;
+    const twelve = new Map([[12, heads.get(12) ?? '']]);
+    return { checkout, train: pushTrain(cwd, main, twelve) };
+  });
 
   /**
    * A train in flight leaves `train` alone, so any other pull request waits for it. The fixer's doesn't: it gets a fork
    * of its own on main at once, whose pull request into main lands it when its run passes.
    */
   test('gets a fork of its own with auto-merge on while a train is in flight, and the train is left alone', async () => {
-    const checkout = open();
-    const train = pushTrain(
-      checkout.cwd,
-      checkout.main,
-      new Map([[12, checkout.heads.get(12) ?? '']]),
-    );
+    const { checkout, train } = open();
     const { github } = await startTrain(checkout, {
       ...trainStore(checkout, [
         feeder(checkout, 12),
@@ -81,7 +86,7 @@ describe("Under merge = train, the fixer's pull request", () => {
 
   /** With no train open, the next train is built without the fixer's pull request, which is tested on its own. */
   test('stays off the regular train built beside it', async () => {
-    const checkout = open();
+    const { checkout, train } = open();
     const pulls = [feeder(checkout, 12), fixer(checkout)];
     await startTrain(checkout, {
       ...trainStore(checkout, pulls),
@@ -96,7 +101,7 @@ describe("Under merge = train, the fixer's pull request", () => {
         { number: 41, head: 'fork-15', sha: checkout.branch('fork-15') },
       ]),
     );
-    await until(() => checkout.branch('train') !== '');
+    await rebuilt(checkout, 'train', train);
     expect(ridersOn(checkout, 'train')).toEqual([12]);
     expect(ridersOn(checkout, 'fork-15')).toEqual([15]);
   });

@@ -5,6 +5,7 @@
 import { chmodSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   LOOKED,
@@ -14,7 +15,7 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
-import { settledAfter, until } from '../../../utils/until.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -30,19 +31,26 @@ const fixTrains = (origin: string) =>
     'refs/heads/culprit-*',
   );
 
-// `branch` of `pulls`, open as pull request #40, whose run GitHub cancelled, with tf's loop on it.
-const cancelledRun = async (pulls: number[], branch: string) => {
+// `branch` of `pulls`, pushed.
+const trainOf = (pulls: number[], branch: string) => async () => {
   const checkout = await trainCheckout(repo, pulls);
-  const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, branch);
-  const loop = await startTrain(checkout, {
+  const { cwd, main, heads } = checkout;
+  return { checkout, sha: pushTrain(cwd, main, heads, branch) };
+};
+
+// tf's loop on `branch`, open as pull request #40, whose run ended as `run` says.
+const looking = (
+  { checkout, sha }: Awaited<ReturnType<ReturnType<typeof trainOf>>>,
+  branch: string,
+  run: { status?: string; conclusion: string },
+) =>
+  startTrain(checkout, {
     ...trainStore(checkout, [
-      ...pulls.map(pull => feeder(checkout, pull)),
+      ...[...checkout.heads.keys()].map(pull => feeder(checkout, pull)),
       { number: 40, head: branch, sha },
     ]),
-    'runs/900.json': trainRun(repo, 900, branch, sha, cancelled),
+    'runs/900.json': trainRun(repo, 900, branch, sha, run),
   });
-  return { checkout, sha, loop };
-};
 
 // Leaves tf's checkout with a signer that can't sign, as a loop without the bot's key has.
 const breakSigner = (cwd: string) => {
@@ -68,10 +76,15 @@ const useSigner = (cwd: string) => {
 
 /** GitHub refuses an unsigned commit on a branch whose rules ask for signatures, a train's merge commits too (#3396). */
 describe('A checkout that signs its commits', () => {
-  /** An unsigned merge would keep the whole train from landing. */
-  test('The merge of #12 on its train is signed', async () => {
+  const signing = given(async () => {
     const checkout = await trainCheckout(repo, [12]);
     useSigner(checkout.cwd);
+    return checkout;
+  });
+
+  /** An unsigned merge would keep the whole train from landing. */
+  test('The merge of #12 on its train is signed', async () => {
+    const checkout = signing();
     await startTrain(checkout, trainStore(checkout, [feeder(checkout, 12)]));
     const train = await checkout.pushed('train');
     expect(git(checkout.origin, 'cat-file', 'commit', train)).toContain(
@@ -86,66 +99,89 @@ describe('A checkout that signs its commits', () => {
  * nothing, without a word.
  */
 describe('A train git cannot build', () => {
-  /** Pushing a train without the pull request would hide the problem. */
-  test('A feeder whose merge commit git refuses to write fails the tick with git’s reason and pushes no train', async () => {
-    const checkout = await trainCheckout(repo, [12]);
-    breakSigner(checkout.cwd);
-    const loop = await startTrain(checkout, {
-      ...trainStore(checkout, [feeder(checkout, 12)]),
+  /** With no train up. */
+  describe('A new train', () => {
+    const unsigned = given(async () => {
+      const checkout = await trainCheckout(repo, [12]);
+      breakSigner(checkout.cwd);
+      return checkout;
     });
-    const said = () => `${loop.output()}${loop.errors()}`;
-    await until(() => /gpg failed to sign/.test(said()));
-    expect(said()).toMatch(/gpg failed to sign/);
-    expect(checkout.branch('train')).toBe('');
-    expect(await loop.pullWrites()).toEqual([]);
+
+    /** Pushing a train without the pull request would hide the problem. */
+    test('A feeder whose merge commit git refuses to write fails the tick with git’s reason and pushes no train', async () => {
+      const checkout = unsigned();
+      const loop = await startTrain(checkout, {
+        ...trainStore(checkout, [feeder(checkout, 12)]),
+      });
+      const said = () => `${loop.output()}${loop.errors()}`;
+      await until(() => /gpg failed to sign/.test(said()));
+      expect(said()).toMatch(/gpg failed to sign/);
+      expect(checkout.branch('train')).toBe('');
+      expect(await loop.pullWrites()).toEqual([]);
+    });
   });
 
-  /** tf went on leaving every pull request out of a fix train, and tested main alone in its place (#1905, #3396). */
-  test('The halves of a failed train git refuses to sign fail with git’s reason, and none is pushed', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
-    const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads);
-    breakSigner(checkout.cwd);
-    const loop = await startTrain(checkout, {
-      ...trainStore(checkout, [
-        feeder(checkout, 12),
-        feeder(checkout, 15),
-        { number: 40, head: 'train', sha },
-      ]),
-      'runs/900.json': trainRun(repo, 900, 'train', sha, {
-        conclusion: 'failure',
-      }),
+  /** With a train of two that failed. */
+  describe('The halves of a train', () => {
+    const failed = given(async () => {
+      const train = await trainOf([12, 15], 'train')();
+      breakSigner(train.checkout.cwd);
+      return train;
     });
-    const said = () => `${loop.output()}${loop.errors()}`;
-    await until(() => /gpg failed to sign/.test(said()));
-    expect(said()).toMatch(/gpg failed to sign/);
-    expect(fixTrains(checkout.origin)).toBe('');
+
+    /** tf went on leaving every pull request out of a fix train, and tested main alone in its place (#1905, #3396). */
+    test('The halves of a failed train git refuses to sign fail with git’s reason, and none is pushed', async () => {
+      const { checkout } = failed();
+      const loop = await looking(failed(), 'train', { conclusion: 'failure' });
+      const said = () => `${loop.output()}${loop.errors()}`;
+      await until(() => /gpg failed to sign/.test(said()));
+      expect(said()).toMatch(/gpg failed to sign/);
+      expect(fixTrains(checkout.origin)).toBe('');
+    });
   });
 });
 
 /** A cancelled "Train tests" run counts as neither passed nor failed, for the train and fix trains alike (#2232). */
 describe('A train whose run was cancelled', () => {
-  /** Counted as failed, a cancel would split innocent riders. */
-  test('It makes no fix trains of a cancelled train of two', async () => {
-    const { checkout, loop } = await cancelledRun([12, 15], 'train');
-    expect(await settledAfter(loop.output, LOOKED)).toBe(true);
-    expect(fixTrains(checkout.origin)).toBe('');
+  /** #12 and #15 rode it. */
+  describe('A train of two', () => {
+    const ofTwo = given(trainOf([12, 15], 'train'));
+
+    /** Counted as failed, a cancel would split innocent riders. */
+    test('It makes no fix trains of a cancelled train of two', async () => {
+      const { output } = await looking(ofTwo(), 'train', cancelled);
+      expect(await until(() => LOOKED.test(output()))).toBe(true);
+      expect(fixTrains(ofTwo().checkout.origin)).toBe('');
+    });
   });
 
-  /** Counted as failed, a cancel would hold a lone rider as its culprit. */
-  test('It holds no culprit of a cancelled train of one', async () => {
-    const { checkout, loop } = await cancelledRun([12], 'train');
-    expect(await settledAfter(loop.output, LOOKED)).toBe(true);
-    expect(fixTrains(checkout.origin)).toBe('');
+  /** #12 rode it alone. */
+  describe('A train of one', () => {
+    const ofOne = given(trainOf([12], 'train'));
+
+    /** Counted as failed, a cancel would hold a lone rider as its culprit. */
+    test('It holds no culprit of a cancelled train of one', async () => {
+      const { output } = await looking(ofOne(), 'train', cancelled);
+      expect(await until(() => LOOKED.test(output()))).toBe(true);
+      expect(fixTrains(ofOne().checkout.origin)).toBe('');
+    });
   });
 
-  /**
-   * Counted as passed, a fix train would wait for a landing that never comes, since the required check didn't pass. tf
-   * rebuilds it on main, which pushes a new head and starts a new run.
-   */
-  test('It rebuilds a fix train whose run was cancelled', async () => {
-    const { checkout, sha } = await cancelledRun([12, 15], 'split-39-a');
-    await until(() => checkout.branch('split-39-a') !== sha);
-    expect(checkout.branch('split-39-a')).not.toBe(sha);
-    expect(fixTrains(checkout.origin)).toBe('split-39-a');
+  /** Half of failed train #39, with #12 and #15. */
+  describe('A fix train', () => {
+    const half = given(trainOf([12, 15], 'split-39-a'));
+
+    /**
+     * Counted as passed, a fix train would wait for a landing that never comes, since the required check didn't pass.
+     * tf rebuilds it on main, which pushes a new head and starts a new run.
+     */
+    test('It rebuilds a fix train whose run was cancelled', async () => {
+      const { checkout, sha } = half();
+      await looking(half(), 'split-39-a', cancelled);
+      expect(await until(() => checkout.branch('split-39-a') !== sha)).toBe(
+        true,
+      );
+      expect(fixTrains(checkout.origin)).toBe('split-39-a');
+    });
   });
 });
