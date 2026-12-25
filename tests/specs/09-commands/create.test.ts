@@ -25,19 +25,18 @@ const DIRSQL = fileURLToPath(
   ),
 );
 
-// The plugin's `embed()`, with one of its 512 components per word.
-const WORKER = `import { createInterface } from 'node:readline';
-const embed = text => {
-  const vector = Array(512).fill(0);
-  for (const word of String(text).toLowerCase().match(/[a-z0-9]+/g) ?? []) {
-    let hash = 0;
-    for (const char of word) { hash = (hash * 31 + char.charCodeAt(0)) % 512; }
-    vector[hash] += 1;
+// The plugin's `embed()`, with one of its 512 components per word. In Perl, as it starts faster than Node.
+const WORKER = String.raw`$| = 1;
+while (<STDIN>) {
+  s/^.*?\[//;
+  s/\\n/ /g;
+  my @vector = (0) x 512;
+  for my $word (lc($_) =~ /[a-z0-9]+/g) {
+    my $hash = 0;
+    $hash = ($hash * 31 + ord) % 512 for split //, $word;
+    $vector[$hash]++;
   }
-  return vector;
-};
-for await (const line of createInterface({ input: process.stdin })) {
-  console.log(JSON.stringify({ ok: embed(JSON.parse(line).call[0]) }));
+  print '{"ok":[', join(',', @vector), "]}\n";
 }
 `;
 
@@ -48,7 +47,7 @@ entrypoint = "sqlite3_vec_init"
 [[dirsql.function]]
 name = "embed"
 args = [1, 2]
-command = ${JSON.stringify(`${process.execPath} ${dir}/worker.mjs`)}
+command = ${JSON.stringify(`perl ${dir}/worker.pl`)}
 deterministic = true
 `;
 
@@ -62,7 +61,7 @@ const boot = async () => {
     await chmod(file(name), 0o755);
   };
   await Promise.all([
-    writeFile(file('worker.mjs'), WORKER),
+    writeFile(file('worker.pl'), WORKER),
     writeFile(file('plugin.dirsql.toml'), plugin(bin)),
     script(
       'uvx',
