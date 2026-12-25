@@ -37,6 +37,10 @@ export const openPage = async (
   return { page, errors };
 };
 
+// The address as the page has it. Playwright's own `page.url()` hears of a move within the page a moment after it.
+export const addressOf = async (page: Page) =>
+  new URL(await page.evaluate(() => location.href));
+
 export const moving = (page: Page) =>
   page.emulateMedia({ reducedMotion: 'no-preference' });
 

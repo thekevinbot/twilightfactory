@@ -4,7 +4,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { addressOf, openPage } from '../../../utils/browser.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
 import {
@@ -34,7 +34,7 @@ const FLAGS = {
 };
 const DEALT = ['ff06', 'ee05', 'bb02', 'cc03', 'dd04', 'aa01'];
 
-const hashOf = (page: Page) => new URL(page.url()).hash.slice(1);
+const hashOf = async (page: Page) => (await addressOf(page)).hash.slice(1);
 const shows = (page: Page, comment: string) =>
   cardOf(page).getByText(comment).waitFor();
 const step = (page: Page, name: 'next' | 'previous') =>
@@ -52,15 +52,15 @@ describe('The review tab', () => {
 
   /** Kevin reads one change at a time, the most pressing first (#2590). The deck once wrapped round at its ends (#1473). */
   test("The arrow keys deal a pull request's flags together, the most severe first and those already read last", async () => {
-    const dealt = [hashOf(page)];
+    const dealt = [await hashOf(page)];
     for (const _ of DEALT.slice(1)) {
       await page.keyboard.press('ArrowRight');
-      dealt.push(hashOf(page));
+      dealt.push(await hashOf(page));
     }
     expect(dealt).toEqual(DEALT);
     await page.keyboard.press('ArrowRight');
     await shows(page, 'Already read.');
-    expect(hashOf(page)).toBe('aa01');
+    expect(await hashOf(page)).toBe('aa01');
     await page.keyboard.press('ArrowLeft');
     await shows(page, 'A known gap.');
     expect(await cardOf(page).count()).toBe(1);
@@ -115,7 +115,7 @@ describe('The review tab', () => {
     await shows(page, 'For the record.');
     await page.reload();
     await shows(page, 'For the record.');
-    expect(hashOf(page)).toBe('bb02');
+    expect(await hashOf(page)).toBe('bb02');
   });
 });
 

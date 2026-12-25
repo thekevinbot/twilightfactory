@@ -5,7 +5,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { addressOf, openPage } from '../../../utils/browser.ts';
 import { openIssue } from '../../../utils/claude.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
 import { SOON_MS, timeLeft } from '../../../utils/until.ts';
@@ -128,9 +128,9 @@ describe("The review site's tools", () => {
   test('open_tab and open_issue move the page', async () => {
     await call('open_tab', { tab: 'system' });
     await page.locator('#system').waitFor();
-    expect(new URL(page.url()).pathname).toBe('/system/');
+    expect((await addressOf(page)).pathname).toBe('/system/');
     await call('open_issue', { number: 6 });
     await page.locator('.mod-pane').getByText('Nobody yet').waitFor();
-    expect(new URL(page.url()).pathname).toBe('/mod/');
+    expect((await addressOf(page)).pathname).toBe('/mod/');
   });
 });

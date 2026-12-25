@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
+import { addressOf } from '../../../utils/browser.ts';
 import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab } from '../../../utils/mod-tab.ts';
 import { openPull } from '../../../utils/train.ts';
@@ -70,7 +71,7 @@ describe("The mod tab's status row", () => {
     await tabs.getByRole('link', { name: 'system' }).click();
     await page.locator('#system').waitFor();
     expect(await open.textContent()).toBe('system');
-    expect(new URL(page.url()).pathname).toBe('/system/');
+    expect((await addressOf(page)).pathname).toBe('/system/');
     expect(await page.locator('.mod-pane').isVisible()).toBe(false);
   });
 

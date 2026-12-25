@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { calm, openPage } from '../../../utils/browser.ts';
+import { addressOf, calm, openPage } from '../../../utils/browser.ts';
 import { openIssue } from '../../../utils/claude.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
 import { SOON_MS } from '../../../utils/until.ts';
@@ -101,7 +101,7 @@ describe.each([
     await popover(page).getByRole('switch', { name: 'auto-pickup' }).waitFor();
     await button(page, 'scheduled agents').click();
     await scheduled(page, 'nightly').click();
-    expect(new URL(page.url()).pathname).toBe(`/${name}/`);
+    expect((await addressOf(page)).pathname).toBe(`/${name}/`);
     expect(await page.locator('nav.pages [aria-current]').textContent()).toBe(
       name,
     );

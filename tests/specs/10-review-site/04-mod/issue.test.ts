@@ -4,6 +4,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { addressOf } from '../../../utils/browser.ts';
 import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab, ringed, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
 import { openPull } from '../../../utils/train.ts';
@@ -104,11 +105,11 @@ describe('An issue in the mod tab', () => {
     'A link to another issue in its %s opens that issue in the pane',
     async ([, link]) => {
       const { page } = tab();
-      const before = page.url();
+      const before = await addressOf(page);
       await click(page, 6, 'Nobody yet');
       await view(page).locator(link).click();
       await opened(page, 9, 'An epic');
-      expect(page.url()).toBe(before);
+      expect(await addressOf(page)).toEqual(before);
     },
   );
 

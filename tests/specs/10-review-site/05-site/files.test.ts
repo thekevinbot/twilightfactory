@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { calm, openPage } from '../../../utils/browser.ts';
+import { addressOf, calm, openPage } from '../../../utils/browser.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
 import { SOON_MS, timeLeft, until } from '../../../utils/until.ts';
 
@@ -111,7 +111,7 @@ describe('The files tab', () => {
       '2 main.ts',
       '1 README.md',
     ]);
-    expect(new URL(page.url()).pathname).toBe('/files/src/main.ts');
+    expect((await addressOf(page)).pathname).toBe('/files/src/main.ts');
     expect(await stayed(page)).toBe(true);
   });
 });
@@ -146,7 +146,7 @@ describe('A link to line 2 of a file', () => {
       .waitFor();
     await source(page, 'return greeting;').getByText('return').click();
     await page.waitForURL(url => url.hash === '#L3');
-    expect(new URL(page.url()).pathname).toBe('/files/src/main.ts');
+    expect((await addressOf(page)).pathname).toBe('/files/src/main.ts');
   });
 });
 
@@ -168,7 +168,7 @@ describe('A markdown file', () => {
     expect(errors).toEqual([]);
     await page.getByRole('button', { name: 'Reopen as source file' }).click();
     await source(page, '# Demo repo').waitFor();
-    expect(new URL(page.url()).pathname).toBe('/files/README.md');
+    expect((await addressOf(page)).pathname).toBe('/files/README.md');
     expect(await stayed(page)).toBe(true);
   });
 

@@ -4,6 +4,7 @@
  * train can take says why. All of it comes from the sync's copy of GitHub (#3390, #3396) and git.
  */
 import { describe, expect, test } from 'vitest';
+import { addressOf } from '../../../utils/browser.ts';
 import { BUSY_PULLS, busyBoard } from '../../../utils/busy-board.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
 import { timeLeft } from '../../../utils/until.ts';
@@ -37,7 +38,7 @@ describe('The trains tab with something in every place', () => {
   /** Kevin links to the tab by its address, so it has one of its own, and the bar says which tab he is on (#3225). */
   test('is the page at /trains/, marked in the bar', async () => {
     const { page } = tab();
-    expect(new URL(page.url()).pathname).toBe('/trains/');
+    expect((await addressOf(page)).pathname).toBe('/trains/');
     expect(
       await page
         .locator('nav[aria-label="tabs"] a[aria-current="page"]')
