@@ -9,8 +9,8 @@ export interface IssueBlockers {
 // for every open issue.
 export const issueBlockers = (events: Events): IssueBlockers => {
   const known = new Map<number, number[]>();
-  events.on('issues', ({ type, data }) => {
-    if (type === 'issues.closed') {
+  events.on('issues', ({ data }) => {
+    if (data.state === 'closed') {
       known.delete(data.number);
     } else if (data.blockers !== undefined) {
       known.set(data.number, data.blockers);

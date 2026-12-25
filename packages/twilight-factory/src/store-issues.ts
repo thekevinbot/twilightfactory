@@ -49,12 +49,8 @@ const epicsMoved = (fire: Fire, before: Issues, now: Issues) => {
 };
 
 const opened = (fire: Fire, issue: Issue, started: number) => {
-  const recent = after(issue.created, started) || issue.agent;
-  if (issue.state === 'open' || recent) {
+  if (issue.state === 'open' || issue.agent || after(issue.created, started)) {
     fire('issues.opened', `${issue.number}`, issue);
-  }
-  if (issue.state === 'closed' && recent) {
-    fire('issues.closed', `${issue.number}:closed`, issue);
   }
 };
 
@@ -111,9 +107,6 @@ export const issueFamily: Family<Issues> = {
     for (const issue of all.values()) {
       if (type.startsWith('issues') && (issue.state === 'open' || issue.agent)) {
         fire('issues.opened', `${issue.number}`, issue);
-      }
-      if (type.startsWith('issues') && issue.state === 'closed' && issue.agent) {
-        fire('issues.closed', `${issue.number}:closed`, issue);
       }
     }
     if (type.startsWith('sub_issues')) {
