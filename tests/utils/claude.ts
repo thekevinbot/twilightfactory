@@ -12,14 +12,13 @@ import { runLoop, tfStatus } from './loop.ts';
 import { answeringModel } from './model.ts';
 import { checkout } from './repo.ts';
 import { mainRun, seedStore } from './store.ts';
+import { timeLeft } from './until.ts';
 
 export const repo = 'acme/widgets';
 const BOOT_MS = 60_000;
-// Long enough for a slow hook. A test's own second ends its waits first.
-const WAIT_MS = 15_000;
 
 // curtaincall's own wait polls every 100ms, a tenth of a spec's budget.
-export const shown = (locator: Locator, timeout = WAIT_MS) =>
+export const shown = (locator: Locator, timeout = timeLeft()) =>
   vi
     .waitFor(
       () => {
@@ -39,18 +38,18 @@ export const gone = (term: Terminal, text: string | RegExp) =>
         throw new Error(`still shown: ${text}`);
       }
     },
-    { timeout: WAIT_MS, interval: 10 },
+    { timeout: timeLeft(), interval: 10 },
   );
 
 // Shown in reverse video, as the pane marks the item the keyboard is on.
-export const rung = (locator: Locator, timeout = WAIT_MS) =>
+export const rung = (locator: Locator, timeout = timeLeft()) =>
   vi.waitFor(
     () =>
       expectTerminal(locator).toHaveStyle({ reverse: true }, { timeout: 0 }),
     { timeout, interval: 10 },
   );
 
-export const unrung = (locator: Locator, timeout = WAIT_MS) =>
+export const unrung = (locator: Locator, timeout = timeLeft()) =>
   vi.waitFor(
     () =>
       expectTerminal(locator).toHaveStyle({ reverse: false }, { timeout: 0 }),

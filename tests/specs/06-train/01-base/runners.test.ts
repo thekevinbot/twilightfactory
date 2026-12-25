@@ -54,7 +54,7 @@ describe('A train run waiting for a runner', () => {
         conclusion: null,
       }),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.otherTrains()).toEqual(['train-2']);
     expect(checkout.branch('train')).toBe(train);
     expect(await pullWrites()).toEqual([]);
@@ -81,7 +81,7 @@ describe('A train run waiting for a runner', () => {
         conclusion: null,
       }),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('train')).toBe('');
     expect(await pullWrites()).toEqual([]);
   });
@@ -102,7 +102,7 @@ describe('A train run waiting for a runner', () => {
         conclusion: null,
       }),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.otherTrains()).toEqual([]);
     expect(checkout.branch('train')).toBe(train);
     expect(await pullWrites()).toEqual([]);
@@ -137,7 +137,7 @@ describe('A train run waiting for a runner', () => {
         conclusion: null,
       }),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('split-40-a')).toBe(behind);
   });
 });

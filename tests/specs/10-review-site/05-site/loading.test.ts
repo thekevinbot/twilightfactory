@@ -2,7 +2,8 @@
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { reviewSite, SOON_MS } from '../../../utils/mod-tab.ts';
+import { reviewSite } from '../../../utils/mod-tab.ts';
+import { SOON_MS } from '../../../utils/until.ts';
 
 const site = reviewSite({});
 

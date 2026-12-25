@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { commit, WAIT_MS } from '../../../utils/delivery.ts';
+import { commit } from '../../../utils/delivery.ts';
 import {
   BRANCH,
   PUSH_REFRESH_MS,
@@ -53,9 +53,7 @@ describe("A pull request agent's push that conflicts", () => {
     test('starts the agent again on a clean worktree', async () => {
       const { origin, dir, their, loop, stateFile } = await deliver();
       const mine = git(dir, 'rev-parse', 'HEAD');
-      expect(await until(() => starts(loop.output()) === 1, WAIT_MS)).toBe(
-        true,
-      );
+      expect(await until(() => starts(loop.output()) === 1)).toBe(true);
       // The push set the try count back to not-started at 1, and the start counted the second try.
       expect(stateOf(stateFile)).toMatchObject({ state: 'working', tries: 2 });
       expect(
@@ -78,9 +76,7 @@ describe("A pull request agent's push that conflicts", () => {
      */
     test('resets the worktree to the remote branch and starts the agent again', async () => {
       const { origin, dir, their, loop, stateFile, github } = await deliver();
-      expect(await until(() => starts(loop.output()) === 1, WAIT_MS)).toBe(
-        true,
-      );
+      expect(await until(() => starts(loop.output()) === 1)).toBe(true);
       expect(stateOf(stateFile)).toMatchObject({ state: 'working', tries: 4 });
       expect(git(dir, 'rev-parse', 'HEAD')).toBe(their);
       expect(git(origin, 'rev-parse', BRANCH)).toBe(their);
@@ -101,9 +97,9 @@ describe("A pull request agent's push that conflicts", () => {
     test('resets the worktree and stops starting the agent, without asking Kevin', async () => {
       const { origin, dir, their, loop, stateFile, github, ticks } =
         await deliver();
-      expect(
-        await until(() => stateOf(stateFile)?.finished === true, WAIT_MS),
-      ).toBe(true);
+      expect(await until(() => stateOf(stateFile)?.finished === true)).toBe(
+        true,
+      );
       expect(stateOf(stateFile)).toEqual({
         state: 'complete',
         tries: 6,

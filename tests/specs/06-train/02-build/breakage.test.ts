@@ -82,15 +82,15 @@ describe('A train removed by hand', () => {
         conclusion: null,
       }),
     });
-    await trainTicks(loop.output, 1, 400);
+    await trainTicks(loop.output, 1);
     expect(await openedTrain(loop.github)).toBe(false);
     git(origin, 'update-ref', '-d', 'refs/heads/train');
     rmSync(path.join(cwd, '.twilightfactory', 'pull-requests', '40.json'));
-    const rebuilt = await checkout.pushed('train', 600);
+    const rebuilt = await checkout.pushed('train');
     expect(ridersOf(origin, main, rebuilt)).toEqual(
       [...heads.values()].toSorted(),
     );
-    expect(await until(() => openedTrain(loop.github), 300)).toBe(true);
+    expect(await until(() => openedTrain(loop.github))).toBe(true);
   });
 
   /** Closing the train pull request by hand leaves `train` behind on an older main. tf doesn't take it as a train. */

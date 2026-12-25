@@ -10,6 +10,7 @@ import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 
@@ -52,7 +53,7 @@ describe('A blocked issue in the pane', () => {
     const { page } = await openPage(new URL('mod/', site.url).href);
     const cell = (number: number, name: 'emoji' | 'dot') =>
       page.locator(`.mod-pane .issue-row[data-number="${number}"] .${name}`);
-    await cell(2, 'emoji').getByText('🚧').waitFor({ timeout: 800 });
+    await cell(2, 'emoji').getByText('🚧').waitFor({ timeout: timeLeft() });
     expect(await cell(2, 'dot').textContent()).toBe('◯');
     expect(await cell(1, 'emoji').textContent()).toBe('');
   });

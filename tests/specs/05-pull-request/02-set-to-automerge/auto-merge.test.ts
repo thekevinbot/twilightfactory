@@ -108,7 +108,6 @@ describe('Auto-merge on an open pull request', () => {
     await polled(
       async () => loop.output(),
       output => output.includes('tick'),
-      400,
     );
     await seedStore(cwd, {
       'pull-requests/32.json': openPull(repo, 32, 'issue-32', 'h32'),

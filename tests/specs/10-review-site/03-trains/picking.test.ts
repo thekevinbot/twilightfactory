@@ -14,9 +14,9 @@ import {
 } from '../../../utils/train.ts';
 import { git, pushTrain } from '../../../utils/train-git.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 
 const picked = (page: Page) =>
   page
@@ -27,7 +27,7 @@ const newTrain = (page: Page) =>
   page.getByRole('region', { name: 'New train' });
 
 const middle = async (page: Page, selector: string) => {
-  const box = await page.locator(selector).boundingBox({ timeout: WAIT_MS });
+  const box = await page.locator(selector).boundingBox({ timeout: timeLeft() });
   if (!box) {
     throw new Error(`${selector} is not drawn`);
   }
@@ -97,7 +97,7 @@ describe('Picking pull requests for a train', () => {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(over.x, over.y, { steps: 3 });
-    expect(await newTrain(page).textContent({ timeout: WAIT_MS })).toContain(
+    expect(await newTrain(page).textContent({ timeout: timeLeft() })).toContain(
       '#13',
     );
     await page.mouse.move(from.x, from.y, { steps: 3 });
@@ -120,7 +120,7 @@ describe('Picking pull requests for a train', () => {
     await page.mouse.down();
     await page.mouse.move(over.x, over.y, { steps: 3 });
     await page.mouse.up();
-    const head = await checkout.pushed('train-2', WAIT_MS);
+    const head = await checkout.pushed('train-2');
     const riders = git(
       checkout.origin,
       'log',
@@ -161,7 +161,7 @@ describe('The trains tab when no pull request can ride', () => {
   /** A button that can't work says why, counting the circles by the word each shows, so the two never disagree (#3316). */
   test('the button is off and says what holds them', async () => {
     const ask = tab().page.locator('.ask-train');
-    expect(await ask.locator('.why').textContent({ timeout: WAIT_MS })).toBe(
+    expect(await ask.locator('.why').textContent({ timeout: timeLeft() })).toBe(
       'None can ride a train: 1 conflicts, 2 draft.',
     );
     expect(
@@ -173,7 +173,9 @@ describe('The trains tab when no pull request can ride', () => {
   test('says no train is open, with main still in view', async () => {
     const { page } = tab();
     expect(
-      await page.locator('.board > .trains').textContent({ timeout: WAIT_MS }),
+      await page
+        .locator('.board > .trains')
+        .textContent({ timeout: timeLeft() }),
     ).toBe('No train is open.');
     const main = await page.locator('section.main').boundingBox();
     expect((main?.x ?? 0) + (main?.width ?? 0)).toBeGreaterThan(1256);
@@ -183,9 +185,9 @@ describe('The trains tab when no pull request can ride', () => {
   /** Main's line is red whenever main isn't passing, a fix under way included (#2630, #2408). */
   test('draws main in red once its run failed', async () => {
     const main = tab().page.locator('section.main');
-    expect(await main.getAttribute('aria-label', { timeout: WAIT_MS })).toMatch(
-      /^main: (?:failing|fixing #\d+)$/,
-    );
+    expect(
+      await main.getAttribute('aria-label', { timeout: timeLeft() }),
+    ).toMatch(/^main: (?:failing|fixing #\d+)$/);
     const [red = 0, green = 0] = await main.evaluate(line =>
       (getComputedStyle(line).borderLeftColor.match(/\d+/g) ?? []).map(Number),
     );

@@ -27,7 +27,7 @@ const prompt = (cwd: string, env: Record<string, string>) =>
       { cwd, env: { ...process.env, ...env } },
     );
     return stdout;
-  }, 800);
+  });
 
 const comment = (id: number, body: string, createdAt: string) => ({
   id,

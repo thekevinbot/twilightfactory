@@ -9,10 +9,9 @@ import { runLoop } from '../../../utils/loop.ts';
 import { feeder, openPull, trainStore } from '../../../utils/train.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
 import { whenDone } from '../../../utils/when-done.ts';
-import { until } from '../../../utils/until.ts';
+import { timeLeft, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 
 const waiting = (pull: number) => `section.apart li.cell[data-pull="${pull}"]`;
 
@@ -53,7 +52,7 @@ describe('The open trains tab', () => {
     await opens(14);
     await page
       .locator(waiting(14))
-      .waitFor({ state: 'attached', timeout: WAIT_MS });
+      .waitFor({ state: 'attached', timeout: timeLeft() });
     const paths = await asked(page);
     expect(paths.filter(path => path === '/api/system').length).toBe(1);
     expect(paths).not.toContain('/api/system/stream');
@@ -63,12 +62,12 @@ describe('The open trains tab', () => {
   test('a redraw keeps the button the reader is on, and its focus', async () => {
     const { page } = tab();
     const button = page.getByRole('button', { name: 'Start a train now' });
-    await button.focus({ timeout: WAIT_MS });
+    await button.focus({ timeout: timeLeft() });
     const held = await button.evaluateHandle(element => element);
     await opens(15);
     await page
       .locator(waiting(15))
-      .waitFor({ state: 'attached', timeout: WAIT_MS });
+      .waitFor({ state: 'attached', timeout: timeLeft() });
     expect(
       await held.evaluate(element => [
         element.isConnected,
@@ -97,7 +96,7 @@ describe('The open trains tab', () => {
     /** The first view can take seconds to build, and an empty board until then read as a page that never loads (#3225). */
     test('is never blank while it loads', async () => {
       await page.goto(new URL('/trains', tab().url).href);
-      await page.locator(waiting(13)).waitFor({ timeout: WAIT_MS });
+      await page.locator(waiting(13)).waitFor({ timeout: timeLeft() });
       const seen = await page.evaluate(
         () =>
           (globalThis as unknown as { seen: { blank: number; drawn: number } })
@@ -155,7 +154,7 @@ describe('The trains tab after the loop restarts', () => {
     await page.clock.runFor(3000);
     await page
       .locator(waiting(13))
-      .waitFor({ state: 'attached', timeout: WAIT_MS });
+      .waitFor({ state: 'attached', timeout: timeLeft() });
     expect(await page.evaluate(() => 'opened' in globalThis)).toBe(true);
   });
 });

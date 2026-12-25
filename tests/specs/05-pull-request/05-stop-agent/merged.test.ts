@@ -123,9 +123,8 @@ describe('An agent whose pull request closed', () => {
       { state: 'working', tries: 1, pid: process.pid },
       'closed',
     );
-    await until(
-      async () => /^agent: stop \{"name":"pr #40"\}$/m.test(loop.output()),
-      800,
+    await until(async () =>
+      /^agent: stop \{"name":"pr #40"\}$/m.test(loop.output()),
     );
     expect(loop.output()).toMatch(/^agent: stop \{"name":"pr #40"\}$/m);
   });

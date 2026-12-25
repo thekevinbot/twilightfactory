@@ -12,10 +12,7 @@ import { checkout } from './repo.ts';
 import { mainRun, seedStore } from './store.ts';
 import { serveWebPane } from './web-pane.ts';
 import { whenDone } from './when-done.ts';
-import { until } from './until.ts';
-
-// Inside a test's second, so a wait that fails says what it waited for.
-export const SOON_MS = 800;
+import { SOON_MS, until } from './until.ts';
 
 interface Options {
   // The checkout's .twilightfactory.toml.

@@ -15,6 +15,7 @@ import {
   worktreeOf,
 } from '../../../utils/agent-world.ts';
 import { claudePerTest } from '../../../utils/claude.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 // A detached process that idles until it is stopped, and whether it has exited.
 const idler = (cwd: string, ...args: string[]) => {
@@ -58,7 +59,7 @@ describe('Stopping an ended agent’s processes', () => {
           throw new Error('a worktree process still runs');
         }
       },
-      { timeout: 500, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
     expect(unrelated()).toBe(false);
   });
@@ -82,7 +83,7 @@ describe('An agent that leaves a process running', () => {
           throw new Error('the process still runs');
         }
       },
-      { timeout: 900, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
     expect(unrelated()).toBe(false);
   });

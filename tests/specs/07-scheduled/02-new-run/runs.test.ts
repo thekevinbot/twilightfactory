@@ -48,10 +48,7 @@ const runOf = async (name: string, files: Record<string, unknown>) => {
     `agent-${name}`,
     '.state',
   );
-  await until(
-    () => existsSync(path.join(state, 'scheduled', 'agent.json')),
-    800,
-  );
+  await until(() => existsSync(path.join(state, 'scheduled', 'agent.json')));
   return {
     started: existsSync(path.join(state, 'scheduled', 'agent.json')),
     has: (file: string) => existsSync(path.join(state, 'runs', file)),

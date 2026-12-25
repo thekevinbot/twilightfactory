@@ -4,13 +4,8 @@
  */
 import type { Locator, Page } from 'playwright-core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import {
-  boxOf,
-  chatOf,
-  dragTo,
-  SOON,
-  sharedChat,
-} from '../../../utils/chat-site.ts';
+import { boxOf, chatOf, dragTo, sharedChat } from '../../../utils/chat-site.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const HOOK_MS = 60_000;
 const FOUND = 'Found the bug.';
@@ -39,11 +34,11 @@ const button = () => entry.getByRole('button', { name: /issue #9/ });
 test("A running agent is listed with what it is doing, and leaves when it's done", async () => {
   agent.runs('Run the red spec');
   await expect
-    .poll(() => entry.textContent(), SOON)
+    .poll(() => entry.textContent(), { timeout: timeLeft() })
     .toContain('Run the red spec');
   agent.runs('Typecheck the package');
   await expect
-    .poll(() => entry.textContent(), SOON)
+    .poll(() => entry.textContent(), { timeout: timeLeft() })
     .toContain('Typecheck the package');
   agent.finish();
   await entry.waitFor({ state: 'detached' });
@@ -52,7 +47,9 @@ test("A running agent is listed with what it is doing, and leaves when it's done
 /** Its line says only the latest step, so its messages are a click away. */
 test('Clicking an agent opens its messages', async () => {
   agent.runs('Run the red spec');
-  await expect.poll(() => entry.textContent(), SOON).not.toContain(FOUND);
+  await expect
+    .poll(() => entry.textContent(), { timeout: timeLeft() })
+    .not.toContain(FOUND);
   await button().click();
   await entry.getByText(FOUND).waitFor();
 });

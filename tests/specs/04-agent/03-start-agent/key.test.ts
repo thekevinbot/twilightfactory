@@ -26,6 +26,7 @@ import {
 import { admin } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { git } from '../../../utils/train-git.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const stateFile = (cwd: string) =>
   path.join(cwd, '.worktrees/issue-91/.state/agent/agent.json');
@@ -82,7 +83,7 @@ const briefed = (token: string) =>
         throw new Error('no tf-worker prompt yet');
       }
     },
-    { timeout: 700, interval: 10 },
+    { timeout: timeLeft(), interval: 10 },
   );
 
 /** `a` on #91's row, where an earlier start left its worktree and branch. */
@@ -145,7 +146,7 @@ describe('The a key on an issue whose earlier agent ended', () => {
           throw new Error('state file not working yet');
         }
       },
-      { timeout: 1000, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
   });
 });

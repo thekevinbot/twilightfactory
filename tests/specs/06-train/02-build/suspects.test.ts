@@ -50,7 +50,7 @@ describe('A suspect of a failed train', () => {
       'runs/9.json': trainRun(repo, 9, 'split-40-a', halfA, running),
       'runs/10.json': trainRun(repo, 10, 'split-40-b', halfB, running),
     });
-    expect(await checkout.pushed('train', 800)).not.toBe('');
+    expect(await checkout.pushed('train')).not.toBe('');
     expect(holds(origin, 'train', heads.get(15) ?? '')).toBe(true);
     expect(holds(origin, 'train', heads.get(12) ?? '')).toBe(false);
   });

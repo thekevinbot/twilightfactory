@@ -4,8 +4,8 @@ import { moving } from './browser.ts';
 import { feeder, trainRun, trainStore } from './train.ts';
 import { pushTrain } from './train-git.ts';
 import { trainsTab } from './trains-tab.ts';
+import { timeLeft } from './until.ts';
 
-export const WAIT_MS = 800;
 export const RUNNING = { status: 'in_progress', conclusion: null };
 
 interface Move {
@@ -83,7 +83,7 @@ export const moveOf = async (page: Page, pull: number, train: boolean) => {
       return moves.find(move => move.pull === number && move.train === isTrain);
     },
     [String(pull), train] as const,
-    { timeout: WAIT_MS },
+    { timeout: timeLeft() },
   );
   return (await found.jsonValue()) as Move;
 };
@@ -109,7 +109,7 @@ export const settledOn = (page: Page, selector: string, text = '') =>
       );
     },
     [selector, text] as const,
-    { timeout: WAIT_MS },
+    { timeout: timeLeft() },
   );
 
 // Where pull request `pull`'s last move took its circle, and where the circle `selector` finds sits. Read together, so no
@@ -128,13 +128,13 @@ export const seatOf = async (page: Page, pull: number, selector: string) => {
       );
     },
     [String(pull), selector] as const,
-    { timeout: WAIT_MS },
+    { timeout: timeLeft() },
   );
   return (await found.jsonValue()) as { last: DOMRect; seat: DOMRect };
 };
 
 export const boxOf = async (page: Page, selector: string) => {
-  const box = await page.locator(selector).boundingBox({ timeout: WAIT_MS });
+  const box = await page.locator(selector).boundingBox({ timeout: timeLeft() });
   if (!box) {
     throw new Error(`${selector} is not drawn`);
   }

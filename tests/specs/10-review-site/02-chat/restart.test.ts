@@ -5,10 +5,11 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeAll, expect, test } from 'vitest';
-import { chatOf, SOON, sharedChat } from '../../../utils/chat-site.ts';
+import { chatOf, sharedChat } from '../../../utils/chat-site.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { whenDone } from '../../../utils/when-done.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 // How soon the page asks again.
 const RETRY_MS = 1000;
@@ -67,5 +68,7 @@ test('A turn added after the restart shows', async () => {
 test('A message sent after the restart reaches the session', async () => {
   await chatOf(page).getByRole('textbox').fill('After the restart.');
   await chatOf(page).getByRole('button', { name: 'Send' }).click();
-  await expect.poll(session().sent, SOON).toEqual(['After the restart.']);
+  await expect
+    .poll(session().sent, { timeout: timeLeft() })
+    .toEqual(['After the restart.']);
 });

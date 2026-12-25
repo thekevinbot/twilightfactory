@@ -24,7 +24,6 @@ import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-const WAIT_MS = 800;
 
 const holds = (origin: string, branch: string, sha: string) => {
   try {
@@ -99,7 +98,7 @@ describe('A held culprit with #15 waiting', () => {
   test('It rebuilds train with the waiting #15 and without culprit #12', async () => {
     const { checkout, sha } = start();
     const { origin, heads } = checkout;
-    await until(() => holds(origin, 'train', heads.get(15) ?? ''), WAIT_MS);
+    await until(() => holds(origin, 'train', heads.get(15) ?? ''));
     expect(checkout.branch('train')).not.toBe(sha);
     expect(holds(origin, 'train', heads.get(12) ?? '')).toBe(false);
   });
@@ -128,7 +127,7 @@ describe('A held culprit alone', () => {
         { title: 'Renamed' },
       ),
     });
-    expect(await settledAfter(since, LOOKED, WAIT_MS)).toBe(true);
+    expect(await settledAfter(since, LOOKED)).toBe(true);
     const writes = await loop.pullWrites();
     expect(writes.filter(write => write.startsWith('POST'))).toEqual([]);
     expect(writes).toContain(
@@ -164,7 +163,6 @@ describe('Releasing a held culprit', () => {
       () =>
         holds(checkout.origin, 'train', later) &&
         holds(checkout.origin, 'train', checkout.heads.get(12) ?? ''),
-      WAIT_MS,
     );
     expect(checkout.branch('culprit-12')).toBe('');
     expect(holds(checkout.origin, 'train', later)).toBe(true);
@@ -187,7 +185,7 @@ describe('Releasing a held culprit', () => {
       'fix-12.txt',
     );
     await seedStore(checkout.cwd, files(new Map([[12, fixed]])));
-    await until(() => holds(checkout.origin, 'train', fixed), WAIT_MS);
+    await until(() => holds(checkout.origin, 'train', fixed));
     expect(holds(checkout.origin, 'train', fixed)).toBe(true);
   });
 });
@@ -203,7 +201,7 @@ describe('A culprit whose train failed behind main', () => {
   test('It still moves #15 on without culprit #12 when main gained a commit before the run failed', async () => {
     const { checkout, main } = start();
     const { origin, heads } = checkout;
-    await until(() => holds(origin, 'train', heads.get(15) ?? ''), WAIT_MS);
+    await until(() => holds(origin, 'train', heads.get(15) ?? ''));
     expect(holds(origin, 'train', heads.get(15) ?? '')).toBe(true);
     expect(holds(origin, 'train', main)).toBe(true);
   });
@@ -232,7 +230,7 @@ describe('A lone culprit whose emptied train closes', () => {
     const rides = () =>
       holds(origin, 'train', main) &&
       holds(origin, 'train', heads.get(12) ?? '');
-    await until(rides, WAIT_MS);
+    await until(rides);
     expect(rides()).toBe(true);
   });
 });

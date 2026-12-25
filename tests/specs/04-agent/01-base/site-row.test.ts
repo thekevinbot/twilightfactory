@@ -7,6 +7,7 @@ import type { Page } from 'playwright-core';
 import { beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { browser } from '../../../utils/browser.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 /**
  * The review site draws tf's mod pane in its right column (#2103), part of the epic that makes the site a browser copy
@@ -18,8 +19,6 @@ import { serveWebPane } from '../../../utils/web-pane.ts';
  * opens on its `mod` tab, at `/mod/` (#2182).
  */
 describe('The review site pane with agents at work', () => {
-  const WAIT_MS = 800;
-
   beforeAll(async () => {
     ({ url } = await serveWebPane());
   }, 60_000);
@@ -110,14 +109,14 @@ describe('The review site pane with agents at work', () => {
   test('The review site shows an agent at work on its row with the robot and a spinning dot', async () => {
     const page = await openSite();
     const row = page.locator('.mod-pane .issue-row[data-number="5"]');
-    await row.waitFor({ timeout: WAIT_MS });
+    await row.waitFor({ timeout: timeLeft() });
     expect(await row.locator('.emoji').textContent()).toBe('🤖');
     const dot = row.locator('.dot');
     expect(await dot.getAttribute('class')).toContain('tone-suggestion');
     const first = (await dot.textContent()) ?? '';
     expect(SPIN).toContain(first);
     await expect
-      .poll(() => dot.textContent(), { timeout: WAIT_MS })
+      .poll(() => dot.textContent(), { timeout: timeLeft() })
       .not.toBe(first);
     expect(SPIN).toContain(await dot.textContent());
     expect(
@@ -152,7 +151,7 @@ describe('The review site pane with agents at work', () => {
     const page = await openSite([asking], live);
     const row = (number: number) =>
       page.locator(`.mod-pane .issue-row[data-number="${number}"]`);
-    await row(16).waitFor({ timeout: WAIT_MS });
+    await row(16).waitFor({ timeout: timeLeft() });
     expect(await row(5).locator('.emoji').textContent()).toBe('🟡');
     expect(await row(5).locator('.dot').textContent()).toBe('●');
     expect(await row(5).locator('.dot').getAttribute('data-spin')).toBeNull();

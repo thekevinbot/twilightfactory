@@ -15,10 +15,9 @@ import {
 import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
-import { until } from '../../../utils/until.ts';
+import { timeLeft, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 const BUILD_MS = 20_000;
 
 // Run 900 on #40's head failed after ten minutes.
@@ -99,10 +98,10 @@ describe('A train split from a failed one', () => {
   /** The line names the train and the run that failed. A click shows each build so far, with how its run went and its minutes (#2739). */
   test('It says it was split from #40 after run 900 failed, and lists #40’s failed build of 10 minutes', async () => {
     const { line, builds } = lineage();
-    expect(await line.textContent({ timeout: WAIT_MS })).toBe(
+    expect(await line.textContent({ timeout: timeLeft() })).toBe(
       'split from #40 (run 900, failed)',
     );
-    await line.click({ timeout: WAIT_MS });
+    await line.click({ timeout: timeLeft() });
     expect(await builds.allInnerTexts()).toEqual([
       expect.stringMatching(/#40 .*failed, run 900 10 min/),
       expect.stringMatching(/^split-40-a #\d+ .*#12$/),
@@ -137,7 +136,7 @@ describe('A split tf has no record of', () => {
 
   /** Its name, the synced runs and git still say where it came from, so its line reads the same. */
   test('It still says it was split from #40 after run 900 failed', async () => {
-    expect(await lineage().line.textContent({ timeout: WAIT_MS })).toBe(
+    expect(await lineage().line.textContent({ timeout: timeLeft() })).toBe(
       'split from #40 (run 900, failed)',
     );
   });
@@ -167,10 +166,10 @@ describe('A train started beside another', () => {
   /** The line names the train it runs beside. A click shows #14, which conflicts with #13, as left out and why. */
   test('It says it was started beside #40, and lists #14 as left out for a conflict', async () => {
     const { line, leftOut } = lineage();
-    expect(await line.textContent({ timeout: WAIT_MS })).toBe(
+    expect(await line.textContent({ timeout: timeLeft() })).toBe(
       'started beside #40',
     );
-    await line.click({ timeout: WAIT_MS });
+    await line.click({ timeout: timeLeft() });
     expect(await leftOut.allInnerTexts()).toEqual(['#14 left out: conflict']);
   });
 });

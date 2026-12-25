@@ -12,10 +12,9 @@ import {
 } from '../../../utils/train.ts';
 import { pushTrain } from '../../../utils/train-git.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
-import { until } from '../../../utils/until.ts';
+import { timeLeft, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 const RUNNING = { status: 'in_progress', conclusion: null };
 
 const waiting = (pull: number) => `section.apart li.cell[data-pull="${pull}"]`;
@@ -60,7 +59,7 @@ describe('More trains than fit the window', () => {
   const box = async (selector: string) => {
     const found = await tab()
       .page.locator(selector)
-      .boundingBox({ timeout: WAIT_MS });
+      .boundingBox({ timeout: timeLeft() });
     if (!found) {
       throw new Error(`${selector} is not drawn`);
     }
@@ -81,7 +80,7 @@ describe('More trains than fit the window', () => {
     ];
     await page.mouse.move(trains.x + 200, trains.y + 200);
     await page.mouse.wheel(0, 150);
-    await until(async () => (await scrolled()) === 150, WAIT_MS);
+    await until(async () => (await scrolled()) === 150);
     await seed({
       'pull-requests/14.json': openPull(
         repo,
@@ -93,7 +92,7 @@ describe('More trains than fit the window', () => {
     });
     await page
       .locator(waiting(14))
-      .waitFor({ state: 'attached', timeout: WAIT_MS });
+      .waitFor({ state: 'attached', timeout: timeLeft() });
     expect(await scrolled()).toBe(150);
     expect(await box('section.main')).toEqual(main);
     expect(await box('.ask-train')).toEqual(start);
@@ -111,7 +110,7 @@ describe('More trains than fit the window', () => {
     const [gone, kept] = [trainOf(2), trainOf(3)];
     const lane = (branch: string) =>
       page.locator(`section.lane[data-branch="${branch}"]`);
-    await lane(kept).locator('header a.branch').focus({ timeout: WAIT_MS });
+    await lane(kept).locator('header a.branch').focus({ timeout: timeLeft() });
     await seed({
       'pull-requests/43.json': openPull(
         repo,
@@ -121,7 +120,7 @@ describe('More trains than fit the window', () => {
         { state: 'closed', closedAt: '2026-12-14T01:00:00Z' },
       ),
     });
-    await lane(gone).waitFor({ state: 'detached', timeout: WAIT_MS });
+    await lane(gone).waitFor({ state: 'detached', timeout: timeLeft() });
     expect(
       await page.evaluate(() =>
         document.activeElement
@@ -156,7 +155,7 @@ describe('More trains than fit the window', () => {
         return motions.length > 0;
       },
       undefined,
-      { timeout: WAIT_MS },
+      { timeout: timeLeft() },
     );
     await page.locator('.board > .trains').evaluate(async trains => {
       trains.scrollTop = 0;

@@ -6,7 +6,7 @@ import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
 import { runLoop } from '../../../utils/loop.ts';
-import { reviewSite, SOON_MS } from '../../../utils/mod-tab.ts';
+import { reviewSite } from '../../../utils/mod-tab.ts';
 import {
   cardOf,
   type Flag,
@@ -14,7 +14,7 @@ import {
   openReview,
   writeFlag,
 } from '../../../utils/review-tab.ts';
-import { until } from '../../../utils/until.ts';
+import { SOON_MS, until } from '../../../utils/until.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 
 const flag = (severity: number, comment: string, source: string): Flag => ({

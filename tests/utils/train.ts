@@ -97,7 +97,7 @@ const looks = (output: () => string) => lines(output, /^tick: train \d+$/gm);
 
 // Resolves once the loop has printed `count` train ticks, or after `ms`, those that did nothing before the first sync
 // among them.
-export const trainLooks = (output: () => string, count: number, ms: number) =>
+export const trainLooks = (output: () => string, count: number, ms?: number) =>
   polled(
     () => looks(output),
     seen => seen >= count,
@@ -108,7 +108,7 @@ export const trainLooks = (output: () => string, count: number, ms: number) =>
 export const LOOKED = /(?<!^unsynced: train\n)^tick: train \d+$/m;
 
 // The same for ticks after the first sync. A store seeded file by file sets off one before its sync.json is in.
-export const trainTicks = (output: () => string, count: number, ms: number) =>
+export const trainTicks = (output: () => string, count: number, ms?: number) =>
   polled(
     () => looks(output) - lines(output, /^unsynced: train$/gm),
     seen => seen >= count,

@@ -9,7 +9,6 @@ import { git, trainCheckout } from './train-git.ts';
 import { until } from './until.ts';
 
 export const repo = 'acme/widgets';
-export const WAIT_MS = 700;
 export const STATE_FILE = '.state/agent/agent.json';
 export const PR_STATE_FILE = '.state/pr/agent.json';
 
@@ -155,7 +154,7 @@ const agentDone = async ({
         const done = () =>
           (loop.output().match(/^tick: agents \d+$/gm) ?? []).length;
         const target = done() + count;
-        return until(() => done() >= target, 900);
+        return until(() => done() >= target);
       },
       stateFile: path.join(dir, stateFile),
       head: git(dir, 'rev-parse', 'HEAD'),

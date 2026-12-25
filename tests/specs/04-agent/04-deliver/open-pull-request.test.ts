@@ -13,7 +13,6 @@ import {
   type Finished,
   finished,
   STATE_FILE,
-  WAIT_MS,
 } from '../../../utils/delivery.ts';
 import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
@@ -47,9 +46,7 @@ warmTrain('acme/widgets', {
 const firstPull = async (commits: Finished['commits']) => {
   const { opened } = await finished({ commits });
   // biome-ignore lint/suspicious/noMisplacedAssertion: called only from inside tests.
-  expect(await until(async () => (await opened()).length > 0, WAIT_MS)).toBe(
-    true,
-  );
+  expect(await until(async () => (await opened()).length > 0)).toBe(true);
   const [pull] = await opened();
   return pull;
 };
@@ -68,9 +65,9 @@ describe('A finished issue agent', () => {
         commit(dir, 'c.txt', 'c\n', 'Tidy', 'Model: anthropic/claude-opus-5-5');
       },
     });
-    expect(
-      await until(async () => autoMerged(await github.requests()), WAIT_MS),
-    ).toBe(true);
+    expect(await until(async () => autoMerged(await github.requests()))).toBe(
+      true,
+    );
     expect(branch('issue-12')).toBe(head);
     const [pull] = await opened();
     expect(pull).toMatchObject({
@@ -107,9 +104,7 @@ describe('A finished issue agent', () => {
       },
       open: dir => git(dir, 'rev-parse', 'HEAD~1'),
     });
-    expect(await until(async () => (await edited()).length > 0, WAIT_MS)).toBe(
-      true,
-    );
+    expect(await until(async () => (await edited()).length > 0)).toBe(true);
     expect(branch('issue-12')).toBe(head);
     // The summary follows the agent's latest work, not the commit that opened the pull request.
     expect((await edited())[0]?.body).toBe(
@@ -201,7 +196,6 @@ describe('A finished issue agent', () => {
     expect(
       await until(
         async () => (await opened()).length > 0 && !('refused' in state()),
-        WAIT_MS,
       ),
     ).toBe(true);
     expect(state()).toEqual({ state: 'complete', tries: 1 });

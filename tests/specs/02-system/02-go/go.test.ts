@@ -100,7 +100,7 @@ describe('One run at a time', () => {
       ...statuses(head),
     }));
     expect(await status()).toContain('plain run in progress');
-    expect(await settledAfter(output, MAIN_SAID, 500)).toBe(true);
+    expect(await settledAfter(output, MAIN_SAID)).toBe(true);
     expect(await writes()).toEqual([]);
   });
 
@@ -114,10 +114,10 @@ describe('One run at a time', () => {
       }),
       ...statuses(head),
     }));
-    expect(await settledAfter(output, MAIN_SAID, 400)).toBe(true);
+    expect(await settledAfter(output, MAIN_SAID)).toBe(true);
     expect(await writes()).toEqual([]);
     await seed({ 'runs/9.json': mainRun(9, OLDER) });
-    expect(dispatched(await until(dispatched, 500))).toBe(true);
+    expect(dispatched(await until(dispatched))).toBe(true);
   });
 
   /** A tf/tests mark made moments ago means a dispatch is on its way to GitHub's run list (#1486). */
@@ -134,7 +134,7 @@ describe('One run at a time', () => {
     const { output, until } = await seeded(tf(), head =>
       statuses(head, new Date().toISOString()),
     );
-    await until(() => output().includes('GO did not dispatch'), 600);
+    await until(() => output().includes('GO did not dispatch'));
     expect(output()).toMatch(
       /^tf: main: GO did not dispatch: tests\.yml was dispatched on [0-9a-f]+ at .+$/m,
     );
@@ -257,7 +257,7 @@ describe('The dispatch', () => {
   test('It prints main: GO for the journal when it dispatches', async () => {
     const { output, until } = await seeded(tf(), head => statuses(head));
     await until(dispatched);
-    await until(() => /^main: GO$/m.test(output()), 500);
+    await until(() => /^main: GO$/m.test(output()));
     expect(output()).toMatch(/^main: GO$/m);
   });
 

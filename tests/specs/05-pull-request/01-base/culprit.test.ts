@@ -97,7 +97,7 @@ describe("A culprit's agent", () => {
       ]),
       'runs/9.json': trainRun(repo, 9, 'train', train, failed()),
     });
-    expect(await checkout.pushed('split-40-a', 800)).toBeTruthy();
+    expect(await checkout.pushed('split-40-a')).toBeTruthy();
     expect(startsOf(loop, 12)).toBe(0);
   });
 });

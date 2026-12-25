@@ -29,7 +29,7 @@ test('tf makes main’s ruleset require "Train tests" once, without up-to-date b
         answerRulesets(api, repo, [{ status: 200, jsonBody: { id: 1 } }]),
     },
   );
-  expect(await trainTicks(output, 3, 800)).toBeGreaterThanOrEqual(3);
+  expect(await trainTicks(output, 3)).toBeGreaterThanOrEqual(3);
   const sent = (await github.requests()).filter(({ absoluteUrl }) =>
     absoluteUrl.includes('/rulesets'),
   );

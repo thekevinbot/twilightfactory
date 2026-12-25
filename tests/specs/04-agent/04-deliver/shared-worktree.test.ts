@@ -5,13 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import {
-  commit,
-  finished,
-  repo,
-  STATE_FILE,
-  WAIT_MS,
-} from '../../../utils/delivery.ts';
+import { commit, finished, repo, STATE_FILE } from '../../../utils/delivery.ts';
 import { git } from '../../../utils/train-git.ts';
 import { warmTrain } from '../../../utils/train.ts';
 import { until } from '../../../utils/until.ts';
@@ -61,7 +55,6 @@ describe('An issue and its pull request sharing a worktree', () => {
         () =>
           git(origin, 'log', '-1', '--format=%s', 'issue-12') ===
           'Fix the failing spec',
-        WAIT_MS,
       ),
     ).toBe(true);
     // Two more ticks, so a comment either machine would post after the push has had its chance.

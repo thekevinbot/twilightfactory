@@ -32,6 +32,7 @@ import {
 } from '../../../utils/claude.ts';
 import { answerModel } from '../../../utils/model.ts';
 import { checkout } from '../../../utils/repo.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
@@ -45,7 +46,7 @@ const stateOf = (cwd: string, issue: number) => {
 const until = (
   what: string,
   met: () => boolean | Promise<boolean>,
-  timeout: number,
+  timeout = timeLeft(),
 ) =>
   vi.waitFor(
     async () => {
@@ -197,11 +198,7 @@ describe("An agent's liveness", () => {
     const { pid } = stateOf(cwd, 91);
     unlisted(92, Date.now() - 60 * 60_000);
     unlisted(93, Date.now());
-    await until(
-      "#92's agent gone",
-      () => stateOf(cwd, 92).pid === undefined,
-      900,
-    );
+    await until("#92's agent gone", () => stateOf(cwd, 92).pid === undefined);
     expect(stateOf(cwd, 92)).toMatchObject({ state: 'working', tries: 1 });
     expect(stateOf(cwd, 93)).toMatchObject({ state: 'working', pid });
     expect(stateOf(cwd, 91)).toMatchObject({ state: 'working', pid });
@@ -233,7 +230,7 @@ describe('The a key over a finished agent', () => {
   /** For the a key as for the pane. The state file half is in 03-issue/02-agent/key.test.ts. */
   test('a on an issue whose only agent has finished starts a new one', async () => {
     claude().term.write('a');
-    await until('the new agent', newAgent, 900);
+    await until('the new agent', newAgent);
   });
 
   /** The key was pressed, and the new agent is at work. */

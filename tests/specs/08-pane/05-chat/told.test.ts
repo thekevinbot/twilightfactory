@@ -1,6 +1,7 @@
 /** What tf tells the model behind the chat, read from the request Claude Code sends when Kevin writes to it (#543). */
 import { describe, expect, test, vi } from 'vitest';
 import { claudePerTest, repo } from '../../../utils/claude.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const QUESTION = "what's going on?";
 
@@ -28,7 +29,7 @@ describe('A question in the chat', () => {
         }
         return request.body;
       },
-      { timeout: 1000, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
     for (const told of [
       `GitHub repository: ${repo}`,

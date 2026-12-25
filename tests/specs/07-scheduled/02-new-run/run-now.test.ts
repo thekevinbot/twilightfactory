@@ -17,6 +17,7 @@ import {
 } from '../../../utils/claude.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { questionTakesAnswer } from '../../../utils/claude-deaf.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 // The last fire of `0 H * * *` at or before now, in UTC.
 const lastDaily = (hour: number) => {
@@ -168,7 +169,7 @@ describe('The scheduled agents list', () => {
       expect(due('qa')).toBe(lastDaily(3));
       term.write('\r');
       await vi.waitFor(() => expect(due('qa')).toBeUndefined(), {
-        timeout: 900,
+        timeout: timeLeft(),
         interval: 10,
       });
       expect(due('nightly')).toBe(lastDaily(22));

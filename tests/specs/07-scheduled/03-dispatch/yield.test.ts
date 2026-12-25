@@ -15,7 +15,6 @@ import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const MINUTE_MS = 60_000;
-const WAIT_MS = 800;
 
 const ago = (minutes: number) =>
   new Date(Date.now() - minutes * MINUTE_MS).toISOString();
@@ -104,10 +103,8 @@ describe('A scheduled agent whose dispatched run is low priority', () => {
       flaky: { status: 'in_progress', age: 50 },
       train: { status: 'queued', age: 45 },
     });
-    expect(
-      await until(async () => (await dispatches()).length > 0, WAIT_MS),
-    ).toBe(true);
-    expect(await until(() => startedAgent('witness'), WAIT_MS)).toBe(true);
+    expect(await until(async () => (await dispatches()).length > 0)).toBe(true);
+    expect(await until(() => startedAgent('witness'))).toBe(true);
     expect(await cancels()).toHaveLength(1);
     expect(await dispatches()).toEqual([{ ref: 'main', inputs: { n: '10' } }]);
     expect(startedAgent('tests-flaky')).toBe(false);
@@ -141,7 +138,7 @@ describe('A scheduled agent whose dispatched run is low priority', () => {
       flaky: { status: 'cancelled', age: 50 },
       train: { status: 'success', age: 40 },
     });
-    expect(await until(() => startedAgent('tests-flaky'), WAIT_MS)).toBe(true);
+    expect(await until(() => startedAgent('tests-flaky'))).toBe(true);
     expect(await dispatches()).toEqual([]);
   });
 });

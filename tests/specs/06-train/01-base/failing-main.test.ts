@@ -63,7 +63,7 @@ describe('Under merge = train, while main fails', () => {
       ...running(9, 'train', train),
       ...failingAt(checkout.main),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(cancelled(await github.writes(), 9)).toHaveLength(1);
     expect(checkout.branch('train')).toBe(train);
     expect(checkout.otherTrains()).toEqual([]);
@@ -88,7 +88,7 @@ describe('Under merge = train, while main fails', () => {
       ...running(9, 'train', train),
       ...failingAt(broken),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(cancelled(await github.writes(), 9)).toEqual([]);
     expect(checkout.branch('train')).toBe(train);
   });
@@ -111,7 +111,7 @@ describe('Under merge = train, while main fails', () => {
       ...running(9, 'split-39-a', split),
       ...failingAt(checkout.main),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(cancelled(await github.writes(), 9)).toHaveLength(1);
     expect(checkout.branch('split-39-a')).toBe('');
     expect(checkout.branch('train')).toBe('');
@@ -124,7 +124,7 @@ describe('Under merge = train, while main fails', () => {
       ...trainStore(checkout, [feeder(checkout, 12)]),
       ...failingAt(checkout.main),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('train')).toBe('');
     expect(checkout.otherTrains()).toEqual([]);
     expect(await pullWrites()).toEqual([]);
@@ -153,6 +153,6 @@ describe('Under merge = train, while main fails', () => {
         updatedAt: '2026-12-14T01:05:00Z',
       }),
     });
-    expect(await checkout.pushed('train', 900)).not.toBe('');
+    expect(await checkout.pushed('train')).not.toBe('');
   });
 });

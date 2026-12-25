@@ -88,7 +88,7 @@ describe('A feeder that conflicts with main', () => {
         feeder(checkout, 15, 'CONFLICTING'),
       ]),
     );
-    const train = await checkout.pushed('train', 800);
+    const train = await checkout.pushed('train');
     expect(
       [main, heads.get(12) ?? '', heads.get(15) ?? ''].map(sha =>
         contains(origin, sha, train),
@@ -113,7 +113,7 @@ describe('A feeder that conflicts with another feeder', () => {
       checkout,
       trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
     );
-    const train = await checkout.pushed('train', 800);
+    const train = await checkout.pushed('train');
     expect(
       [main, heads.get(12) ?? '', heads.get(15) ?? ''].map(sha =>
         contains(origin, sha, train),
@@ -199,10 +199,7 @@ describe('A feeder that changes mid-train', () => {
     heads,
     pushed,
   }: Awaited<ReturnType<typeof trainCheckout>>) => {
-    const tips = [
-      await pushed('split-40-a', 800),
-      await pushed('split-40-b', 800),
-    ];
+    const tips = [await pushed('split-40-a'), await pushed('split-40-b')];
     return tips.map(tip =>
       [12, 15, 18].filter(pull => contains(origin, heads.get(pull) ?? '', tip)),
     );

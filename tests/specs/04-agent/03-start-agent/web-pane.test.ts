@@ -15,9 +15,9 @@ import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { git } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 
 let page: Page;
 let pane: Locator;
@@ -64,8 +64,8 @@ afterAll(async () => {
 test('A start the mod refuses after the loop accepted it shows the mod label for its kind', async () => {
   await pane
     .locator('.issue-row[data-number="6"] .title')
-    .click({ timeout: WAIT_MS });
-  await pane.locator('.issue-view [data-start]').click({ timeout: WAIT_MS });
+    .click({ timeout: timeLeft() });
+  await pane.locator('.issue-view [data-start]').click({ timeout: timeLeft() });
   const stateFile = path.join(worktree, '.state/agent/agent.json');
   mkdirSync(path.dirname(stateFile), { recursive: true });
   writeFileSync(
@@ -83,7 +83,7 @@ test('A start the mod refuses after the loop accepted it shows the mod label for
         failure
           .count()
           .then(count => (count ? failure.textContent() : undefined)),
-      { timeout: WAIT_MS, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     )
     .toBe('tf: no agent on #6: a hook or permission rule refused it');
   expect(await page.content()).not.toContain('boom from the hook');

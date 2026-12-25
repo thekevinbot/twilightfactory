@@ -23,7 +23,7 @@ test('Under merge = main, tf builds no train, opens no pull request and leaves m
     ...trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
     'rulesets.json': oldRules,
   });
-  expect(await trainTicks(output, 3, 800)).toBeGreaterThanOrEqual(3);
+  expect(await trainTicks(output, 3)).toBeGreaterThanOrEqual(3);
   expect(checkout.branch('train')).toBe('');
   expect(await pullWrites()).toEqual([]);
   expect(

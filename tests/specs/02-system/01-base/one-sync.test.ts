@@ -7,6 +7,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { idleGitHub } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const HOOK_MS = 60_000;
@@ -54,7 +55,10 @@ describe('A second tf sync', () => {
   test('gives way to the one that runs', async () => {
     const { child, errors } = start();
     await expect
-      .poll(() => child.exitCode !== null, { interval: 10, timeout: 900 })
+      .poll(() => child.exitCode !== null, {
+        interval: 10,
+        timeout: timeLeft(),
+      })
       .toBe(true);
     expect(errors()).toContain(`a sync for ${repo} already runs`);
   });

@@ -55,6 +55,6 @@ describe('While tf still reads GitHub for the first time', () => {
         fixTrain,
       ]),
     );
-    expect(await checkout.pushed('split-40-aa', 900)).not.toBe('');
+    expect(await checkout.pushed('split-40-aa')).not.toBe('');
   });
 });

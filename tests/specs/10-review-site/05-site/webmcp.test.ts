@@ -7,7 +7,8 @@ import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
 import { openIssue } from '../../../utils/claude.ts';
-import { reviewSite, SOON_MS } from '../../../utils/mod-tab.ts';
+import { reviewSite } from '../../../utils/mod-tab.ts';
+import { SOON_MS, timeLeft } from '../../../utils/until.ts';
 
 interface Tool {
   name: string;
@@ -111,7 +112,7 @@ describe("The review site's tools", () => {
   test('close_issue closes the issue on GitHub', async () => {
     expect((await call('close_issue', { number: 6 })).refused).toBe(false);
     await expect
-      .poll(() => site().github.writes(), { timeout: SOON_MS })
+      .poll(() => site().github.writes(), { timeout: timeLeft() })
       .toContain('PATCH https://api.github.com/repos/acme/widgets/issues/6');
   });
 

@@ -8,6 +8,7 @@ import { vi } from 'vitest';
 import { REAL_CLAUDE } from '../config.ts';
 import { MOCK } from '../mock-claude/build.ts';
 import { runtimeDir } from './runtime-dir.ts';
+import { timeLeft } from './until.ts';
 
 const mod = fileURLToPath(
   new URL('../../packages/twilight-factory/mod', import.meta.url),
@@ -110,7 +111,7 @@ const findMod =
           throw error;
         }
       },
-      { timeout: 1000, interval: 20 },
+      { timeout: timeLeft(), interval: 20 },
     );
 
 // curtaincall's terminal takes no cwd, so `env -C` sets it.

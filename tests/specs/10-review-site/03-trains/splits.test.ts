@@ -12,9 +12,9 @@ import {
 } from '../../../utils/train.ts';
 import { pushCommit, pushTrain } from '../../../utils/train-git.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 
 const queued = (minutes: number) => ({
   status: 'queued',
@@ -106,7 +106,7 @@ describe('A failed train and its halves', () => {
     const family = tab().page.locator('section.family[data-pull="40"]');
     await family
       .locator(':scope > details > summary')
-      .click({ timeout: WAIT_MS });
+      .click({ timeout: timeLeft() });
     const builds = await family
       .locator(':scope > details[open] ol.tree li')
       .evaluateAll(items =>
@@ -178,7 +178,7 @@ describe('A failed train and its halves', () => {
     // The circle slides there for most of a second, hidden until it lands.
     await page
       .locator('section.apart li.cell[data-pull="12"]')
-      .waitFor({ state: 'attached', timeout: WAIT_MS });
+      .waitFor({ state: 'attached', timeout: timeLeft() });
     expect(await branches('.trains')).not.toContain('split-40-a');
   });
 });

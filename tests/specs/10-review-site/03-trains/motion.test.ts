@@ -13,7 +13,6 @@ import {
   seatOf,
   settledOn,
   trainOfOne,
-  WAIT_MS,
 } from '../../../utils/board-motion.ts';
 import {
   feeder,
@@ -23,6 +22,7 @@ import {
 } from '../../../utils/train.ts';
 import { pushTrain } from '../../../utils/train-git.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 
@@ -149,7 +149,7 @@ describe('Two changes in one second', () => {
         }
       },
       undefined,
-      { timeout: WAIT_MS },
+      { timeout: timeLeft() },
     );
     await seed({ 'pull-requests/12.json': pull(12, { draft: true }) });
     await page.waitForFunction(
@@ -158,7 +158,7 @@ describe('Two changes in one second', () => {
         return (await answer.text()).includes('a draft');
       },
       undefined,
-      { timeout: WAIT_MS },
+      { timeout: timeLeft() },
     );
     await settledOn(page, 'section.apart li.cell[data-pull="12"]', 'draft');
     const moves = await movesOf(page, 13);

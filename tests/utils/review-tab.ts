@@ -3,8 +3,8 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach } from 'vitest';
 import { openPage } from './browser.ts';
-import { SOON_MS } from './mod-tab.ts';
 import { git } from './train-git.ts';
+import { SOON_MS } from './until.ts';
 
 export interface Flag {
   target?: 'pr' | 'commit' | 'file';

@@ -1,14 +1,31 @@
 // biome-ignore lint/plugin: the one loop that polls for an event.
 import { setTimeout as sleep } from 'node:timers/promises';
+import { TestRunner } from 'vitest';
 
 // Between two looks: some looks start a git process, so not every few milliseconds.
 const EVERY_MS = 20;
+
+// Kept back from a test's second, so the wait that ran out fails it and says what it waited for.
+const SPARE_MS = 40;
+const HOOK_MS = 30_000;
+
+// For a page's own waits, which take one number for the whole test.
+export const SOON_MS = 950;
+
+// What the running test has left of its second. A wait with a shorter limit of its own fails on a slow machine where the
+// test would still have passed. Hooks have limits of their own.
+export const timeLeft = () => {
+  const test = TestRunner.getCurrentTest();
+  return test?.meta.bodyAt === undefined
+    ? HOOK_MS
+    : test.meta.bodyAt + test.timeout - SPARE_MS - performance.now();
+};
 
 // Looks with `read` until `done` or `ms` have passed, and gives what it last read.
 export const polled = async <T>(
   read: () => Promise<T> | T,
   done: (value: T) => boolean,
-  ms = 800,
+  ms = timeLeft(),
 ): Promise<T> => {
   const deadline = Date.now() + ms;
   let value = await read();
@@ -20,11 +37,13 @@ export const polled = async <T>(
 };
 
 // Whether `found` came true within `ms`.
-export const until = (found: () => Promise<boolean> | boolean, ms = 800) =>
-  polled(found, Boolean, ms);
+export const until = (
+  found: () => Promise<boolean> | boolean,
+  ms = timeLeft(),
+) => polled(found, Boolean, ms);
 
 // What `run` gives once it stops failing, or its error after `ms`.
-export const retried = async <T>(run: () => Promise<T>, ms = 600) => {
+export const retried = async <T>(run: () => Promise<T>, ms = timeLeft()) => {
   const last = await polled(
     () =>
       run().then(
@@ -44,7 +63,7 @@ export const retried = async <T>(run: () => Promise<T>, ms = 600) => {
 export const settledAfter = (
   output: () => string,
   from: RegExp | number,
-  ms = 800,
+  ms = timeLeft(),
 ) =>
   until(() => {
     const at = typeof from === 'number' ? from : output().search(from);

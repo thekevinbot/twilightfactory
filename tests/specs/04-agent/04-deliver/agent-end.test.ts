@@ -4,7 +4,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { commit, finished, WAIT_MS } from '../../../utils/delivery.ts';
+import { commit, finished } from '../../../utils/delivery.ts';
 import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
@@ -47,9 +47,8 @@ describe('A pull request agent that ends', () => {
     const sinceStart = () =>
       loop.output().slice(loop.output().indexOf('agent: start'));
     expect(
-      await until(
-        () => /^watching: agent end of pull request #40$/m.test(sinceStart()),
-        WAIT_MS,
+      await until(() =>
+        /^watching: agent end of pull request #40$/m.test(sinceStart()),
       ),
     ).toBe(true);
     const head = commit(
@@ -65,8 +64,8 @@ describe('A pull request agent that ends', () => {
         state: 'complete',
       }),
     );
-    expect(
-      await until(() => git(origin, 'rev-parse', BRANCH) === head, WAIT_MS),
-    ).toBe(true);
+    expect(await until(() => git(origin, 'rev-parse', BRANCH) === head)).toBe(
+      true,
+    );
   });
 });

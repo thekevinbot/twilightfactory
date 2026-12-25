@@ -71,12 +71,12 @@ describe('Trains when main moves', () => {
         conclusion: null,
       }),
     });
-    const ticks = await trainTicks(output, 1, 400);
+    const ticks = await trainTicks(output, 1);
     expect(checkout.branch('train')).toBe(train);
     await seedStore(checkout.cwd, {
       'runs/2.json': trainRun(repo, 2, 'train', train),
     });
-    expect(await trainTicks(output, ticks + 1, 400)).toBeGreaterThan(ticks);
+    expect(await trainTicks(output, ticks + 1)).toBeGreaterThan(ticks);
     expect(checkout.branch('train')).toBe(train);
     expect(await pullWrites()).toEqual([]);
   });
@@ -117,7 +117,7 @@ describe('Trains when main moves', () => {
       }),
     });
     await until(() => checkout.branch('split-40-a') === '');
-    await trainTicks(output, 1, 100);
+    await trainTicks(output, 1);
     expect(checkout.branch('split-40-a')).toBe('');
     expect(checkout.branch('split-40-b')).toBe(testing);
     expect(checkout.branch('train')).toBe('');
@@ -144,7 +144,7 @@ describe('Trains when main moves', () => {
         conclusion: null,
       }),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect([checkout.branch('train'), checkout.otherTrains()]).toEqual([
       train,
       [],
@@ -176,7 +176,7 @@ describe('Trains when main moves', () => {
         conclusion: null,
       }),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect([checkout.branch('train'), checkout.otherTrains()]).toEqual([
       train,
       [],
@@ -211,7 +211,7 @@ describe('Trains when main moves', () => {
       ]),
       'runs/2.json': trainRun(repo, 2, 'train', train, running),
     });
-    await trainTicks(output, 1, 400);
+    await trainTicks(output, 1);
     expect(checkout.branch('train')).toBe(train);
     await seedStore(checkout.cwd, {
       'runs/2.json': trainRun(repo, 2, 'train', train, {
@@ -260,7 +260,7 @@ describe('Trains when main moves', () => {
       ]),
       'runs/2.json': trainRun(repo, 2, 'train-2', fixTrain, running),
     });
-    await trainTicks(output, 1, 400);
+    await trainTicks(output, 1);
     expect(checkout.branch('train-2')).toBe(fixTrain);
     await seedStore(checkout.cwd, {
       'runs/2.json': trainRun(repo, 2, 'train-2', fixTrain, {

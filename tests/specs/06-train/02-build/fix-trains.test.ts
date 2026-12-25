@@ -58,7 +58,7 @@ const conflictingFixTrain = async (left = false) => {
 
 // Polls until origin's `branch` holds `sha`, for up to 600ms.
 const reaches = async (origin: string, branch: string, sha: string) => {
-  await until(() => holds(origin, branch, sha), 600);
+  await until(() => holds(origin, branch, sha));
   return holds(origin, branch, sha);
 };
 
@@ -175,7 +175,7 @@ describe('A fix train after its run', () => {
         { number: 41, head: 'split-40-a', sha },
       ]),
     });
-    expect(await checkout.pushed('train', 800)).not.toBe('');
+    expect(await checkout.pushed('train')).not.toBe('');
     expect(holds(origin, 'train', fixed)).toBe(true);
     expect(checkout.branch('split-40-a')).toBe('');
   });
@@ -188,7 +188,7 @@ describe('A fix train after its run', () => {
   test('It rebuilds a fix train without a suspect that conflicts with the new main, and keeps the suspect off the regular train', async () => {
     const { checkout, loop } = await droppedSuspect(false);
     const { origin, heads, main } = checkout;
-    await until(() => holds(origin, 'split-40-a', main), 600);
+    await until(() => holds(origin, 'split-40-a', main));
     expect(holds(origin, 'split-40-a', heads.get(15) ?? '')).toBe(true);
     expect(holds(origin, 'split-40-a', heads.get(12) ?? '')).toBe(false);
     expect(
@@ -209,7 +209,7 @@ describe('A fix train after its run', () => {
   /** Once the dropped suspect's agent pushed a head that merges, it rides the regular train (#2234). */
   test('It puts a dropped suspect on the regular train once its agent pushed', async () => {
     const { checkout, twelve } = await droppedSuspect(true);
-    expect(await checkout.pushed('train', 800)).not.toBe('');
+    expect(await checkout.pushed('train')).not.toBe('');
     expect(holds(checkout.origin, 'train', twelve)).toBe(true);
   });
 
@@ -290,7 +290,7 @@ describe('A split whose pull requests GitHub refuses', () => {
    */
   test('It still builds the regular train, and says so', async () => {
     expect(loop.output()).toContain(REFUSED);
-    expect(await checkout.pushed('train', 800)).not.toBe('');
+    expect(await checkout.pushed('train')).not.toBe('');
     const twenty = checkout.heads.get(20) ?? '';
     expect(holds(checkout.origin, 'train', twenty)).toBe(true);
   });

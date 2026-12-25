@@ -10,9 +10,9 @@ import {
   boxOf,
   chatOf,
   fromBottom,
-  SOON,
   sharedChat,
 } from '../../../utils/chat-site.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const HOOK_MS = 60_000;
 const TURNS = 40;
@@ -91,7 +91,7 @@ describe('The chat', () => {
     expect(session().sent().join()).not.toContain('First line');
     await box.press('Enter');
     await expect
-      .poll(session().sent, SOON)
+      .poll(session().sent, { timeout: timeLeft() })
       .toContain('First line\nsecond line');
     expect(await box.inputValue()).toBe('');
   });
@@ -99,7 +99,9 @@ describe('The chat', () => {
   /** The page keeps no log of its own: a message shows once the session has it, and a reload reads it back. */
   test('shows a message once the session takes it, on the next card and after a reload', async () => {
     await sendFrom(page, 'And this one?');
-    await expect.poll(session().sent, SOON).toContain('And this one?');
+    await expect
+      .poll(session().sent, { timeout: timeLeft() })
+      .toContain('And this one?');
     expect(await chat.getByText('And this one?').count()).toBe(0);
     session().say('user', 'And this one?');
     await chat.getByText('And this one?').waitFor();
@@ -128,7 +130,7 @@ describe('The chat', () => {
       session()
         .sent()
         .find(text => text.startsWith('What is this?'));
-    await expect.poll(asked, SOON).toBeDefined();
+    await expect.poll(asked, { timeout: timeLeft() }).toBeDefined();
     const image = /\/\S+\.png/.exec(asked() ?? '')?.[0] ?? '';
     expect((await readFile(image)).toString('base64')).toBe(PNG);
   });
@@ -149,7 +151,7 @@ describe('The chat', () => {
     const height = () => log.evaluate(element => element.scrollHeight);
     const before = await height();
     session().say('assistant', 'A turn while reading back.');
-    await expect.poll(height, SOON).toBeGreaterThan(before);
+    await expect.poll(height, { timeout: timeLeft() }).toBeGreaterThan(before);
     expect(await log.evaluate(element => element.scrollTop)).toBe(0);
 
     await scrollTo(before * 2);
@@ -230,6 +232,8 @@ describe.each([
   /** It once said Kevin had to go back to a terminal for a new link (#2223). */
   test('takes his message', async () => {
     await sendFrom(page, `From ${name}.`);
-    await expect.poll(session().sent, SOON).toContain(`From ${name}.`);
+    await expect
+      .poll(session().sent, { timeout: timeLeft() })
+      .toContain(`From ${name}.`);
   });
 });

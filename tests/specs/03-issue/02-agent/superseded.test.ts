@@ -42,9 +42,8 @@ describe('Two open pull requests for one issue', () => {
       ...fixes(95),
       ...fixes(97),
     });
-    await until(
-      async () => (await pullWrites()).some(write => write.startsWith(CLOSES)),
-      800,
+    await until(async () =>
+      (await pullWrites()).some(write => write.startsWith(CLOSES)),
     );
     const closed = (await pullWrites()).filter(write =>
       write.startsWith(CLOSES),

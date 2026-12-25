@@ -23,6 +23,7 @@ export default defineConfig({
     include: suite ?? ['tests/specs/**/*.test.ts'],
     globalSetup: ['tests/mock-claude/build.ts'],
     setupFiles: ['tests/utils/file-end.ts'],
+    runner: './tests/utils/body-clock.ts',
     // A worker runs many files, so vitest, the helpers and Chromium load once per worker.
     isolate: false,
     exclude: suite ? configDefaults.exclude : [...configDefaults.exclude, 'tests/specs/budget/**'],

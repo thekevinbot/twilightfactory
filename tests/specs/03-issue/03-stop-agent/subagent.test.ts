@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 /** Issue #91 is claimed, so its subagent starts, then it is iceboxed. */
 describe("Stopping an issue's subagent", () => {
@@ -57,7 +58,7 @@ describe("Stopping an issue's subagent", () => {
           throw new Error('robot kept');
         }
       },
-      { timeout: 900, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
     expect(pid()).toBeUndefined();
   });

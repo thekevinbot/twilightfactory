@@ -21,11 +21,10 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, pushCommit, trainCheckout } from '../../../utils/train-git.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const WAIT_MS = 800;
 
 // The pull request heads merged into origin's `train`.
 const riders = (origin: string) =>
@@ -54,7 +53,7 @@ describe('What git cannot fetch', () => {
         { number: 15, head: 'issue-15', sha: late },
       ]),
     );
-    await checkout.pushed('train', WAIT_MS);
+    await checkout.pushed('train');
     expect(riders(origin)).toEqual([heads.get(12)]);
   });
 
@@ -73,7 +72,7 @@ describe('What git cannot fetch', () => {
     const hourAgo = new Date(Date.now() - 60 * 60_000);
     await utimes(lock, hourAgo, hourAgo);
     await startTrain(checkout, trainStore(checkout, [feeder(checkout, 12)]));
-    expect(await checkout.pushed('train', WAIT_MS)).not.toBe('');
+    expect(await checkout.pushed('train')).not.toBe('');
   });
 });
 
@@ -100,11 +99,11 @@ describe('tf rebuilding itself after a pull of main', () => {
     await startTrain(moved, trainStore(moved, [feeder(moved, 12)]));
     await expect
       .poll(() => existsSync(`${marks}/started`), {
-        timeout: WAIT_MS,
+        timeout: timeLeft(),
         interval: 10,
       })
       .toBe(true);
-    expect(await checkout.pushed('train', WAIT_MS)).not.toBe('');
+    expect(await checkout.pushed('train')).not.toBe('');
     expect(existsSync(`${marks}/done`)).toBe(false);
   });
 });

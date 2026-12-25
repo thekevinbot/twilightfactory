@@ -37,7 +37,7 @@ describe('A worktree that landed on a main tf has not pulled', () => {
       ...closedPull(checkout, 44, 'merged'),
     });
     const swept = () => notices(output(), / \.worktrees\/merged/);
-    await until(() => swept().length > 0, 800);
+    await until(() => swept().length > 0);
     expect(swept()).toEqual([
       'notice: #44 merged: removed .worktrees/merged and branch merged',
     ]);

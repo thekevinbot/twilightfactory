@@ -16,7 +16,7 @@ import {
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
-import { commit, WAIT_MS } from '../../../utils/delivery.ts';
+import { commit } from '../../../utils/delivery.ts';
 import {
   BRANCH,
   PUSH_REFRESH_MS,
@@ -52,9 +52,9 @@ describe("A pull request agent's push", () => {
     /** An agent that amends a pushed commit diverges from its own remote branch. tf merges it in, so the new commit still lands (#1038). */
     test('lands its commits', async () => {
       const { origin, dir } = await deliver();
-      expect(
-        await until(() => subjects(origin).includes('Fix main'), WAIT_MS),
-      ).toBe(true);
+      expect(await until(() => subjects(origin).includes('Fix main'))).toBe(
+        true,
+      );
       expect(git(origin, 'rev-parse', BRANCH)).toBe(
         git(dir, 'rev-parse', 'HEAD'),
       );
@@ -77,9 +77,9 @@ describe("A pull request agent's push", () => {
     /** Someone else's push to the branch survives tf's delivery: tf merges it in and never force-pushes over it (#1038). */
     test('lands its commits and keeps theirs', async () => {
       const { origin } = await deliver();
-      expect(
-        await until(() => subjects(origin).includes('Fix main'), WAIT_MS),
-      ).toBe(true);
+      expect(await until(() => subjects(origin).includes('Fix main'))).toBe(
+        true,
+      );
       expect(subjects(origin)).toContain('Their change');
     });
   });
@@ -103,9 +103,7 @@ describe("A pull request agent's push", () => {
      */
     test("starts the agent again with the refusal's reason in its task", async () => {
       const { cwd, loop, stateFile } = await deliver();
-      expect(await until(() => starts(loop.output()) === 1, WAIT_MS)).toBe(
-        true,
-      );
+      expect(await until(() => starts(loop.output()) === 1)).toBe(true);
       expect(stateOf(stateFile)).toMatchObject({ state: 'working', tries: 2 });
       const { stdout } = await promisify(execFile)(
         'tf',
@@ -142,7 +140,7 @@ describe("A pull request agent's push", () => {
      */
     test('is delivered and starts no agent', async () => {
       const { origin, dir, head, loop, stateFile, ticks } = await deliver();
-      expect(await until(() => !existsSync(stateFile), WAIT_MS)).toBe(true);
+      expect(await until(() => !existsSync(stateFile))).toBe(true);
       expect(git(origin, 'rev-parse', BRANCH)).toBe(head);
       expect(await ticks(2)).toBe(true);
       expect(starts(loop.output())).toBe(0);

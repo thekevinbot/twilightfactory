@@ -8,9 +8,7 @@ import { chatSession } from './chat-session.ts';
 import { sharedLoop } from './warm-loop.ts';
 import { serveWebPane } from './web-pane.ts';
 import { whenDone } from './when-done.ts';
-
-// Inside a test's second, so a wait that fails says what it waited for.
-export const SOON = { timeout: 800 };
+import { SOON_MS } from './until.ts';
 
 // Review flags on origin/main, by their comment and level.
 const flag = (cwd: string, flags: Record<string, number>) => {
@@ -60,7 +58,7 @@ export const sharedChat = (
     open: async (latest: string, address = '/') => {
       const { page } = await openPage(new URL(address, shared.url).href);
       await chatOf(page).getByText(latest, { exact: true }).waitFor();
-      page.setDefaultTimeout(SOON.timeout);
+      page.setDefaultTimeout(SOON_MS);
       return page;
     },
   };

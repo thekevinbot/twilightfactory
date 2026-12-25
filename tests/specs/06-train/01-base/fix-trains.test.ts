@@ -60,7 +60,7 @@ describe('Under merge = train, a fix train left behind main', () => {
       status: 'completed',
       conclusion: 'failure',
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('split-40-b')).toBe(sha);
   });
 
@@ -70,7 +70,7 @@ describe('Under merge = train, a fix train left behind main', () => {
       status: 'in_progress',
       conclusion: null,
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('split-40-a')).toBe(sha);
   });
 
@@ -81,7 +81,7 @@ describe('Under merge = train, a fix train left behind main', () => {
       [12, 15],
       passed,
     );
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('split-40-a')).toBe(sha);
   });
 
@@ -95,7 +95,7 @@ describe('Under merge = train, a fix train left behind main', () => {
         mergeable: 'CONFLICTING',
       },
     );
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('split-40-a')).not.toBe(sha);
   });
 });
@@ -112,7 +112,7 @@ describe('Under merge = train, a fix train on the current main', () => {
         onMain: true,
       },
     );
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('split-40-a')).toBe(sha);
   });
 });

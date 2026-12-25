@@ -51,7 +51,7 @@ describe('Forking a pull request off a train in flight', () => {
         conclusion: null,
       }),
     });
-    await trainTicks(loop.output, 1, 600);
+    await trainTicks(loop.output, 1);
     await promisify(execFile)('tf', ['fork', '15'], {
       cwd,
       env: { ...process.env, ...loop.env },

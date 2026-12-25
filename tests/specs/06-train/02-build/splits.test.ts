@@ -18,6 +18,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const TRAIN_PR = 40;
@@ -54,12 +55,23 @@ const failedTrain = async (
     'runs/9.json': trainRun(repo, 9, name, sha, failed),
   });
   for (const half of halves) {
-    if (!(await checkout.pushed(half, 800))) {
+    if (!(await checkout.pushed(half))) {
       throw new Error(`tf never pushed ${half}`);
     }
   }
   return { checkout, sha, github, output };
 };
+
+// What tf sent GitHub to open each pull request.
+const openedPulls = async ({
+  requests,
+}: Awaited<ReturnType<typeof startTrain>>['github']) =>
+  (await requests())
+    .filter(
+      ({ method, absoluteUrl }) =>
+        method === 'POST' && absoluteUrl.endsWith('/pulls'),
+    )
+    .map(({ body }) => JSON.parse(body) as Record<string, string>);
 
 /** Each test starts tf on a train or a half that has just failed, and reads the branches and pull requests it makes (#1805, #2580). */
 describe('A failed train splits', () => {
@@ -100,24 +112,17 @@ describe('A failed train splits', () => {
       ['split-40-a', 'split-40-b'],
     );
     // tf builds them side by side, so either may open first.
-    const opened = async () =>
-      (await github.requests())
-        .filter(
-          ({ method, absoluteUrl }) =>
-            method === 'POST' && absoluteUrl.endsWith('/pulls'),
-        )
-        .map(({ body }) => JSON.parse(body) as Record<string, string>);
     await expect
       .poll(
         async () =>
-          (await opened())
+          (await openedPulls(github))
             .toSorted((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
             .map(({ head, title, body }) => [
               head,
               title,
               body?.match(/^- #\d+$/gm),
             ]),
-        { timeout: 400, interval: 25 },
+        { timeout: timeLeft(), interval: 25 },
       )
       .toEqual([
         ['split-40-a', 'Split of #40, half a', ['- #12', '- #15']],
@@ -183,7 +188,7 @@ describe('A failed train splits', () => {
       ]),
       'runs/9.json': trainRun(repo, 9, 'train', sha, failed),
     });
-    expect(await now.pushed('culprit-12', 800)).toBe(sha);
+    expect(await now.pushed('culprit-12')).toBe(sha);
     expect(
       (await github.writes()).filter(
         write => write.startsWith('POST') && write.endsWith('/pulls'),
@@ -217,7 +222,7 @@ describe('A failed train splits', () => {
       ]),
       'runs/9.json': trainRun(repo, 9, 'train-5', sha, failed),
     });
-    expect(await checkout.pushed('split-41-a', 800)).not.toBe('');
+    expect(await checkout.pushed('split-41-a')).not.toBe('');
     expect(
       holds(checkout.origin, 'split-41-a', checkout.heads.get(15) ?? ''),
     ).toBe(true);
@@ -245,16 +250,12 @@ describe('A failed train splits', () => {
       ]),
       'runs/9.json': trainRun(repo, 9, 'train', sha, failed),
     });
-    const opened = async () =>
-      (await github.requests())
-        .filter(
-          ({ method, absoluteUrl }) =>
-            method === 'POST' && absoluteUrl.endsWith('/pulls'),
-        )
-        .map(({ body }) => String(JSON.parse(body).head));
-    await expect.poll(opened, { timeout: 800, interval: 25 }).toHaveLength(2);
+    const opened = () => openedPulls(github);
+    await expect
+      .poll(opened, { timeout: timeLeft(), interval: 25 })
+      .toHaveLength(2);
     // tf builds them side by side, so either may open first.
-    const second = (await opened()).toSorted();
+    const second = (await opened()).map(({ head = '' }) => head).toSorted();
     expect(
       second.map(head => [
         holds(checkout.origin, head, heads.get(18) ?? ''),
@@ -297,7 +298,7 @@ describe('A half whose pull request already exists', () => {
           ),
       },
     );
-    if (!(await checkout.pushed('split-40-a', 20_000))) {
+    if (!(await checkout.pushed('split-40-a'))) {
       throw new Error('tf never pushed split-40-a');
     }
   }, 60_000);
@@ -305,8 +306,7 @@ describe('A half whose pull request already exists', () => {
   /** The half's branch stays, so that pull request isn't closed under it; only another refusal deletes it (#2389). */
   test("It keeps the half's branch", async () => {
     const next = (await trainTicks(loop.output, 0, 0)) + 1;
-    const ticks = await trainTicks(loop.output, next, 600);
-    expect(ticks).toBeGreaterThanOrEqual(next);
+    expect(await trainTicks(loop.output, next)).toBeGreaterThanOrEqual(next);
     expect(checkout.branch('split-40-a')).not.toBe('');
     expect(loop.output()).not.toContain('a fix train has no pull request');
   });

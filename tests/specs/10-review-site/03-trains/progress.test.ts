@@ -7,9 +7,9 @@ import { describe, expect, test } from 'vitest';
 import { feeder, trainRun, trainStore } from '../../../utils/train.ts';
 import { pushTrain } from '../../../utils/train-git.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString();
 
@@ -88,7 +88,7 @@ describe('A running train', () => {
   /** Kevin asked how far along a train is, not only that it runs (#2725). */
   test('says how many specs ran and failed, and for how long', async () => {
     expect(
-      await header().locator('.state').textContent({ timeout: WAIT_MS }),
+      await header().locator('.state').textContent({ timeout: timeLeft() }),
     ).toMatch(/running specs, 312 of 545, 2 failed, 1[01]m$/);
   });
 
@@ -98,7 +98,7 @@ describe('A running train', () => {
       'section.lane[data-branch="train"] .failures li',
     );
     await expect
-      .poll(() => failed.count(), { timeout: WAIT_MS, interval: 10 })
+      .poll(() => failed.count(), { timeout: timeLeft(), interval: 10 })
       .toBe(2);
     expect(await failed.locator('.name').allInnerTexts()).toEqual([
       'a.test.ts > It opens the pane',
@@ -115,7 +115,7 @@ describe('A running train', () => {
     expect(
       await header()
         .locator('.countdown')
-        .getAttribute('aria-label', { timeout: WAIT_MS }),
+        .getAttribute('aria-label', { timeout: timeLeft() }),
     ).toMatch(/^the run should end in (?:29|30)m$/);
   });
 
@@ -124,7 +124,7 @@ describe('A running train', () => {
     expect(
       await header()
         .locator('a.run')
-        .getAttribute('href', { timeout: WAIT_MS }),
+        .getAttribute('href', { timeout: timeLeft() }),
     ).toBe(`https://github.com/${repo}/actions/runs/900/job/7`);
   });
 
@@ -140,7 +140,7 @@ describe('A running train', () => {
     await tab().seed({ 'runs/900.json': inStep(train, step) });
     await expect
       .poll(() => header().locator('.state').textContent(), {
-        timeout: WAIT_MS,
+        timeout: timeLeft(),
         interval: 10,
       })
       .toContain(`${doing}, 1`);

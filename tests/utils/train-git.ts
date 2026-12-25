@@ -187,7 +187,7 @@ export const trainCheckout = async (
       name.startsWith('train-'),
     );
   // Origin's `name` once tf has pushed it, or '' after `ms`.
-  const pushed = (name: string, ms: number) =>
+  const pushed = (name: string, ms?: number) =>
     polled(() => branch(name), Boolean, ms);
   return { repo, cwd, origin, main, heads, branch, pushed, otherTrains };
 };

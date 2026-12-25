@@ -3,12 +3,7 @@
  * (#1802). In a file of its own, as a file's loop starts ahead of its tests with one way of merging.
  */
 import { describe, expect, test } from 'vitest';
-import {
-  autoMerged,
-  commit,
-  finished,
-  WAIT_MS,
-} from '../../../utils/delivery.ts';
+import { autoMerged, commit, finished } from '../../../utils/delivery.ts';
 import { warmTrain } from '../../../utils/train.ts';
 import { until } from '../../../utils/until.ts';
 
@@ -24,9 +19,7 @@ describe('A finished issue agent under trains', () => {
         commit(dir, 'a.txt', 'a\n', 'Fix');
       },
     });
-    expect(await until(async () => (await opened()).length > 0, WAIT_MS)).toBe(
-      true,
-    );
+    expect(await until(async () => (await opened()).length > 0)).toBe(true);
     const [pull] = await opened();
     expect(pull).toMatchObject({ head: 'issue-12', base: 'main' });
     expect(pull.body).toContain('Fixes #12');

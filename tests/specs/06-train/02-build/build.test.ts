@@ -67,10 +67,7 @@ describe('A train tick', () => {
       ...trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
     });
     expect(
-      await until(
-        async () => autoMerge(await github.requests()) !== undefined,
-        800,
-      ),
+      await until(async () => autoMerge(await github.requests()) !== undefined),
     ).toBe(true);
     const train = checkout.branch('train');
     const merges = git(
@@ -105,12 +102,9 @@ describe('A train tick', () => {
     });
     await until(
       async () => opened(await loop.github.requests(), 'train') !== undefined,
-      800,
     );
     const ticks = await trainTicks(loop.output, 0, 0);
-    expect(await trainTicks(loop.output, ticks + 1, 400)).toBeGreaterThan(
-      ticks,
-    );
+    expect(await trainTicks(loop.output, ticks + 1)).toBeGreaterThan(ticks);
     expect(
       (await loop.github.writes()).filter(write =>
         write.endsWith('/dispatches'),
@@ -138,7 +132,7 @@ describe('A train tick', () => {
       },
       'runs/902.json': trainRun(repo, 902, 'train', sha, failed),
     });
-    expect(await checkout.pushed('split-40-b', 800)).not.toBe('');
+    expect(await checkout.pushed('split-40-b')).not.toBe('');
   });
 
   /**
@@ -163,7 +157,7 @@ describe('A train tick', () => {
     const ok = await until(async () => {
       const sent = await github.requests();
       return closed(sent, 40) && opened(sent, 'train') !== undefined;
-    }, 800);
+    });
     expect(ok).toBe(true);
   });
 });
@@ -191,7 +185,6 @@ describe('An empty train', () => {
         async () =>
           closed(await github.requests(), 40) &&
           checkout.branch('train') === checkout.main,
-        800,
       ),
     ).toBe(true);
   });
@@ -226,7 +219,7 @@ describe('An empty train', () => {
         } catch {
           return false;
         }
-      }, 800),
+      }),
     ).toBe(true);
   });
 
@@ -244,10 +237,9 @@ describe('An empty train', () => {
         async () =>
           closed(await github.requests(), 40) &&
           checkout.branch('train') === checkout.main,
-        800,
       ),
     ).toBe(true);
-    await trainTicks(output, (await trainTicks(output, 0, 0)) + 1, 300);
+    await trainTicks(output, (await trainTicks(output, 0, 0)) + 1);
     expect(opened(await github.requests(), 'train')).toBeUndefined();
   });
 
@@ -277,10 +269,9 @@ describe('An empty train', () => {
         async () =>
           closed(await github.requests(), 40) &&
           checkout.branch('train') === main,
-        800,
       ),
     ).toBe(true);
-    await trainTicks(output, (await trainTicks(output, 0, 0)) + 1, 300);
+    await trainTicks(output, (await trainTicks(output, 0, 0)) + 1);
     expect(opened(await github.requests(), 'train')).toBeUndefined();
   });
 });

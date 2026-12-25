@@ -14,8 +14,6 @@ import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const WAIT_MS = 800;
 const PULL =
   /^notice: (?:pulled main|did not pull main|ran after_pull|after_pull failed)/;
 const CONFIG = '.twilightfactory.toml';
@@ -34,7 +32,7 @@ type Behind = Awaited<ReturnType<typeof behind>>;
 // What tf says of its pull, once it has said `count` things.
 const said = async ({ checkout }: Behind, count = 1) => {
   const { output } = await startTrain(checkout, trainStore(checkout, []));
-  await until(() => notices(output(), PULL).length >= count, WAIT_MS);
+  await until(() => notices(output(), PULL).length >= count);
   return notices(output(), PULL);
 };
 
@@ -126,7 +124,7 @@ describe('A second pull whose build fails the same way', () => {
   test('tf says so again', async () => {
     const { checkout, cwd } = world;
     await seedStore(cwd, closedPull(checkout, 44, 'merged'));
-    await until(() => notices(output(), PULL).length >= 4, WAIT_MS);
+    await until(() => notices(output(), PULL).length >= 4);
     const pulled = (ref: string) =>
       `notice: pulled main to ${git(cwd, 'rev-parse', '--short', ref)}`;
     expect(notices(output(), PULL)).toEqual(
@@ -171,7 +169,7 @@ describe('A failed build with a failed pull after it', () => {
     git(cwd, 'config', 'branch.main.remote', 'origin');
     await seedStore(cwd, closedPull(checkout, 45, 'merged-too'));
     const since = () => output().slice(before).split('\n');
-    await until(() => since().includes(FAILED), WAIT_MS);
+    await until(() => since().includes(FAILED));
     expect(since().filter(line => PULL.test(line))).toEqual([
       'notice: pulled main: already up to date',
       FAILED,
@@ -225,7 +223,7 @@ describe('A main tf cannot pull', () => {
         notices(output(), PULL).includes(
           'notice: did not pull main: There is no tracking information for main',
         );
-      expect(await until(told, WAIT_MS)).toBe(true);
+      expect(await until(told)).toBe(true);
     });
   });
 

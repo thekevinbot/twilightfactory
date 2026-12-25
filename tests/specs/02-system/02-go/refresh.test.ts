@@ -3,7 +3,6 @@
  * and `TF_REFRESH_MS` overrides it.
  */
 import { describe, expect, test } from 'vitest';
-import { WAIT_MS } from '../../../utils/delivery.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
 import { until } from '../../../utils/until.ts';
 
@@ -27,6 +26,6 @@ describe.each([
     const tries = async () =>
       (await github.writes()).filter(write => write.endsWith('/dispatches'))
         .length;
-    expect(await until(async () => (await tries()) >= 3, WAIT_MS)).toBe(true);
+    expect(await until(async () => (await tries()) >= 3)).toBe(true);
   });
 });

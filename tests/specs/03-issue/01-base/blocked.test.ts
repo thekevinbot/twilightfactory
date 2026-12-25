@@ -66,7 +66,7 @@ const tf = (args: string[]) =>
       env: { ...process.env, ...env },
     });
     return stdout;
-  }, 800);
+  });
 
 /** An issue's rows carry whether an open issue still blocks it. */
 describe('A blocked issue', () => {

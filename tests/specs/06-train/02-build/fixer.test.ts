@@ -18,7 +18,6 @@ import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-const WAIT_MS = 800;
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
@@ -87,7 +86,7 @@ describe("Under merge = train, the fixer's pull request", () => {
       }),
       ...redIssue,
     });
-    await until(async () => autoMerged(await github.requests()), WAIT_MS);
+    await until(async () => autoMerged(await github.requests()));
     const opened = (await github.requests())
       .filter(
         ({ method, absoluteUrl }) =>
@@ -114,7 +113,7 @@ describe("Under merge = train, the fixer's pull request", () => {
       ...redIssue,
     });
     // A tick starts one action's runs, so the train comes on the tick after the sync sees the fork's pull request.
-    await until(() => checkout.branch('fork-15') !== '', WAIT_MS);
+    await until(() => checkout.branch('fork-15') !== '');
     await seedStore(
       checkout.cwd,
       trainStore(checkout, [
@@ -122,7 +121,7 @@ describe("Under merge = train, the fixer's pull request", () => {
         { number: 41, head: 'fork-15', sha: checkout.branch('fork-15') },
       ]),
     );
-    await until(() => checkout.branch('train') !== '', WAIT_MS);
+    await until(() => checkout.branch('train') !== '');
     expect([
       holds(checkout, 'train', 12),
       holds(checkout, 'train', 15),

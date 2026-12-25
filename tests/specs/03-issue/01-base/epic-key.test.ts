@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 /** Epic #120 with one open sub-issue, #121. */
 describe("An epic's row", () => {
@@ -29,7 +30,7 @@ describe("An epic's row", () => {
         expect(await github.writes()).toContainEqual(
           expect.stringMatching(/^POST .*\/issues\/120\/labels$/),
         ),
-      { timeout: 700, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
     expect(existsSync(path.join(cwd, '.worktrees/issue-120'))).toBe(false);
   });

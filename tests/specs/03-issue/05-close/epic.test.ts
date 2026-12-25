@@ -56,9 +56,17 @@ test('It closes an open epic once every sub-issue is closed, and leaves the othe
         issue: absoluteUrl.replace(/.*\/issues\//, '#'),
         body: JSON.parse(String(body)),
       }));
-  await until(async () => (await closes()).length > 0, 600);
-  // Then until the loop next goes quiet, for a wrong close to show.
-  await settledAfter(output, output().length, 400);
+  let before = 0;
+  await until(async () => {
+    const at = output().length;
+    if ((await closes()).length > 0) {
+      return true;
+    }
+    before = at;
+    return false;
+  });
+  // Then until the loop has gone quiet, for a wrong close to show.
+  await settledAfter(output, before);
   const sent = await closes();
   expect(sent[0]).toEqual({
     issue: '#130',

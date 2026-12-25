@@ -12,6 +12,7 @@ import {
   storedWorld,
 } from '../../../utils/agent-world.ts';
 import { claudePerTest, shown } from '../../../utils/claude.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
@@ -52,7 +53,7 @@ describe('A quiet agent', () => {
           throw new Error(`not stopped: ${JSON.stringify(state())}`);
         }
       },
-      { timeout: 900, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
     expect(state()).toMatchObject({ state: 'working', tries: 1 });
   });

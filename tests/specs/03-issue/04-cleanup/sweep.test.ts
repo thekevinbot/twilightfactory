@@ -28,7 +28,6 @@ import {
 import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 
 // Git builds the worktrees in the hooks, with tf waiting beside them for its first sync, so a test's second goes to tf.
 const HOOK_MS = 60_000;
@@ -75,7 +74,7 @@ describe('Worktrees whose work is over', () => {
         ...closedPull(checkout, 41, 'unmerged', false),
         ...closedPull(checkout, 44, 'merged'),
       });
-      await until(() => notices(output(), SWEPT).length >= 3, WAIT_MS);
+      await until(() => notices(output(), SWEPT).length >= 3);
       expect(notices(output(), SWEPT)).toEqual([
         'notice: #41 closed: removed .worktrees/unmerged and branch unmerged',
         'notice: #44 merged: removed .worktrees/merged and branch merged',
@@ -117,7 +116,7 @@ describe('Worktrees whose work is over', () => {
         ...closedPull(checkout, 46, 'finished'),
         ...closedPull(checkout, 50, 'issue-12'),
       });
-      await until(() => notices(output(), SWEPT).length >= 3, WAIT_MS);
+      await until(() => notices(output(), SWEPT).length >= 3);
       expect(notices(output(), SWEPT)).toEqual([
         'notice: #45 merged: removed .worktrees/broken and branch broken',
         'notice: #46 merged: removed .worktrees/finished and branch finished',
@@ -167,7 +166,7 @@ describe('Worktrees whose work is over', () => {
         ...closedPull(checkout, 48, 'locked'),
         ...closedPull(checkout, 51, 'issue-13'),
       });
-      await until(() => notices(output(), SWEPT).length >= 5, WAIT_MS);
+      await until(() => notices(output(), SWEPT).length >= 5);
       expect(notices(output(), SWEPT)).toEqual([
         'notice: #41 closed: kept .worktrees/unpushed: unpushed commits',
         `notice: #43 merged: kept .worktrees/busy: a process is running in it (pid ${busy.pid})`,
@@ -223,7 +222,7 @@ describe('Worktrees whose work is over', () => {
         ...closedPull(checkout, 44, 'merged'),
         ...closedPull(checkout, 45, 'agent-qa'),
       });
-      await until(() => notices(output(), SWEPT).length > 0, WAIT_MS);
+      await until(() => notices(output(), SWEPT).length > 0);
       expect(notices(output(), SWEPT)).toEqual([
         'notice: #44 merged: removed .worktrees/merged and branch merged',
       ]);
@@ -287,7 +286,7 @@ describe('Worktrees whose work is over', () => {
       expect(left(cwd).exists('merged')).toBe(true);
       land(cwd, head, 'Merge merged');
       await seedStore(cwd, closedPull(checkout, 44, 'merged'));
-      await until(() => !left(cwd).exists('merged'), WAIT_MS);
+      await until(() => !left(cwd).exists('merged'));
       expect(left(cwd)).toMatchObject({ folders: [], branches: [] });
     });
   });
@@ -306,7 +305,7 @@ describe('A worktree that changed a moment ago', () => {
       ...trainStore(checkout, []),
       ...closedPull(checkout, 44, 'merged'),
     });
-    await until(() => notices(output(), SWEPT).length > 0, WAIT_MS);
+    await until(() => notices(output(), SWEPT).length > 0);
     expect(notices(output(), SWEPT)).toEqual([
       'notice: #44 merged: kept .worktrees/merged: it changed in the last 10 min, so an agent may still be working in it',
     ]);

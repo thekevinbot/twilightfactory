@@ -6,10 +6,10 @@
 import { describe, expect, test } from 'vitest';
 import { BUSY_PULLS, busyBoard } from '../../../utils/busy-board.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const github = `https://github.com/${repo}`;
-const WAIT_MS = 800;
 
 /** One train testing, one split failed on a single pull request, six pull requests on no train and one agent at work. */
 describe('The trains tab with something in every place', () => {
@@ -27,7 +27,7 @@ describe('The trains tab with something in every place', () => {
   const box = async (selector: string) => {
     const found = await tab()
       .page.locator(selector)
-      .boundingBox({ timeout: WAIT_MS });
+      .boundingBox({ timeout: timeLeft() });
     if (!found) {
       throw new Error(`${selector} is not drawn`);
     }
@@ -41,7 +41,7 @@ describe('The trains tab with something in every place', () => {
     expect(
       await page
         .locator('nav[aria-label="tabs"] a[aria-current="page"]')
-        .getAttribute('data-tab', { timeout: WAIT_MS }),
+        .getAttribute('data-tab', { timeout: timeLeft() }),
     ).toBe('trains');
   });
 
@@ -69,7 +69,7 @@ describe('The trains tab with something in every place', () => {
     const link = (name: string) =>
       lane('train')
         .locator(`header a.${name}`)
-        .getAttribute('href', { timeout: WAIT_MS });
+        .getAttribute('href', { timeout: timeLeft() });
     expect([await link('branch'), await link('run')]).toEqual([
       `${github}/pull/40`,
       `${github}/actions/runs/900`,
@@ -97,7 +97,7 @@ describe('The trains tab with something in every place', () => {
       `section.apart li.cell[data-pull="${pull}"]`,
     );
     expect(
-      await waiting.locator('.why').textContent({ timeout: WAIT_MS }),
+      await waiting.locator('.why').textContent({ timeout: timeLeft() }),
     ).toBe(word);
     expect(await waiting.getAttribute('title')).toBe(
       `Pull request ${pull}: ${reason}`,
@@ -153,9 +153,9 @@ describe('The trains tab with something in every place', () => {
   /** Main is the goal line at the right: a bare line as tall as the lanes, whose color and label say how main is (#2628, #3232). */
   test('draws main as a green line while it passes', async () => {
     const main = tab().page.locator('section.main');
-    expect(await main.getAttribute('aria-label', { timeout: WAIT_MS })).toMatch(
-      /^main: /,
-    );
+    expect(
+      await main.getAttribute('aria-label', { timeout: timeLeft() }),
+    ).toMatch(/^main: /);
     expect(await main.getAttribute('data-tone')).toBe('green');
     expect(await main.textContent()).toBe('');
     expect((await box('section.main')).height).toBeCloseTo(
@@ -198,9 +198,9 @@ describe('The trains tab with something in every place', () => {
   /** Pointing at a circle opens a card on its pull request, so Kevin needn't open GitHub to see what it touches (#3381). */
   test('opens a card on the pull request pointed at', async () => {
     const { page } = tab();
-    await circle(18).hover({ timeout: WAIT_MS, force: true });
+    await circle(18).hover({ timeout: timeLeft(), force: true });
     const card = page.locator('.pull-card:popover-open');
-    await card.waitFor({ timeout: WAIT_MS });
+    await card.waitFor({ timeout: timeLeft() });
     expect(
       await card
         .locator('*:not(:has(*))')
@@ -224,6 +224,6 @@ describe('The trains tab with something in every place', () => {
         .evaluateAll(all => all.map(link => link.getAttribute('href'))),
     ).toEqual([`${github}/pull/18/files`, `${github}/pull/18`]);
     await page.mouse.move(0, 0);
-    await card.waitFor({ state: 'hidden', timeout: WAIT_MS });
+    await card.waitFor({ state: 'hidden', timeout: timeLeft() });
   });
 });

@@ -18,6 +18,7 @@ import {
 import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const column = (page: Page, name: string) =>
   page.locator(`.board-column[data-column="${name}"]`);
@@ -197,7 +198,7 @@ describe('The board while a train runs', () => {
   /** Once a train has it, the pull request is on its way to main, so it leaves the column for open ones (#2689). */
   test('An issue whose pull request rides the train sits in the last column, and does not drag', async () => {
     await page.getByRole('button', { name: 'board', exact: true }).click();
-    await inColumn(page, 'train', 6).waitFor({ timeout: 800 });
+    await inColumn(page, 'train', 6).waitFor({ timeout: timeLeft() });
     expect(await card(page, 6).count()).toBe(1);
     expect(await card(page, 6).getAttribute('draggable')).toBeNull();
   });

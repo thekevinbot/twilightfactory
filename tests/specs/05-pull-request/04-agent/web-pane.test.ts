@@ -20,14 +20,13 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
-import { until } from '../../../utils/until.ts';
+import { timeLeft, until } from '../../../utils/until.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 
 const repo = 'acme/widgets';
 const SPLIT = 'split-19-a';
 // Inside a test's second, so a wait that fails says what it waited for.
-const WAIT_MS = 800;
 
 let checkout: Awaited<ReturnType<typeof trainCheckout>>;
 let session: ReturnType<typeof chatSession>;
@@ -73,7 +72,7 @@ beforeAll(async () => {
 test("A failed split's card shows its culprit's agent, not started and then working, and clicking it opens the agent", async () => {
   expect(await card.locator('header .state').textContent()).toBe('failed');
   await expect
-    .poll(() => card.locator('.agent').textContent(), { timeout: WAIT_MS })
+    .poll(() => card.locator('.agent').textContent(), { timeout: timeLeft() })
     .toBe('pr #16 not started');
 
   const state = path.join(
@@ -90,13 +89,13 @@ test("A failed split's card shows its culprit's agent, not started and then work
   );
   session.subagent('p16', 'pr #16', 'Found why the split failed.');
   const agent = card.getByRole('button', { name: 'pr #16 working' });
-  await agent.waitFor({ timeout: WAIT_MS });
+  await agent.waitFor({ timeout: timeLeft() });
   const entry = page
     .getByRole('complementary', { name: 'chat' })
     .getByRole('list', { name: 'agents' })
     .getByRole('listitem')
     .filter({ hasText: 'pr #16' });
-  await entry.waitFor({ timeout: WAIT_MS });
+  await entry.waitFor({ timeout: timeLeft() });
 
   await agent.click();
   await expect
@@ -105,10 +104,10 @@ test("A failed split's card shows its culprit's agent, not started and then work
         entry
           .getByRole('button', { name: /pr #16/ })
           .getAttribute('aria-expanded'),
-      { timeout: WAIT_MS },
+      { timeout: timeLeft() },
     )
     .toBe('true');
   await expect
-    .poll(() => entry.textContent(), { timeout: WAIT_MS })
+    .poll(() => entry.textContent(), { timeout: timeLeft() })
     .toContain('Found why the split failed.');
 });

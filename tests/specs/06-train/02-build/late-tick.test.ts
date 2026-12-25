@@ -43,7 +43,7 @@ describe('A train build GitHub never answers', () => {
       { status: 200, fixedDelayMilliseconds: 60_000 },
       { status: 200, jsonBody: { id: 1 } },
     ]);
-    expect(await checkout.pushed('train', 900)).not.toBe('');
+    expect(await checkout.pushed('train')).not.toBe('');
     expect(output()).toMatch(LATE);
   });
 });
@@ -58,7 +58,7 @@ describe('A train build whose answer comes too late', () => {
       { status: 422, jsonBody: {}, fixedDelayMilliseconds: 150 },
     ]);
     const ended = () => output().match(ENDED)?.length ?? 0;
-    await until(() => checkout.branch('train') !== '' || ended() >= 2, 850);
+    await until(() => checkout.branch('train') !== '' || ended() >= 2);
     expect(checkout.branch('train')).toBe('');
     expect(ended()).toBeGreaterThanOrEqual(2);
   });

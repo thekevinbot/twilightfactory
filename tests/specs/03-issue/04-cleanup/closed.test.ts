@@ -51,7 +51,6 @@ const world = async (agent: object) => {
     await until(
       () =>
         !(existsSync(dir) || git(checkout.cwd, 'branch', '--list', 'issue-12')),
-      800,
     );
     return !(
       existsSync(dir) || git(checkout.cwd, 'branch', '--list', 'issue-12')

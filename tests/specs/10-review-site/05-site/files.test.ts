@@ -9,8 +9,8 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
-import { reviewSite, SOON_MS } from '../../../utils/mod-tab.ts';
-import { until } from '../../../utils/until.ts';
+import { reviewSite } from '../../../utils/mod-tab.ts';
+import { SOON_MS, timeLeft, until } from '../../../utils/until.ts';
 
 const START_MS = 40_000;
 
@@ -177,7 +177,7 @@ describe('A markdown file', () => {
     await row(page, 'new.txt').waitFor();
     await row(page, 'README.md').click();
     await expect
-      .poll(() => rendered(page, 'Main moved.'), { timeout: SOON_MS })
+      .poll(() => rendered(page, 'Main moved.'), { timeout: timeLeft() })
       .toBe(true);
   });
 });

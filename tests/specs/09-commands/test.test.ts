@@ -29,7 +29,7 @@ const testing = async () => {
     (await loop.github.requests()).find(({ absoluteUrl }) =>
       absoluteUrl.endsWith('/actions/workflows/pr-tests.yml/dispatches'),
     );
-  if (!(await until(async () => (await dispatched()) !== undefined, 700))) {
+  if (!(await until(async () => (await dispatched()) !== undefined))) {
     throw new Error(`tf started no run:\n${loop.output()}${loop.errors()}`);
   }
   const { ref, inputs } = JSON.parse((await dispatched())?.body ?? '');
@@ -128,7 +128,7 @@ describe('A tf test cut off by a restart of the loop', () => {
       'runs/7.json': run(7, ENDED, 'completed'),
       'runs/8.json': run(8, RUNNING, 'in_progress'),
     }));
-    await until(() => !refs().includes(ENDED), 700);
+    await until(() => !refs().includes(ENDED));
     expect(refs()).toBe(RUNNING);
   });
 });

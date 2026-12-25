@@ -6,6 +6,7 @@
 import type { Page } from 'playwright-core';
 import { beforeEach, test } from 'vitest';
 import { chatOf, sharedChat } from '../../../utils/chat-site.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const { open, session } = sharedChat();
 
@@ -20,5 +21,5 @@ test("A session's first agent is listed at once", async () => {
   await chatOf(page)
     .getByRole('list', { name: 'agents' })
     .getByText('issue #9')
-    .waitFor({ timeout: 500 });
+    .waitFor({ timeout: timeLeft() });
 });

@@ -9,12 +9,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { WAIT_MS } from '../../../utils/delivery.ts';
 import { admin, idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
-import { until } from '../../../utils/until.ts';
+import { timeLeft, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 
@@ -204,7 +203,7 @@ describe('Sign-in retry', () => {
       .poll(
         () => loop.starts().map(({ kind, number }) => `${kind} #${number}`),
         {
-          timeout: 900,
+          timeout: timeLeft(),
           interval: 10,
         },
       )
@@ -227,9 +226,9 @@ describe('The start after a sign-in', () => {
   test('tf acts with the token it saved and asks for no new code', async () => {
     const { cwd, sha, github, acted } = at;
     await seedUntested(cwd, sha);
-    expect(
-      await until(async () => (await dispatches(github)) > acted, WAIT_MS),
-    ).toBe(true);
+    expect(await until(async () => (await dispatches(github)) > acted)).toBe(
+      true,
+    );
   });
 });
 
@@ -248,8 +247,6 @@ describe('A signed-in gh', () => {
   test("tf acts with gh's token", async () => {
     const { cwd, sha, github } = at;
     await seedUntested(cwd, sha);
-    expect(
-      await until(async () => (await dispatches(github)) > 0, WAIT_MS),
-    ).toBe(true);
+    expect(await until(async () => (await dispatches(github)) > 0)).toBe(true);
   });
 });

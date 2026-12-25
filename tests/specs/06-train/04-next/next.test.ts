@@ -21,7 +21,6 @@ import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-const WAIT_MS = 800;
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
@@ -87,7 +86,7 @@ const behindTrain = async ({
           method === 'POST' && absoluteUrl.endsWith(`/repos/${repo}/pulls`),
       )
       .map(({ body }) => JSON.parse(body));
-  await until(async () => (await opened()).length > 0, WAIT_MS);
+  await until(async () => (await opened()).length > 0);
   const carried = checkout.branch('train-2')
     ? git(checkout.origin, 'rev-list', 'refs/heads/train-2').split('\n')
     : [];

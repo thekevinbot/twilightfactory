@@ -50,9 +50,7 @@ describe('Halves the sync has not read yet', () => {
    */
   test('It keeps both on its next ticks, once main has moved', async () => {
     const next = (await trainTicks(loop.output, 0, 0)) + 2;
-    expect(await trainTicks(loop.output, next, 800)).toBeGreaterThanOrEqual(
-      next,
-    );
+    expect(await trainTicks(loop.output, next)).toBeGreaterThanOrEqual(next);
     expect(await opened()).toHaveLength(2);
     expect(checkout.branch('split-40-a')).not.toBe('');
     expect(checkout.branch('split-40-b')).not.toBe('');

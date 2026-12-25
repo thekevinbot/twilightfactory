@@ -5,12 +5,8 @@
 import type { Locator, Page } from 'playwright-core';
 import { beforeEach, expect, test } from 'vitest';
 import { chatTurn } from '../../../utils/chat-session.ts';
-import {
-  chatOf,
-  fromBottom,
-  SOON,
-  sharedChat,
-} from '../../../utils/chat-site.ts';
+import { chatOf, fromBottom, sharedChat } from '../../../utils/chat-site.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const EXCHANGES = 300;
 const LATEST = `Turn ${EXCHANGES - 1} answers.`;
@@ -79,7 +75,9 @@ test('It opens at the latest turn, follows new ones, and draws only a few', asyn
   expect(await chat.getByText('Summary up to').count()).toBe(0);
   session().say('assistant', 'A turn after the page opened.');
   await chat.getByText('A turn after the page opened.').waitFor();
-  await expect.poll(() => fromBottom(log), SOON).toBeLessThan(2);
+  await expect
+    .poll(() => fromBottom(log), { timeout: timeLeft() })
+    .toBeLessThan(2);
   expect(await log.locator('.message').count()).toBeLessThan(DRAWN);
 });
 
@@ -95,7 +93,7 @@ test('Scrolled up, it reads back to the start of the session, and still draws on
         });
         return first.count();
       },
-      { ...SOON, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     )
     .toBe(1);
   expect(await log.locator('.message').count()).toBeLessThan(DRAWN);

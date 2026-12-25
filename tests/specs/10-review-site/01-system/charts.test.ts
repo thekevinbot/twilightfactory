@@ -18,6 +18,7 @@ import {
   thisHour,
 } from '../../../utils/system-tab.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const tf = warmLoop(repo);
@@ -73,7 +74,7 @@ const drawn = () =>
       return canvases.length === 5 && canvases.every(hasInk);
     },
     undefined,
-    { timeout: 800 },
+    { timeout: timeLeft() },
   );
 
 /** In the last local hour the pull request of issue #5, opened four hours earlier, and one of no issue landed a minute apart. */

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -36,7 +37,7 @@ describe('A worktree with uncommitted changes', () => {
         expect(loop.output()).toContain(
           'kept .worktrees/spike: uncommitted changes',
         ),
-      { timeout: 800, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
     expect(index()).toBe(before);
   });

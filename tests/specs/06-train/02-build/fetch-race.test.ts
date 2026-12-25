@@ -49,7 +49,7 @@ test('The train is built, with no error shown, though another git process holds 
     checkout,
     trainStore(checkout, [feeder(checkout, 12)]),
   );
-  expect(await checkout.pushed('train', 800)).not.toBe('');
+  expect(await checkout.pushed('train')).not.toBe('');
   expect(await settledAfter(output, LOOKED)).toBe(true);
   expect(output()).not.toContain('cannot lock ref');
 });

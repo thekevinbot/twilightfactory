@@ -5,6 +5,7 @@
 import { expect, test } from 'vitest';
 import { admin } from '../../../utils/github.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const DISPATCHES = `/repos/${repo}/actions/workflows/tests.yml/dispatches`;
@@ -39,7 +40,7 @@ test('tf dispatches again when GitHub never answers its dispatch', async () => {
       async () =>
         (await github.writes()).filter(write => write.endsWith(DISPATCHES))
           .length,
-      { timeout: 850, interval: 25 },
+      { timeout: timeLeft(), interval: 25 },
     )
     .toBeGreaterThanOrEqual(2);
 });

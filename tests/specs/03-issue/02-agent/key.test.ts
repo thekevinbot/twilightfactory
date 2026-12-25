@@ -14,6 +14,7 @@ import {
 } from '../../../utils/agent-world.ts';
 import { claudePerTest, repo, shown } from '../../../utils/claude.ts';
 import { openPull } from '../../../utils/train.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 type Pool = ReturnType<typeof claudePerTest>;
 
@@ -38,7 +39,7 @@ const claimed = (claude: ReturnType<Pool>) =>
         throw new Error(`claimed ${claims.length} times`);
       }
     },
-    { timeout: 700, interval: 10 },
+    { timeout: timeLeft(), interval: 10 },
   );
 
 /** `a` on issue #91, from its row in the list or from its view. */

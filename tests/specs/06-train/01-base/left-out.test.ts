@@ -57,7 +57,7 @@ describe('A failed train whose only pull request conflicts on merge', () => {
         conclusion: 'failure',
       }),
     });
-    expect(await trainTicks(output, 1, 800)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     const edits = (await github.requests()).filter(
       ({ method, absoluteUrl }) =>
         method === 'PATCH' && absoluteUrl.endsWith(`/pulls/${TRAIN_PR}`),

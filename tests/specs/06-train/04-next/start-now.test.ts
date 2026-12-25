@@ -15,10 +15,9 @@ import { feeder, trainRun, trainStore } from '../../../utils/train.ts';
 import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
-import { until } from '../../../utils/until.ts';
+import { timeLeft, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
@@ -66,7 +65,6 @@ const waiting = async (pulls: number[], siteFirst = false) => {
     async () =>
       (await fetch(new URL('api/system', site.url)).catch(() => undefined))
         ?.ok === true,
-    WAIT_MS,
   );
   const { page, button } = await trainsTab(site.url);
   const stop = async () => {
@@ -99,11 +97,11 @@ const trainsTab = async (url: string) => {
   await page
     .locator('nav.pages')
     .getByRole('link', { name: 'trains', exact: true })
-    .click({ timeout: WAIT_MS });
+    .click({ timeout: timeLeft() });
   const button = page.getByRole('button', { name: 'Start a train now' });
   await page
     .locator('button.start-train:enabled')
-    .waitFor({ timeout: WAIT_MS });
+    .waitFor({ timeout: timeLeft() });
   return { page, button };
 };
 
@@ -157,7 +155,7 @@ describe('Start a train now, with a train in flight and two pull requests waitin
     expect(await opened()).toEqual([]);
     await button.click();
     await expect
-      .poll(opened, { timeout: WAIT_MS, interval: 10 })
+      .poll(opened, { timeout: timeLeft(), interval: 10 })
       .toEqual([['train-2', 'Train 2']]);
     expect(trainTwo(checkout)).toEqual([false, true, true]);
   });
@@ -176,7 +174,7 @@ describe("Start a train now, from a review server started before tf's loop", () 
     const { github, button } = world();
     await button.click();
     await expect
-      .poll(openedBy(github), { timeout: WAIT_MS, interval: 10 })
+      .poll(openedBy(github), { timeout: timeLeft(), interval: 10 })
       .toEqual([['train-2', 'Train 2']]);
   });
 });
@@ -194,7 +192,7 @@ describe('Start a train now, when the tab redraws between press and release', ()
     expect(await openedBy(github)()).toEqual([]);
     await page.mouse.up();
     await expect
-      .poll(openedBy(github), { timeout: WAIT_MS, interval: 10 })
+      .poll(openedBy(github), { timeout: timeLeft(), interval: 10 })
       .toEqual([['train-2', 'Train 2']]);
   });
 });

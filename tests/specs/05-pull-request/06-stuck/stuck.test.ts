@@ -81,7 +81,6 @@ const issueRows = async () => {
       issues.length === ISSUES.length &&
       issues.every(({ pullRequests }) => pullRequests.length > 0) &&
       issues.some(({ status }) => status === 'STUCK'),
-    700,
   );
 };
 

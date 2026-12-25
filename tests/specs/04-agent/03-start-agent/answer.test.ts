@@ -10,6 +10,7 @@ import {
   agentWorld,
 } from '../../../utils/agent-world.ts';
 import { claudePerTest } from '../../../utils/claude.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 /** Issue #91 is claimed, so tf asks the mod for its agent. */
 describe("A claimed issue's subagent", () => {
@@ -30,7 +31,7 @@ describe("A claimed issue's subagent", () => {
         expect(await github.writes()).toContainEqual(
           expect.stringMatching(/^POST .*\/pulls$/),
         ),
-      { timeout: 900, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
     const prompts = (await github.requests())
       .filter(({ absoluteUrl }) => absoluteUrl.includes('/v1/messages'))

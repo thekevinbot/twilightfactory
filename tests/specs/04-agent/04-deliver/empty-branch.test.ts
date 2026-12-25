@@ -4,7 +4,7 @@
  * bare origin on disk (#3396).
  */
 import { describe, expect, test } from 'vitest';
-import { commit, finished, WAIT_MS } from '../../../utils/delivery.ts';
+import { commit, finished } from '../../../utils/delivery.ts';
 import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
@@ -37,7 +37,7 @@ const emptied = (dir: string) => {
 
 // What tf did once it rewrote the open pull request's body: the remote branch's head, the new body, and whether it closed the issue.
 const rewritten = async (world: World) => {
-  await until(async () => (await world.edited()).length > 0, WAIT_MS);
+  await until(async () => (await world.edited()).length > 0);
   return {
     remote: git(world.origin, 'rev-parse', 'issue-12'),
     body: (await world.edited())[0]?.body,
@@ -73,9 +73,9 @@ describe('An agent whose branch has no diff from main', () => {
         );
       },
     });
-    expect(
-      await until(async () => (await world.opened()).length > 0, WAIT_MS),
-    ).toBe(true);
+    expect(await until(async () => (await world.opened()).length > 0)).toBe(
+      true,
+    );
     expect((await world.opened())[0]?.body).toContain('Refs #12');
     expect(await closesIssue(world)).toBe(false);
   });

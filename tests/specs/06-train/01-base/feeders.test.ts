@@ -25,7 +25,7 @@ describe('A pull request waiting for a train', () => {
   test('It builds a train from a pull request only the store lists', async () => {
     const checkout = await trainCheckout(repo, [12]);
     await startTrain(checkout, trainStore(checkout, [feeder(checkout, 12)]));
-    await until(() => checkout.branch('train') !== '', 900);
+    await until(() => checkout.branch('train') !== '');
     expect(checkout.branch('train')).not.toBe('');
   });
 
@@ -36,7 +36,7 @@ describe('A pull request waiting for a train', () => {
       checkout,
       trainStore(checkout, [feeder(checkout, 12, 'CONFLICTING')]),
     );
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('train')).toBe('');
     expect(await pullWrites()).toEqual([]);
   });
@@ -69,7 +69,7 @@ describe('A feeder that conflicts with another feeder', () => {
         conclusion: 'failure',
       }),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('train')).toBe(train);
     expect(await pullWrites()).toEqual([]);
   });
@@ -98,7 +98,7 @@ describe('A feeder pushed mid-train', () => {
         conclusion: null,
       }),
     });
-    expect(await trainTicks(output, 1, 900)).toBeGreaterThan(0);
+    expect(await trainTicks(output, 1)).toBeGreaterThan(0);
     expect(checkout.branch('train')).toBe(train);
     expect(await pullWrites()).toEqual([]);
   });

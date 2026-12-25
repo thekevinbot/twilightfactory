@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { agentWorld, issue91, worktreeOf } from '../../../utils/agent-world.ts';
 import { claudePerTest } from '../../../utils/claude.ts';
 import { git } from '../../../utils/train-git.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 /** A push still on its way to origin when the agent's leftovers are stopped. */
 describe('A slow push', () => {
@@ -61,7 +62,7 @@ describe('A slow push', () => {
         expect(await github.writes()).toContainEqual(
           expect.stringMatching(/^POST .*\/pulls$/),
         ),
-      { timeout: 900, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
   });
 });

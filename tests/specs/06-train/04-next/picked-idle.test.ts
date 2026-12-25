@@ -10,7 +10,6 @@ import { trainsTab } from '../../../utils/trains-tab.ts';
 import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const WAIT_MS = 800;
 
 /** #12, #13 and #14 wait. The only train is a fix train, and its run waits for a runner. */
 describe('Picked pull requests with no train open', () => {
@@ -61,7 +60,7 @@ describe('Picked pull requests with no train open', () => {
     const { checkout, seed } = tab();
     expect(await opened()).toEqual([]);
     await seed({ 'runs/9.json': run('in_progress') });
-    await until(async () => (await opened()).length > 0, WAIT_MS);
+    await until(async () => (await opened()).length > 0);
     expect(await opened()).toEqual(['train']);
     const riders = git(
       checkout.origin,

@@ -62,7 +62,7 @@ describe('A pull request that keeps conflicting with main', () => {
         feeder(moved, 18),
       ]),
     );
-    const train = await checkout.pushed('train', 800);
+    const train = await checkout.pushed('train');
     expect(
       [main, ...[18, 15, 12].map(pull => heads.get(pull) ?? '')].map(sha =>
         contains(origin, sha, train),
@@ -76,7 +76,7 @@ describe('A pull request that keeps conflicting with main', () => {
         )
         .map(({ body: sent }) => JSON.parse(sent))
         .find(({ head }) => head === 'train')?.body as string | undefined;
-    const opened = await polled(body, sent => sent !== undefined, 400);
+    const opened = await polled(body, sent => sent !== undefined);
     expect(opened).toBeDefined();
     expect(opened).not.toContain('#15');
   });
