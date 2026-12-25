@@ -15,11 +15,17 @@ const COALESCE_MS = 10;
 export const entity = (run: () => Promise<void>) => {
   let running: Promise<void> | undefined;
   let again = false;
+  // Clears `running` in the same step as the last look at `again`, so no event falls between the two.
   const loop = async () => {
-    do {
-      again = false;
-      await run();
-    } while (again);
+    try {
+      do {
+        again = false;
+        await run();
+      } while (again);
+    } finally {
+      running = undefined;
+      runEnded();
+    }
   };
   return (): Promise<void> => {
     if (running) {
@@ -27,10 +33,7 @@ export const entity = (run: () => Promise<void>) => {
       return running;
     }
     runStarted();
-    running = loop().finally(() => {
-      running = undefined;
-      runEnded();
-    });
+    running = loop();
     return running;
   };
 };
