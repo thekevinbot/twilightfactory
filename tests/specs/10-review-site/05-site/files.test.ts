@@ -160,15 +160,31 @@ describe('A markdown file', () => {
     page.setDefaultTimeout(SOON_MS);
   }, 60_000);
 
-  /** Drawn, it reads best, but Kevin sometimes needs its raw text (#1629). By the machine's name it once showed blank (#2264). */
-  test('Opens drawn, and a button puts its source in its place', async () => {
+  /** Drawn, it reads best (#1629). By the machine's name it once showed blank (#2264). */
+  test('Opens drawn', async () => {
     expect(await rendered(page, 'Top readme.')).toBe(true);
     expect(await rendered(page, '# Demo repo')).toBe(false);
     expect(errors).toEqual([]);
-    await page.getByRole('button', { name: 'Reopen as source file' }).click();
-    await source(page, '# Demo repo').waitFor();
-    expect((await addressOf(page)).pathname).toBe('/files/README.md');
-    expect(await stayed(page)).toBe(true);
+  });
+
+  /** VS Code loads its text editor with the first source it shows, here a code file Kevin looked at before. */
+  describe('Opened after a code file', () => {
+    beforeEach(async () => {
+      await row(page, 'src').click({ timeout: START_MS });
+      await row(page, 'main.ts').click({ timeout: START_MS });
+      await source(page, 'return greeting;').waitFor({ timeout: START_MS });
+      await row(page, 'README.md').click({ timeout: START_MS });
+      await until(() => rendered(page, 'Top readme.'), START_MS);
+      await calm(page);
+    }, 60_000);
+
+    /** Kevin sometimes needs its raw text (#1629). */
+    test('A button puts its source in its place', async () => {
+      await page.getByRole('button', { name: 'Reopen as source file' }).click();
+      await source(page, '# Demo repo').waitFor();
+      expect((await addressOf(page)).pathname).toBe('/files/README.md');
+      expect(await stayed(page)).toBe(true);
+    });
   });
 
   /** Main has moved, and nothing in the tab says so until its tree is refreshed, which brings in main's new file. */
