@@ -49,11 +49,13 @@ const asked = () =>
 
 /** All three conflict from the start, so tf looks at them in one go. */
 describe('Three pull requests that need an agent at once', () => {
-  const three = given(() => Promise.resolve(conflicting([41, 42, 43])));
+  given(async () => {
+    await tf().seed(conflicting([41, 42, 43]));
+    await until(() => asked().length > 0);
+  });
 
   /** None of the three agents ever gets going, and tf still asks for each. */
   test('An agent that never starts does not hold up the other pull requests’', async () => {
-    await tf().seed(three());
     await until(() => asked().length >= 3);
     expect(asked()).toEqual([41, 42, 43]);
   });

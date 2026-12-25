@@ -13,7 +13,6 @@ import {
   finished,
   STATE_FILE,
 } from '../../../utils/delivery.ts';
-import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
 
@@ -33,13 +32,6 @@ const old = readme([
   'C -- yes --> X[CLOSE]',
   'C -- no --> O[OLD]',
 ]);
-
-warmTrain('acme/widgets', {
-  merge: 'main',
-  onMain: cwd => {
-    commit(cwd, MACHINE, old, 'Document the issue machine');
-  },
-});
 
 const opens = async ({
   opened,
@@ -170,6 +162,9 @@ describe('A finished issue agent whose commit asks for approval', () => {
 /** An issue's agent that changed a state machine's README. */
 describe("A finished issue agent that changed a machine's diagram", () => {
   const finishedAgent = finished({
+    onMain: cwd => {
+      commit(cwd, MACHINE, old, 'Document the issue machine');
+    },
     commits: dir => {
       commit(
         dir,

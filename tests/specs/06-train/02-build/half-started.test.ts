@@ -15,7 +15,7 @@ import {
 } from '../../../utils/train.ts';
 import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 import { openedPulls, ridersOn } from '../../../utils/train-outcome.ts';
-import { settledAfter } from '../../../utils/until.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -48,7 +48,7 @@ test('It starts a fix train for #21 alone once #18 of failed train #40 is on spl
     }),
   });
   expect(await checkout.pushed('split-40-2-a')).not.toBe('');
-  expect(await settledAfter(output, LOOKED)).toBe(true);
+  expect(await until(() => LOOKED.test(output()))).toBe(true);
   const opened = await openedPulls(github);
   expect(opened.map(({ head }) => head)).toEqual(['split-40-2-a']);
   expect(ridersOn(checkout, 'split-40-2-a')).toEqual([21]);

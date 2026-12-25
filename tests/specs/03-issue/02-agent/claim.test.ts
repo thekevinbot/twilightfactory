@@ -19,7 +19,7 @@ warmTrain(repo, { merge: 'main' });
 // `tf claim 12 ...flags` in a checkout whose issue-12 agent left `state`. Every write tf made to GitHub, by path.
 const claimWith = async (state: object | undefined, ...flags: string[]) => {
   const { cwd } = await trainCheckout(repo, []);
-  const warm = takeWarm(cwd, () => true);
+  const warm = takeWarm(cwd);
   if (!warm) {
     throw new Error('no loop is waiting in the checkout');
   }

@@ -9,26 +9,23 @@ import { describe, expect, test } from 'vitest';
 import { commit } from '../../../utils/delivery.ts';
 import {
   BRANCH,
-  PUSH_REFRESH_MS,
   pushedOnce,
   starts,
   stateOf,
   theirs,
 } from '../../../utils/push.ts';
-import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
 
-warmTrain('acme/widgets', { merge: 'main', refreshMs: PUSH_REFRESH_MS });
-
 // The agent's next commit edits the line someone else changed on the remote branch.
-const conflicting = (tries: number) => {
+const conflicting = (tries: number, refreshMs?: number) => {
   let their = '';
   const deliver = pushedOnce(
     dir => {
       commit(dir, 'tab.ts', 'mine\n', 'My change');
     },
     {
+      refreshMs,
       state: { tries },
       before: ({ cwd, origin }) => {
         their = theirs(cwd, origin, 'tab.ts', 'theirs\n');
@@ -88,7 +85,7 @@ describe("A pull request agent's push that conflicts", () => {
 
   /** Three more tries from the remote branch's own head conflicted too. */
   describe('on its sixth try', () => {
-    const deliver = conflicting(6);
+    const deliver = conflicting(6, 100);
 
     /**
      * At six tries tf resets the worktree and gives up on the agent, without a comment or a label. A stuck agent ends

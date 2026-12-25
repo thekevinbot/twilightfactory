@@ -3,18 +3,16 @@ import path from 'node:path';
 import { commit, type Finished, finished } from './delivery.ts';
 import { git } from './train-git.ts';
 
-export const PUSH_REFRESH_MS = 100;
 export const BRANCH = 'issue-12';
 
 // The agent's first commit, pushed, with pull request #40 open on it, then `next` on top.
 export const pushedOnce = (
   next: (dir: string) => void,
-  options: Omit<Finished, 'commits' | 'open' | 'agent' | 'refreshMs'> = {},
+  options: Omit<Finished, 'commits' | 'open' | 'agent'> = {},
   message = 'Keep a tab picked while the issue loads',
 ) => {
   let pushed = '';
   return finished({
-    refreshMs: PUSH_REFRESH_MS,
     ...options,
     agent: 'pull',
     commits: dir => {

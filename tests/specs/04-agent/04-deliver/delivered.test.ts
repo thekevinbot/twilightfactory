@@ -4,17 +4,13 @@
  */
 import { describe, expect, test } from 'vitest';
 import { commit, finished } from '../../../utils/delivery.ts';
-import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
-
-const refreshMs = 50;
-warmTrain('acme/widgets', { merge: 'train', refreshMs });
 
 /** Issue #12 with its pull request #40 open at the agent's last commit. */
 describe('A delivered issue', () => {
   const finishedAgent = finished({
     merge: 'train',
-    refreshMs,
+    refreshMs: 50,
     commits: dir => {
       commit(dir, 'a.txt', 'a\n', 'Fix the thing');
       git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/issue-12');

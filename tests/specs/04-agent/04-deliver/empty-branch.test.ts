@@ -5,12 +5,8 @@
  */
 import { describe, expect, test } from 'vitest';
 import { commit, finished } from '../../../utils/delivery.ts';
-import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
-
-const refreshMs = 50;
-warmTrain('acme/widgets', { merge: 'main', refreshMs });
 
 type World = Awaited<ReturnType<ReturnType<typeof finished>>>;
 
@@ -59,7 +55,6 @@ const emptiedAndOpen = () => {
 /** An agent that finds nothing to change may still commit an empty note. */
 describe('An agent whose only commit is empty', () => {
   const finishedAgent = finished({
-    refreshMs,
     commits: dir => {
       git(
         dir,
@@ -85,7 +80,7 @@ describe('An agent whose only commit is empty', () => {
 
 /** An agent can revert its own pushed work, which leaves its open pull request with no diff from main. */
 describe('An issue agent that reverted its pushed work', () => {
-  const finishedAgent = finished({ ...emptiedAndOpen(), refreshMs });
+  const finishedAgent = finished(emptiedAndOpen());
 
   /** Once the branch is empty again, the open pull request's body loses its `Fixes` line. */
   test("has `Fixes` dropped from its open pull request's body", async () => {
@@ -103,7 +98,7 @@ describe("A pull request's agent that reverted the branch's work", () => {
   const finishedAgent = finished({
     agent: 'pull',
     ...emptiedAndOpen(),
-    refreshMs,
+    refreshMs: 50,
   });
 
   /** So the same holds when it is the one that empties the branch. */

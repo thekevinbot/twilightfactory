@@ -194,12 +194,7 @@ const boot = async (
 
 // Before each test, starts tf in a checkout whose first sync isn't done, where it waits. The test's trainCheckout and
 // startTrain take it, so the test's second goes to what tf does and not to tf starting (#3396).
-interface Warm extends Awaited<ReturnType<typeof boot>> {
-  merge: 'main' | 'train';
-  // How often it ticks with nothing new, when not the default.
-  refreshMs?: number | undefined;
-}
-const warmLoops = new Map<string, Warm>();
+const warmLoops = new Map<string, Awaited<ReturnType<typeof boot>>>();
 export const warmTrain = (
   repo: string,
   {
@@ -207,7 +202,10 @@ export const warmTrain = (
     refreshMs,
     env,
     onMain,
-  }: Partial<Pick<Warm, 'merge' | 'refreshMs'>> & {
+  }: {
+    merge?: 'main' | 'train';
+    // How often it ticks with nothing new, when not the default.
+    refreshMs?: number | undefined;
     // Commits on main before tf starts.
     onMain?: (cwd: string) => void;
     // tf's own settings, such as how long a tick may take.
@@ -230,7 +228,7 @@ export const warmTrain = (
       checkout.main = git(checkout.cwd, 'rev-parse', 'HEAD');
     }
     const booted = await boot(checkout, { refreshMs, ...(env ? { env } : {}) });
-    warmLoops.set(checkout.cwd, { ...booted, merge, refreshMs });
+    warmLoops.set(checkout.cwd, booted);
     waiting = { cwd: checkout.cwd, env: booted.loop.env };
     // Its first tick finds no sync and does nothing.
     await trainLooks(booted.loop.output, 1, 30_000);
@@ -241,24 +239,21 @@ export const warmTrain = (
   return () => waiting;
 };
 
-// The loop waiting in `cwd`, for a test to use once. One that can't be used is stopped.
-export const takeWarm = (cwd: string, usable: (warm: Warm) => boolean) => {
+// The loop waiting in `cwd`, for a test to use once.
+export const takeWarm = (cwd: string) => {
   const warm = warmLoops.get(cwd);
   warmLoops.delete(cwd);
-  if (warm && !usable(warm)) {
-    warm.loop.stop();
-    return;
-  }
   return warm;
 };
 
-// tf's loop on `checkout` with `files` in its store, GitHub answering only writes. `answers` needs a loop of its own.
+// tf's loop on `checkout` with `files` in its store, GitHub answering only writes. `answers` is for one
+// that wasn't waiting.
 export const startTrain = async (
   checkout: Checkout,
   files: Record<string, unknown>,
   { answers, answer }: { answers?: boolean; answer?: Answer } = {},
 ) => {
-  const waiting = takeWarm(checkout.cwd, () => answers === undefined);
+  const waiting = takeWarm(checkout.cwd);
   // What a warm loop printed while it waited isn't the test's.
   const before = waiting?.loop.output().length ?? 0;
   if (waiting) {

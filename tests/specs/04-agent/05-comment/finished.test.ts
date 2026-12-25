@@ -16,12 +16,8 @@ import {
 import { FILED, issueIdOf } from '../../../utils/github-issues.ts';
 import { given } from '../../../utils/given.ts';
 import { seedStore } from '../../../utils/store.ts';
-import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
-
-const refreshMs = 50;
-warmTrain('acme/widgets', { merge: 'main', refreshMs });
 
 type World = Awaited<ReturnType<ReturnType<typeof finished>>>;
 
@@ -30,7 +26,6 @@ const startedAgain = ({ loop }: World) => loop.starts().length > 0;
 // An issue's agent with no commits, which left these files beside its state file.
 const left = (files: Record<string, string>, more: Partial<Finished> = {}) =>
   finished({
-    refreshMs,
     commits: () => undefined,
     before: ({ cwd }) => {
       for (const [name, text] of Object.entries(files)) {
@@ -41,8 +36,9 @@ const left = (files: Record<string, string>, more: Partial<Finished> = {}) =>
   });
 
 // The same from the agent of pull request #40, whose one commit is pushed.
-const pullLeft = (files: Record<string, string>) =>
+const pullLeft = (files: Record<string, string>, refreshMs?: number) =>
   left(files, {
+    refreshMs,
     agent: 'pull',
     commits: dir => {
       commit(dir, 'a.txt', 'a\n', 'Fix the thing');
@@ -53,7 +49,10 @@ const pullLeft = (files: Record<string, string>) =>
 
 /** It names the open issues it waits on, one `#N` a line (#1758). */
 describe("An issue's agent that says which issues block it", () => {
-  const finishedAgent = left({ 'agent/blocked-by.md': '#20\n#21\n' });
+  const finishedAgent = left(
+    { 'agent/blocked-by.md': '#20\n#21\n' },
+    { refreshMs: 50 },
+  );
 
   /** GitHub then shows what the issue waits on, and tf holds it while they are open. */
   test('has each linked as blocking its issue, which then waits', async () => {
@@ -120,7 +119,10 @@ describe("An issue's agent blocked by something nobody has filed", () => {
 
 /** An issue never rests: with nothing to change, its agent commits a review file that says why (#1463). */
 describe("An issue's agent that finished with nothing", () => {
-  const finishedAgent = left({ 'agent/comment.md': 'Nothing to change.\n' });
+  const finishedAgent = left(
+    { 'agent/comment.md': 'Nothing to change.\n' },
+    { refreshMs: 50 },
+  );
 
   /** Whatever it wrote stays off the issue. */
   test('is started again, and nothing is posted', async () => {
@@ -133,9 +135,10 @@ describe("An issue's agent that finished with nothing", () => {
 
 /** With nothing to change, it answers whoever asked. */
 describe("A pull request's agent that finished with a comment and no commit", () => {
-  const finishedAgent = pullLeft({
-    'pr/comment.md': 'The check already covers this.\n',
-  });
+  const finishedAgent = pullLeft(
+    { 'pr/comment.md': 'The check already covers this.\n' },
+    50,
+  );
 
   /** Once, though tf looks at the finished agent on every tick. */
   test('has its comment posted on the pull request, once', async () => {

@@ -1,10 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { beforeEach, onTestFinished } from 'vitest';
-import { idleGitHub } from './github.ts';
-import { startedLoop } from './loop.ts';
+import { beforeEach } from 'vitest';
 import { mainRun, seedStore } from './store.ts';
-import { openPull, takeWarm, trainRules } from './train.ts';
+import { openPull, takeWarm, trainRules, warmTrain } from './train.ts';
 import { git, trainCheckout } from './train-git.ts';
 import { until } from './until.ts';
 
@@ -64,7 +62,9 @@ export interface Finished {
   // Other files in the sync's store, given the open pull request's head.
   store?: (open?: string) => Record<string, unknown>;
   // How often the loop ticks with nothing new, for specs that wait on a tick that changes nothing.
-  refreshMs?: number;
+  refreshMs?: number | undefined;
+  // Commits on main before the loop starts.
+  onMain?: (cwd: string) => void;
 }
 
 export const issue12 = (labels: string[], more = {}) => ({
@@ -88,7 +88,6 @@ const agentDone = async ({
   open: openAt,
   state = {},
   before,
-  refreshMs,
   pull = {},
   store = () => ({}),
 }: Finished) => {
@@ -96,10 +95,6 @@ const agentDone = async ({
   const made = await trainCheckout(repo, []);
   const { cwd } = made;
   git(cwd, 'config', 'core.hooksPath', path.join(cwd, '.git', 'hooks'));
-  writeFileSync(
-    path.join(cwd, '.twilightfactory.toml'),
-    `merge = "${merge}"\n`,
-  );
   const main = git(cwd, 'rev-parse', 'HEAD');
   const dir = path.join(cwd, '.worktrees/issue-12');
   git(cwd, 'worktree', 'add', '-q', dir, '-b', 'issue-12', 'origin/main');
@@ -112,11 +107,11 @@ const agentDone = async ({
   );
   before?.(made);
   return async () => {
-    const warm = takeWarm(
-      cwd,
-      waiting => waiting.merge === merge && waiting.refreshMs === refreshMs,
-    );
-    const github = warm?.github ?? (await idleGitHub(repo, main));
+    const warm = takeWarm(cwd);
+    if (!warm) {
+      throw new Error('no loop is waiting in this checkout');
+    }
+    const { github, loop } = warm;
     await seedStore(cwd, {
       ...(merge === 'train' ? trainRules : {}),
       'main.json': { branch: 'main', sha: main },
@@ -133,18 +128,6 @@ const agentDone = async ({
         : {}),
       ...store(open),
     });
-    const loop =
-      warm?.loop ??
-      (await startedLoop(cwd, {
-        ...github.env,
-        ...(refreshMs ? { TF_REFRESH_MS: String(refreshMs) } : {}),
-      }));
-    if (!warm) {
-      onTestFinished(async () => {
-        loop.stop();
-        await github.stop();
-      });
-    }
     const sent = (method: string, route: string) => async () =>
       sentTo(await github.requests(), method, route);
     return {
@@ -175,8 +158,10 @@ const agentDone = async ({
   };
 };
 
-// The git work is done before each test of the describe, as it took up to half of a test's second.
+// The loop is started and the git work done before each test of the describe, as either took up to half of a test's second.
 export const finished = (options: Finished) => {
+  const { merge = 'main', refreshMs, onMain } = options;
+  warmTrain(repo, { merge, refreshMs, ...(onMain ? { onMain } : {}) });
   let ready: Awaited<ReturnType<typeof agentDone>> | undefined;
   beforeEach(async () => {
     ready = await agentDone(options);

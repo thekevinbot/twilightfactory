@@ -1,13 +1,10 @@
 /**
  * Under `merge = "train"` a train lands an issue agent's pull request, so tf opens it ready and turns no auto-merge on
- * (#1802). In a file of its own, as a file's loop starts ahead of its tests with one way of merging.
+ * (#1802).
  */
 import { describe, expect, test } from 'vitest';
 import { autoMerged, commit, finished } from '../../../utils/delivery.ts';
-import { warmTrain } from '../../../utils/train.ts';
 import { until } from '../../../utils/until.ts';
-
-warmTrain('acme/widgets', { merge: 'train' });
 
 /** An issue's agent that finished with commits, under trains. */
 describe('A finished issue agent under trains', () => {

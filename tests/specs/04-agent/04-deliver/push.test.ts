@@ -19,17 +19,13 @@ import { describe, expect, test } from 'vitest';
 import { commit } from '../../../utils/delivery.ts';
 import {
   BRANCH,
-  PUSH_REFRESH_MS,
   pushedOnce,
   starts,
   stateOf,
   theirs,
 } from '../../../utils/push.ts';
-import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
-
-warmTrain('acme/widgets', { merge: 'main', refreshMs: PUSH_REFRESH_MS });
 
 const hook = (cwd: string, script: string) => {
   const file = path.join(cwd, '.git', 'hooks', 'pre-push');
@@ -124,6 +120,7 @@ describe("A pull request agent's push", () => {
         commit(worktree, 'tab.ts', 'mine\n', 'My change');
       },
       {
+        refreshMs: 100,
         // Another push of the same commit lands first, so this one's expected remote value is stale.
         before: made => {
           hook(
@@ -155,6 +152,7 @@ describe("A pull request agent's push", () => {
         commit(worktree, 'tab.ts', 'mine\n', 'My change');
       },
       {
+        refreshMs: 100,
         state: { tries: 3 },
         // Gone, but at the same URL, so tf still reads its repo from the remote.
         before: ({ origin }) => {

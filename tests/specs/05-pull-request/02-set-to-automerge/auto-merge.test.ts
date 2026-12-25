@@ -78,11 +78,15 @@ describe('Auto-merge on an open pull request', () => {
       35: {},
       36: { draft: true },
     });
-    const sent = await polled(
-      mutations,
-      found =>
-        found.filter(({ name }) => name === 'enablePullRequestAutoMerge')
-          .length >= 2,
+    // Each may get the mutation again until the sync has read it back.
+    const sent = await polled(mutations, found =>
+      ['PR_35', 'PR_36'].every(id =>
+        found.some(
+          ({ name, variables }) =>
+            name === 'enablePullRequestAutoMerge' &&
+            variables.pullRequestId === id,
+        ),
+      ),
     );
     expect(
       sent
