@@ -5,6 +5,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { openIssue } from '../../../utils/claude.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { seedStore } from '../../../utils/store.ts';
@@ -12,6 +13,7 @@ import { tfBuild } from '../../../utils/tf-build.ts';
 import { trainStore, trainTicks } from '../../../utils/train.ts';
 import { pushCommit, trainCheckout } from '../../../utils/train-git.ts';
 import { whenDone } from '../../../utils/when-done.ts';
+import { polled } from '../../../utils/until.ts';
 import { trackMain } from '../../../utils/worktrees.ts';
 
 const repo = 'acme/widgets';
@@ -117,6 +119,43 @@ describe('A build that lands while tf reads which build it is', () => {
   test('tf ends as it does for any new build', () => {
     expect(ended.code).toBe(0);
     expect(ended.lines).toContain(EXIT);
+  });
+});
+
+/** The sync writes what it reads from GitHub while tf restarts, so tf is always reading some of it as it ends. */
+describe('A build that lands while the store changes', () => {
+  let code: number | null = null;
+  let lines: string[] = [];
+  beforeAll(async () => {
+    const build = tfBuild();
+    const checkout = await trainCheckout(repo, []);
+    const loop = await started(checkout, build.cli);
+    await trainTicks(loop.output, 1, 30_000);
+    let title = 0;
+    const writes = setInterval(() => {
+      title += 1;
+      const issues = Array.from({ length: 1000 }, (_, index) =>
+        openIssue(index + 1, `Title ${title}`),
+      );
+      seedStore(checkout.cwd, Object.assign({}, ...issues));
+    }, 20);
+    build.rebuild('');
+    await polled(
+      () => loop.output().split('\n'),
+      printed => printed.includes(EXIT),
+      30_000,
+    );
+    clearInterval(writes);
+    const late = setTimeout(loop.stop, 10_000);
+    code = await loop.exited;
+    clearTimeout(late);
+    lines = loop.output().split('\n');
+  }, 60_000);
+
+  /** It said it was ending and then hung for good, so no new loop started and the pane waited on it (#3396). */
+  test('tf ends as it does for any new build', () => {
+    expect(lines).toContain(EXIT);
+    expect(code).toBe(0);
   });
 });
 
