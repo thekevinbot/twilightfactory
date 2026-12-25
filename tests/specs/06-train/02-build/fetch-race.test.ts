@@ -19,10 +19,10 @@ import { until } from '../../../utils/until.ts';
 const repo = 'acme/widgets';
 warmTrain(repo);
 
-// Another git process holds `branch` during the checkout's first fetch, and has let go by its second. The pull request's
-// look and the train's each fetch, in either order. An error in the train's leaves the train unbuilt for a minute, and
-// one in the pull request's leaves its look unfinished.
-const heldForOneFetch = async (cwd: string, branch: string) => {
+// Another git process holds `branch` during the checkout's first two fetches, and has let go by its third. The pull
+// request's look and the train's each fetch, in either order, so one of the two is the train's. The pull request's look
+// says nothing of a failed fetch. git itself waits 100 ms for a held branch, which here would only cost the test time.
+const heldForTwoFetches = async (cwd: string, branch: string) => {
   const lock = path.join(cwd, '.git/refs/remotes/origin', `${branch}.lock`);
   const seen = path.join(cwd, '.git/fetches');
   const script = path.join(cwd, '.git/upload-pack.sh');
@@ -30,19 +30,20 @@ const heldForOneFetch = async (cwd: string, branch: string) => {
     script,
     `#!/bin/sh
 echo fetch >> '${seen}'
-if [ "$(wc -l < '${seen}')" -gt 1 ]; then rm -f '${lock}'; else touch '${lock}'; fi
+if [ "$(wc -l < '${seen}')" -gt 2 ]; then rm -f '${lock}'; else touch '${lock}'; fi
 exec git-upload-pack "$@"
 `,
   );
   await chmod(script, 0o755);
   git(cwd, 'config', 'remote.origin.uploadpack', script);
+  git(cwd, 'config', 'core.filesRefLockTimeout', '0');
 };
 
 const held = given(async () => {
   const checkout = await trainCheckout(repo, [12]);
   const { cwd, origin, main } = checkout;
   git(origin, 'update-ref', 'refs/heads/train-3', main);
-  await heldForOneFetch(cwd, 'train-3');
+  await heldForTwoFetches(cwd, 'train-3');
   return checkout;
 });
 

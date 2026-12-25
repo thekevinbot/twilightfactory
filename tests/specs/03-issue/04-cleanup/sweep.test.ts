@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { looked } from '../../../utils/push.ts';
 import { seedStore } from '../../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import {
@@ -266,29 +267,35 @@ describe('Worktrees whose work is over', () => {
       });
     });
   });
+});
 
-  /** One worktree, pushed and not merged yet. */
-  describe('with its pull request still open', () => {
-    let head = '';
-    beforeEach(() => {
-      const checkout = world();
-      ({ head } = pushedWorktree(checkout, 'merged'));
-    }, HOOK_MS);
+/**
+ * One worktree, pushed and not merged yet, whose pull request tf has seen open. The repository lands pull requests one by
+ * one, so tf has nothing to do for this one but turn on auto-merge.
+ */
+describe('A worktree whose pull request is still open', () => {
+  warmTrain(repo, { merge: 'main', env: { TF_HUNG_MS: '1' } });
+  const world = tracked();
+  let head = '';
+  beforeEach(async () => {
+    const checkout = world();
+    ({ head } = pushedWorktree(checkout, 'merged'));
+    const { output } = await startTrain(
+      checkout,
+      trainStore(checkout, [{ number: 44, head: 'merged', sha: head }]),
+    );
+    await until(() => output().includes(looked(44)));
+  }, HOOK_MS);
 
-    /** The merge itself starts the cleanup, with no wait for tf's next look (#670). */
-    test('A pull request that merges while tf runs loses its worktree at once', async () => {
-      const checkout = world();
-      const { cwd } = checkout;
-      const store = trainStore(checkout, [
-        { number: 44, head: 'merged', sha: head, mergeable: 'CONFLICTING' },
-      ]);
-      await startTrain(checkout, store);
-      expect(left(cwd).exists('merged')).toBe(true);
-      land(cwd, head, 'Merge merged');
-      await seedStore(cwd, closedPull(checkout, 44, 'merged'));
-      await until(() => !left(cwd).exists('merged'));
-      expect(left(cwd)).toMatchObject({ folders: [], branches: [] });
-    });
+  /** The merge itself starts the cleanup, with no wait for tf's next look (#670). */
+  test('It goes at once when its pull request merges while tf runs', async () => {
+    const checkout = world();
+    const { cwd } = checkout;
+    expect(left(cwd).exists('merged')).toBe(true);
+    land(cwd, head, 'Merge merged');
+    await seedStore(cwd, closedPull(checkout, 44, 'merged'));
+    await until(() => !left(cwd).exists('merged'));
+    expect(left(cwd)).toMatchObject({ folders: [], branches: [] });
   });
 });
 

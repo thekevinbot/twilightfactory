@@ -43,7 +43,7 @@ const pull = (sha: string, comments: object[]) => ({
   }),
 });
 
-// Pull request #92 is open with its head committed long before any comment on it.
+// Pull request #92 is open in issue #91's worktree, with its head committed long before any comment on it.
 const pulledWorld = async () => {
   const made = await trainCheckout(repo, [92], {
     committed: new Date('2026-12-01T00:00:00Z'),
@@ -52,6 +52,8 @@ const pulledWorld = async () => {
   const sha = made.heads.get(92) ?? '';
   git(cwd, 'push', '-q', 'origin', `${sha}:refs/heads/issue-91`);
   git(cwd, 'fetch', '-q', 'origin');
+  const worktree = path.join(cwd, '.worktrees/issue-91');
+  git(cwd, 'worktree', 'add', '-q', worktree, '-b', 'issue-91', sha);
   return {
     cwd,
     sha: main,
@@ -150,15 +152,17 @@ describe("An issue row whose pull request's agent works", () => {
     env: { TF_SPIN_FRAME: '0' },
     world: pulledWorld,
   });
-  beforeEach(
-    () => shown(claude().term.getByText('#91 Open and in review'), 30_000),
-    60_000,
-  );
+  let head = '';
+  beforeEach(async () => {
+    const { cwd, term } = claude();
+    head = git(cwd, 'rev-parse', 'issue-91');
+    await shown(term.getByText('#91 Open and in review'), 30_000);
+  }, 60_000);
 
   /** The robot is for an issue's own agent, and this one is the pull request's (#995). */
   test('The dot spins on a row whose pull request has an agent at work, though the row shows no robot', async () => {
-    const { cwd, seed, term } = claude();
-    await seed(pull(git(cwd, 'rev-parse', 'origin/issue-91'), [comment]));
+    const { seed, term } = claude();
+    await seed(pull(head, [comment]));
     // Claude Code's own list names each agent it runs.
     await shown(term.getByText('◯ pr #92'));
     await shown(term.getByText('◐ #91 Open and in review'));
