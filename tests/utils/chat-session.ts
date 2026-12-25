@@ -1,5 +1,11 @@
 import { spawn } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { whenDone } from './when-done.ts';
@@ -104,6 +110,8 @@ export const chatSession = (
     subagent,
     say: (role: Role, text: string) =>
       appendFileSync(transcript, chatTurn(role, text)),
+    // Claude Code deletes a session's transcript once it is old.
+    forget: () => unlinkSync(transcript),
     // Every message the page sent into the session, in order.
     sent: () =>
       out
