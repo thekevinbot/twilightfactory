@@ -9,6 +9,7 @@ import { chatTurn } from '../../../utils/chat-session.ts';
 import {
   boxOf,
   chatOf,
+  dropImage,
   fromBottom,
   sharedChat,
 } from '../../../utils/chat-site.ts';
@@ -116,14 +117,7 @@ describe('The chat', () => {
 
   /** The message names a file the session can open, as a mod's prompt can't carry an image (#2579). */
   test('sends an image dropped on it with the message', async () => {
-    const files = await page.evaluateHandle(base64 => {
-      const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-      const transfer = new DataTransfer();
-      transfer.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
-      return transfer;
-    }, PNG);
-    await box.dispatchEvent('dragover', { dataTransfer: files });
-    await box.dispatchEvent('drop', { dataTransfer: files });
+    await dropImage(page, PNG);
     await box.fill('What is this?');
     await box.press('Enter');
     const asked = () =>

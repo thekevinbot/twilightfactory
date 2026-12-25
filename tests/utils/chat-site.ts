@@ -72,6 +72,19 @@ export const boxOf = async (locator: Locator) => {
   return box;
 };
 
+// Drops a PNG named shot.png, its bytes given in base64, on the prompt box.
+export const dropImage = async (page: Page, png: string) => {
+  const files = await page.evaluateHandle(base64 => {
+    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
+    return transfer;
+  }, png);
+  const box = chatOf(page).getByRole('textbox');
+  await box.dispatchEvent('dragover', { dataTransfer: files });
+  await box.dispatchEvent('drop', { dataTransfer: files });
+};
+
 // Drags `handle` to `x` with the mouse.
 export const dragTo = async (page: Page, handle: Locator, x: number) => {
   const box = await boxOf(handle);
