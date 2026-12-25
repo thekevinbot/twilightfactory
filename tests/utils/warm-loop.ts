@@ -12,18 +12,20 @@ type Options = NonNullable<Parameters<typeof idleGitHub>[2]> & {
   env?: Record<string, string>;
   // The checkout's .twilightfactory.toml.
   config?: string;
+  // False leaves the agents tf asks for unstarted, as with no Claude Code open.
+  answers?: boolean;
 };
 
 const boot = async (
   repo: string,
-  { env = {}, config, ...options }: Options = {},
+  { env = {}, config, answers = true, ...options }: Options = {},
 ) => {
   const { cwd, sha } = await checkout(repo);
   if (config) {
     await writeFile(path.join(cwd, '.twilightfactory.toml'), config);
   }
   const github = await idleGitHub(repo, sha, options);
-  const loop = await runLoop(cwd, { ...github.env, ...env });
+  const loop = await runLoop(cwd, { ...github.env, ...env }, { answers });
   const stop = async () => {
     loop.stop();
     await github.stop();
