@@ -3,7 +3,7 @@
  * #2119). It reads as the terminal's does, and offers to start an agent exactly when the terminal does (#2120).
  */
 import type { Page } from 'playwright-core';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab, ringed, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
 import { openPull } from '../../../utils/train.ts';
@@ -136,22 +136,6 @@ describe('An issue in the mod tab', () => {
     ).toEqual([['POST', { labels: ['claim'] }]]);
   });
 
-  /** A poll used to wipe the reason before Kevin could read it (#2250). It is tf's label, not GitHub's words (#2278). */
-  test('A refused start says so in fixed words, and stays through a poll', async () => {
-    const { page, github, seed } = tab();
-    await github.refuseLabels(11);
-    await click(page, 11, 'Never starts');
-    await start(page).click();
-    const refusal = view(page).locator('.start-failure');
-    await refusal.waitFor();
-    await seed(openIssue(11, 'Never starts', { labels: ['polled'] }));
-    await view(page).getByText('thekevinbot · polled').waitFor();
-    expect(await refusal.textContent()).toBe('tf: no agent on #11: crashed');
-    expect(await page.locator('body').textContent()).not.toContain(
-      'No labels today',
-    );
-  });
-
   /**
    * An agent at work needs no second one (#1276), a pull request gets its own agent (#938), and an epic's agents work
    * its sub-issues (#1028).
@@ -176,5 +160,28 @@ describe('An issue in the mod tab', () => {
     await page.locator('.mod-pane .closed-toggle').click();
     await click(page, 5, 'Done already');
     expect(await start(page).count()).toBe(0);
+  });
+
+  /** #11 is open in the pane, and GitHub refuses its labels. */
+  describe('that GitHub refuses to label', () => {
+    beforeEach(async () => {
+      const { page, github } = tab();
+      await github.refuseLabels(11);
+      await click(page, 11, 'Never starts');
+    }, 60_000);
+
+    /** A poll used to wipe the reason before Kevin could read it (#2250). It is tf's label, not GitHub's words (#2278). */
+    test('A refused start says so in fixed words, and stays through a poll', async () => {
+      const { page, seed } = tab();
+      await start(page).click();
+      const refusal = view(page).locator('.start-failure');
+      await refusal.waitFor();
+      await seed(openIssue(11, 'Never starts', { labels: ['polled'] }));
+      await view(page).getByText('thekevinbot · polled').waitFor();
+      expect(await refusal.textContent()).toBe('tf: no agent on #11: crashed');
+      expect(await page.locator('body').textContent()).not.toContain(
+        'No labels today',
+      );
+    });
   });
 });

@@ -4,7 +4,7 @@
  */
 import { expect, test } from 'vitest';
 import { warmLoop } from '../../../utils/warm-loop.ts';
-import { until } from '../../../utils/until.ts';
+import { settledAfter } from '../../../utils/until.ts';
 
 const tf = warmLoop('acme/widgets', { app: 'keyless' });
 
@@ -12,10 +12,8 @@ const tf = warmLoop('acme/widgets', { app: 'keyless' });
 test('tf says the app has no key, and starts no run', async () => {
   const { sha, github, log, seed } = tf();
   await seed({ [`statuses/${sha}.json`]: { sha, statuses: [] } });
-  // With a key, the run starts within this time.
-  await until(async () => (await github.writes()).length > 0, 400);
+  const said =
+    /^main: error: can't read the GitHub App key at .*github-app\.pem$/m;
+  expect(await settledAfter(log, said)).toBe(true);
   expect(await github.writes()).toEqual([]);
-  expect(log()).toMatch(
-    /^main: error: can't read the GitHub App key at .*github-app\.pem$/m,
-  );
 });

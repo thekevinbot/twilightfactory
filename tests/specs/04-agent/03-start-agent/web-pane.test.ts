@@ -51,7 +51,9 @@ beforeAll(async () => {
   stops.push(() => site.stop());
   ({ page } = await openPage(new URL('mod/', site.url).href));
   pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
-  await pane.locator('.issue-row[data-number="6"] .title').waitFor();
+  // A click on the row opens it, as Enter does (#2647).
+  await pane.locator('.issue-row[data-number="6"] .title').click();
+  await pane.locator('.issue-view [data-start]').waitFor();
 }, 60_000);
 
 afterAll(async () => {
@@ -60,11 +62,8 @@ afterAll(async () => {
   }
 }, 60_000);
 
-/** A click on the row opens it, as Enter does (#2647); its start button asks the loop. */
+/** The open issue's start button asks the loop. */
 test('A start the mod refuses after the loop accepted it shows the mod label for its kind', async () => {
-  await pane
-    .locator('.issue-row[data-number="6"] .title')
-    .click({ timeout: timeLeft() });
   await pane.locator('.issue-view [data-start]').click({ timeout: timeLeft() });
   const stateFile = path.join(worktree, '.state/agent/agent.json');
   mkdirSync(path.dirname(stateFile), { recursive: true });

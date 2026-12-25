@@ -8,7 +8,7 @@ import { mainRun, seedStore } from '../../../utils/store.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 
 let github: Awaited<ReturnType<typeof idleGitHub>>;
-let site: Awaited<ReturnType<typeof serveWebPane>>;
+let opened: Awaited<ReturnType<typeof openPage>>;
 beforeAll(async () => {
   const repo = 'acme/widgets';
   const { cwd, sha } = await checkout(repo);
@@ -19,7 +19,8 @@ beforeAll(async () => {
     [`statuses/${sha}.json`]: { sha, statuses: [] },
   });
   const loop = await runLoop(cwd, github.env);
-  site = await serveWebPane({ cwd, env: loop.env });
+  const site = await serveWebPane({ cwd, env: loop.env });
+  opened = await openPage(site.url);
   return async () => {
     site.stop();
     loop.stop();
@@ -29,7 +30,7 @@ beforeAll(async () => {
 
 /** The review site asks tf's loop for its state and draws main's passing run, read from the sync's store (#3396). */
 test('The web pane shows main passing on an idle repository, and tf writes nothing to GitHub', async () => {
-  const { page, errors } = await openPage(site.url);
+  const { page, errors } = opened;
   expect(await page.title()).toBe('tf review');
   await page.getByText('🟢', { exact: true }).waitFor();
   expect(errors).toEqual([]);

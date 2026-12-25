@@ -3,11 +3,11 @@
  * (#2123), from the session's live agents (#2144). The site's /api is stubbed at the browser, so each spec reads exactly
  * the snapshots it gives.
  */
-import type { Page } from 'playwright-core';
-import { beforeAll, describe, expect, onTestFinished, test } from 'vitest';
-import { browser } from '../../../utils/browser.ts';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { openPage } from '../../../utils/browser.ts';
+import { given } from '../../../utils/given.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
-import { timeLeft } from '../../../utils/until.ts';
+import { SOON_MS, timeLeft } from '../../../utils/until.ts';
 
 /**
  * The review site draws tf's mod pane in its right column (#2103), part of the epic that makes the site a browser copy
@@ -76,91 +76,93 @@ describe('The review site pane with agents at work', () => {
   // The session's live agents the loop serves beside the state: #5's issue agent, in its worktree.
   const LIVE = [{ description: 'issue #5', cwd: '/repo/.worktrees/issue-5' }];
 
-  // The loop is stubbed at the browser, so the page reads exactly these snapshots: each read of /pane answers the next
-  // one, and the last one from then on.
-  const openSite = async (
-    states: object[] = [SNAPSHOT],
-    live: object[] = LIVE,
-  ) => {
-    const page: Page = await browser.newPage({
-      viewport: { width: 1600, height: 900 },
-    });
-    onTestFinished(() => page.close());
-    let reads = 0;
-    await page.route('**/api/pane*', route => {
-      const state = states[Math.min(reads, states.length - 1)];
-      reads += 1;
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ state, settings: {}, agents: [], live }),
-      });
-    });
-    await page.goto(new URL('mod/', url).href);
+  // The mod tab once it has drawn its rows. The loop is stubbed at the browser, so the page reads exactly this snapshot.
+  const openSite = async (state: object, live: object[]) => {
+    const { page } = await openPage(new URL('mod/', url).href, opening =>
+      opening.route('**/api/pane*', route =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ state, settings: {}, agents: [], live }),
+        }),
+      ),
+    );
+    await page.locator('.issue-row[data-number="5"]').waitFor();
+    page.setDefaultTimeout(SOON_MS);
     return page;
   };
 
   const SPIN = ['◐', '◓', '◑', '◒'];
 
-  /**
-   * A row whose agent is at work shows the robot and a dot that spins in the suggestion colour, as the mod's row does
-   * for a live agent (#2123). The loop marks that row as working only while its agent's process lives.
-   */
-  test('The review site shows an agent at work on its row with the robot and a spinning dot', async () => {
-    const page = await openSite();
-    const row = page.locator('.mod-pane .issue-row[data-number="5"]');
-    await row.waitFor({ timeout: timeLeft() });
-    expect(await row.locator('.emoji').textContent()).toBe('🤖');
-    const dot = row.locator('.dot');
-    expect(await dot.getAttribute('class')).toContain('tone-suggestion');
-    const first = (await dot.textContent()) ?? '';
-    expect(SPIN).toContain(first);
-    await expect
-      .poll(() => dot.textContent(), { timeout: timeLeft() })
-      .not.toBe(first);
-    expect(SPIN).toContain(await dot.textContent());
-    expect(
-      await page
-        .locator('.mod-pane .issue-row[data-number="6"] .dot')
-        .textContent(),
-    ).toBe('◯');
+  /** #5's agent runs in the session, and nobody has started #6. */
+  describe('with an agent on an issue', () => {
+    const opened = given(() => openSite(SNAPSHOT, LIVE));
+
+    /**
+     * A row whose agent is at work shows the robot and a dot that spins in the suggestion colour, as the mod's row does
+     * for a live agent (#2123). The loop marks that row as working only while its agent's process lives.
+     */
+    test('The review site shows an agent at work on its row with the robot and a spinning dot', async () => {
+      const page = opened();
+      const row = page.locator('.mod-pane .issue-row[data-number="5"]');
+      expect(await row.locator('.emoji').textContent()).toBe('🤖');
+      const dot = row.locator('.dot');
+      expect(await dot.getAttribute('class')).toContain('tone-suggestion');
+      const first = (await dot.textContent()) ?? '';
+      expect(SPIN).toContain(first);
+      await expect
+        .poll(() => dot.textContent(), { timeout: timeLeft() })
+        .not.toBe(first);
+      expect(SPIN).toContain(await dot.textContent());
+      expect(
+        await page
+          .locator('.mod-pane .issue-row[data-number="6"] .dot')
+          .textContent(),
+      ).toBe('◯');
+    });
   });
 
-  /**
-   * The rows follow the session's live agents, not the loop's working mark, as the mod's rows do (#2144). A row tf marks
-   * working with no live agent of the session shows tf's yellow dot and a still dot. A pull request's agent in an issue's
-   * worktree spins that row's dot and keeps its emoji, and an issue agent shows the robot even where tf asks Kevin.
-   */
-  test('The review site marks each row from the live agents, as the mod does', async () => {
-    const asking = {
-      ...SNAPSHOT,
-      issues: [
-        ...SNAPSHOT.issues,
+  /** tf marks #5 working, but the session's agents are on #8's pull request and on #16, where tf asks Kevin. */
+  describe('with agents on other rows than tf marks', () => {
+    const opened = given(() =>
+      openSite(
         {
-          number: 16,
-          title: 'Asks Kevin',
-          state: 'open',
-          status: 'NEEDS_KEVIN',
+          ...SNAPSHOT,
+          issues: [
+            ...SNAPSHOT.issues,
+            {
+              number: 16,
+              title: 'Asks Kevin',
+              state: 'open',
+              status: 'NEEDS_KEVIN',
+            },
+          ],
         },
-      ],
-    };
-    const live = [
-      { description: 'pr issue-8', cwd: '/repo/.worktrees/issue-8' },
-      { description: 'issue #16', cwd: '/repo/.worktrees/issue-16' },
-    ];
-    const page = await openSite([asking], live);
-    const row = (number: number) =>
-      page.locator(`.mod-pane .issue-row[data-number="${number}"]`);
-    await row(16).waitFor({ timeout: timeLeft() });
-    expect(await row(5).locator('.emoji').textContent()).toBe('🟡');
-    expect(await row(5).locator('.dot').textContent()).toBe('●');
-    expect(await row(5).locator('.dot').getAttribute('data-spin')).toBeNull();
-    expect(await row(8).locator('.emoji').textContent()).toBe('❌');
-    expect(SPIN).toContain(await row(8).locator('.dot').textContent());
-    expect(await row(8).locator('.dot').getAttribute('class')).toContain(
-      'tone-suggestion',
+        [
+          { description: 'pr issue-8', cwd: '/repo/.worktrees/issue-8' },
+          { description: 'issue #16', cwd: '/repo/.worktrees/issue-16' },
+        ],
+      ),
     );
-    expect(await row(16).locator('.emoji').textContent()).toBe('🤖');
-    expect(SPIN).toContain(await row(16).locator('.dot').textContent());
+
+    /**
+     * The rows follow the session's live agents, not the loop's working mark, as the mod's rows do (#2144). A row tf marks
+     * working with no live agent of the session shows tf's yellow dot and a still dot. A pull request's agent in an issue's
+     * worktree spins that row's dot and keeps its emoji, and an issue agent shows the robot even where tf asks Kevin.
+     */
+    test('The review site marks each row from the live agents, as the mod does', async () => {
+      const row = (number: number) =>
+        opened().locator(`.mod-pane .issue-row[data-number="${number}"]`);
+      expect(await row(5).locator('.emoji').textContent()).toBe('🟡');
+      expect(await row(5).locator('.dot').textContent()).toBe('●');
+      expect(await row(5).locator('.dot').getAttribute('data-spin')).toBeNull();
+      expect(await row(8).locator('.emoji').textContent()).toBe('❌');
+      expect(SPIN).toContain(await row(8).locator('.dot').textContent());
+      expect(await row(8).locator('.dot').getAttribute('class')).toContain(
+        'tone-suggestion',
+      );
+      expect(await row(16).locator('.emoji').textContent()).toBe('🤖');
+      expect(SPIN).toContain(await row(16).locator('.dot').textContent());
+    });
   });
 });

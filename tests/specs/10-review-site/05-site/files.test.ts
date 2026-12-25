@@ -100,7 +100,7 @@ describe('The files tab', () => {
   }, 60_000);
 
   /** Kevin reads what is on main, so a file that is only in the checkout stays out (#1629). Browsing loads no page (#1965). */
-  test('Folders open in place, and a file opens beside them in color, with its address', async () => {
+  test('Folders open in place, and a file opens beside them, with its address', async () => {
     expect(await tree(page)).toEqual(['1 docs', '1 src', '1 README.md']);
     await row(page, 'src').click();
     await row(page, 'main.ts').click();
@@ -112,15 +112,6 @@ describe('The files tab', () => {
       '1 README.md',
     ]);
     expect(new URL(page.url()).pathname).toBe('/files/src/main.ts');
-    await expect
-      .poll(() =>
-        page
-          .locator('.monaco-editor .view-lines span span')
-          .evaluateAll(
-            all => new Set(all.map(each => getComputedStyle(each).color)).size,
-          ),
-      )
-      .toBeGreaterThan(1);
     expect(await stayed(page)).toBe(true);
   });
 });
@@ -134,6 +125,19 @@ describe('A link to line 2 of a file', () => {
     await calm(page);
     page.setDefaultTimeout(SOON_MS);
   }, 60_000);
+
+  /** Code without its colors is hard to read, and they come a moment after the text (#1629). */
+  test('Shows the code in color', async () => {
+    await expect
+      .poll(() =>
+        page
+          .locator('.monaco-editor .view-lines span span')
+          .evaluateAll(
+            all => new Set(all.map(each => getComputedStyle(each).color)).size,
+          ),
+      )
+      .toBeGreaterThan(1);
+  });
 
   /** Kevin can share the line he is on by copying the address (#1629). */
   test('Opens the file on that line, and a click on another puts it in the address', async () => {

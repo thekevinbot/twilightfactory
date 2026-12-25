@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   openPull,
   startTrain,
@@ -50,19 +51,18 @@ const looked = (
     },
   });
 
-// Pull request #95 from `fix-widget`, its head committed long before `comments`, with tf's loop on it.
-const commented = async (comments: ReturnType<typeof comment>[]) => {
-  const checkout = await trainCheckout(repo, [95], {
-    committed: new Date('2026-12-01T00:00:00Z'),
-  });
-  const sha = checkout.heads.get(95) ?? '';
-  git(checkout.cwd, 'push', '-q', 'origin', `${sha}:refs/heads/fix-widget`);
-  return { checkout, loop: await looked(checkout, sha, comments) };
-};
-
 /** A comment newer than the pull request's head, from a person, is work for its agent. */
 describe('A new comment on a pull request', () => {
   warmTrain(repo);
+  // Pull request #95 from `fix-widget`, its head committed long before any comment.
+  const open = given(async () => {
+    const checkout = await trainCheckout(repo, [95], {
+      committed: new Date('2026-12-01T00:00:00Z'),
+    });
+    const sha = checkout.heads.get(95) ?? '';
+    git(checkout.cwd, 'push', '-q', 'origin', `${sha}:refs/heads/fix-widget`);
+    return { checkout, sha };
+  });
 
   /**
    * tf starts the pull request's agent in its branch's worktree. Its task carries the comment, the branch, and where to
@@ -70,7 +70,8 @@ describe('A new comment on a pull request', () => {
    * request conflicting that git merges cleanly, and looks again only at a new head (#844).
    */
   test('It starts the pull request’s agent with the comment in its task, and has it merge main in every time', async () => {
-    const { checkout, loop } = await commented([
+    const { checkout, sha } = open();
+    const loop = await looked(checkout, sha, [
       comment(1, 'Please also handle a null input.', '2026-12-14T12:00:00Z'),
     ]);
     await until(() => loop.starts().length > 0);
@@ -92,7 +93,8 @@ describe('A new comment on a pull request', () => {
 
   /** A bot that comments after each push would restart the agent after every delivery (#799). */
   test('A bot’s comment starts no agent', async () => {
-    const { loop } = await commented([
+    const { checkout, sha } = open();
+    const loop = await looked(checkout, sha, [
       comment(1, 'Coverage: 81%', '2026-12-14T12:00:00Z', true),
     ]);
     expect(await settledAfter(loop.output, /^watching: .*#95$/m)).toBe(true);
@@ -104,15 +106,19 @@ describe('A new comment on a pull request', () => {
 describe('A comment on a head that git cannot fetch yet', () => {
   // The head arrives without an event, so tf finds it on a later look.
   warmTrain(repo, { refreshMs: 200 });
-
-  /** Taken as new, a comment already acted on would start the agent again. Left for good, a new one would never be heard (#3396). */
-  test('It starts no agent and says so, until the head arrives', async () => {
+  const unfetched = given(async () => {
     const checkout = await trainCheckout(repo, []);
     const elsewhere = path.join(checkout.cwd, '../elsewhere');
     git(checkout.cwd, 'push', '-q', 'origin', 'HEAD:refs/heads/fix-widget');
     git(checkout.cwd, 'clone', '-q', checkout.origin, elsewhere);
     git(elsewhere, 'commit', '-q', '--allow-empty', '-m', 'Widget');
-    const loop = await looked(checkout, git(elsewhere, 'rev-parse', 'HEAD'), [
+    return { checkout, elsewhere, sha: git(elsewhere, 'rev-parse', 'HEAD') };
+  });
+
+  /** Taken as new, a comment already acted on would start the agent again. Left for good, a new one would never be heard (#3396). */
+  test('It starts no agent and says so, until the head arrives', async () => {
+    const { checkout, elsewhere, sha } = unfetched();
+    const loop = await looked(checkout, sha, [
       comment(1, 'Please also handle a null input.', '2099-12-14T12:00:00Z'),
     ]);
     const failed = /^tf: pull request #95: /m;

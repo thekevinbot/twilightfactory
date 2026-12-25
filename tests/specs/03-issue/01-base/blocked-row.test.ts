@@ -3,6 +3,7 @@
  * longer looks like one waiting for pickup (#2165). GitHub's blocked-by links are the source, read from the sync's store
  * (#3396). Seen through the review site's copy of the pane, which draws rows with the mod's own look (#2370).
  */
+import type { Page } from 'playwright-core';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
 import { idleGitHub } from '../../../utils/github.ts';
@@ -10,7 +11,7 @@ import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
-import { timeLeft } from '../../../utils/until.ts';
+import { SOON_MS } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 
@@ -26,7 +27,7 @@ const issue = (number: number, more: Record<string, unknown> = {}) => ({
   ...more,
 });
 
-let site: Awaited<ReturnType<typeof serveWebPane>>;
+let page: Page;
 beforeAll(async () => {
   const { cwd, sha } = await checkout(repo);
   const github = await idleGitHub(repo, sha);
@@ -38,7 +39,10 @@ beforeAll(async () => {
     'issues/2.json': issue(2, { blockedBy: 1, blockers: [1] }),
   });
   const loop = await runLoop(cwd, github.env);
-  site = await serveWebPane({ cwd, env: loop.env });
+  const site = await serveWebPane({ cwd, env: loop.env });
+  ({ page } = await openPage(new URL('mod/', site.url).href));
+  await page.locator('.issue-row[data-number="2"]').waitFor();
+  page.setDefaultTimeout(SOON_MS);
   return async () => {
     site.stop();
     loop.stop();
@@ -50,10 +54,9 @@ beforeAll(async () => {
 describe('A blocked issue in the pane', () => {
   /** The lead column shows the blocked emoji, beside the empty dot of an issue no agent has started. */
   test('Its row shows the blocked emoji', async () => {
-    const { page } = await openPage(new URL('mod/', site.url).href);
     const cell = (number: number, name: 'emoji' | 'dot') =>
       page.locator(`.mod-pane .issue-row[data-number="${number}"] .${name}`);
-    await cell(2, 'emoji').getByText('🚧').waitFor({ timeout: timeLeft() });
+    await cell(2, 'emoji').getByText('🚧').waitFor();
     expect(await cell(2, 'dot').textContent()).toBe('◯');
     expect(await cell(1, 'emoji').textContent()).toBe('');
   });

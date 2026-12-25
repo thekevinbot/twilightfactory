@@ -4,9 +4,11 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
 import { landHistory } from '../../../utils/review-history.ts';
 import { cardOf, openReview } from '../../../utils/review-tab.ts';
+import { until } from '../../../utils/until.ts';
 
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, at) => from + at);
@@ -27,12 +29,10 @@ const site = reviewSite(
   },
 );
 
-const open = async (hash: string, full = true) => {
+// A flag's card with its diff unfolded.
+const open = async (hash: string) => {
   const page = await openReview(site().url, hash);
   await cardOf(page).getByText('Evidence: the diff').click();
-  if (full) {
-    await cardOf(page).getByText('Show the full diff').click();
-  }
   return page;
 };
 
@@ -40,6 +40,13 @@ const diffOf = (page: Page, file: string) =>
   cardOf(page).locator('details.diff').filter({ hasText: file });
 const files = (page: Page) =>
   cardOf(page).locator('details.diff summary code').allTextContents();
+// A flag's card with every file of its diff.
+const openFull = async (hash: string) => {
+  const page = await open(hash);
+  await cardOf(page).getByText('Show the full diff').click();
+  await until(async () => (await files(page)).length > 0, 20_000);
+  return page;
+};
 // The new side's line numbers on screen.
 const numbers = (page: Page) =>
   diffOf(page, 'src/big.ts')
@@ -57,7 +64,8 @@ const more = (page: Page, way: 'above' | 'below') =>
 describe("A file flag's diff", () => {
   let page: Page;
   beforeEach(async () => {
-    page = await open('line', false);
+    page = await open('line');
+    await diffOf(page, 'src/big.ts').waitFor();
   }, 60_000);
 
   /** The comment is about that line, so it reads right under it, as a review comment does on GitHub (#1446). */
@@ -80,13 +88,6 @@ describe("A file flag's diff", () => {
     expect(await more(page, 'below').count()).toBe(0);
     await more(page, 'above').click();
     await expect.poll(() => numbers(page)).toEqual(range(17, 60));
-  });
-
-  /** An agent may flag a line its commit left alone, such as a guess that was there before. It still needs its surroundings (#1446). */
-  test('A flagged line the commit left alone shows with the lines round it', async () => {
-    const still = await open('still', false);
-    await expect.poll(() => numbers(still)).toEqual(range(47, 53));
-    await cardOf(still).locator('tr.flagged').getByText('line 50').waitFor();
   });
 
   /** Each kind of line has a colour of its own, or the flagged one is lost among the added (#1446). */
@@ -130,34 +131,50 @@ describe("A file flag's diff", () => {
   });
 });
 
-/** A flag on a pull request, opened to its full diff. */
-describe("A pull request flag's diff", () => {
+/** A flag on a line its commit left alone. */
+describe("An unchanged line's diff", () => {
+  const page = given(() => open('still'));
+
+  /** An agent may flag such a line, as with a guess that was there before. It still needs its surroundings (#1446). */
+  test('Shows the flagged line with the lines round it', async () => {
+    await expect.poll(() => numbers(page())).toEqual(range(47, 53));
+    await cardOf(page()).locator('tr.flagged').getByText('line 50').waitFor();
+  });
+});
+
+/** A flag on a pull request, unfolded but not yet opened to its full diff. */
+describe("A pull request flag's evidence", () => {
+  const page = given(() => open('whole'));
+
   /** Until Kevin asks, nothing: no line is flagged, so there is nothing to start from (#1927). */
   test('Shows no file until the full diff is asked for, and folds away again', async () => {
-    const page = await open('whole', false);
-    await cardOf(page).getByText('Show the full diff').waitFor();
-    expect(await files(page)).toEqual([]);
-    await cardOf(page).getByText('Show the full diff').click();
-    await expect.poll(() => files(page)).toContain('src/big.ts');
-    await cardOf(page).getByText('Show only the flagged lines').click();
-    await expect.poll(() => files(page)).toEqual([]);
+    const card = cardOf(page());
+    await card.getByText('Show the full diff').waitFor();
+    expect(await files(page())).toEqual([]);
+    await card.getByText('Show the full diff').click();
+    await expect.poll(() => files(page())).toContain('src/big.ts');
+    await card.getByText('Show only the flagged lines').click();
+    await expect.poll(() => files(page())).toEqual([]);
   });
+});
+
+/** A flag on a pull request, opened to its full diff. */
+describe("A pull request flag's diff", () => {
+  const page = given(() => openFull('whole'));
 
   /** The flag names one commit, but the pull request is what it is about: src/other.ts came in a later commit (#1504). */
   test('Is everything its pull request merged, not only the flagged commit', async () => {
-    const page = await open('whole');
     await expect
-      .poll(() => files(page))
+      .poll(() => files(page()))
       .toEqual(['docs/notes.md', 'src/big.ts', 'src/other.ts']);
-    expect(await cardOf(page).getByText('No merge commit found').count()).toBe(
-      0,
-    );
+    expect(
+      await cardOf(page()).getByText('No merge commit found').count(),
+    ).toBe(0);
   });
 
   /** Between two changed parts sits one row, with a button for each side of the gap (#1927). */
   test('One row stands for the lines left out between two changes', async () => {
-    const page = await open('whole');
-    const rows = await diffOf(page, 'src/big.ts')
+    const rows = await diffOf(page(), 'src/big.ts')
       .locator('tr.expand')
       .evaluateAll(all =>
         all.map(each =>
@@ -175,9 +192,8 @@ describe("A pull request flag's diff", () => {
 
   /** Files fold one by one, and stay folded when the card is drawn again (#1933). */
   test('Each file folds, and stays folded when another part of the diff changes', async () => {
-    const page = await open('whole');
-    const notes = diffOf(page, 'docs/notes.md');
-    const code = diffOf(page, 'src/big.ts');
+    const notes = diffOf(page(), 'docs/notes.md');
+    const code = diffOf(page(), 'src/big.ts');
     const isOpen = (each: typeof notes) =>
       each.evaluate(details => (details as HTMLDetailsElement).open);
     expect([await isOpen(notes), await isOpen(code)]).toEqual([true, true]);
@@ -189,40 +205,46 @@ describe("A pull request flag's diff", () => {
 
   /** Files such as other flags and workflows are rarely what a flag is about (#1932, #2586). */
   test('Files on dot paths show only once their box is ticked', async () => {
-    const page = await open('whole');
-    await expect.poll(() => files(page)).not.toEqual([]);
-    expect(await files(page)).not.toContain('.github/ci.yml');
-    await cardOf(page)
+    await expect.poll(() => files(page())).not.toEqual([]);
+    expect(await files(page())).not.toContain('.github/ci.yml');
+    await cardOf(page())
       .getByLabel('show dot paths, such as .tf/ and .github/')
       .check();
-    await expect.poll(() => files(page)).toContain('.github/ci.yml');
+    await expect.poll(() => files(page())).toContain('.github/ci.yml');
   });
 
   /** Kevin reads a document as a document, and its changed lines when he wants them (#1928). */
   test('A markdown file is drawn as a document, with its lines one button away', async () => {
-    const page = await open('whole');
-    const notes = diffOf(page, 'docs/notes.md');
+    const notes = diffOf(page(), 'docs/notes.md');
     await notes.getByRole('heading', { name: 'Notes' }).waitFor();
     await notes.getByRole('button', { name: 'Diff' }).click();
     await notes.getByText('Read **these**.').waitFor();
     await notes.getByRole('button', { name: 'Rendered' }).click();
     await notes.getByRole('heading', { name: 'Notes' }).waitFor();
   });
+});
+
+/** A flag whose pull request landed on a train with others. */
+describe("A train rider's diff", () => {
+  const page = given(() => openFull('rider'));
 
   /** A train lands several pull requests in one merge. Its flags once named the train and showed every rider's files (#2585). */
-  test('One that landed on a train names its own pull request, and shows only its own files', async () => {
-    const page = await open('rider');
-    await cardOf(page)
+  test('Names its own pull request, and shows only its own files', async () => {
+    await cardOf(page())
       .locator('header')
       .getByRole('link', { name: '#81 Rides a train' })
       .waitFor();
-    await expect.poll(() => files(page)).toEqual(['src/rider-81.ts']);
+    await expect.poll(() => files(page())).toEqual(['src/rider-81.ts']);
   });
+});
 
-  /** A commit no pull request merged still has a diff, and the card says it is only that (#1504). */
-  test('One with no merge shows its own commit, and says so', async () => {
-    const page = await open('alone');
-    await cardOf(page).getByText('No merge commit found').waitFor();
-    await expect.poll(() => files(page)).toEqual(['src/alone.ts']);
+/** A flag on a commit no pull request merged. */
+describe("A lone commit's diff", () => {
+  const page = given(() => openFull('alone'));
+
+  /** It still has a diff, and the card says it is only that (#1504). */
+  test('Shows its own commit, and says no merge was found', async () => {
+    await cardOf(page()).getByText('No merge commit found').waitFor();
+    await expect.poll(() => files(page())).toEqual(['src/alone.ts']);
   });
 });

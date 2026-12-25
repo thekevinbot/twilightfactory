@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { autoMerged } from '../../../utils/delivery.ts';
+import { given } from '../../../utils/given.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
 import {
   cardOf,
@@ -80,18 +81,19 @@ const marked = ({ cwd }: Site) =>
     .split('\n')
     .map(file => path.basename(path.dirname(file)));
 
-/** One flag after another. */
+/** The first flag is marked, and its card has given way to the second's. */
 describe('Marking flags one by one', () => {
   const site = flagged();
-  let page: Page;
-  beforeEach(async () => {
-    page = await openReview(site().url);
-  }, 60_000);
-
-  /** Each mark once opened a pull request of its own, dozens for one sitting (#2592). */
-  test('Each mark moves on to the next flag, and both ride one pull request that merges by itself', async () => {
+  const opened = given(async () => {
+    const page = await openReview(site().url);
     await press(page, 'Mark reviewed');
     await shows(page, 'The second.');
+    return page;
+  });
+
+  /** Each mark once opened a pull request of its own, dozens for one sitting (#2592). */
+  test('The next mark moves on too, and both ride one pull request that merges by itself', async () => {
+    const page = opened();
     await press(page, 'Mark reviewed');
     await shows(page, 'The third.');
     expect(marked(site()).toSorted()).toEqual(['one', 'two']);
