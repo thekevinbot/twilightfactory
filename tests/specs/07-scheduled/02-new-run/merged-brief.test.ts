@@ -105,6 +105,7 @@ const history = async ({ later = false } = {}) => {
     'tests/specs/x.test.ts': "test('x', () => { expect(1).toBe(1); });\n",
     '.tf/review/aa11/comment.toml': flag(3, 'Low flag on eleven.'),
     '.tf/review/bb11/comment.toml': flag(1, 'High flag on eleven.'),
+    '.tf/review/cc11/comment.toml': 'level = 2\ncomment = "Cut off',
   });
   branch('issue-12', 'main', { 'docs/guide.md': '# Guide\n\nMore words.\n' });
   git('checkout', '-q', '-B', 'train', 'main');
@@ -235,13 +236,17 @@ describe('A new run of an agent that sets merged', () => {
     expect(text).toContain('## #15 Add d');
   });
 
-  /** A pull request's flags read most important first, so the level 0 ones aren't missed. */
+  /**
+   * A pull request's flags read most important first, so the level 0 ones aren't missed. One an agent wrote as broken
+   * TOML is left out, and costs the brief none of the others.
+   */
   test("The brief lists a pull request's flags highest level first", async () => {
     const { text } = first;
     expect(text).toContain('High flag on eleven.');
     expect(text.indexOf('High flag on eleven.')).toBeLessThan(
       text.indexOf('Low flag on eleven.'),
     );
+    expect(text).not.toContain('Cut off');
   });
 
   /** A pull request that skipped the train is marked, since no batch tested it, and docs-only changes sink to the bottom. */

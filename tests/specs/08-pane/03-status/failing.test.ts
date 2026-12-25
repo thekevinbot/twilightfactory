@@ -47,11 +47,27 @@ describe('Main fails and has its issue', () => {
   });
 });
 
-/** Main's newest run hit GitHub's time limit, and no issue is open for it. */
+/**
+ * Main's newest run hit its job's time limit, and no issue is open for it. GitHub calls such a run cancelled, as it does
+ * one somebody stopped, and says why only in the job's annotation.
+ */
 describe('Main fails and has no issue', () => {
   const claude = claudePerTest({
     world: storedWorld(head => ({
-      'runs/2.json': mainRun(2, head, { conclusion: 'timed_out' }),
+      'runs/2.json': mainRun(2, head, {
+        conclusion: 'cancelled',
+        jobs: [
+          {
+            id: 20,
+            name: 'tests',
+            status: 'completed',
+            conclusion: 'cancelled',
+            annotations: [
+              'The job has exceeded the maximum execution time of 5m0s',
+            ],
+          },
+        ],
+      }),
     })),
     started: term => shown(term.getByText('failing'), 30_000),
   });

@@ -191,6 +191,20 @@ describe('File an issue', () => {
     expect(await sent(site(), '/issues')).toEqual([]);
   });
 
+  /** The page stops an empty one itself, but its server can be asked by anything on the box (#2609). */
+  test('The site refuses one with only blanks in it', async () => {
+    const answer = await fetch(new URL('/api/reviews/one/issue', site().url), {
+      method: 'POST',
+      body: JSON.stringify({ text: '  ' }),
+    });
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toEqual({
+      hash: 'one',
+      error: 'say what should change',
+    });
+    expect(await sent(site(), '/issues')).toEqual([]);
+  });
+
   /** An agent acts on the issue, so what Kevin wants comes first and the flag is quoted for its context (#2591, #2609). */
   test('Files one issue led by what Kevin typed, quoting the flag, and marks it reviewed', async () => {
     await box().fill('Ask before landing a fork.');

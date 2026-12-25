@@ -63,7 +63,8 @@ describe('An agent that asks for train runs', () => {
 
   /**
    * runs.json lists the newest finished, tested runs of the trains, each with its branch, and a jobs.json and a log per
-   * job beside each. A train still testing, a feeder's run and a skipped one are left out.
+   * job beside each. A train still testing, a feeder's run and a skipped one are left out. One that hit its job's time
+   * limit counts as tested, though GitHub calls it cancelled, as a hung test is what such an agent looks for.
    */
   test('It gets the newest train runs, their jobs and logs from the store', async () => {
     const run = await agentRun({
@@ -72,7 +73,16 @@ describe('An agent that asks for train runs', () => {
         jobs: [job(40, 'tests')],
       }),
       'runs/5.json': trainRun(repo, 5, 'train', 'a5', {
-        jobs: [job(50, 'tests')],
+        conclusion: 'cancelled',
+        jobs: [
+          {
+            ...job(50, 'tests'),
+            conclusion: 'cancelled',
+            annotations: [
+              'The job has exceeded the maximum execution time of 5m0s',
+            ],
+          },
+        ],
       }),
       'runs/6.json': trainRun(repo, 6, 'fix-widget', 'a6', {
         jobs: [job(60, 'tests')],
@@ -92,7 +102,7 @@ describe('An agent that asks for train runs', () => {
     });
     expect(JSON.parse(run.read('runs.json'))).toMatchObject([
       { id: 7, headSha: 'a7', headBranch: 'split-3-a', conclusion: 'success' },
-      { id: 5, headSha: 'a5', headBranch: 'train' },
+      { id: 5, headSha: 'a5', headBranch: 'train', conclusion: 'timed_out' },
     ]);
     expect(JSON.parse(run.read('7/jobs.json'))).toMatchObject([
       {

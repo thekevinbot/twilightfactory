@@ -3,7 +3,6 @@
  * read only "failed": "if something is failed, I'd expect to see an agent working on it, and I'd expect to be able to
  * click into that agent." The split, its pull requests and its failed run come from the sync's store (#3396).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { beforeAll, expect, test } from 'vitest';
@@ -23,10 +22,10 @@ import {
 import { timeLeft, until } from '../../../utils/until.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
+import { agentState } from '../../../utils/worktrees.ts';
 
 const repo = 'acme/widgets';
 const SPLIT = 'split-19-a';
-// Inside a test's second, so a wait that fails says what it waited for.
 
 let checkout: Awaited<ReturnType<typeof trainCheckout>>;
 let session: ReturnType<typeof chatSession>;
@@ -65,6 +64,14 @@ beforeAll(async () => {
   await ready(page, card);
 }, 60_000);
 
+// What #16's agent leaves in its worktree as it goes.
+const culprit = (state: object) =>
+  agentState(
+    path.join(checkout.cwd, '.worktrees', 'issue-16'),
+    'pr/agent.json',
+    state,
+  );
+
 /**
  * Pull request #16 rode split-19-a alone and its run failed. Before its agent starts, the card says so. Once it works,
  * the card says it is working, and clicking that opens the agent's own messages in the chat.
@@ -75,18 +82,7 @@ test("A failed split's card shows its culprit's agent, not started and then work
     .poll(() => card.locator('.agent').textContent(), { timeout: timeLeft() })
     .toBe('pr #16 not started');
 
-  const state = path.join(
-    checkout.cwd,
-    '.worktrees',
-    'issue-16',
-    '.state',
-    'pr',
-  );
-  mkdirSync(state, { recursive: true });
-  writeFileSync(
-    path.join(state, 'agent.json'),
-    JSON.stringify({ state: 'working', tries: 1, pid: process.pid }),
-  );
+  culprit({ state: 'working', tries: 1, pid: process.pid });
   session.subagent('p16', 'pr #16', 'Found why the split failed.');
   const agent = card.getByRole('button', { name: 'pr #16 working' });
   await agent.waitFor({ timeout: timeLeft() });
@@ -110,4 +106,18 @@ test("A failed split's card shows its culprit's agent, not started and then work
   await expect
     .poll(() => entry.textContent(), { timeout: timeLeft() })
     .toContain('Found why the split failed.');
+});
+
+/**
+ * An agent that found nothing to fix leaves a comment instead of a push, so the split stays failed. The card says it
+ * answered, or it would read as an agent still at work (#2870).
+ */
+test("A failed split's card says its culprit's agent answered", async () => {
+  culprit({
+    state: 'complete',
+    tries: 1,
+    finished: true,
+    seen: new Date().toISOString(),
+  });
+  await card.getByText('pr #16 answered').waitFor({ timeout: timeLeft() });
 });
