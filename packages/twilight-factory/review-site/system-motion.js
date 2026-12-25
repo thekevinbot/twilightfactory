@@ -34,6 +34,7 @@ export const snapshot = canvas => {
 // A copy that lives on the canvas above the layout, so it can move anywhere without pushing anything.
 const float = (canvas, element, at) => {
   const copy = element.cloneNode(true);
+  copy.removeAttribute('id');
   copy.classList.add('flight');
   Object.assign(copy.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.width}px`, height: `${at.height}px` });
   canvas.prepend(copy);

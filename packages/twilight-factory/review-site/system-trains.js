@@ -79,7 +79,8 @@ const lineageOf = ({ origin, chain, leftOut, tree }, byBranch) => {
   return `<details class="lineage"><summary>${span('origin', origin)}</summary>${rest}</details>`;
 };
 
-// What a running train's run is doing, else how it ended (#2574).
+// What a running train's run is doing, else how it ended (#2574). Its id keeps a redraw from turning one train's card
+// into another's (#3396).
 // It links the running job, else the run (#2724), and counts down to when the run should end (#2952). The trains
 // split from it draw inside it (#2941). One waiting for a runner shows its place in line (#3256).
 const lane = (byBranch, nested, ridersOf) => {
@@ -93,7 +94,7 @@ const lane = (byBranch, nested, ridersOf) => {
     const from = lineage ? lineageOf(lineage, byBranch) : '';
     const inside = nested.get(number) ?? [];
     const splits = inside.length > 0 ? `<div class="splits">${inside.map(draw).join('')}</div>` : '';
-    return `<section class="lane" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${from}${agentLine(agent)}${body}${splits}</section>`;
+    return `<section class="lane" id="lane-${number}" data-branch="${escapeHtml(branch)}" data-pull="${number}" data-state="${escapeHtml(state)}"><header>${header}</header>${from}${agentLine(agent)}${body}${splits}</section>`;
   };
   return draw;
 };
@@ -110,7 +111,7 @@ const family = (root, members, byBranch, draw) => {
   ];
   const summary = `<summary>${parts.filter(Boolean).join(' ')}</summary>`;
   const lineage = `<details class="lineage">${summary}${tree ? treeOf(tree, byBranch) : ''}</details>`;
-  return `<section class="family" data-pull="${root.number}">${lineage}<div class="splits">${members.map(draw).join('')}</div></section>`;
+  return `<section class="family" id="family-${root.sha}" data-pull="${root.number}">${lineage}<div class="splits">${members.map(draw).join('')}</div></section>`;
 };
 
 // The failed batches a lane was split from, oldest first, by tf's lineage records (#2720). A split's pull request opens
