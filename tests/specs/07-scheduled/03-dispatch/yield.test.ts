@@ -7,6 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import { agentsOnMain } from '../../../utils/scheduled.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
@@ -48,12 +49,16 @@ const AGENTS = {
   // Due, so its start shows tf has acted on the runs' first sync.
   witness: { cron: '0 0 1 1 *' },
 };
-warmTrain(repo, { onMain: agentsOnMain(AGENTS) });
+const onMain = agentsOnMain(AGENTS);
+
+type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
 // tf's loop on a repo whose tests-flaky agent has flaky.yml dispatched for it. tf dispatched it an hour ago, when run 8
 // was the newest, so run 9 is the one it asked for. Run 12 is a train's.
-const loop = async ({ flaky, train }: { flaky: Run; train: Run }) => {
-  const checkout = await trainCheckout(repo, []);
+const loop = async (
+  { flaky, train }: { flaky: Run; train: Run },
+  checkout: Checkout,
+) => {
   const { cwd, main } = checkout;
   const worktree = path.join(cwd, '.worktrees/agent-tests-flaky');
   git(cwd, 'worktree', 'add', '-q', worktree, '-b', 'agent-tests-flaky');
@@ -94,12 +99,16 @@ const loop = async ({ flaky, train }: { flaky: Run; train: Run }) => {
 
 /** A dispatched flaky run gives way to normal runs, which GitHub can't do itself: it has no run priority (#2644, #2816). */
 describe('A scheduled agent whose dispatched run is low priority', () => {
+  warmTrain(repo, { onMain });
+  const loopWith = async (runs: { flaky: Run; train: Run }) =>
+    loop(runs, await trainCheckout(repo, []));
+
   /**
    * A train's tests wait for a runner behind the flaky run, so tf cancels the flaky run to let them go first and
    * dispatches it again right away, which puts it at the back of the queue. The agent isn't started on the cancelled run.
    */
   test('tf cancels its going flaky.yml run when a normal run is queued behind it, and dispatches it again', async () => {
-    const { cancels, dispatches, startedAgent } = await loop({
+    const { cancels, dispatches, startedAgent } = await loopWith({
       flaky: { status: 'in_progress', age: 50 },
       train: { status: 'queued', age: 45 },
     });
@@ -112,7 +121,7 @@ describe('A scheduled agent whose dispatched run is low priority', () => {
 
   /** A train's tests that are going have their runners, so the flaky run takes nothing from them and runs on (#2816). */
   test('tf leaves its going flaky.yml run alone while a normal run is going', async () => {
-    const { actedOnRuns, cancels, dispatches } = await loop({
+    const { actedOnRuns, cancels, dispatches } = await loopWith({
       flaky: { status: 'in_progress', age: 50 },
       train: { status: 'in_progress', age: 45 },
     });
@@ -123,7 +132,7 @@ describe('A scheduled agent whose dispatched run is low priority', () => {
 
   /** A normal run queued before the flaky run is ahead of it already, so cancelling the flaky run gains it nothing (#2816). */
   test('tf leaves its going flaky.yml run alone while the only queued normal run is ahead of it', async () => {
-    const { actedOnRuns, cancels, dispatches } = await loop({
+    const { actedOnRuns, cancels, dispatches } = await loopWith({
       flaky: { status: 'in_progress', age: 45 },
       train: { status: 'queued', age: 50 },
     });
@@ -134,11 +143,36 @@ describe('A scheduled agent whose dispatched run is low priority', () => {
 
   /** A run cancelled by someone else, or by a job's timeout, isn't tf's to dispatch again: its agent starts on it, as on any finished run. */
   test('tf does not dispatch a flaky.yml run again that it did not cancel', async () => {
-    const { dispatches, startedAgent } = await loop({
+    const { dispatches, startedAgent } = await loopWith({
       flaky: { status: 'cancelled', age: 50 },
       train: { status: 'success', age: 40 },
     });
     expect(await until(() => startedAgent('tests-flaky'))).toBe(true);
     expect(await dispatches()).toEqual([]);
+  });
+});
+
+/** tf restarts on each new build of itself, and hears of no change in runs that stayed as they were (#3396). */
+describe('tf starts while a normal run waits behind a low-priority one', () => {
+  const started = given(async () => {
+    const checkout = await trainCheckout(repo, []);
+    const { cwd } = checkout;
+    onMain(cwd);
+    git(cwd, 'push', '-q', 'origin', 'HEAD:main');
+    const main = git(cwd, 'rev-parse', 'HEAD');
+    return loop(
+      {
+        flaky: { status: 'in_progress', age: 50 },
+        train: { status: 'queued', age: 45 },
+      },
+      { ...checkout, main },
+    );
+  });
+
+  /** The normal run would otherwise wait for as long as the flaky one takes (#2816). */
+  test('It cancels the low-priority run and dispatches it again', async () => {
+    const { cancels, dispatches } = started();
+    expect(await until(async () => (await dispatches()).length > 0)).toBe(true);
+    expect(await cancels()).toHaveLength(1);
   });
 });

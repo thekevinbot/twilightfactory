@@ -77,6 +77,25 @@ describe('A feeder made on top of another', () => {
   });
 });
 
+/** Two agents can make the same fix, so the second changes nothing once the first is merged in (#3396). */
+describe('Two feeders with the same change', () => {
+  /** GitHub closes a pull request as merged once main has its commits, so each still gets a merge of its own. */
+  test('It merges both', async () => {
+    const checkout = await trainCheckout(repo, [12, 15], { same: [12, 15] });
+    const { origin, main, heads } = checkout;
+    const { github } = await startTrain(
+      checkout,
+      trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
+    );
+    await trainBody(github);
+    expect(heads.get(12)).not.toBe(heads.get(15));
+    expect(ridersOn(checkout, 'train')).toEqual([12, 15]);
+    expect(
+      git(origin, 'rev-list', '--merges', '--count', 'train', '--not', main),
+    ).toBe('2');
+  });
+});
+
 /** A feeder GitHub marks as conflicting with main waits for its own agent to resolve it, so the train goes without it. */
 describe('A feeder that conflicts with main', () => {
   /** With another feeder open, tf builds the train from that one alone and never names the conflicting one (#1799). */

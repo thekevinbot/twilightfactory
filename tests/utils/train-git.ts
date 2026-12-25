@@ -1,8 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import {
+  importCommits,
+  madeFrom,
+  originOf,
+  track,
+  treeOf,
+} from './origin-commits.ts';
 import { polled } from './until.ts';
 
 export const git = (cwd: string, ...args: string[]) =>
@@ -60,82 +67,8 @@ const newCheckout = async (repo: string) => {
     path.join(cwd, '.git/objects/info/alternates'),
     `${path.join(origin, 'objects')}\n`,
   );
-  origins.set(cwd, origin);
+  madeFrom(cwd, origin);
   return { repo, origin, cwd, main };
-};
-
-// Each checkout's origin, and every file in each commit made here, so merging two of them needs no git.
-const origins = new Map<string, string>();
-const trees = new Map<string, Record<string, string>>();
-
-interface NewCommit {
-  ref: string;
-  message: string;
-  files: Record<string, string>;
-  // Its parent. A commit with none follows the one before it on `ref`.
-  from?: string | undefined;
-  merge?: string;
-}
-
-// Makes commits on `origin` in one fast-import, as a git command per step took up to half of a spec's second.
-const importCommits = (
-  origin: string,
-  commits: NewCommit[],
-  at = new Date(),
-) => {
-  const data = (text: string) => `data ${Buffer.byteLength(text)}\n${text}\n`;
-  const shas = execFileSync('git', ['fast-import', '--quiet', '--force'], {
-    cwd: origin,
-    encoding: 'utf8',
-    input: commits
-      .map(({ ref, message, files, from, merge }, index) =>
-        [
-          `commit ${ref}\nmark :${index + 1}\n`,
-          `committer tf <tf@example.com> ${Math.floor(at.getTime() / 1000)} +0000\n`,
-          data(message),
-          from ? `from ${from}\n` : '',
-          merge ? `merge ${merge}\n` : '',
-          ...Object.entries(files).map(
-            ([file, text]) => `M 100644 inline ${file}\n${data(text)}`,
-          ),
-          `\nget-mark :${index + 1}\n`,
-        ].join(''),
-      )
-      .join(''),
-  })
-    .trim()
-    .split('\n');
-  const tips = new Map<string, string>();
-  for (const [index, { ref, files, from }] of commits.entries()) {
-    const parent = from ?? tips.get(ref) ?? '';
-    const sha = shas[index] ?? '';
-    trees.set(sha, { ...trees.get(parent), ...files });
-    tips.set(ref, sha);
-  }
-  return shas;
-};
-
-const treeOf = (sha: string) => {
-  const tree = trees.get(sha);
-  if (!tree) {
-    throw new Error(`${sha} was not made by these helpers`);
-  }
-  return tree;
-};
-
-// Origin of the checkout `cwd`, whose copy of origin's `ref` moves to `sha`, as a push or a fetch moves it.
-const originOf = (cwd: string) => origins.get(cwd) ?? '';
-const track = (cwd: string, ref: string, sha: string) => {
-  if (ref.startsWith('refs/heads/')) {
-    const file = path.join(
-      cwd,
-      '.git/refs/remotes/origin',
-      ref.slice('refs/heads/'.length),
-    );
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, `${sha}\n`);
-  }
-  return sha;
 };
 
 // The checkout a warm loop waits in (train.ts), for the next trainCheckout to take.
@@ -146,12 +79,16 @@ export const warmCheckout = async (repo: string) => {
 };
 
 // A checkout of `repo` under merge = "train", with one commit per pull request in `pulls` on refs/pull/<n>/head. Pull
-// requests in `clash` all edit one file, so any two of them conflict. `committed` dates their commits, as when they have
-// waited a while.
+// requests in `clash` all edit one file, so any two of them conflict; those in `same` all make one same change.
+// `committed` dates their commits, as when they have waited a while.
 export const trainCheckout = async (
   repo: string,
   pulls: number[],
-  { clash = [], committed }: { clash?: number[]; committed?: Date } = {},
+  {
+    clash = [],
+    same = [],
+    committed,
+  }: { clash?: number[]; same?: number[]; committed?: Date } = {},
 ) => {
   const taken = warm?.repo === repo ? warm : undefined;
   warm = undefined;
@@ -163,10 +100,12 @@ export const trainCheckout = async (
           pulls.map(pull => ({
             ref: `refs/pull/${pull}/head`,
             message: `pull request ${pull}`,
-            files: {
-              [clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`]:
-                `${pull}\n`,
-            },
+            files: same.includes(pull)
+              ? { 'same.txt': 'same\n' }
+              : {
+                  [clash.includes(pull) ? 'clash.txt' : `pr-${pull}.txt`]:
+                    `${pull}\n`,
+                },
             from: main,
           })),
           committed,
