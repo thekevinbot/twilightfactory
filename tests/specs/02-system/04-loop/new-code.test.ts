@@ -2,7 +2,7 @@
  * tf rebuilds itself after each merge, and a loop goes on running the code it started with. So it ends once the build
  * on disk is new, and the mod starts it again on that one (#597). Each test runs a copy of tf's build.
  */
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { idleGitHub } from '../../../utils/github.ts';
@@ -65,26 +65,58 @@ describe('A build that changes one package', () => {
   });
 });
 
+// How the loop of a build ends, given time to notice new code.
+const ending = async (cli: string) => {
+  const loop = await started(await trainCheckout(repo, []), cli);
+  const late = setTimeout(loop.stop, 15_000);
+  const code = await loop.exited;
+  clearTimeout(late);
+  return { code, lines: loop.output().split('\n') };
+};
+
 /** A merge lands while tf is loading its code, so some of what it runs may be from before the build, and some from after. */
 describe('A build that lands while tf starts', () => {
-  let code: number | null = null;
-  let lines: string[] = [];
+  let ended: Awaited<ReturnType<typeof ending>>;
   beforeAll(async () => {
     const build = tfBuild();
     build.rebuild(
       `if (process.argv[2] === 'run') { (await import('node:fs')).appendFileSync(${JSON.stringify(build.file('core.js'))}, '\\n// rebuilt'); }`,
     );
-    const loop = await started(await trainCheckout(repo, []), build.cli);
-    const late = setTimeout(loop.stop, 15_000);
-    code = await loop.exited;
-    lines = loop.output().split('\n');
-    clearTimeout(late);
+    ended = await ending(build.cli);
   }, 60_000);
 
   /** tf took the new build for the one it was running, and stayed on the old code until the next merge (#3396). */
   test('tf ends as it does for any new build', () => {
-    expect(code).toBe(0);
-    expect(lines).toContain(EXIT);
+    expect(ended.code).toBe(0);
+    expect(ended.lines).toContain(EXIT);
+  });
+});
+
+/** A merge lands while tf reads its own files to know its build by, so what it reads is newer than the dates it saw. */
+describe('A build that lands while tf reads which build it is', () => {
+  let ended: Awaited<ReturnType<typeof ending>>;
+  beforeAll(async () => {
+    const build = tfBuild();
+    const last = build.file('rebuilt.js');
+    writeFileSync(last, '');
+    build.rebuild(
+      `if (process.argv[2] === 'run') {
+        const { default: fs } = await import('node:fs');
+        const read = fs.readFileSync;
+        fs.readFileSync = (file, ...rest) => {
+          if (file === ${JSON.stringify(last)} && fs.statSync(file).size === 0) { fs.writeFileSync(file, '// rebuilt'); }
+          return read(file, ...rest);
+        };
+        (await import('node:module')).syncBuiltinESMExports();
+      }`,
+    );
+    ended = await ending(build.cli);
+  }, 60_000);
+
+  /** tf took the new build for the one it was running, and stayed on the old code until the next merge (#3396). */
+  test('tf ends as it does for any new build', () => {
+    expect(ended.code).toBe(0);
+    expect(ended.lines).toContain(EXIT);
   });
 });
 
