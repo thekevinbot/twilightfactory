@@ -20,7 +20,6 @@ export interface StoreEvents {
   on: gh.Events['on'];
   // Settles once the sync's first full read is in and every family's read of it has reached the handlers so far.
   replayed: () => Promise<void>;
-  stop: () => Promise<void>;
 }
 
 export const storeEvents = (cwd: string): StoreEvents => {
@@ -50,7 +49,7 @@ export const storeEvents = (cwd: string): StoreEvents => {
       family.changes(before, now, fire, started);
     }
   };
-  const waiting = new Map<Family<unknown>, NodeJS.Timeout>();
+  const waiting = new Set<Family<unknown>>();
   let queue = Promise.resolve();
   const later = (step: () => Promise<void> | void) => {
     queue = queue.then(step).catch(() => undefined);
@@ -59,19 +58,20 @@ export const storeEvents = (cwd: string): StoreEvents => {
     if (waiting.has(family)) {
       return;
     }
-    const timer = setTimeout(() => {
+    waiting.add(family);
+    setTimeout(() => {
       waiting.delete(family);
       later(() => reread(family));
     }, COALESCE_MS);
-    waiting.set(family, timer);
   };
   const sync = firstSync(cwd);
-  let stopRows: (() => void) | undefined;
+  let begun = false;
   const begin = () => {
-    if (stopRows) {
+    if (begun) {
       return;
     }
-    stopRows = onRowChange(db, ({ table }) => {
+    begun = true;
+    onRowChange(db, ({ table }) => {
       for (const family of FAMILIES) {
         if (family.tables.includes(table ?? '')) {
           schedule(family);
@@ -106,16 +106,6 @@ export const storeEvents = (cwd: string): StoreEvents => {
         later(() => reread(family));
       }
       await queue;
-    },
-    stop: async () => {
-      sync.stop();
-      stopRows?.();
-      stopRows = undefined;
-      for (const timer of waiting.values()) {
-        clearTimeout(timer);
-      }
-      waiting.clear();
-      handlers.clear();
     },
   };
 };

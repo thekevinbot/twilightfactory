@@ -15,19 +15,17 @@ export interface TrainRun {
 export interface TrainActivity {
   // A running train run's latest jobs and progress, or undefined while no event has named it.
   of: (runId: number) => TrainRun | undefined;
-  stop: () => void;
 }
 
 // What each running train run is doing, as last read (#2595).
-export const trainActivity = (events: Events, onChange: () => void = () => undefined): TrainActivity => {
+export const trainActivity = (events: Events): TrainActivity => {
   const known = new Map<number, TrainRun>();
-  const stop = events.on('train_run.activity', ({ data }) => {
+  events.on('train_run.activity', ({ data }) => {
     if (data.run.status === 'completed') {
       known.delete(data.run.id);
     } else {
       known.set(data.run.id, data);
     }
-    onChange();
   });
-  return { of: runId => known.get(runId), stop };
+  return { of: runId => known.get(runId) };
 };

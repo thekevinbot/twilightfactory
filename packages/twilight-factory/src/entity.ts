@@ -52,26 +52,23 @@ export const entities = <T extends Record<string, () => Promise<void>>>(runs: T,
     }),
   ) as { [K in keyof T]: () => Promise<void> };
 
-// Starts the entity's listeners; returns what stops them.
+// Starts the entity's listeners.
 export const listen = (cwd: string, { tables = [], timer }: Inputs, rerun: () => void) => {
   const watched = new Set(tables);
-  let waiting: NodeJS.Timeout | undefined;
-  const unsubscribe =
-    watched.size === 0
-      ? () => undefined
-      : onRowChange(database(cwd), ({ table }) => {
-          if (waiting || !watched.has(table ?? '')) {
-            return;
-          }
-          waiting = setTimeout(() => {
-            waiting = undefined;
-            rerun();
-          }, COALESCE_MS);
-        });
-  const interval = timer === undefined ? undefined : setInterval(rerun, timer);
-  return () => {
-    unsubscribe();
-    clearTimeout(waiting);
-    clearInterval(interval);
-  };
+  let waiting = false;
+  if (watched.size > 0) {
+    onRowChange(database(cwd), ({ table }) => {
+      if (waiting || !watched.has(table ?? '')) {
+        return;
+      }
+      waiting = true;
+      setTimeout(() => {
+        waiting = false;
+        rerun();
+      }, COALESCE_MS);
+    });
+  }
+  if (timer !== undefined) {
+    setInterval(rerun, timer);
+  }
 };
