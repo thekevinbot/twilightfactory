@@ -89,28 +89,27 @@ const rendered = async (page: Page, text: string) => {
   return false;
 };
 
-/** Nothing is open yet, and the tree shows main's top folder. */
+/** The tree shows main's top folder with `src` opened, and no file is open yet. */
 describe('The files tab', () => {
   let page: Page;
   beforeEach(async () => {
     ({ page } = await open(''));
-    await row(page, 'README.md').waitFor({ timeout: START_MS });
+    await row(page, 'src').click({ timeout: START_MS });
+    await row(page, 'main.ts').waitFor();
     await calm(page);
     page.setDefaultTimeout(SOON_MS);
   }, 60_000);
 
   /** Kevin reads what is on main, so a file that is only in the checkout stays out (#1629). Browsing loads no page (#1965). */
   test('Folders open in place, and a file opens beside them, with its address', async () => {
-    expect(await tree(page)).toEqual(['1 docs', '1 src', '1 README.md']);
-    await row(page, 'src').click();
-    await row(page, 'main.ts').click();
-    await source(page, 'return greeting;').waitFor();
     expect(await tree(page)).toEqual([
       '1 docs',
       '1 src',
       '2 main.ts',
       '1 README.md',
     ]);
+    await row(page, 'main.ts').click();
+    await source(page, 'return greeting;').waitFor();
     expect((await addressOf(page)).pathname).toBe('/files/src/main.ts');
     expect(await stayed(page)).toBe(true);
   });
@@ -172,21 +171,21 @@ describe('A markdown file', () => {
     expect(await stayed(page)).toBe(true);
   });
 
-  /** Main has moved, and nothing in the tab says so until it is refreshed. */
-  describe('Closed, with main moved since', () => {
+  /** Main has moved, and nothing in the tab says so until its tree is refreshed, which brings in main's new file. */
+  describe('Closed, with main moved and the tree refreshed since', () => {
     beforeEach(async () => {
       await page.getByRole('button', { name: /^Close/ }).click();
       toMain(site().cwd, {
         'new.txt': 'brand new\n',
         'README.md': '# Demo repo\n\nMain moved.\n',
       });
+      await page.locator('.explorer-folders-view').hover();
+      await page.getByRole('button', { name: 'Refresh Explorer' }).click();
+      await row(page, 'new.txt').waitFor({ timeout: START_MS });
     }, 60_000);
 
     /** Main moves several times an hour, and the tab once went on showing what it held when it first loaded (#2267). */
     test("Shows main's new text when it is opened again after a refresh", async () => {
-      await page.locator('.explorer-folders-view').hover();
-      await page.getByRole('button', { name: 'Refresh Explorer' }).click();
-      await row(page, 'new.txt').waitFor();
       await row(page, 'README.md').click();
       await expect
         .poll(() => rendered(page, 'Main moved.'), { timeout: timeLeft() })

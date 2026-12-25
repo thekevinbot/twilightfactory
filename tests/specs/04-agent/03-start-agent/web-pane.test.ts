@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { calm, openPage } from '../../../utils/browser.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
@@ -54,6 +54,7 @@ beforeAll(async () => {
   // A click on the row opens it, as Enter does (#2647).
   await pane.locator('.issue-row[data-number="6"] .title').click();
   await pane.locator('.issue-view [data-start]').waitFor();
+  await calm(page);
 }, 60_000);
 
 afterAll(async () => {

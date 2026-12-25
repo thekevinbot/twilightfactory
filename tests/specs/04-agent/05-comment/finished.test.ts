@@ -14,6 +14,7 @@ import {
   issue12,
 } from '../../../utils/delivery.ts';
 import { FILED, issueIdOf } from '../../../utils/github-issues.ts';
+import { given } from '../../../utils/given.ts';
 import { seedStore } from '../../../utils/store.ts';
 import { warmTrain } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
@@ -70,19 +71,27 @@ describe("An issue's agent that says which issues block it", () => {
     expect(await world.commented()).toEqual([]);
   });
 
-  /** Nobody has to claim it again. */
-  test('is started again once they have closed', async () => {
-    const world = await finishedAgent();
-    await until(async () => (await world.linked()).length === 2);
-    await seedStore(world.cwd, {
-      'issues/12.json': issue12(['claim'], { blockedBy: 1, blockers: [20] }),
+  /** The first one still holds the issue. */
+  describe('While one of them is open', () => {
+    const waiting = given(async () => {
+      const world = await finishedAgent();
+      await until(async () => (await world.linked()).length === 2);
+      await seedStore(world.cwd, {
+        'issues/12.json': issue12(['claim'], { blockedBy: 1, blockers: [20] }),
+      });
+      return { world, looked: await world.ticks(2) };
     });
-    expect(await world.ticks(2)).toBe(true);
-    expect(startedAgain(world)).toBe(false);
-    await seedStore(world.cwd, {
-      'issues/12.json': issue12(['claim'], { blockedBy: 0, blockers: [20] }),
+
+    /** Nobody has to claim it again. */
+    test('is started again once they have closed', async () => {
+      const { world, looked } = waiting();
+      expect(looked).toBe(true);
+      expect(startedAgain(world)).toBe(false);
+      await seedStore(world.cwd, {
+        'issues/12.json': issue12(['claim'], { blockedBy: 0, blockers: [20] }),
+      });
+      expect(await until(() => startedAgain(world))).toBe(true);
     });
-    expect(await until(() => startedAgain(world))).toBe(true);
   });
 });
 

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { given } from '../../utils/given.ts';
 import { mainRun } from '../../utils/store.ts';
 import { warmLoop } from '../../utils/warm-loop.ts';
 
@@ -41,29 +42,37 @@ const query = async (sql: string) => {
 
 /** A checkout tf runs in, queried from the shell. */
 describe('dirsql with the config tf leaves', () => {
-  /** The count of bugs that trains catch joins each failed run with the tests that failed in it (#2688). */
-  test('reads the failing tests of each failed run', async () => {
-    const { seed, sha } = tf();
+  // dirsql's command reads every table's files first, which is dirsql's time and not tf's.
+  const answers = given(async () => {
+    const { cwd, seed, sha } = tf();
     const failures = [{ test: 'a.test.ts > It draws', message: 'expected 1' }];
     const jobs = [{ id: 50, name: 'tests', conclusion: 'failure', failures }];
-    await seed({
-      'runs/5.json': mainRun(5, sha, { conclusion: 'failure', jobs }),
-      'runs/6.json': mainRun(6, sha),
-    });
-    expect(
-      await query(
+    const folder = path.join(cwd, '.tf/review/0a1b2c3d');
+    await mkdir(folder, { recursive: true });
+    await Promise.all([
+      writeFile(path.join(folder, 'comment.toml'), FLAG),
+      seed({
+        'runs/5.json': mainRun(5, sha, { conclusion: 'failure', jobs }),
+        'runs/6.json': mainRun(6, sha),
+      }),
+    ]);
+    const [failing, flags] = await Promise.all([
+      query(
         'SELECT runs.id, workflow, test FROM runs JOIN run_failures ON run = runs.id',
       ),
-    ).toEqual([{ id: 5, workflow: 'tests.yml', test: 'a.test.ts > It draws' }]);
+      query('SELECT level, source FROM review_files'),
+    ]);
+    return { failing, flags };
   });
 
-  /** Review flags sit outside `.twilightfactory/`, in the repository's own files. */
-  test('reads the review flags', async () => {
-    const folder = path.join(tf().cwd, '.tf/review/0a1b2c3d');
-    await mkdir(folder, { recursive: true });
-    await writeFile(path.join(folder, 'comment.toml'), FLAG);
-    expect(await query('SELECT level, source FROM review_files')).toEqual([
-      { level: 1, source: 'issue #5' },
-    ]);
+  /**
+   * The count of bugs that trains catch joins each failed run with the tests that failed in it (#2688). Review flags sit
+   * outside `.twilightfactory/`, in the repository's own files.
+   */
+  test('reads the failing tests of each failed run, and the review flags', () => {
+    expect(answers()).toEqual({
+      failing: [{ id: 5, workflow: 'tests.yml', test: 'a.test.ts > It draws' }],
+      flags: [{ level: 1, source: 'issue #5' }],
+    });
   });
 });

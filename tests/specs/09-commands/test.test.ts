@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { runTf } from '../../utils/command.ts';
+import { given } from '../../utils/given.ts';
 import { mainRun, seedStore } from '../../utils/store.ts';
 import { startTrain, trainStore, warmTrain } from '../../utils/train.ts';
 import { git, trainCheckout } from '../../utils/train-git.ts';
@@ -18,12 +19,11 @@ const SPEC = 'tests/widget.test.ts';
 let stop: (() => void) | undefined;
 afterEach(() => stop?.());
 
+type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
+type Loop = Awaited<ReturnType<typeof startTrain>>;
+
 // `tf test` waiting on the run it started. `end` is that run as the sync then copies it.
-const testing = async () => {
-  const checkout = await trainCheckout(repo, []);
-  const loop = await startTrain(checkout, trainStore(checkout, []));
-  ({ stop } = loop);
-  const { cwd, origin, main } = checkout;
+const testing = async ({ cwd, origin, main }: Checkout, loop: Loop) => {
   const command = runTf(cwd, loop.env, 'test', SPEC, '-t', 'It turns');
   const dispatched = async () =>
     (await loop.github.requests()).find(({ absoluteUrl }) =>
@@ -52,12 +52,23 @@ const testing = async () => {
 
 /** `tf test tests/widget.test.ts -t 'It turns'`. */
 describe('tf test', () => {
+  const running = given(async () => {
+    const checkout = await trainCheckout(repo, []);
+    const loop = await startTrain(checkout, trainStore(checkout, []));
+    ({ stop } = loop);
+    return { checkout, loop };
+  });
+
   /**
    * An agent reads each failing test with its message, and a failing exit code. Eighteen waiting at once once spent every
    * GitHub call tf and the agents share, so waiting reads nothing from GitHub (#2932).
    */
   test('runs the named specs at the head on a ref of its own, prints what failed and deletes the ref', async () => {
-    const { command, ref, inputs, refs, end, main, github } = await testing();
+    const { checkout, loop } = running();
+    const { command, ref, inputs, refs, end, main, github } = await testing(
+      checkout,
+      loop,
+    );
     expect(ref).toMatch(/^tf-test\//);
     expect(JSON.parse(inputs.args)).toEqual([SPEC, '-t', 'It turns']);
     expect(refs()).toBe(`${main} commit\trefs/heads/${ref}`);
@@ -89,7 +100,8 @@ describe('tf test', () => {
 
   /** A green check is one line and exit 0. */
   test('says a run passed and exits 0', async () => {
-    const { command, end } = await testing();
+    const { checkout, loop } = running();
+    const { command, end } = await testing(checkout, loop);
     await end({});
     expect(await command).toMatchObject({
       code: 0,

@@ -1,6 +1,6 @@
 /** The web pane on the base state's idle repository: it shows main passing, and tf writes nothing. */
 import { beforeAll, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { calm, openPage } from '../../../utils/browser.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
@@ -21,6 +21,7 @@ beforeAll(async () => {
   const loop = await runLoop(cwd, github.env);
   const site = await serveWebPane({ cwd, env: loop.env });
   opened = await openPage(site.url);
+  await calm(opened.page);
   return async () => {
     site.stop();
     loop.stop();
