@@ -1,0 +1,12 @@
+target = "commit"
+commit = "7b058b4ce"
+file = "packages/twilight-factory/src/fix-train.ts"
+level = 1
+comment = """
+Changed: tf now writes a train's merge commits straight into git, without checking the repository out into a folder first. If git can't sign those commits, the train isn't built and tf says why.
+Why: Checking out a whole repository for each train was the slowest part of building one, and a crash halfway left a broken folder behind (#3396).
+Risk: The repository's own git hooks no longer run on tf's train merges. Before, a split train git couldn't sign was tested as main alone, which hid the problem; now it shows as an error.
+Check: That a train of several pull requests lands with one signed merge commit for each.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T06:46:26Z
