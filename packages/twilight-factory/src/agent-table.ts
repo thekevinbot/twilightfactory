@@ -20,26 +20,36 @@ type Ended = (row: AgentRow) => void;
 
 const completed = ({ action, row }: RowEvent) => (action === 'insert' || action === 'update') && row?.state === 'complete';
 
-// Ended listeners on the checkout's one watch, shared with the review files and the system tab's store. Closing a table
-// drops its listeners, not the watch (#1236).
-const watches = new Map<DirSQL, Set<Ended>>();
+interface Watch {
+  ends: Set<Ended>;
+  // Settles at the next change to any agent's state file.
+  next: PromiseWithResolvers<void>;
+}
 
-const listeners = (db: DirSQL) => {
-  let ends = watches.get(db);
-  if (!ends) {
-    const all = new Set<Ended>();
-    watches.set(db, all);
-    ends = all;
-    onRowChange(db, event => {
-      if (!completed(event)) {
-        return;
-      }
-      for (const ended of all) {
+// Listeners on the checkout's one watch, shared with the review files and the system tab's store. Closing a table drops
+// its listeners, not the watch (#1236).
+const watches = new Map<DirSQL, Watch>();
+
+const watchOf = (db: DirSQL) => {
+  const known = watches.get(db);
+  if (known) {
+    return known;
+  }
+  const created: Watch = { ends: new Set(), next: Promise.withResolvers() };
+  watches.set(db, created);
+  onRowChange(db, event => {
+    if (event.table !== 'agents') {
+      return;
+    }
+    created.next.resolve();
+    created.next = Promise.withResolvers();
+    if (completed(event)) {
+      for (const ended of created.ends) {
         ended(event.row as unknown as AgentRow);
       }
-    });
-  }
-  return ends;
+    }
+  });
+  return created;
 };
 
 const open = async (cwd: string) => {
@@ -48,17 +58,18 @@ const open = async (cwd: string) => {
   // The checkout's one instance, shared with settings and reviews (#1214).
   const db = database(path.dirname(dir));
   await db.ready;
-  const all = listeners(db);
+  const watch = watchOf(db);
   return {
     rows: async () => (await db.query('SELECT worktree, kind, state, pid, refusal, starting FROM agents')) as unknown as AgentRow[],
     // Each time an agent's state file turns complete, so tf delivers without waiting for its next tick (#1186).
     onEnd: (ended: Ended) => {
       const listener: Ended = row => ended(row);
-      all.add(listener);
+      watch.ends.add(listener);
       return () => {
-        all.delete(listener);
+        watch.ends.delete(listener);
       };
     },
+    changed: () => watch.next.promise,
   };
 };
 

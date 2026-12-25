@@ -53,7 +53,7 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, fir
       runs: events,
       repo,
       cwd,
-      launch: issue => requestAgent(agentRequests, { kind: 'issue', number: issue }),
+      launch: issue => requestAgent(agentRequests, { kind: 'issue', number: issue }, cwd),
       stop: issue => agentRequests.stop(`issue #${issue}`),
       onError: failed,
       config,

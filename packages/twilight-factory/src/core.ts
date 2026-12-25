@@ -114,7 +114,7 @@ export const tfCore = ({ cwd, screen, agents, agentRequests, ticked, trainUnsync
           if (!issueRun.read()) {
             return;
           }
-          const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
+          const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) }, cwd);
           const first = inputFor(token, repo);
           const { merge } = await config();
           await tickScheduledAgents(

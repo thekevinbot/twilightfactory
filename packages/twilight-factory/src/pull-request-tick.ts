@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import * as gh from 'twilight-gh';
-import { type PullRequestInput, type PullRequestState, pullRequestState } from 'twilight-pull-request-machine';
+import { type PullRequestInput, pullRequestState } from 'twilight-pull-request-machine';
 import { type AgentRequests, requestAgent } from './agent-requests.js';
 import { storedOpenPulls } from './pull-request-files.js';
 import { agentWorktree } from './agent-worktree.js';
@@ -161,7 +161,7 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: confl
       conflicting ? await retryDue(cwd, pr) : undefined,
       named,
     ].filter(at => at !== undefined);
-    const launch = requestAgent(requests, { kind: 'pr', number: pr.number });
+    const launch = requestAgent(requests, { kind: 'pr', number: pr.number }, cwd);
     const target = pullRequestAgent({ github, repo, cwd, pr, launch });
     await agentStep(target, { lastChange: latest(changes) });
   };
@@ -201,9 +201,7 @@ export const tickPullRequestNumber = async (tick: PullRequestTick, number: numbe
 // One read of the train for them all: each is two fetches from origin and a dozen git reads.
 export const tickPullRequestNumbers = async (given: PullRequestTick, numbers: number[], onError: (number: number, error: unknown) => void) => {
   const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
-  for (const number of numbers) {
-    await tickPullRequestNumber(tick, number).catch((error: unknown) => onError(number, error));
-  }
+  await Promise.all(numbers.map(number => tickPullRequestNumber(tick, number).catch((error: unknown) => onError(number, error))));
 };
 
 // Which open pull requests conflict and which are stuck come from tf's copy, read only once a machine looks at them.
@@ -215,7 +213,6 @@ export const tickPullRequests = async (given: PullRequestTick, onError: (number:
     open.map(({ headSha }) => headSha),
   );
   const states = mergeStatesOnce(tick.cwd, open);
-  const ticked: [number, PullRequestState][] = [];
   const openIds = new Set(open.map(({ number }) => String(number)));
   forgetAll('pull-request', id => openIds.has(id));
   forgetAll('agent', id => !id.startsWith('pr #') || openIds.has(id.slice('pr #'.length)));
@@ -224,18 +221,21 @@ export const tickPullRequests = async (given: PullRequestTick, onError: (number:
     open.map(({ head }) => head),
     onError,
   );
-  for (const pr of open) {
-    await tickPullRequest(tick, pr, conflictingIn(states, pr.number), stuckIn(states, pr.number)).then(
-      state => {
-        ticked.push([pr.number, state]);
-      },
-      (error: unknown) => {
+  // Side by side: starting an agent takes git a while, and the rest need not wait for it. All end before a rate limit is
+  // thrown, so the next run never overlaps this one.
+  let limited: { error: unknown } | undefined;
+  await Promise.all(
+    open.map(pr =>
+      tickPullRequest(tick, pr, conflictingIn(states, pr.number), stuckIn(states, pr.number)).catch((error: unknown) => {
         if (gh.isRateLimit(error)) {
-          throw error;
+          limited = { error };
+        } else {
+          onError(pr.number, error);
         }
-        onError(pr.number, error);
-      },
-    );
+      }),
+    ),
+  );
+  if (limited) {
+    throw limited.error;
   }
-  return ticked;
 };

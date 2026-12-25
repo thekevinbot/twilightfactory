@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { agentTable } from './agent-table.js';
 
 // START_AGENT's launch (packages/state-machines/agent/README.md). `seen` is the time of the target's latest change.
 export type Launch = (dir: string, stateFile: string, seen: string | undefined) => Promise<void>;
@@ -45,18 +46,23 @@ const started = (text: string) => {
 };
 
 // Resolves once the mod has written the state file as working, so the next tick can't ask twice. With no Claude Code
-// session to answer, it gives up after `waitMs` and the next tick asks again.
+// session to answer, it gives up after `waitMs` and the next tick asks again. The agents' table hears the write; the
+// clock is for a checkout whose table can't be read.
 export const requestAgent =
-  (requests: AgentRequests, target: AgentTarget, waitMs = START_WAIT_MS): Launch =>
+  (requests: AgentRequests, target: AgentTarget, cwd: string, waitMs = START_WAIT_MS): Launch =>
   async (dir, stateFile, seen) => {
     const before = await read(stateFile);
+    const table = await agentTable(cwd).catch(() => undefined);
+    const until = Date.now() + waitMs;
+    let changed = table?.changed();
     requests.start({ ...target, dir, stateFile, ...(seen === undefined ? {} : { seen }) });
-    for (let waited = 0; waited < waitMs; waited += POLL_MS) {
+    while (Date.now() < until) {
       const now = await read(stateFile);
       if (now !== before && started(now)) {
         return;
       }
-      await sleep(POLL_MS);
+      await Promise.race([sleep(POLL_MS), ...(changed ? [changed] : [])]);
+      changed = table?.changed();
     }
   };
 
