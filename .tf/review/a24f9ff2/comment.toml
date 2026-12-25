@@ -1,0 +1,14 @@
+target = "file"
+commit = "9de45d55"
+file = "packages/twilight-factory/src/scheduled-agents.ts"
+line = 171
+column = 1
+level = 1
+comment = """
+Changed: When a scheduled agent such as qa finishes with commits, tf opens its pull request without turning on auto-merge, and a train lands it. In a repository without trains, auto-merge still goes on.
+Why: Under trains no pull request should land on its own (#1802). tf already did this for issues' pull requests, but not for scheduled agents'.
+Risk: Decided without Kevin. A scheduled agent's pull request now lands only if a train picks it up.
+Check: That the next pull request from a scheduled agent rides a train and merges.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T03:29:41Z
