@@ -7,7 +7,6 @@ import { database, onRowChange } from './dirsql.js';
 export type MainValues = Pick<
   gh.GHEvents,
   | 'main.run'
-  | 'main.green_run'
   | 'main.completed_run'
   | 'main.head'
   | 'main.red_issues'
@@ -101,7 +100,6 @@ export const mainStore = (cwd: string) => {
   };
   const values: { [K in MainType]: () => Promise<MainValues[K]> } = {
     'main.run': () => pick(gh.tested),
-    'main.green_run': () => pick(gh.isGreen),
     'main.completed_run': completed,
     'main.head': head,
     'main.red_issues': async () =>

@@ -4,5 +4,3 @@
 export const issueBranch = (issue: number) => `issue-${issue}`;
 
 export const issueWorktree = (top: string, issue: number) => `${top}/.worktrees/${issueBranch(issue)}`;
-
-export const ISSUE_WORKTREE = /\/\.worktrees\/issue-(?<issue>\d+)$/;

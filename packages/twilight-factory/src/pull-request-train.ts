@@ -1,5 +1,4 @@
 import * as gh from 'twilight-gh';
-import { loadConfig } from './config.js';
 import { headPushed, knownComments, latest, tfCommented } from './pull-request-comments.js';
 import type { OpenPullRequest, PullRequestTick } from './pull-request-tick.js';
 import { trainCulprits } from './train.js';
@@ -11,7 +10,7 @@ export interface TrainView {
 
 // A broken config leaves tf on the default, merging into main, as the train tick does.
 export const trainViewOf = (tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'config'>) => async (): Promise<TrainView> => {
-  const { cwd, config = () => loadConfig(cwd) } = tick;
+  const { cwd, config } = tick;
   if ((await config().catch(() => undefined))?.merge !== 'train') {
     return { train: false, culprits: new Map() };
   }

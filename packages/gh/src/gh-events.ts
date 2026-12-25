@@ -16,7 +16,6 @@ export interface GHEvents {
   'pull_request.conflicted': ConflictedPullRequest;
   main: MainValues[keyof MainValues];
   'main.run': MainValues['main.run'];
-  'main.green_run': MainValues['main.green_run'];
   'main.completed_run': MainValues['main.completed_run'];
   'main.head': MainValues['main.head'];
   'main.red_issues': MainValues['main.red_issues'];

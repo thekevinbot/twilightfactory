@@ -62,7 +62,7 @@ const COALESCE_MS = 10;
 
 const onPaneRows = (cwd: string, write: () => void) => {
   let waiting: NodeJS.Timeout | undefined;
-  return onRowChange(database(cwd), ({ table }) => {
+  onRowChange(database(cwd), ({ table }) => {
     if (waiting || !PANE_TABLES.has(table ?? '')) {
       return;
     }
@@ -253,6 +253,6 @@ export const loopCore = (
   });
   void import('./test-run.js').then(({ deleteEndedTestRefs }) => deleteEndedTestRefs(cwd)).catch(onError);
   void core.show();
-  void core.start({ closed: { onNotice: printNotice, onBuilt: () => undefined }, onError });
+  void core.start({ closed: { onNotice: printNotice }, onError });
   return reads;
 };

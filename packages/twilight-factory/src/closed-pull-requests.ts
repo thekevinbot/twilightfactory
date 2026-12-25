@@ -21,7 +21,7 @@ export interface ClosedTick {
   github: GitHub;
   repo: string;
   cwd: string;
-  requests?: AgentRequests;
+  requests: AgentRequests;
 }
 
 // The newest pull request per branch in tf's store, when it merged or closed. The store, not GitHub, so a tick makes no
@@ -45,12 +45,9 @@ const closedInStore = async (cwd: string) => {
 // A merged or closed pull request leaves the open list, so it is found in tf's store of pull requests on every tick, so
 // a close made while tf was down counts too (#1836, #1859). An agent that finished after a merge with
 // undelivered commits counts as working, so STOP_AGENT delivers them (#1894). A branch still in the open list waits
-// for it to catch up, or was reopened. Without agent requests from the host, tf runs no agents, so it has none to stop.
+// for it to catch up, or was reopened.
 export const stopClosedAgents = async (tick: ClosedTick, openHeads: string[], onError: (number: number, error: unknown) => void) => {
   const { github, repo, cwd, requests } = tick;
-  if (!requests) {
-    return;
-  }
   const closed = await closedInStore(cwd);
   for (const [branch, { number, merged }] of closed) {
     if (openHeads.includes(branch)) {

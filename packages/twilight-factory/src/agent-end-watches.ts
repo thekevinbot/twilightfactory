@@ -4,10 +4,7 @@ import { agentTable } from './agent-table.js';
 const endWatches = new Map<string, { heads: Map<string, number>; ready: Promise<unknown> }>();
 
 // Without the table, the tick still delivers.
-export const watchEnd = async (cwd: string, onAgentEnd: ((number: number) => void) | undefined, { head, number }: { head: string; number: number }) => {
-  if (!onAgentEnd) {
-    return;
-  }
+export const watchEnd = async (cwd: string, onAgentEnd: (number: number) => void, { head, number }: { head: string; number: number }) => {
   let watch = endWatches.get(cwd);
   if (!watch) {
     const heads = new Map<string, number>();

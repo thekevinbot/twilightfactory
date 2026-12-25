@@ -43,8 +43,6 @@ const neverTimedOut: TimedOut = async () => false;
 const settle = async (run: Run, timedOut: TimedOut): Promise<Run> =>
   run.status === 'completed' && run.conclusion === 'cancelled' && (await timedOut(run.id)) ? { ...run, conclusion: 'timed_out' } : run;
 
-export const isGreen = (run: Run) => run.status === 'completed' && run.conclusion === 'success';
-
 // How long a finished run took, in seconds, or null when GitHub did not say.
 export const duration = ({ startedAt, updatedAt }: Run) => {
   const seconds = (Date.parse(updatedAt ?? '') - Date.parse(startedAt ?? '')) / 1000;

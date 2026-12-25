@@ -16,12 +16,12 @@ const headDate = async (cwd: string, sha: string) =>
   (await dated(cwd, sha).catch(() => undefined)) ??
   (await serially(() => git(cwd, 'fetch', '-q', '--no-write-fetch-head', 'origin', sha)).then(() => dated(cwd, sha)));
 
-export const commitDate = async (cwd: string, sha: string, facts?: PullRequestFacts) => {
-  if (facts?.dates.has(sha)) {
+export const commitDate = async (cwd: string, sha: string, facts: PullRequestFacts) => {
+  if (facts.dates.has(sha)) {
     return facts.dates.get(sha);
   }
   const date = await headDate(cwd, sha);
-  facts?.dates.set(sha, date);
+  facts.dates.set(sha, date);
   return date;
 };
 

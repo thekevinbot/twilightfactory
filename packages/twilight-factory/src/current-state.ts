@@ -17,7 +17,6 @@ export interface MainState {
   started?: string;
   typical?: number;
   fixing?: number[];
-  lastRun?: number;
   // The last run failed and no fix's own run vouches for main's head.
   failing?: true;
   progress?: gh.TestsProgress;
@@ -147,9 +146,6 @@ const failedRun = async (first: Input, run: gh.Run | null, inProgress: boolean) 
 };
 
 const readMain = async (first: Input) => {
-  // Asked with main.run so both pick from one listing of the runs, which takes GitHub about 2s (#1223).
-  const greenRun = first('main.green_run');
-  greenRun.catch(() => undefined);
   const run = await first('main.run');
   // Only what the machine reaches: a run in progress decides alone, and only a failed run with new commits asks whether
   // the latest fix passed. A failed run reads the red issues, as a fixer waits for an open one (#2464). With no run, the
@@ -157,27 +153,26 @@ const readMain = async (first: Input) => {
   const inProgress = run !== null && run.status !== 'completed';
   const red = run !== null && !inProgress && run.conclusion !== 'success';
   const failed = await failedRun(first, run, inProgress);
-  const [head, fixing, green, filed] = await Promise.all([
+  const [head, fixing, filed] = await Promise.all([
     inProgress ? '' : first('main.head'),
     red || failed ? first('main.red_issues') : [],
-    inProgress ? greenRun : null,
     failed ? first('main.fixer_filed') : false,
   ]);
   const fixPassed = red && head !== run.headSha ? await first('main.fix_passed') : false;
   const input = { lastRun: run, head, fixPassed, failed, fixing: fixing.length > 0, filed };
   const state = systemState(input);
-  return { run, inProgress, red, failed, head, fixing, green, fixPassed, state, input };
+  return { run, inProgress, red, failed, head, fixing, fixPassed, state, input };
 };
 
 const decide = async (first: Input) => {
-  const { run, inProgress, red, failed, head, fixing, green, fixPassed, state, input } = await readMain(first);
+  const { run, inProgress, red, failed, head, fixing, fixPassed, state, input } = await readMain(first);
   const flags = await warningsFor(first, state, head);
   // Filing a fixer leaves main as it was, so the row draws it as STOP.
   const drawn = state === 'FIX' ? 'STOP' : state;
   const shown: MainState =
     run !== null && inProgress
-      ? { state: drawn, running: gh.runKind(run), started: run.startedAt, typical: (green && gh.duration(green)) ?? undefined, ...flags }
-      : { state: drawn, fixing, lastRun: run?.id, ...(red && !fixPassed ? { failing: true as const } : {}), ...flags };
+      ? { state: drawn, running: gh.runKind(run), ...flags }
+      : { state: drawn, fixing, ...(red && !fixPassed ? { failing: true as const } : {}), ...flags };
   return { state, run, fixing, shown, head, failed, input };
 };
 

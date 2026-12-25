@@ -167,14 +167,6 @@ export function statusRowMove(drawn: string[], ringed: string | undefined, key: 
   return at < end ? drawn[at + 1] : undefined;
 }
 
-// Puts the ring on the row an arrow moved it to, if any.
-export function focusRow($: EngineInterface, row: string | undefined) {
-  if (row) {
-    void $.ui.focus({ requestId: PANE, key: row }).catch(() => undefined);
-  }
-  return Boolean(row);
-}
-
 // An open menu takes the keys and rings its first item, as a click on an issue row does (#918, #951).
 export async function toggleMenu($: EngineInterface, to?: boolean) {
   const { open } = await update($, menu, last => ({ open: to ?? !last.open }));

@@ -4,8 +4,6 @@ import type { Run } from './runs.js';
 export interface MainValues {
   // The newest tested run of tests.yml on main; a job timeout reads as `timed_out`.
   'main.run': Run | null;
-  // The newest green run, whose duration a run in progress is measured against.
-  'main.green_run': Run | null;
   // The newest complete tested run, which a release is cut from.
   'main.completed_run': Run | null;
   'main.head': string;

@@ -49,7 +49,7 @@ const mainState = async (cwd: string, run: Row | undefined, green: Row | undefin
     };
   }
   const failing = run.conclusion !== 'success';
-  return { state: 'STOP', fixing, lastRun: Number(run.id), ...(failing ? { failing: true as const } : {}) };
+  return { state: 'STOP', fixing, ...(failing ? { failing: true as const } : {}) };
 };
 
 const QUERIES = [

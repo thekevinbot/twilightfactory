@@ -2,6 +2,7 @@ import * as gh from 'twilight-gh';
 import type { AgentRequests } from './agent-requests.js';
 import type { Config } from './config.js';
 import { entity } from './entity.js';
+import { message } from './messages.js';
 import { pullRequestFacts } from './pull-request-facts.js';
 import { tickPullRequestNumbers, tickPullRequests } from './pull-request-tick.js';
 import { unlessRateLimit } from './rate-limit.js';
@@ -9,14 +10,12 @@ import { unlessRateLimit } from './rate-limit.js';
 interface PullRequestRuns {
   cwd: string;
   config: () => Promise<Config>;
-  requests: AgentRequests | undefined;
+  requests: AgentRequests;
   clientFor: (token: string) => ReturnType<typeof gh.client>;
   whenSignedIn: (run: (token: string, repo: string) => Promise<unknown>) => () => Promise<void>;
   notify: (text: string) => void;
   endWatched?: (number: number) => void;
 }
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn, notify, endWatched }: PullRequestRuns) => {
   // Every refresh tries again, so each failure is shown once.

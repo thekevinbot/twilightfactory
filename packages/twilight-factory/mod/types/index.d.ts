@@ -36,7 +36,6 @@ export interface Main {
   fixing?: number[];
   // The last run failed and no fix's run passed since (#1809).
   failing?: true;
-  lastRun?: number;
   // The running tests run's progress so far.
   progress?: RunProgress;
   // The state as the status row reads it, and its colour, from tf's API (#1275).

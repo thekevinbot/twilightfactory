@@ -217,7 +217,7 @@ const oneBuildAtATime = <T>(task: () => Promise<T>): Promise<T> => {
   return next;
 };
 
-const afterPull = async (cwd: string): Promise<{ line: string; built: boolean } | undefined> => {
+const afterPull = async (cwd: string): Promise<string | undefined> => {
   const command = (await loadConfig(cwd).catch(() => undefined))?.after_pull;
   if (!command) {
     return undefined;
@@ -226,22 +226,22 @@ const afterPull = async (cwd: string): Promise<{ line: string; built: boolean } 
   try {
     await oneBuildAtATime(async () => runFile('sh', ['-c', command], { cwd: await git(cwd, 'rev-parse', '--show-toplevel') }));
   } catch (error) {
-    return { line: `after_pull failed: ${buildFailure(error)}`, built: false };
+    return `after_pull failed: ${buildFailure(error)}`;
   } finally {
     building -= 1;
   }
-  return { line: `ran after_pull: ${command}`, built: true };
+  return `ran after_pull: ${command}`;
 };
 
 // Fast-forwards the checkout tf runs from. `lines` are the ones to show, none when main was already current.
-// `built` says after_pull ran and finished, so tf's code on disk is whole again (#464). `fetched` says origin was.
-export const pullMain = async (cwd: string): Promise<{ lines: string[]; built: boolean; fetched: boolean }> => {
+// `fetched` says origin was.
+export const pullMain = async (cwd: string): Promise<{ lines: string[]; fetched: boolean }> => {
   const { lines, pulled, fetched = false } = await fastForwardMain(cwd);
   if (!pulled) {
-    return { lines, built: false, fetched };
+    return { lines, fetched };
   }
   const ran = await afterPull(cwd);
-  return ran ? { lines: [pulled, ran.line], built: ran.built, fetched } : { lines: [pulled], built: false, fetched };
+  return { lines: ran ? [pulled, ran] : [pulled], fetched };
 };
 
 // The local main in one git process: whether it is checked out, its head and what it tracks.

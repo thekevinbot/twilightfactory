@@ -8,7 +8,7 @@ export const knownComments = ({ cwd }: Pick<PullRequestTick, 'cwd'>, number: num
 
 export const latest = (times: string[]) => times.toSorted((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
 
-export const headPushed = (cwd: string, pr: OpenPullRequest, facts?: PullRequestFacts) => commitDate(cwd, pr.headSha, facts);
+export const headPushed = (cwd: string, pr: OpenPullRequest, facts: PullRequestFacts) => commitDate(cwd, pr.headSha, facts);
 
 export const tfCommented = (all: Comment[]) => latest(all.filter(comment => targetLastChange([comment]) === undefined).map(({ createdAt }) => createdAt));
 

@@ -97,15 +97,6 @@ const underConfigLock = async <T>(write: () => Promise<T>, tries = 50): Promise<
   }
 };
 
-// Detached: the agent checks out the branch it works on itself.
-export const ensureDetachedWorktree = async (cwd: string, dir: string) => {
-  if (existsSync(dir)) {
-    return;
-  }
-  await serially(() => git(cwd, 'fetch', '-q', 'origin', 'main')).catch(() => undefined);
-  await serially(() => git(cwd, 'worktree', 'add', '-q', '--detach', dir, 'origin/main'));
-};
-
 // For a worktree whose agent is gone: what it left half done goes with it.
 export const dropWorktree = async (cwd: string, dir: string, branch: string) => {
   await serially(async () => {

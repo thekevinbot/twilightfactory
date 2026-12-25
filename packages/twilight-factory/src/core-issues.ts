@@ -10,7 +10,7 @@ import { storeEvents } from './store-events.js';
 interface IssueRunOptions {
   cwd: string;
   config: () => Promise<Config>;
-  agentRequests: AgentRequests | undefined;
+  agentRequests: AgentRequests;
   clientFor: (token: string) => ReturnType<typeof gh.client>;
   signedIn: () => Promise<{ token: string; repo: string }>;
   firstSignIn: Promise<void>;
@@ -44,10 +44,6 @@ export const issueRuns = ({ cwd, config, agentRequests, clientFor, signedIn, fir
     const { token, repo } = found;
     const failed = unlessRateLimit(error => notify(`tf: issues: ${message(error)}`));
     const client = clientFor(token);
-    // With no agents, no issue machine runs; the pane reads epics' sub-issues from the sync's copy (#3399).
-    if (!agentRequests) {
-      return;
-    }
     const events = storeEvents(cwd);
     blockers = gh.issueBlockers(events);
     trainRuns = gh.trainActivity(events);

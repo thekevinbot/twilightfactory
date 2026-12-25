@@ -5,7 +5,7 @@ import type * as gh from 'twilight-gh';
 import { type IssueInput, type IssueInputs, type IssueState, issueState } from 'twilight-issue-machine';
 import { machine } from 'twilight-state-machine';
 import type { Launch } from './agent-requests.js';
-import { type Config, loadConfig } from './config.js';
+import type { Config } from './config.js';
 import { agentTable } from './agent-table.js';
 import { agentWorktree, branchIssue, issueBranch } from './agent-worktree.js';
 import { entity } from './entity.js';
@@ -19,8 +19,6 @@ import { readSetting } from './settings.js';
 import { channel } from './channel.js';
 import { watchRuns } from './run-watchers.js';
 
-export { issueAgentPrompt } from './issue-agent-prompt.js';
-
 export interface IssueMachinesOptions {
   events: gh.Events;
   github: GitHub;
@@ -30,10 +28,10 @@ export interface IssueMachinesOptions {
   cwd: string;
   // Starts the issue's agent: requestAgent. The mod builds its prompt with issueAgentPrompt (`tf prompt`).
   launch: (issue: number) => Launch;
-  // Stops it (AgentRequests.stop). Without it, STOP_AGENT only marks the state file.
-  stop?: (issue: number) => void;
+  // Stops it (AgentRequests.stop).
+  stop: (issue: number) => void;
   onError: (error: unknown) => void;
-  config?: () => Promise<Config>;
+  config: () => Promise<Config>;
 }
 
 type Channels = { [K in keyof IssueInput]: ReturnType<typeof channel<IssueInput[K]>> };
@@ -56,17 +54,7 @@ interface Tracked {
 // tf's side of the issue machine: one machine per issue, its inputs from GitHub's events and the issue's worktree.
 // A new state runs its action, except an agent's start; so does `tick`, which stands for the worktree and the agent's
 // process, which no event reaches.
-export const issueMachines = ({
-  events,
-  github,
-  runs,
-  repo,
-  cwd,
-  launch,
-  stop: stopAgent = () => undefined,
-  onError,
-  config = () => loadConfig(cwd),
-}: IssueMachinesOptions) => {
+export const issueMachines = ({ events, github, runs, repo, cwd, launch, stop: stopAgent, onError, config }: IssueMachinesOptions) => {
   const tracked = new Map<number, Tracked>();
   // Read once per tick, shared by every issue.
   const readAutoPickup = () =>

@@ -19,7 +19,6 @@ export const startRun = async (github: Octokit, repo: string, kind: Kind, ref = 
 export {
   cancelRun,
   duration,
-  isGreen,
   isRed,
   picker,
   type Kind,

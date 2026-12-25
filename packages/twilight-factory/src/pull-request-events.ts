@@ -1,4 +1,3 @@
-import { type ConflictReactions, conflictPass } from './conflicts.js';
 import { entity, listen } from './entity.js';
 import { onMergeStates } from './merge-states.js';
 import { storedRecentPullRequests, storeEvents, storeSynced } from './store-events.js';
@@ -6,12 +5,10 @@ import { closedBranches, pullMain, sweepWorktrees } from './worktrees.js';
 
 export interface ClosedReactions {
   onNotice: (text: string) => void;
-  // after_pull rebuilt the checkout tf runs from.
-  onBuilt: () => void;
 }
 
 // Each pass reads the recent pull requests and reacts to what they say now, so a merge made while tf was down counts too.
-const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions) => {
+const closedPullRequests = (cwd: string, { onNotice }: ClosedReactions) => {
   // Screen-only: a line is shown when it first appears, not again while later passes repeat it.
   let shown = new Set<string>();
   // Screen-only: what the last build said, when it failed.
@@ -42,9 +39,6 @@ const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions)
     const lines = [...pulled.lines, ...(recent ? await sweepWorktrees(cwd, closedBranches(recent), pulled.fetched) : [])];
     notify(lines.slice(pulled.lines.length));
     shown = new Set(lines);
-    if (pulled.built) {
-      onBuilt();
-    }
   });
 };
 
@@ -53,14 +47,12 @@ const closedPullRequests = (cwd: string, { onNotice, onBuilt }: ClosedReactions)
 export const pullRequestEvents = async (
   cwd: string,
   onError: (error: unknown) => void,
-  conflicts: ConflictReactions | undefined,
   closed: ClosedReactions,
   // Runs the machine of the pull request an event names at once; with no number, every open one's.
   onPullRequest: (number?: number) => void,
 ) => {
   const run = (pass: () => Promise<void>) => () => void pass().catch(onError);
   const closedPass = run(closedPullRequests(cwd, closed));
-  const conflictsPass = conflicts ? run(entity(conflictPass(cwd, conflicts))) : undefined;
   const events = storeEvents(cwd);
   return {
     // Main's inputs changed.
@@ -76,10 +68,6 @@ export const pullRequestEvents = async (
       // Every open pull request's machine reads the merge states, so a change runs them all once dirsql has it.
       onMergeStates(cwd, () => onPullRequest());
       listen(cwd, { tables: ['pull_requests', 'main'] }, closedPass);
-      if (conflictsPass) {
-        conflictsPass();
-        listen(cwd, { tables: ['pull_requests', 'merge_states', 'main'] }, conflictsPass);
-      }
     },
   };
 };

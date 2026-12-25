@@ -1,7 +1,5 @@
 import type * as gh from 'twilight-gh';
 import type { AgentRequests } from './agent-requests.js';
-import type { Config } from './config.js';
-import type { ConflictReactions } from './conflicts.js';
 import type { ClosedReactions } from './pull-request-events.js';
 import type { Verification } from './token.js';
 
@@ -9,22 +7,19 @@ import type { Verification } from './token.js';
 export interface Screen {
   // Nothing once signed in.
   signIn: (verification: Verification | undefined) => void;
-  state: (text: string, running?: gh.Kind, fixing?: number[], lastRun?: number, timing?: { started?: string; typical?: number }) => void;
+  state: (text: string, running?: gh.Kind) => void;
   warn: (warning: string | undefined) => void;
   notify: (text: string) => void;
 }
-// The agents stay with the host until tf starts them itself (#544).
 export interface Agents {
   tend: (token: string, repo: string) => Promise<void>;
 }
 export interface Host {
   cwd: string;
-  config?: () => Promise<Config>;
   screen: Screen;
   agents: Agents;
-  afterState?: (github: ReturnType<typeof gh.client>, repo: string) => Promise<unknown>;
-  // START_AGENT and STOP_AGENT, which the Claude Code mod carries out (#805). Without them no issue or pull request machine starts agents.
-  agentRequests?: AgentRequests;
+  // START_AGENT and STOP_AGENT, which the Claude Code mod carries out (#805).
+  agentRequests: AgentRequests;
   // Each machine's finished ticks, counted from 1, so a spec can wait on one ending (#2757).
   ticked?: (machine: string, count: number) => void;
   // A train tick did nothing, as the first sync hasn't ended, so a spec doesn't take it for one that looked (#3396).
@@ -35,8 +30,6 @@ export interface Host {
   releasesChanged?: () => void;
 }
 export interface Reactions {
-  // Absent when the host shows no conflicts.
-  conflicts?: ConflictReactions;
   closed: ClosedReactions;
   onError: (error: unknown) => void;
 }

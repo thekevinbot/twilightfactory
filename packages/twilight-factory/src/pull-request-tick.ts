@@ -9,7 +9,7 @@ import { decided, forgetAll } from './machine-states.js';
 import { type StoredMergeStates, storedMergeStates } from './merge-states.js';
 import { watchEnd } from './agent-end-watches.js';
 import { stopClosedAgents } from './closed-pull-requests.js';
-import { type Action, type GitHub, nothing } from './implementors/action.js';
+import type { Action, GitHub } from './implementors/action.js';
 import { agentStep, otherAgentRunning, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
 import {
@@ -45,15 +45,14 @@ export interface PullRequestTick {
   github: GitHub;
   repo: string;
   cwd: string;
-  // Without them, AGENT does nothing.
-  requests?: AgentRequests;
+  requests: AgentRequests;
   // Runs the pull request's machine again once its agent's state file says complete, so delivery skips the wait (#1186).
-  onAgentEnd?: (number: number) => void;
+  onAgentEnd: (number: number) => void;
   // Hears that the pull request's agent end is watched, so a spec can end its agent knowing tf will see it (#3681).
   onEndWatched?: (number: number) => void;
-  // Each pull request's commit dates, kept between ticks (#1402). Without it, each tick reads them.
-  facts?: PullRequestFacts;
-  config?: () => Promise<Config>;
+  // Each pull request's commit dates, kept between ticks (#1402).
+  facts: PullRequestFacts;
+  config: () => Promise<Config>;
   // Read once per tick over the open pull requests, and only under merge = "train".
   trainView?: () => Promise<TrainView>;
 }
@@ -152,9 +151,6 @@ const retryDue = async (cwd: string, pr: OpenPullRequest) => {
 // or a finished agent that changed nothing never runs again (#850).
 const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: conflicting, culprit }: PullRequestInput): Action => {
   const { github, repo, cwd, requests } = tick;
-  if (!requests) {
-    return nothing;
-  }
   return async () => {
     const all = await knownComments(tick, pr.number);
     // A culprit verdict asks for a run, though no comment came (#1805).
@@ -179,9 +175,7 @@ export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullReques
   decided('pull-request', pr.number, state, input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input) })[state]();
   await watchEnd(tick.cwd, tick.onAgentEnd, pr);
-  if (tick.onAgentEnd) {
-    tick.onEndWatched?.(pr.number);
-  }
+  tick.onEndWatched?.(pr.number);
   return state;
 };
 
@@ -216,12 +210,10 @@ export const tickPullRequestNumbers = async (given: PullRequestTick, numbers: nu
 export const tickPullRequests = async (given: PullRequestTick, onError: (number: number, error: unknown) => void) => {
   const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
   const open = await openPullRequests(tick.cwd);
-  if (tick.facts) {
-    keepHeads(
-      tick.facts,
-      open.map(({ headSha }) => headSha),
-    );
-  }
+  keepHeads(
+    tick.facts,
+    open.map(({ headSha }) => headSha),
+  );
   const states = mergeStatesOnce(tick.cwd, open);
   const ticked: [number, PullRequestState][] = [];
   const openIds = new Set(open.map(({ number }) => String(number)));

@@ -20,18 +20,8 @@ import { pullRequestRuns } from './pull-request-runs.js';
 import { releaseFiles } from './release-files.js';
 import { changesOnly, message } from './messages.js';
 
-export const tfCore = ({
-  cwd,
-  config = () => loadConfig(cwd),
-  screen,
-  agents,
-  afterState,
-  agentRequests,
-  ticked,
-  trainUnsynced,
-  endWatched,
-  releasesChanged,
-}: Host) => {
+export const tfCore = ({ cwd, screen, agents, agentRequests, ticked, trainUnsynced, endWatched, releasesChanged }: Host) => {
+  const config = () => loadConfig(cwd);
   const signIn = (verification: Verification) => screen.signIn(verification);
   const { clientFor, socketClient, heldClient } = loopClients();
   // Resolves on the first sign-in, so a machine that found none starts then rather than a refresh later (#1384).
@@ -50,8 +40,6 @@ export const tfCore = ({
       await run(found.token, found.repo);
     }
   };
-  // A held read waits for the loop's first state read, so it finds that read's answers (#1391).
-
   const { inputsFor, inputFor } = mainSources(cwd, clientFor, () => void Promise.all([machines.main(), events?.pull()]));
 
   const tests = testWatch(cwd);
@@ -59,7 +47,7 @@ export const tfCore = ({
   const notifySkip = changesOnly(screen.notify);
   const skipped = (reason: string) => notifySkip(`tf: main: GO did not dispatch: ${reason}`);
 
-  // The system machine, plus what hangs off its state: the red issues' fixes it labels, the release check.
+  // The system machine.
   const runMain = async () => {
     let token: string;
     let repo: string;
@@ -70,18 +58,16 @@ export const tfCore = ({
       screen.state(error instanceof NoClientIdError ? error.message : `error: ${message(error)}`);
       return;
     }
-    // After the state, so the release check never holds it up.
     // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
-    const draw = ({ state: next, running, fixing, lastRun, started, typical, failing }: Awaited<ReturnType<typeof currentState>>) =>
-      screen.state(failing && !fixing?.length ? 'failing' : next, running, fixing, lastRun, { started, typical });
+    const draw = ({ state: next, running, fixing, failing }: Awaited<ReturnType<typeof currentState>>) =>
+      screen.state(failing && !fixing?.length ? 'failing' : next, running);
     await config()
       .then(async loaded => {
         // Before the state: a GO draws it and then waits for its run, which held the warning back past the draw.
         screen.warn(loaded.warning);
         return currentState(token, await inputsFor(token, repo), skipped, draw, cwd);
       })
-      .then(draw, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`))
-      .then(() => afterState?.(clientFor(token), repo));
+      .then(draw, (error: unknown) => screen.state(gh.isRateLimit(error) ? pausedLine(error) : `error: ${message(error)}`));
   };
 
   const issueRun = issueRuns({
@@ -118,7 +104,7 @@ export const tfCore = ({
         // The scheduled machine, once per agent in agents/ (#1125).
         scheduled: whenSignedIn(async (token, repo) => {
           // Before the first full read, the store may lack a run's open pull request.
-          if (!(agentRequests && issueRun.read())) {
+          if (!issueRun.read()) {
             return;
           }
           const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) });
@@ -162,7 +148,7 @@ export const tfCore = ({
   };
   let events: Awaited<ReturnType<typeof pullRequestEvents>> | undefined;
 
-  const start = ({ conflicts, closed, onError }: Reactions) =>
+  const start = ({ closed, onError }: Reactions) =>
     refreshMs(cwd)
       .then(refresh => {
         const { main, pullRequests, agents: tendAgents, scheduled, train } = machines;
@@ -179,7 +165,7 @@ export const tfCore = ({
         // Again after a failed sign-in, as this tick is what signs in a second time (#1384).
         void issueRun.run(refresh).then(() => void scheduled());
         releaseFiles(cwd, releasesCopied);
-        return pullRequestEvents(cwd, onError, conflicts, closed, number => void pullRequest(number));
+        return pullRequestEvents(cwd, onError, closed, number => void pullRequest(number));
       })
       .then(source => {
         events = source;
