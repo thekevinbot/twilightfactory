@@ -1,14 +1,11 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import * as gh from 'twilight-gh';
 import { type PullRequestInput, pullRequestState } from 'twilight-pull-request-machine';
 import { type AgentRequests, requestAgent } from './agent-requests.js';
-import { storedOpenPulls } from './pull-request-files.js';
 import { agentWorktree } from './agent-worktree.js';
-import { decided, forgetAll } from './machine-states.js';
-import { type StoredMergeStates, storedMergeStates } from './merge-states.js';
+import { decided } from './machine-states.js';
+import type { StoredMergeStates } from './merge-states.js';
 import { watchEnd } from './agent-end-watches.js';
-import { stopClosedAgents } from './closed-pull-requests.js';
 import type { Action, GitHub } from './implementors/action.js';
 import { agentStep, otherAgentRunning, targetLastChange } from './implementors/agent.js';
 import { ISSUE_STATE_FILE } from './implementors/issue.js';
@@ -21,11 +18,9 @@ import {
 } from './implementors/pull-request.js';
 import type { Config } from './config.js';
 import { isFeeder, isTrain } from './train-refs.js';
-import { baseDate, keepHeads, type PullRequestFacts } from './pull-request-facts.js';
+import { baseDate, type PullRequestFacts } from './pull-request-facts.js';
 import { knownComments, latest, newComments } from './pull-request-comments.js';
-import { culpritRun, type TrainView, trainViewOf } from './pull-request-train.js';
-
-export type { TrainView } from './pull-request-train.js';
+import { culpritRun, type TrainView } from './pull-request-train.js';
 
 export interface OpenPullRequest extends PullRequestRef {
   url: string;
@@ -53,58 +48,20 @@ export interface PullRequestTick {
   // Each pull request's commit dates, kept between ticks (#1402).
   facts: PullRequestFacts;
   config: () => Promise<Config>;
-  // Read once per tick over the open pull requests, and only under merge = "train".
-  trainView?: () => Promise<TrainView>;
+  // Each read once for all the pull requests looked at together. The train's view takes a fetch from origin and a dozen
+  // git reads.
+  open: () => Promise<Map<number, OpenPullRequest>>;
+  mergeStates: () => Promise<StoredMergeStates | undefined>;
+  trainView: () => Promise<TrainView>;
 }
 
-const once = <T>(read: () => Promise<T>) => {
-  let started: Promise<T> | undefined;
-  return () => {
-    started ??= read();
-    return started;
-  };
-};
-
-export const openPullRequests = (cwd: string): Promise<OpenPullRequest[]> => storedOpenPulls(cwd);
-
-type Conflicted = () => Promise<boolean>;
-type Stuck = () => Promise<boolean>;
-type MergeStates = () => Promise<StoredMergeStates>;
-
-// From tf's copy, which gh's poll keeps (#3400). Before its first poll none counts as conflicting or blocked; the copy
-// filling runs every machine again.
-const mergeStatesOnce = (cwd: string, open: OpenPullRequest[]): MergeStates =>
-  once(
-    async () =>
-      (await storedMergeStates(cwd, new Map(open.map(({ number, headSha }) => [number, headSha])))) ?? {
-        conflicting: new Set<number>(),
-        blocked: new Set<number>(),
-        stuck: new Set<number>(),
-      },
-  );
-
-const conflictingIn =
-  (states: MergeStates, number: number): Conflicted =>
-  async () =>
-    (await states()).conflicting.has(number);
-
-const stuckIn =
-  (states: MergeStates, number: number): Stuck =>
-  async () =>
-    (await states()).stuck.has(number);
-
 // Read in the machine's order and only as far as it looks, which spares GitHub's rate limit.
-export const pullRequestInput = async (
-  tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'facts' | 'config' | 'trainView'>,
-  pr: OpenPullRequest,
-  conflicted: Conflicted,
-  blocked: Stuck,
-): Promise<PullRequestInput> => {
+const pullRequestInput = async (tick: PullRequestTick, pr: OpenPullRequest): Promise<PullRequestInput> => {
   const { cwd } = tick;
   // A draft counts as auto-merge off, so SET_TO_AUTOMERGE marks it ready (#1233).
   const autoMerge = pr.autoMerge && !pr.draft;
   const issueAgentWorking = await otherAgentRunning(cwd, pr.head, ISSUE_STATE_FILE);
-  const view = await (tick.trainView ?? trainViewOf(tick))();
+  const view = await tick.trainView();
   const feeder = view.train && isFeeder(pr);
   const none = { autoMerge, conflicted: false, newComments: false, culprit: false, stuck: false, issueAgentWorking, feeder };
   if (view.train && isTrain(pr)) {
@@ -113,7 +70,10 @@ export const pullRequestInput = async (
   if (await pullRequestAgentWorking(cwd, pr.head)) {
     return { ...none, agentWorking: true };
   }
-  if (await conflicted()) {
+  // From tf's copy, which gh's poll keeps (#3400). Before its first poll none counts as conflicting or blocked; the copy
+  // filling runs every machine again.
+  const states = await tick.mergeStates();
+  if (states?.conflicting.has(pr.number)) {
     return { ...none, agentWorking: false, conflicted: true };
   }
   if (await newComments(tick, pr)) {
@@ -122,7 +82,7 @@ export const pullRequestInput = async (
   if (await culpritRun(tick, pr, view)) {
     return { ...none, agentWorking: false, culprit: true };
   }
-  return { ...none, agentWorking: false, stuck: autoMerge && (await blocked()) };
+  return { ...none, agentWorking: false, stuck: autoMerge && states?.stuck.has(pr.number) === true };
 };
 
 // A finished agent's merge can fail, as when a hook refused its commit, while main stands still for hours. So while the
@@ -154,7 +114,7 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: confl
   return async () => {
     const all = await knownComments(tick, pr.number);
     // A culprit verdict asks for a run, though no comment came (#1805).
-    const named = culprit && tick.trainView ? (await culpritRun(tick, pr, await tick.trainView()))?.updatedAt : undefined;
+    const named = culprit ? (await culpritRun(tick, pr, await tick.trainView()))?.updatedAt : undefined;
     const changes = [
       targetLastChange(all),
       conflicting ? await baseDate(cwd, pr.base) : undefined,
@@ -167,75 +127,12 @@ const agentOf = (tick: PullRequestTick, pr: OpenPullRequest, { conflicted: confl
   };
 };
 
-export const tickPullRequest = async (given: PullRequestTick, pr: OpenPullRequest, isConflicted: Conflicted, isStuck: Stuck) => {
-  const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
-  const { github, repo } = tick;
-  const input = await pullRequestInput(tick, pr, isConflicted, isStuck);
+export const tickPullRequest = async (tick: PullRequestTick, pr: OpenPullRequest) => {
+  const { github, repo, cwd } = tick;
+  const input = await pullRequestInput(tick, pr);
   const state = pullRequestState(input);
   decided('pull-request', pr.number, state, input);
   await pullRequestImplementor({ github, repo, pr, agent: agentOf(tick, pr, input) })[state]();
-  await watchEnd(tick.cwd, tick.onAgentEnd, pr);
+  await watchEnd(cwd, tick.onAgentEnd, pr);
   tick.onEndWatched?.(pr.number);
-  return state;
-};
-
-// An event says only that the pull request changed. It is taken from the open list, which the hub polls anyway, rather
-// than read alone: that read's ETag never holds (#1139). A closed one only has its agent stopped.
-export const tickPullRequestNumber = async (tick: PullRequestTick, number: number) => {
-  const open = await openPullRequests(tick.cwd);
-  const pr = open.find(({ number: each }) => each === number);
-  if (!pr) {
-    await stopClosedAgents(
-      tick,
-      open.map(({ head }) => head),
-      (_number, error) => {
-        throw error;
-      },
-    );
-    return;
-  }
-  const states = mergeStatesOnce(tick.cwd, open);
-  return tickPullRequest(tick, pr, conflictingIn(states, number), stuckIn(states, number));
-};
-
-// One read of the train for them all: each is two fetches from origin and a dozen git reads.
-export const tickPullRequestNumbers = async (given: PullRequestTick, numbers: number[], onError: (number: number, error: unknown) => void) => {
-  const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
-  await Promise.all(numbers.map(number => tickPullRequestNumber(tick, number).catch((error: unknown) => onError(number, error))));
-};
-
-// Which open pull requests conflict and which are stuck come from tf's copy, read only once a machine looks at them.
-export const tickPullRequests = async (given: PullRequestTick, onError: (number: number, error: unknown) => void) => {
-  const tick = { ...given, trainView: given.trainView ?? once(trainViewOf(given)) };
-  const open = await openPullRequests(tick.cwd);
-  keepHeads(
-    tick.facts,
-    open.map(({ headSha }) => headSha),
-  );
-  const states = mergeStatesOnce(tick.cwd, open);
-  const openIds = new Set(open.map(({ number }) => String(number)));
-  forgetAll('pull-request', id => openIds.has(id));
-  forgetAll('agent', id => !id.startsWith('pr #') || openIds.has(id.slice('pr #'.length)));
-  await stopClosedAgents(
-    tick,
-    open.map(({ head }) => head),
-    onError,
-  );
-  // Side by side: starting an agent takes git a while, and the rest need not wait for it. All end before a rate limit is
-  // thrown, so the next run never overlaps this one.
-  let limited: { error: unknown } | undefined;
-  await Promise.all(
-    open.map(pr =>
-      tickPullRequest(tick, pr, conflictingIn(states, pr.number), stuckIn(states, pr.number)).catch((error: unknown) => {
-        if (gh.isRateLimit(error)) {
-          limited = { error };
-        } else {
-          onError(pr.number, error);
-        }
-      }),
-    ),
-  );
-  if (limited) {
-    throw limited.error;
-  }
 };

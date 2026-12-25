@@ -6,7 +6,6 @@ const TABLES = new Set(['merge_states', 'merge_state_reads']);
 
 export interface StoredMergeStates {
   conflicting: Set<number>;
-  blocked: Set<number>;
   stuck: Set<number>;
 }
 
@@ -27,11 +26,9 @@ export const storedMergeStates = async (cwd: string, heads: Map<number, string>)
   const stale = ({ number, head }: (typeof rows)[number]) => head !== null && heads.has(Number(number)) && heads.get(Number(number)) !== head;
   const current = rows.filter(row => !stale(row));
   const where = (keep: (row: (typeof rows)[number]) => boolean) => new Set(current.filter(keep).map(({ number }) => Number(number)));
-  const blocked = ({ merge_state_status }: (typeof rows)[number]) => merge_state_status === 'BLOCKED';
   return {
     conflicting: where(({ mergeable }) => mergeable === 'CONFLICTING'),
-    blocked: where(blocked),
-    stuck: where(row => blocked(row) && gh.isStuck({ blockedSince: row.blocked_since || undefined })),
+    stuck: where(({ merge_state_status, blocked_since }) => merge_state_status === 'BLOCKED' && gh.isStuck({ blockedSince: blocked_since || undefined })),
   };
 };
 

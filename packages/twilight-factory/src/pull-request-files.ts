@@ -59,6 +59,10 @@ export const storedOpenPulls = async (cwd: string): Promise<StoredOpenPull[]> =>
       "SELECT fixes.pull_request, fixes.issue FROM pull_request_fixes AS fixes JOIN pull_requests ON pull_requests.number = fixes.pull_request WHERE pull_requests.state = 'open' ORDER BY fixes.issue",
     ),
   ]);
+  const closes = new Map<number, number[]>();
+  for (const { pull_request: number, issue } of fixes) {
+    closes.set(Number(number), [...(closes.get(Number(number)) ?? []), Number(issue)]);
+  }
   const text = (value: unknown) => (typeof value === 'string' ? value : '');
   return rows.map(row => ({
     number: Number(row.number),
@@ -70,7 +74,7 @@ export const storedOpenPulls = async (cwd: string): Promise<StoredOpenPull[]> =>
     url: text(row.url),
     autoMerge: Number(row.auto_merge) === 1,
     labels: typeof row.labels === 'string' ? (JSON.parse(row.labels) as string[]) : [],
-    closes: fixes.filter(fix => Number(fix.pull_request) === Number(row.number)).map(fix => Number(fix.issue)),
+    closes: closes.get(Number(row.number)) ?? [],
   }));
 };
 
