@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { database, SETTINGS_DIR } from './dirsql.js';
+import { isDeepStrictEqual } from 'node:util';
+import { database, onRowChange, SETTINGS_DIR } from './dirsql.js';
 
 export const SETTINGS_FILE = 'state.json';
 
@@ -33,6 +34,19 @@ const stored = (root: string): Record<string, unknown> => {
   }
 };
 
+// On a busy box the store hears of a write a few ms later, and the popover reads the setting right back (#3396).
+const inStore = (root: string) =>
+  new Promise<void>((resolve, reject) => {
+    const check = async () => {
+      if (isDeepStrictEqual(await settings(root), stored(root))) {
+        stop();
+        resolve();
+      }
+    };
+    const stop = onRowChange(database(root), () => void check().catch(reject));
+    check().catch(reject);
+  });
+
 export const writeSetting = async (root: string, key: string, value: unknown): Promise<void> => {
   const all = { ...stored(root), [key]: value };
   await mkdir(path.join(root, SETTINGS_DIR), { recursive: true });
@@ -41,4 +55,5 @@ export const writeSetting = async (root: string, key: string, value: unknown): P
   const temp = `${file}.${process.pid}`;
   await writeFile(temp, `${JSON.stringify(all, null, 2)}\n`);
   await rename(temp, file);
+  await inStore(root);
 };
