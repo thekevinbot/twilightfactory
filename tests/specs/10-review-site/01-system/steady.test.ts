@@ -4,6 +4,7 @@
  */
 import type { Page } from 'playwright-core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { ready } from '../../../utils/browser.ts';
 import { systemTab } from '../../../utils/system-tab.ts';
 import { openPull } from '../../../utils/train.ts';
 import { warmLoop } from '../../../utils/warm-loop.ts';
@@ -30,9 +31,10 @@ describe('A pull request opened while the tab is open', () => {
     await seed(pull(31));
     ({ page, stop } = await systemTab(cwd, env));
     await page.locator('#system button[data-zoom="day"]').waitFor();
-    await page
-      .locator('#system figure[data-machine="system"] svg')
-      .waitFor({ timeout: 20_000 });
+    await ready(
+      page,
+      page.locator('#system figure[data-machine="system"] svg'),
+    );
     await page.locator('#system button[data-zoom="day"]').focus();
   }, 60_000);
   afterEach(() => stop());

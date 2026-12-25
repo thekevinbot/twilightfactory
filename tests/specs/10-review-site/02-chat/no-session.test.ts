@@ -4,9 +4,8 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { openPage, ready } from '../../../utils/browser.ts';
 import { chatOf, dropImage } from '../../../utils/chat-site.ts';
-import { SOON_MS } from '../../../utils/until.ts';
 import { sharedLoop } from '../../../utils/warm-loop.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
@@ -29,8 +28,7 @@ describe('A message with no session to take it', () => {
   let page: Page;
   beforeEach(async () => {
     ({ page } = await openPage(url));
-    await page.getByText('No review files in').waitFor();
-    page.setDefaultTimeout(SOON_MS);
+    await ready(page, page.getByText('No review files in'));
   }, HOOK_MS);
 
   /** The box once emptied before the send failed, so a long message was gone (#3396). */

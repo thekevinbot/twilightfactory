@@ -5,7 +5,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { moving, openPage } from '../../../utils/browser.ts';
+import { moving, openPage, ready } from '../../../utils/browser.ts';
 import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab } from '../../../utils/mod-tab.ts';
 import {
@@ -190,9 +190,7 @@ describe('The board while a train runs', () => {
     const site = await serveWebPane({ cwd, env });
     whenDone(site.stop);
     ({ page } = await openPage(new URL('mod/', site.url).href));
-    await page
-      .locator('.mod-pane .issue-row[data-number="6"]')
-      .waitFor({ timeout: 20_000 });
+    await ready(page, page.locator('.mod-pane .issue-row[data-number="6"]'));
   }, 60_000);
 
   /** Once a train has it, the pull request is on its way to main, so it leaves the column for open ones (#2689). */

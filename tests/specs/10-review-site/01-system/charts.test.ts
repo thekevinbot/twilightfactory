@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { ready } from '../../../utils/browser.ts';
 import { merged } from '../../../utils/history.ts';
 import { storedIssue } from '../../../utils/store.ts';
 import {
@@ -46,7 +47,7 @@ let stop: () => void;
 const open = async () => {
   const { cwd, env } = tf();
   ({ page, stop } = await systemTab(cwd, env));
-  await page.locator('#system button[data-zoom="minute"]').waitFor();
+  await ready(page, page.locator('#system button[data-zoom="minute"]'));
 };
 afterEach(() => stop());
 

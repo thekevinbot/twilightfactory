@@ -8,9 +8,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { calm, openPage } from '../../../utils/browser.ts';
+import { openPage } from '../../../utils/browser.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
+import { openDrawn } from '../../../utils/mod-tab.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { git } from '../../../utils/train-git.ts';
@@ -51,10 +52,7 @@ beforeAll(async () => {
   stops.push(() => site.stop());
   ({ page } = await openPage(new URL('mod/', site.url).href));
   pane = page.locator('section.pane[aria-label="tf"] .mod-pane');
-  // A click on the row opens it, as Enter does (#2647).
-  await pane.locator('.issue-row[data-number="6"] .title').click();
-  await pane.locator('.issue-view [data-start]').waitFor();
-  await calm(page);
+  await openDrawn(page, 6);
 }, 60_000);
 
 afterAll(async () => {

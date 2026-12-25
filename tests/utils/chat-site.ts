@@ -3,12 +3,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { beforeAll } from 'vitest';
-import { openPage } from './browser.ts';
+import { openPage, ready } from './browser.ts';
 import { chatSession } from './chat-session.ts';
 import { sharedLoop } from './warm-loop.ts';
 import { serveWebPane } from './web-pane.ts';
 import { whenDone } from './when-done.ts';
-import { SOON_MS } from './until.ts';
 
 // Review flags on origin/main, by their comment and level.
 const flag = (cwd: string, flags: Record<string, number>) => {
@@ -57,8 +56,7 @@ export const sharedChat = (
     // A page in a browser that never saw the site, open at `address` with the session's turn `latest` showing.
     open: async (latest: string, address = '/') => {
       const { page } = await openPage(new URL(address, shared.url).href);
-      await chatOf(page).getByText(latest, { exact: true }).waitFor();
-      page.setDefaultTimeout(SOON_MS);
+      await ready(page, chatOf(page).getByText(latest, { exact: true }));
       return page;
     },
   };

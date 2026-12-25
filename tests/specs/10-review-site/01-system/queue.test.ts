@@ -5,6 +5,7 @@
  */
 import type { Page } from 'playwright-core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { ready } from '../../../utils/browser.ts';
 import {
   chart,
   HOUR,
@@ -67,7 +68,7 @@ describe('The queue chart', () => {
       }),
     });
     ({ page, stop } = await systemTab(cwd, env));
-    await page.locator('#system button[data-zoom="hour"]').waitFor();
+    await ready(page, page.locator('#system button[data-zoom="hour"]'));
   }, 60_000);
   afterEach(() => stop());
 

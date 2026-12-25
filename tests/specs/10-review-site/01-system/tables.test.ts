@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { ready } from '../../../utils/browser.ts';
 import { merged } from '../../../utils/history.ts';
 import { storedIssue } from '../../../utils/store.ts';
 import { HOUR, rows, systemTab } from '../../../utils/system-tab.ts';
@@ -42,7 +43,10 @@ describe("The system tab's tables", () => {
       ...filed(6, ['red'], `${day}T09:00:00Z`),
     });
     ({ page, stop } = await systemTab(cwd, env));
-    await page.locator(`#system .throughput tr[data-day="${day}"]`).waitFor();
+    await ready(
+      page,
+      page.locator(`#system .throughput tr[data-day="${day}"]`),
+    );
   }, 60_000);
   afterEach(() => stop());
 

@@ -5,6 +5,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { calm } from '../../../utils/browser.ts';
 import { openIssue } from '../../../utils/claude.ts';
 import { modTab, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
 import { until } from '../../../utils/until.ts';
@@ -26,6 +27,7 @@ describe('A read that brings nothing new', () => {
     await page.clock.install();
     await page.reload();
     await page.locator(READY).waitFor({ timeout: 20_000 });
+    await calm(page);
   }, 60_000);
 
   // Whether the page read the pane again and drew it: only then does it ask once more. It sets each read's timer once

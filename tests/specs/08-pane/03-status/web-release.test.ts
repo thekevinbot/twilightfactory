@@ -1,7 +1,7 @@
 /** The release button on the review site's copy of the status row, which cuts a release as the pane's does (#2252). */
 import type { Dialog, Page } from 'playwright-core';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { openPage, ready } from '../../../utils/browser.ts';
 import { repo } from '../../../utils/claude.ts';
 import { admin, idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
@@ -86,7 +86,7 @@ describe("The review site's release button", () => {
   }, 60_000);
   beforeEach(async () => {
     ({ page } = await openPage(site));
-    await page.getByRole('button', { name: 'release due' }).waitFor();
+    await ready(page, page.getByRole('button', { name: 'release due' }));
   }, 60_000);
 
   /** It stands out from the plain "release" it reads as when nothing is due, as it does in the terminal (#2156). */

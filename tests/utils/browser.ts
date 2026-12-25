@@ -1,4 +1,5 @@
-import { chromium, type Page } from 'playwright-core';
+import { chromium, type Locator, type Page } from 'playwright-core';
+import { SOON_MS } from './until.ts';
 import { whenDone } from './when-done.ts';
 
 // One Chromium per worker, launched at import: a cold launch alone can outlast the 1s hook cap. Playwright kills it when
@@ -64,3 +65,10 @@ export const calm = (page: Page) =>
     requestAnimationFrame(frame);
     return promise;
   });
+
+// Ends a hook that opened a page: once `shown` is drawn and the page is idle, each step has only the test's second.
+export const ready = async (page: Page, shown: Locator) => {
+  await shown.waitFor({ timeout: 20_000 });
+  await calm(page);
+  page.setDefaultTimeout(SOON_MS);
+};

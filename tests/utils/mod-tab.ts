@@ -3,7 +3,7 @@ import { appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeAll, beforeEach } from 'vitest';
-import { openPage } from './browser.ts';
+import { openPage, ready } from './browser.ts';
 import { chatSession } from './chat-session.ts';
 import { repo } from './claude.ts';
 import { idleGitHub } from './github.ts';
@@ -12,7 +12,7 @@ import { checkout } from './repo.ts';
 import { type Files, filesAt, mainRun, seedStore } from './store.ts';
 import { serveWebPane } from './web-pane.ts';
 import { whenDone } from './when-done.ts';
-import { SOON_MS, until } from './until.ts';
+import { until } from './until.ts';
 
 interface Options {
   // The checkout's .twilightfactory.toml.
@@ -67,6 +67,15 @@ const boot = async (files: Files, { config, env = {}, prepare }: Options) => {
 export const rowOf = (page: Page, number: number) =>
   page.locator(`.mod-pane .issue-row[data-number="${number}"]`);
 
+// Opens an issue from its row and waits for its flowchart. The first one loads a large library, which holds the page up.
+export const openDrawn = async (page: Page, number: number) => {
+  await rowOf(page, number).locator('.title').click();
+  const flowchart = page.locator(
+    '.issue-view .machine[data-machine="issue"] g.node.current',
+  );
+  await ready(page, flowchart);
+};
+
 // The rows and buttons with the ring on them, by name.
 export const ringed = (page: Page) =>
   page
@@ -93,14 +102,13 @@ export const reviewSite = (files: Files, options: Options = {}) => {
   };
 };
 
-// The site's mod tab. Each test gets a page of its own, open once `ready` is drawn.
-export const modTab = (files: Files, ready: string, options: Options = {}) => {
+// The site's mod tab. Each test gets a page of its own, open once `drawn` is on it.
+export const modTab = (files: Files, drawn: string, options: Options = {}) => {
   const site = reviewSite(files, options);
   let page: Page | undefined;
   beforeEach(async () => {
     ({ page } = await openPage(new URL('mod/', site().url).href));
-    await page.locator(ready).waitFor({ timeout: 20_000 });
-    page.setDefaultTimeout(SOON_MS);
+    await ready(page, page.locator(drawn));
   }, 60_000);
   return () => {
     if (!page) {

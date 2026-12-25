@@ -4,7 +4,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { addressOf, openPage } from '../../../utils/browser.ts';
+import { addressOf, openPage, ready } from '../../../utils/browser.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
 import {
@@ -14,7 +14,7 @@ import {
   openReview,
   writeFlag,
 } from '../../../utils/review-tab.ts';
-import { SOON_MS, until } from '../../../utils/until.ts';
+import { until } from '../../../utils/until.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 
 const flag = (severity: number, comment: string, source: string): Flag => ({
@@ -125,10 +125,7 @@ describe('With no flags', () => {
   let page: Page;
   beforeEach(async () => {
     ({ page } = await openPage(site().url));
-    await page
-      .getByText('No review files in .tf/review/.')
-      .waitFor({ timeout: 20_000 });
-    page.setDefaultTimeout(SOON_MS);
+    await ready(page, page.getByText('No review files in .tf/review/.'));
   }, 60_000);
 
   /** Agents write flags while Kevin has the page open (#1482). */
@@ -145,10 +142,7 @@ describe('With tf restarting', () => {
   beforeEach(async () => {
     const { cwd, loop, url } = site();
     ({ page } = await openPage(url));
-    await page
-      .getByText('No review files in .tf/review/.')
-      .waitFor({ timeout: 20_000 });
-    page.setDefaultTimeout(SOON_MS);
+    await ready(page, page.getByText('No review files in .tf/review/.'));
     loop.stop();
     const running = async () =>
       (await fetch(new URL('api/reviews', url)).catch(() => undefined))?.ok;

@@ -2,9 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach } from 'vitest';
-import { openPage } from './browser.ts';
+import { openPage, ready } from './browser.ts';
 import { git } from './train-git.ts';
-import { SOON_MS } from './until.ts';
 
 export interface Flag {
   target?: 'pr' | 'commit' | 'file';
@@ -61,8 +60,7 @@ export const cardOf = (page: Page) => page.locator('#reviews article.card');
 // The review tab in a page of its own, on the card a link to `hash` names, else the first.
 export const openReview = async (url: string, hash = '') => {
   const { page } = await openPage(new URL(`#${hash}`, url).href);
-  await cardOf(page).waitFor({ timeout: 20_000 });
-  page.setDefaultTimeout(SOON_MS);
+  await ready(page, cardOf(page));
   return page;
 };
 

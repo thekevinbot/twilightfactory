@@ -5,6 +5,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { ready } from '../../../utils/browser.ts';
 import { HOUR, systemTab } from '../../../utils/system-tab.ts';
 import {
   feeder,
@@ -70,12 +71,12 @@ describe("The system tab's machines", () => {
     whenDone(tab.stop);
     ({ page } = tab);
     url = page.url();
-    await page
-      .locator('#system figure[data-machine="train"] g.node.current')
-      .waitFor({ timeout: 20_000 });
-    await page
-      .locator('#system figure[data-machine="system"] g.node.current')
-      .waitFor({ timeout: 20_000 });
+    for (const name of ['system', 'train']) {
+      await ready(
+        page,
+        page.locator(`#system figure[data-machine="${name}"] g.node.current`),
+      );
+    }
   }, 60_000);
 
   const labels = (name: string, nodes: string) =>

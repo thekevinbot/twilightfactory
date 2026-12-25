@@ -1,5 +1,5 @@
 import { beforeAll } from 'vitest';
-import { openPage } from './browser.ts';
+import { openPage, ready } from './browser.ts';
 import { seedStore } from './store.ts';
 import { startTrain } from './train.ts';
 import { trainCheckout } from './train-git.ts';
@@ -9,13 +9,13 @@ import { until } from './until.ts';
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
-// The review site's trains tab, open beside tf's loop once it has drawn `ready`. `pulls` have commits on origin, and
+// The review site's trains tab, open beside tf's loop once `drawn` is on it. `pulls` have commits on origin, and
 // `files` is the store as the sync leaves it.
 const opened = async (
   repo: string,
   pulls: number[],
   files: (checkout: Checkout) => Record<string, unknown>,
-  ready: string,
+  drawn: string,
   options: Parameters<typeof trainCheckout>[2] = {},
 ) => {
   const checkout = await trainCheckout(repo, pulls, options);
@@ -34,7 +34,7 @@ const opened = async (
     20_000,
   );
   const { page } = await openPage(new URL('/trains/', url).href);
-  await page.locator(ready).waitFor({ timeout: 20_000 });
+  await ready(page, page.locator(drawn));
   return {
     checkout,
     env,

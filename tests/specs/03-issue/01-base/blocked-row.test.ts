@@ -5,13 +5,12 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { openPage, ready } from '../../../utils/browser.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
-import { SOON_MS } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 
@@ -41,8 +40,7 @@ beforeAll(async () => {
   const loop = await runLoop(cwd, github.env);
   const site = await serveWebPane({ cwd, env: loop.env });
   ({ page } = await openPage(new URL('mod/', site.url).href));
-  await page.locator('.issue-row[data-number="2"]').waitFor();
-  page.setDefaultTimeout(SOON_MS);
+  await ready(page, page.locator('.issue-row[data-number="2"]'));
   return async () => {
     site.stop();
     loop.stop();

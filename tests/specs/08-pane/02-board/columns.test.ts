@@ -1,7 +1,7 @@
 /** The review site's board sorts every issue that isn't an epic into columns, iceboxed ones included (#2689, #2877). */
 import type { Page } from 'playwright-core';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { openPage, ready } from '../../../utils/browser.ts';
 import { openIssue, repo } from '../../../utils/claude.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
@@ -42,7 +42,7 @@ describe('The issue board', () => {
     const loop = await runLoop(cwd, github.env);
     const site = await serveWebPane({ cwd, env: loop.env });
     ({ page } = await openPage(new URL('mod/', site.url).href));
-    await page.locator('.issue-row[data-number="9"]').waitFor();
+    await ready(page, page.locator('.issue-row[data-number="9"]'));
     return async () => {
       site.stop();
       loop.stop();

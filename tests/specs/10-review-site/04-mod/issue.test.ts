@@ -6,7 +6,13 @@ import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { addressOf } from '../../../utils/browser.ts';
 import { openIssue, repo } from '../../../utils/claude.ts';
-import { modTab, ringed, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
+import {
+  modTab,
+  openDrawn,
+  ringed,
+  rowNumbers,
+  rowOf,
+} from '../../../utils/mod-tab.ts';
 import { openPull } from '../../../utils/train.ts';
 
 const issueUrl = (number: number) =>
@@ -168,7 +174,7 @@ describe('An issue in the mod tab', () => {
     beforeEach(async () => {
       const { page, github } = tab();
       await github.refuseLabels(11);
-      await click(page, 11, 'Never starts');
+      await openDrawn(page, 11);
     }, 60_000);
 
     /** A poll used to wipe the reason before Kevin could read it (#2250). It is tf's label, not GitHub's words (#2278). */

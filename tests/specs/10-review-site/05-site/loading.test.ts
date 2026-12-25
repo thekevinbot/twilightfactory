@@ -1,9 +1,8 @@
 /** While a tab waits for its numbers, it draws grey shapes where they will be. On a big repository the system tab stayed blank for 21 seconds, which read as broken (#3326). */
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { openPage, ready } from '../../../utils/browser.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
-import { SOON_MS } from '../../../utils/until.ts';
 
 const site = reviewSite({});
 
@@ -21,10 +20,7 @@ describe('The system tab before its numbers arrive', () => {
         await route.continue();
       }),
     ));
-    await page.locator('#system [aria-busy="true"]').waitFor({
-      timeout: 20_000,
-    });
-    page.setDefaultTimeout(SOON_MS);
+    await ready(page, page.locator('#system [aria-busy="true"]'));
   }, 60_000);
 
   /** Kevin sees that something is on its way, and where (#3326). */

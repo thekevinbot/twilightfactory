@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openIssue, repo } from '../../../utils/claude.ts';
-import { modTab, rowOf } from '../../../utils/mod-tab.ts';
+import { modTab, openDrawn } from '../../../utils/mod-tab.ts';
 import { openPull } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 import { agentState } from '../../../utils/worktrees.ts';
@@ -69,11 +69,7 @@ describe("An open issue's machine", () => {
     { prepare },
   );
   const open = (number: number) =>
-    beforeEach(async () => {
-      const { page } = tab();
-      await rowOf(page, number).locator('.title').click();
-      await lit(machine(page, 'issue')).waitFor({ timeout: 20_000 });
-    }, 60_000);
+    beforeEach(() => openDrawn(tab().page, number), 60_000);
 
   /** #7's machine has entered its agent's. */
   describe('With an agent at work', () => {

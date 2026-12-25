@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { beforeAll, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { openPage, ready } from '../../../utils/browser.ts';
 import { chatSession } from '../../../utils/chat-session.ts';
 import {
   feeder,
@@ -62,7 +62,7 @@ beforeAll(async () => {
     .getByRole('link', { name: 'trains', exact: true })
     .click();
   card = page.locator(`section.lane[data-branch="${SPLIT}"]`);
-  await card.waitFor({ timeout: 20_000 });
+  await ready(page, card);
 }, 60_000);
 
 /**
