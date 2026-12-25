@@ -7,7 +7,7 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { startTrain, trainStore, warmTrain } from '../../../utils/train.ts';
 import { trainCheckout } from '../../../utils/train-git.ts';
-import { until } from '../../../utils/until.ts';
+import { polled, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -39,9 +39,12 @@ describe('A new agent worktree', () => {
   /** The command runs with the new worktree as its working directory, not the main checkout. */
   test('It runs worktree_setup in the new worktree', async () => {
     const { dir } = await claimed('pwd > set-up');
-    const ran = path.join(dir, 'set-up');
-    await until(() => existsSync(ran));
-    expect(readFileSync(ran, 'utf8').trim()).toBe(dir);
+    const file = path.join(dir, 'set-up');
+    const ranIn = await polled(
+      () => (existsSync(file) ? readFileSync(file, 'utf8') : ''),
+      text => text !== '',
+    );
+    expect(ranIn).toBe(`${dir}\n`);
   });
 
   /** A failed install must not leave the worktree without a state file, or the agent machine would never start the agent. */

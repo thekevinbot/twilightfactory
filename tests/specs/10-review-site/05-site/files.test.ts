@@ -172,19 +172,25 @@ describe('A markdown file', () => {
     expect(await stayed(page)).toBe(true);
   });
 
-  /** Main moves several times an hour, and the tab once went on showing what it held when it first loaded (#2267). */
-  test("Shows main's new text when it is opened again after main moves and a refresh", async () => {
-    await page.getByRole('button', { name: /^Close/ }).click();
-    toMain(site().cwd, {
-      'new.txt': 'brand new\n',
-      'README.md': '# Demo repo\n\nMain moved.\n',
+  /** Main has moved, and nothing in the tab says so until it is refreshed. */
+  describe('Closed, with main moved since', () => {
+    beforeEach(async () => {
+      await page.getByRole('button', { name: /^Close/ }).click();
+      toMain(site().cwd, {
+        'new.txt': 'brand new\n',
+        'README.md': '# Demo repo\n\nMain moved.\n',
+      });
+    }, 60_000);
+
+    /** Main moves several times an hour, and the tab once went on showing what it held when it first loaded (#2267). */
+    test("Shows main's new text when it is opened again after a refresh", async () => {
+      await page.locator('.explorer-folders-view').hover();
+      await page.getByRole('button', { name: 'Refresh Explorer' }).click();
+      await row(page, 'new.txt').waitFor();
+      await row(page, 'README.md').click();
+      await expect
+        .poll(() => rendered(page, 'Main moved.'), { timeout: timeLeft() })
+        .toBe(true);
     });
-    await page.locator('.explorer-folders-view').hover();
-    await page.getByRole('button', { name: 'Refresh Explorer' }).click();
-    await row(page, 'new.txt').waitFor();
-    await row(page, 'README.md').click();
-    await expect
-      .poll(() => rendered(page, 'Main moved.'), { timeout: timeLeft() })
-      .toBe(true);
   });
 });
