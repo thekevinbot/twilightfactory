@@ -1,12 +1,7 @@
 /** A search field over the issue list, hidden until / opens it, that narrows the list as Kevin types (#1648). */
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
-import {
-  claudePerTest,
-  openIssue,
-  rung,
-  shown,
-} from '../../../utils/claude.ts';
+import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
 
 /** Two issues, with the keys on the first. */
@@ -45,21 +40,13 @@ describe('Searching the issue list', () => {
     expect(term.getByText('Search').cells).toEqual([]);
   });
 
-  /** The field takes a moment to get the keys. An x typed in it, the first letter of a search, closed the issue the ring was on (#3396). */
-  test('A letter typed right after / does not act on the ringed issue', async () => {
-    const { github, term } = claude();
-    await press(term, '/', 'x');
-    await shown(term.getByText('⏎ go'));
-    term.write(KEY.escape);
-    await rung(term.getByText('#91 Open and in review'));
-    term.write('j');
-    await rung(term.getByText('#90 Open since last week'));
-    // A close of #91 would have gone out before this one.
-    term.write('x');
-    const closed = async () =>
-      (await github.requests())
-        .filter(({ method }) => method === 'PATCH')
-        .map(({ absoluteUrl }) => absoluteUrl.split('/').at(-1));
-    await expect.poll(closed, { interval: 10, timeout: 400 }).toEqual(['90']);
+  /**
+   * The field takes a moment to get the keys. Until then x, a and j acted on the ringed issue, and any other letter went to
+   * the prompt and took the keys there with it, so the search never got them (#3396).
+   */
+  test('Letters typed right after / all land in the field', async () => {
+    const { term } = claude();
+    await press(term, '/', 'x', 'a', 'j', 'l');
+    await shown(term.getByText('xajl  ⏎ go'));
   });
 });
