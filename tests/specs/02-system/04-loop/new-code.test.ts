@@ -5,7 +5,7 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { openIssue } from '../../../utils/claude.ts';
+import { busyStore } from '../../../utils/busy-store.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { seedStore } from '../../../utils/store.ts';
@@ -131,21 +131,14 @@ describe('A build that lands while the store changes', () => {
     const checkout = await trainCheckout(repo, []);
     const loop = await started(checkout, build.cli);
     await trainTicks(loop.output, 1, 30_000);
-    let title = 0;
-    const writes = setInterval(() => {
-      title += 1;
-      const issues = Array.from({ length: 1000 }, (_, index) =>
-        openIssue(index + 1, `Title ${title}`),
-      );
-      seedStore(checkout.cwd, Object.assign({}, ...issues));
-    }, 20);
+    const rest = busyStore(checkout.cwd);
     build.rebuild('');
     await polled(
       () => loop.output().split('\n'),
       printed => printed.includes(EXIT),
       30_000,
     );
-    clearInterval(writes);
+    rest();
     const late = setTimeout(loop.stop, 10_000);
     code = await loop.exited;
     clearTimeout(late);
