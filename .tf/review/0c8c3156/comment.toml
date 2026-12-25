@@ -1,0 +1,12 @@
+target = "commit"
+commit = "dc91efa40"
+file = "packages/twilight-factory/src/fix-train.ts"
+level = 1
+comment = """
+Changed: When a train fails and splits, tf builds the two halves from the commits it fetched moments before. It used to fetch each pull request from GitHub again.
+Why: A split of eight pull requests made ten extra trips to GitHub, one at a time (#3396).
+Risk: This decides what gets merged. A push that lands between the fetch and the split now waits for a later train instead of joining the half.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T07:47:05Z

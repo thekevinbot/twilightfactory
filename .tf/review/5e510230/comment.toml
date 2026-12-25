@@ -1,0 +1,12 @@
+target = "commit"
+commit = "c7355e9f9"
+file = "packages/twilight-factory/src/pull-request-runs.ts"
+level = 1
+comment = """
+Changed: tf now looks at each open pull request on its own. One whose agent is slow to start no longer holds up the others.
+Why: tf took them in turn, so a single agent that never started delayed every other pull request by ten seconds each time (#3396).
+Risk: Several agents can now be asked for in the same moment, where they used to come one after another. If this is wrong, a pull request could be looked at with a slightly old list of open ones.
+Check: That several conflicting pull requests each get one agent, and only one.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T07:47:05Z

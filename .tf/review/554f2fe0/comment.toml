@@ -1,0 +1,12 @@
+target = "commit"
+commit = "958312d0f"
+file = "packages/twilight-factory/src/store-issues.ts"
+level = 2
+comment = """
+Changed: An epic that is closed and then reopened no longer gets an agent of its own. tf counts its sub-issues again when it reopens.
+Why: tf forgot that a reopened epic had sub-issues, so with `claim` on it an agent started on the epic itself (#1130).
+Risk: It touches when agents start. If the count is wrong, an ordinary issue could be taken for an epic and left waiting.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T07:47:05Z

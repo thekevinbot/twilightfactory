@@ -1,0 +1,12 @@
+target = "commit"
+commit = "ceba21230"
+file = "packages/twilight-factory/src/core.ts"
+level = 4
+comment = """
+Changed: When tf has no GitHub token and no way to sign in, the chat now says so. Before, the pane showed main as passing and nothing else.
+Why: The reason was only kept with main's state, which the pane no longer reads from there (#3396).
+Risk: A sign-in that fails for another reason, such as GitHub being down, is still not shown.
+Check: Nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-25T07:47:05Z
