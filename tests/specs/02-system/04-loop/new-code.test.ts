@@ -21,6 +21,27 @@ const EXIT = 'tf: exiting: its code changed';
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
+const making: (() => Promise<void>)[] = [];
+
+// What `make` makes before the first test. All of this file's are made side by side, as each waits seconds for tf to
+// notice its build.
+const world = <T>(make: () => Promise<T>) => {
+  let made: { value: T } | undefined;
+  making.push(async () => {
+    made = { value: await make() };
+  });
+  return () => {
+    if (!made) {
+      throw new Error('read before its hook made it');
+    }
+    return made.value;
+  };
+};
+
+beforeAll(async () => {
+  await Promise.all(making.map(make => make()));
+}, 60_000);
+
 // The loop of the build `cli` in `checkout`, with nothing to do.
 const started = async (checkout: Checkout, cli: string) => {
   const github = await idleGitHub(repo, checkout.main);
@@ -31,6 +52,14 @@ const started = async (checkout: Checkout, cli: string) => {
     await github.stop();
   });
   return loop;
+};
+
+// How `loop` ends, given time to notice new code.
+const ending = async (loop: Awaited<ReturnType<typeof started>>) => {
+  const late = setTimeout(loop.stop, 30_000);
+  const code = await loop.exited;
+  clearTimeout(late);
+  return { code, lines: loop.output().split('\n') };
 };
 
 /** The code tf runs is spread over packages of this repository, and a merge may rebuild only one of them (#464). */
@@ -45,59 +74,44 @@ describe('A build that changes one package', () => {
     'twilight-system-machine',
     'twilight-train-machine',
   ];
-  const ended = new Map<string, { code: number | null; output: string }>();
-  beforeAll(async () => {
-    await Promise.all(
-      packages.map(async name => {
-        const build = tfBuild();
-        const loop = await started(await trainCheckout(repo, []), build.cli);
-        await trainTicks(loop.output, 1, 30_000);
-        appendFileSync(build.file('index.js', name), '\n// rebuilt\n');
-        const late = setTimeout(loop.stop, 15_000);
-        ended.set(name, { code: await loop.exited, output: loop.output() });
-        clearTimeout(late);
-      }),
-    );
-  }, 60_000);
+  const rebuilt = packages.map(name => ({
+    name,
+    ended: world(async () => {
+      const build = tfBuild();
+      const loop = await started(await trainCheckout(repo, []), build.cli);
+      await trainTicks(loop.output, 1, 30_000);
+      appendFileSync(build.file('index.js', name), '\n// rebuilt\n');
+      return ending(loop);
+    }),
+  }));
 
   /** It ends with 0, which the mod takes as new code, and says so. */
-  test.each(packages)('tf ends once %s is rebuilt', name => {
-    expect(ended.get(name)?.code).toBe(0);
-    expect(ended.get(name)?.output.split('\n')).toContain(EXIT);
+  test.each(rebuilt)('tf ends once $name is rebuilt', ({ ended }) => {
+    expect(ended().code).toBe(0);
+    expect(ended().lines).toContain(EXIT);
   });
 });
 
-// How the loop of a build ends, given time to notice new code.
-const ending = async (cli: string) => {
-  const loop = await started(await trainCheckout(repo, []), cli);
-  const late = setTimeout(loop.stop, 15_000);
-  const code = await loop.exited;
-  clearTimeout(late);
-  return { code, lines: loop.output().split('\n') };
-};
-
 /** A merge lands while tf is loading its code, so some of what it runs may be from before the build, and some from after. */
 describe('A build that lands while tf starts', () => {
-  let ended: Awaited<ReturnType<typeof ending>>;
-  beforeAll(async () => {
+  const ended = world(async () => {
     const build = tfBuild();
     build.rebuild(
       `if (process.argv[2] === 'run') { (await import('node:fs')).appendFileSync(${JSON.stringify(build.file('core.js'))}, '\\n// rebuilt'); }`,
     );
-    ended = await ending(build.cli);
-  }, 60_000);
+    return ending(await started(await trainCheckout(repo, []), build.cli));
+  });
 
   /** tf took the new build for the one it was running, and stayed on the old code until the next merge (#3396). */
   test('tf ends as it does for any new build', () => {
-    expect(ended.code).toBe(0);
-    expect(ended.lines).toContain(EXIT);
+    expect(ended().code).toBe(0);
+    expect(ended().lines).toContain(EXIT);
   });
 });
 
 /** A merge lands while tf reads its own files to know its build by, so what it reads is newer than the dates it saw. */
 describe('A build that lands while tf reads which build it is', () => {
-  let ended: Awaited<ReturnType<typeof ending>>;
-  beforeAll(async () => {
+  const ended = world(async () => {
     const build = tfBuild();
     const last = build.file('rebuilt.js');
     writeFileSync(last, '');
@@ -112,21 +126,19 @@ describe('A build that lands while tf reads which build it is', () => {
         (await import('node:module')).syncBuiltinESMExports();
       }`,
     );
-    ended = await ending(build.cli);
-  }, 60_000);
+    return ending(await started(await trainCheckout(repo, []), build.cli));
+  });
 
   /** tf took the new build for the one it was running, and stayed on the old code until the next merge (#3396). */
   test('tf ends as it does for any new build', () => {
-    expect(ended.code).toBe(0);
-    expect(ended.lines).toContain(EXIT);
+    expect(ended().code).toBe(0);
+    expect(ended().lines).toContain(EXIT);
   });
 });
 
 /** The sync writes what it reads from GitHub while tf restarts, so tf is always reading some of it as it ends. */
 describe('A build that lands while the store changes', () => {
-  let code: number | null = null;
-  let lines: string[] = [];
-  beforeAll(async () => {
+  const ended = world(async () => {
     const build = tfBuild();
     const checkout = await trainCheckout(repo, []);
     const loop = await started(checkout, build.cli);
@@ -139,41 +151,34 @@ describe('A build that lands while the store changes', () => {
       30_000,
     );
     rest();
-    const late = setTimeout(loop.stop, 30_000);
-    code = await loop.exited;
-    clearTimeout(late);
-    lines = loop.output().split('\n');
-  }, 60_000);
+    return ending(loop);
+  });
 
   /** It said it was ending and then hung for good, so no new loop started and the pane waited on it (#3396). */
   test('tf ends as it does for any new build', () => {
-    expect(lines).toContain(EXIT);
-    expect(code).toBe(0);
+    expect(ended().lines).toContain(EXIT);
+    expect(ended().code).toBe(0);
   });
 });
 
 /** Main moved, and `after_pull` writes one file, holds still for longer than tf takes to notice, then writes another. */
 describe('A build still running', () => {
-  let code: number | null = null;
-  let lines: string[] = [];
-  let build = '';
-  beforeAll(async () => {
+  const ended = world(async () => {
     const copy = tfBuild();
     const checkout = await trainCheckout(repo, []);
-    build = `echo '// half' >> ${copy.file('status-row.js')}; sleep 5; echo '// rest' >> ${copy.file('core.js')}`;
+    const build = `echo '// half' >> ${copy.file('status-row.js')}; sleep 5; echo '// rest' >> ${copy.file('core.js')}`;
     appendFileSync(
       path.join(checkout.cwd, '.twilightfactory.toml'),
       `after_pull = "${build}"\n`,
     );
     trackMain(checkout);
     pushCommit(checkout.cwd, checkout.main, 'refs/heads/main', 'new.txt');
-    const loop = await started(checkout, copy.cli);
-    code = await loop.exited;
-    lines = loop.output().split('\n');
-  }, 60_000);
+    return { ...(await ending(await started(checkout, copy.cli))), build };
+  });
 
   /** Ending in the middle of a build once killed it, and left code that the next loop crashed on each time (#1174). */
   test('tf ends only after the build has', () => {
+    const { code, lines, build } = ended();
     expect(code).toBe(0);
     expect(lines.slice(0, lines.indexOf(EXIT))).toContain(
       `notice: ran after_pull: ${build}`,
