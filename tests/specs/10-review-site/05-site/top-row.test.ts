@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { calm, openPage } from '../../../utils/browser.ts';
 import { openIssue } from '../../../utils/claude.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
 import { SOON_MS } from '../../../utils/until.ts';
@@ -75,10 +75,7 @@ describe.each([
     ({ page } = await openPage(new URL(`${name}/`, site().url).href));
     await bar(page).getByText('🟢').waitFor({ timeout: 20_000 });
     await page.locator(content).waitFor({ timeout: 20_000 });
-    // The files tab loads behind whichever tab is open, and holds up a click made meanwhile.
-    await page
-      .locator('.explorer-folders-view')
-      .waitFor({ state: 'attached', timeout: 20_000 });
+    await calm(page);
     page.setDefaultTimeout(SOON_MS);
   }, 60_000);
 

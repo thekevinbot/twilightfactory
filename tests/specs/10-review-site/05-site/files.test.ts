@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { openPage } from '../../../utils/browser.ts';
+import { calm, openPage } from '../../../utils/browser.ts';
 import { reviewSite } from '../../../utils/mod-tab.ts';
 import { SOON_MS, timeLeft, until } from '../../../utils/until.ts';
 
@@ -95,6 +95,7 @@ describe('The files tab', () => {
   beforeEach(async () => {
     ({ page } = await open(''));
     await row(page, 'README.md').waitFor({ timeout: START_MS });
+    await calm(page);
     page.setDefaultTimeout(SOON_MS);
   }, 60_000);
 
@@ -130,6 +131,7 @@ describe('A link to line 2 of a file', () => {
   beforeEach(async () => {
     ({ page } = await open('src/main.ts#L2'));
     await source(page, 'return greeting;').waitFor({ timeout: START_MS });
+    await calm(page);
     page.setDefaultTimeout(SOON_MS);
   }, 60_000);
 
@@ -151,6 +153,7 @@ describe('A markdown file', () => {
   beforeEach(async () => {
     ({ page, errors } = await open('README.md'));
     await until(() => rendered(page, 'Top readme.'), START_MS);
+    await calm(page);
     page.setDefaultTimeout(SOON_MS);
   }, 60_000);
 

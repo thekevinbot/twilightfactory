@@ -4,6 +4,7 @@
  */
 import type { Page } from 'playwright-core';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { calm } from '../../../utils/browser.ts';
 import { boxOf, chatOf, dragTo, sharedChat } from '../../../utils/chat-site.ts';
 
 const HOOK_MS = 60_000;
@@ -29,9 +30,9 @@ describe.each(['/mod/', '/', '/files/', '/trains/', '/system/'])(
     beforeAll(async () => {
       page = await open(TURN, address);
       if (address === '/files/') {
-        // VS Code starting up holds the page for most of a second.
         await tabOf(page).getByRole('tree').waitFor({ timeout: 20_000 });
       }
+      await calm(page);
     }, HOOK_MS);
 
     /** The chat comes first and the tab, with the site's navigation, after it, in the monospace a terminal has. */

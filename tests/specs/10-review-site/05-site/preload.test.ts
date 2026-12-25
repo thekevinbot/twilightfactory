@@ -33,18 +33,21 @@ const site = reviewSite(
 describe('In a browser that never says it is idle', () => {
   let loaded = false;
   beforeEach(async () => {
-    const { page } = await openPage(new URL('mod/', site().url).href, tab =>
-      tab.addInitScript(() => {
-        globalThis.requestIdleCallback = (ran, { timeout } = {}) =>
-          timeout === undefined
-            ? 0
-            : Number(
-                setTimeout(
-                  () => ran({ didTimeout: true, timeRemaining: () => 0 }),
-                  timeout,
-                ),
-              );
-      }),
+    const { page } = await openPage(
+      new URL('mod/', site().url).href,
+      tab =>
+        tab.addInitScript(() => {
+          globalThis.requestIdleCallback = (ran, { timeout } = {}) =>
+            timeout === undefined
+              ? 0
+              : Number(
+                  setTimeout(
+                    () => ran({ didTimeout: true, timeRemaining: () => 0 }),
+                    timeout,
+                  ),
+                );
+        }),
+      { untouched: true },
     );
     loaded = await until(
       async () =>
@@ -74,17 +77,21 @@ describe('While the page is in use', () => {
     const held = new Promise<void>(resolve => {
       release = resolve;
     });
-    ({ page } = await openPage(new URL('mod/', site().url).href, async tab => {
-      await tab.clock.install();
-      await tab.route('**/workbench/files.js', route => {
-        asked += 1;
-        return route.abort();
-      });
-      await tab.route('**/api/pane*', async route => {
-        await held;
-        await route.continue();
-      });
-    }));
+    ({ page } = await openPage(
+      new URL('mod/', site().url).href,
+      async tab => {
+        await tab.clock.install();
+        await tab.route('**/workbench/files.js', route => {
+          asked += 1;
+          return route.abort();
+        });
+        await tab.route('**/api/pane*', async route => {
+          await held;
+          await route.continue();
+        });
+      },
+      { untouched: true },
+    ));
   }, 60_000);
 
   // Lets the page's clock run, then waits for an answer the page asks for after anything it asked for in that time.
