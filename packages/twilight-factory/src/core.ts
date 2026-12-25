@@ -45,6 +45,7 @@ export const tfCore = ({ cwd, screen, agents, agentRequests, ticked, trainUnsync
   const tests = testWatch(cwd);
   // Each reason once, as a skip repeats on every tick of its grace.
   const notifySkip = changesOnly(screen.notify);
+  const noticeOnce = changesOnly(text => screen.notify(`notice: ${text}`));
   const skipped = (reason: string) => notifySkip(`tf: main: GO did not dispatch: ${reason}`);
 
   // The system machine.
@@ -55,7 +56,13 @@ export const tfCore = ({ cwd, screen, agents, agentRequests, ticked, trainUnsync
       ({ token, repo } = await signedIn());
     } catch (error) {
       screen.signIn(undefined);
-      screen.state(error instanceof NoClientIdError ? error.message : `error: ${message(error)}`);
+      if (error instanceof NoClientIdError) {
+        // The pane draws main from the store, so only the chat can say why nothing happens.
+        noticeOnce(error.message);
+        screen.state(error.message);
+      } else {
+        screen.state(`error: ${message(error)}`);
+      }
       return;
     }
     // A broken config holds tf back, as a broken app config does, rather than running on guessed settings.
