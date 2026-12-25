@@ -9,11 +9,13 @@ import { runTf } from '../../../utils/command.ts';
 import { autoMerged } from '../../../utils/delivery.ts';
 import { mainRun, storedIssue } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
-import { settledAfter, until } from '../../../utils/until.ts';
+import { until } from '../../../utils/until.ts';
 import { sharedLoop, warmLoop } from '../../../utils/warm-loop.ts';
 
 const repo = 'acme/widgets';
 const CONFIG = '.twilightfactory.toml';
+// tf looks too often here to ever fall quiet, so a few looks after the change stand for all it will do.
+const LOOKED = /^changed: issues\n(?:[\s\S]*?^tick: main \d+$){3}/m;
 
 /**
  * `merge` is neither of the two values tf knows, while main has no test run, a pull request is open and an issue is
@@ -52,7 +54,7 @@ describe('A loop whose config has a wrong value', () => {
       'issues/12.json': storedIssue(repo, 12, { labels: ['claim'] }),
       'pull-requests/34.json': openPull(repo, 34, 'issue-34', 'h34'),
     });
-    expect(await settledAfter(output, /^changed: issues$/m)).toBe(true);
+    expect(await until(() => LOOKED.test(output()))).toBe(true);
     expect([await merging(), starts()]).toEqual([false, []]);
     await writeFile(path.join(cwd, CONFIG), 'merge = "main"\n');
     expect(await until(async () => starts().length > 0 && merging())).toBe(

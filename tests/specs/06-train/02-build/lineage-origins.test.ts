@@ -47,6 +47,11 @@ interface Lane {
   };
 }
 
+// The builds arrive one by one: #12 to #14 on the train, its half and its quarter, then #15 and #16 on a train each.
+const RIDERS = 3 + 2 + 1 + 1 + 1;
+const ridersOf = ({ lineage }: Lane) =>
+  lineage?.chain.flatMap(({ members }) => members) ?? [];
+
 // Three trains testing at once: a quarter of #40, a half of a train git no longer has, and a fork.
 const site = given(async () => {
   const checkout = await trainCheckout(repo, [12, 13, 14, 15, 16]);
@@ -95,7 +100,7 @@ const site = given(async () => {
       );
       return response?.ok ? (await response.json()).lanes : [];
     },
-    seen => seen.filter(({ lineage }) => lineage).length === 3,
+    seen => seen.flatMap(ridersOf).length === RIDERS,
   );
   return (branch: string) =>
     lanes.find(lane => lane.branch === branch)?.lineage;
