@@ -1,5 +1,5 @@
 import * as gh from 'twilight-gh';
-import { loadConfig, refreshMs } from './config.js';
+import { type Config, loadConfig, refreshMs } from './config.js';
 import { currentState, mainFailing } from './current-state.js';
 import { requestAgent } from './agent-requests.js';
 import { entities, listen } from './entity.js';
@@ -40,6 +40,15 @@ export const tfCore = ({ cwd, screen, agents, agentRequests, ticked, trainUnsync
       await run(found.token, found.repo);
     }
   };
+  // A config tf can't read holds these machines back until it is fixed: on guessed settings, a repository with trains
+  // would have its pull requests merged one by one. Main's machine shows the error.
+  const whenConfigured = (run: (token: string, repo: string, config: Config) => Promise<unknown>) =>
+    whenSignedIn(async (token, repo) => {
+      const loaded = await config().catch(() => undefined);
+      if (loaded) {
+        await run(token, repo, loaded);
+      }
+    });
   const { inputsFor, inputFor } = mainSources(cwd, clientFor, () => void Promise.all([machines.main(), events?.pull()]));
 
   const tests = testWatch(cwd);
@@ -92,10 +101,9 @@ export const tfCore = ({ cwd, screen, agents, agentRequests, ticked, trainUnsync
 
   const { pullRequest } = pullRequestRuns({
     cwd,
-    config,
     requests: agentRequests,
     clientFor,
-    whenSignedIn,
+    whenConfigured,
     notify: screen.notify,
     ...(endWatched ? { endWatched } : {}),
   });
@@ -109,26 +117,25 @@ export const tfCore = ({ cwd, screen, agents, agentRequests, ticked, trainUnsync
         main: boundedTick(runMain, seconds => screen.state(`error: main's tick did not finish in ${seconds}s`)),
         agents: whenSignedIn((token, repo) => agents.tend(token, repo)),
         // The scheduled machine, once per agent in agents/ (#1125).
-        scheduled: whenSignedIn(async (token, repo) => {
+        scheduled: whenConfigured(async (token, repo, { merge }) => {
           // Before the first full read, the store may lack a run's open pull request.
           if (!issueRun.read()) {
             return;
           }
           const launch = (name: string, model?: string) => requestAgent(agentRequests, { kind: 'agent', name, ...(model ? { model } : {}) }, cwd);
           const first = inputFor(token, repo);
-          const { merge } = await config();
           await tickScheduledAgents(
             { github: clientFor(token), repo, cwd, launch, merge, first, failing: () => mainFailing(first, merge === 'train') },
             unlessRateLimit(error => screen.notify(`tf: scheduled agents: ${message(error)}`)),
           );
         }),
         train: boundedTrainTick(
-          whenSignedIn((token, repo) =>
+          whenConfigured((token, repo, { merge }) =>
             trainTick({
               cwd,
               github: guardLate(clientFor(token)),
               repo,
-              config,
+              merge,
               onUnsynced: trainUnsynced,
               onRulesError: unlessLate(unlessRateLimit(error => screen.notify(`tf: train rules: ${message(error)}`))),
               onFixTrainError: unlessLate(error => screen.notify(`tf: train: ${message(error)}`)),

@@ -66,7 +66,9 @@ export const issueMachines = ({ events, github, runs, repo, cwd, launch, stop: s
   let looked = false;
 
   const agent = (number: number, entry: Tracked) => async () => {
-    if (entry.issue === undefined) {
+    // A config tf can't read holds the agent back until it is fixed, as in the other machines.
+    const loaded = await config().catch(() => undefined);
+    if (entry.issue === undefined || !loaded) {
       return;
     }
     if (!entry.commentsRead) {
@@ -74,8 +76,6 @@ export const issueMachines = ({ events, github, runs, repo, cwd, launch, stop: s
       entry.commentsRead = true;
     }
     const { title, labels, body } = entry.issue;
-    // A broken config leaves tf on the default, merging into main, as the pull-request and train ticks do.
-    const merge = (await config().catch(() => undefined))?.merge;
     const target = issueAgent({
       github,
       repo,
@@ -84,7 +84,7 @@ export const issueMachines = ({ events, github, runs, repo, cwd, launch, stop: s
       launch: launch(number),
       held: () => entry.state !== 'AGENT',
       closed: () => entry.issue?.state === 'closed',
-      merge,
+      merge: loaded.merge,
     });
     const input = { labels, lastChange: targetLastChange(entry.comments) };
     const state = await agentStep(target, input);

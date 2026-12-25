@@ -3,7 +3,7 @@ import { type Feeder, type Train, type TrainState, trainState } from 'twilight-t
 import { storedHeadRun, storedMainPasses } from './actions-runs.js';
 import { storedOpenPulls, storedPullBody } from './pull-request-files.js';
 import { storedRedCommits } from './issue-files.js';
-import { type Config, loadConfig } from './config.js';
+import type { Config } from './config.js';
 import { commitGit, originHeads } from './commit-git.js';
 import { storedMergeStates } from './merge-states.js';
 import { storeSynced } from './store-events.js';
@@ -255,25 +255,16 @@ const setUpRules = async (cwd: string, github: GitHub, repo: string) => {
 };
 
 export interface TrainTick extends Context {
-  config?: () => Promise<Config>;
+  merge: Config['merge'];
   // A failure to set up main's train rules, reported without stopping the tick.
   onRulesError?: (error: unknown) => void;
   // The tick did nothing, as the first full read of GitHub hasn't ended.
   onUnsynced?: (() => void) | undefined;
 }
 
-export const trainTick = async ({
-  cwd,
-  github,
-  repo,
-  config = () => loadConfig(cwd),
-  onRulesError = () => undefined,
-  onUnsynced,
-  onFixTrainError,
-}: TrainTick): Promise<boolean> => {
+export const trainTick = async ({ cwd, github, repo, merge, onRulesError = () => undefined, onUnsynced, onFixTrainError }: TrainTick): Promise<boolean> => {
   const context = { cwd, github, repo, ...(onFixTrainError ? { onFixTrainError } : {}) };
-  // A broken config leaves tf on the default, merging into main.
-  if ((await config().catch(() => undefined))?.merge !== 'train') {
+  if (merge !== 'train') {
     return false;
   }
   // Until the first full read has ended, a fix train can be stored without its members and would be deleted as empty (#3396).

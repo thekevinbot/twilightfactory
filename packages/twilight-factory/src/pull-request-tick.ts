@@ -47,7 +47,7 @@ export interface PullRequestTick {
   onEndWatched?: (number: number) => void;
   // Each pull request's commit dates, kept between ticks (#1402).
   facts: PullRequestFacts;
-  config: () => Promise<Config>;
+  merge: Config['merge'];
   // Each read once for all the pull requests looked at together. The train's view takes a fetch from origin and a dozen
   // git reads.
   open: () => Promise<Map<number, OpenPullRequest>>;

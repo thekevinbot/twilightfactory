@@ -13,10 +13,9 @@ import { trainViewOf } from './pull-request-train.js';
 
 interface PullRequestRuns {
   cwd: string;
-  config: () => Promise<Config>;
   requests: AgentRequests;
   clientFor: (token: string) => ReturnType<typeof gh.client>;
-  whenSignedIn: (run: (token: string, repo: string) => Promise<unknown>) => () => Promise<void>;
+  whenConfigured: (run: (token: string, repo: string, config: Config) => Promise<unknown>) => () => Promise<void>;
   notify: (text: string) => void;
   endWatched?: (number: number) => void;
 }
@@ -40,7 +39,7 @@ const forgetOthers = (open: Map<number, unknown>) => {
   forgetAll('agent', id => !id.startsWith('pr #') || open.has(Number(id.slice('pr #'.length))));
 };
 
-export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn, notify, endWatched }: PullRequestRuns) => {
+export const pullRequestRuns = ({ cwd, requests, clientFor, whenConfigured, notify, endWatched }: PullRequestRuns) => {
   // Every refresh tries again, so each failure is shown once.
   const shown = new Set<string>();
   const failed = (subject: string, error: unknown) => {
@@ -54,7 +53,7 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
 
   // Each open pull request's commit dates, read once (#1402).
   const facts = pullRequestFacts();
-  const tickOf = (token: string, repo: string): PullRequestTick => {
+  const tickOf = (token: string, repo: string, merge: Config['merge']): PullRequestTick => {
     const github = clientFor(token);
     const open = once(async () => new Map((await storedOpenPulls(cwd)).map(pull => [pull.number, pull])));
     return {
@@ -65,10 +64,10 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
       onAgentEnd: number => void pullRequest(number),
       ...(endWatched ? { onEndWatched: endWatched } : {}),
       facts,
-      config,
+      merge,
       open,
       mergeStates: once(async () => storedMergeStates(cwd, new Map([...(await open()).values()].map(({ number, headSha }) => [number, headSha])))),
-      trainView: once(trainViewOf({ github, repo, cwd, config })),
+      trainView: once(trainViewOf({ cwd, merge })),
     };
   };
 
@@ -101,7 +100,7 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
   };
 
   const stopEveryClosed = entity(
-    whenSignedIn(async (token, repo) => {
+    whenConfigured(async (token, repo) => {
       const heads = (await storedOpenPulls(cwd)).map(({ head }) => head);
       await stopClosedAgents({ github: clientFor(token), repo, cwd, requests }, heads, pullRequestFailed);
     }),
@@ -112,12 +111,12 @@ export const pullRequestRuns = ({ cwd, config, requests, clientFor, whenSignedIn
   const due = new Set<number>();
   let everyDue = false;
   const lookAtDue = entity(
-    whenSignedIn(async (token, repo) => {
+    whenConfigured(async (token, repo, { merge }) => {
       const every = everyDue;
       const numbers = new Set(due);
       everyDue = false;
       due.clear();
-      const tick = tickOf(token, repo);
+      const tick = tickOf(token, repo, merge);
       if (every) {
         const open = await tick.open();
         for (const number of open.keys()) {

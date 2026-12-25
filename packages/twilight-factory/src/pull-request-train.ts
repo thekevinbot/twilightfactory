@@ -8,10 +8,9 @@ export interface TrainView {
   culprits: Map<number, gh.Run>;
 }
 
-// A broken config leaves tf on the default, merging into main, as the train tick does.
-export const trainViewOf = (tick: Pick<PullRequestTick, 'github' | 'repo' | 'cwd' | 'config'>) => async (): Promise<TrainView> => {
-  const { cwd, config } = tick;
-  if ((await config().catch(() => undefined))?.merge !== 'train') {
+export const trainViewOf = (tick: Pick<PullRequestTick, 'cwd' | 'merge'>) => async (): Promise<TrainView> => {
+  const { cwd, merge } = tick;
+  if (merge !== 'train') {
     return { train: false, culprits: new Map() };
   }
   // A failed read names no culprit this tick, so conflicts and comments still get their agents.
