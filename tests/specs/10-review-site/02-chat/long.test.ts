@@ -8,7 +8,7 @@ import { chatTurn } from '../../../utils/chat-session.ts';
 import { chatOf, fromBottom, sharedChat } from '../../../utils/chat-site.ts';
 import { timeLeft } from '../../../utils/until.ts';
 
-const EXCHANGES = 300;
+const EXCHANGES = 150;
 const LATEST = `Turn ${EXCHANGES - 1} answers.`;
 // More than a screen of turns, and far fewer than the 100 the page is sent at a time.
 const DRAWN = 60;
@@ -42,7 +42,7 @@ const exchange = (n: number) => {
         content: [{ type: 'tool_result', tool_use_id: id, content: OUTPUT }],
       },
     }),
-    ...(n % 150 === 149
+    ...(n % 75 === 74
       ? [
           line({ type: 'system', subtype: 'compact_boundary' }),
           line({

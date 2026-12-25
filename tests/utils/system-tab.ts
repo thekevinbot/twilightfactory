@@ -19,11 +19,26 @@ export const local = (at: number) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+// What draws last on the tab: its last chart and its last machine's diagram. Each comes with a large library, which holds
+// the page's one thread as it loads.
+const LAST_DRAWN = [
+  '[data-chart="filed"] canvas[style]',
+  '[data-machine="train"] svg',
+];
+
+// The system tab of the review site at `url`, all of it drawn.
+export const drawnTab = async (url: string) => {
+  const { page } = await openPage(new URL('/system/', url).href);
+  for (const last of LAST_DRAWN) {
+    await page.locator(`#system ${last}`).waitFor({ timeout: 20_000 });
+  }
+  return page;
+};
+
 // The review site's system tab, open beside a running loop.
 export const systemTab = async (cwd: string, env: Record<string, string>) => {
   const { url, stop } = await serveWebPane({ cwd, env });
-  const { page } = await openPage(new URL('/system/', url).href);
-  return { page, stop };
+  return { page: await drawnTab(url), stop };
 };
 
 // A table's rows: the day or agent each is for, then its cells.

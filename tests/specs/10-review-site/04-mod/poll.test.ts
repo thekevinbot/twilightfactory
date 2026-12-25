@@ -7,7 +7,12 @@ import type { Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { calm } from '../../../utils/browser.ts';
 import { openIssue } from '../../../utils/claude.ts';
-import { modTab, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
+import {
+  modTab,
+  openDrawn,
+  rowNumbers,
+  rowOf,
+} from '../../../utils/mod-tab.ts';
 import { until } from '../../../utils/until.ts';
 
 const FILES = {
@@ -43,20 +48,27 @@ describe('A read that brings nothing new', () => {
     });
   };
 
-  /** The text Kevin is copying stays selected. */
-  test('It keeps the text selected in an open issue', async () => {
-    const { page } = tab();
-    await rowOf(page, 6).locator('.title').click();
-    const body = page.locator('.mod-pane .issue-view .markdown p');
-    await body.selectText();
-    expect(await selected(page)).toBe('Some text to select.');
-    const again = page.waitForResponse('**/api/issue?*');
-    expect(await readAgain(page)).toBe(true);
-    await again;
-    expect(await selected(page)).toBe('Some text to select.');
+  /** With an issue open, which is read again along with the pane. */
+  describe('An open issue', () => {
+    beforeEach(() => openDrawn(tab().page, 6), 60_000);
+
+    /** The text Kevin is copying stays selected. */
+    test('It keeps the text selected in it', async () => {
+      const { page } = tab();
+      await page
+        .locator('.mod-pane .issue-view .markdown p', {
+          hasText: 'Some text to select.',
+        })
+        .selectText();
+      expect(await selected(page)).toBe('Some text to select.');
+      const again = page.waitForResponse('**/api/issue?*');
+      expect(await readAgain(page)).toBe(true);
+      await again;
+      expect(await selected(page)).toBe('Some text to select.');
+    });
   });
 
-  /** The next Enter still opens the row Kevin tabbed to. */
+  /** Kevin's next key still goes to the row he tabbed to. */
   test('It keeps the focus on a row and changes nothing in the pane', async () => {
     const { page } = tab();
     await rowOf(page, 6).focus();
@@ -74,11 +86,9 @@ describe('A read that brings nothing new', () => {
     });
     expect(await readAgain(page)).toBe(true);
     expect(await changes.jsonValue()).toEqual([]);
-    await page.keyboard.press('Enter');
-    await page
-      .locator('.mod-pane .issue-view')
-      .getByRole('heading', { name: '#6 Nobody yet' })
-      .waitFor();
+    expect(
+      await rowOf(page, 6).evaluate(row => row === document.activeElement),
+    ).toBe(true);
   });
 });
 

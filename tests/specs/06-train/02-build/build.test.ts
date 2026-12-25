@@ -5,6 +5,7 @@
  * (#3396).
  */
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   startTrain,
@@ -57,12 +58,14 @@ const autoMerge = (sent: Sent[]) =>
 
 /** A tick on open pull requests and no train builds one (#1818). */
 describe('A train tick', () => {
+  const made = given(() => trainCheckout(repo, [12, 15]));
+
   /**
    * The train is main plus one merge commit per open pull request, so it tests the batch exactly as it would land. Its
    * own pull request gets auto-merge, since a green train is the only thing that moves main.
    */
   test('It builds train from main with both heads and opens its pull request with auto-merge on', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
+    const checkout = made();
     const { origin, heads, main } = checkout;
     const { github } = await startTrain(checkout, {
       ...trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
@@ -97,7 +100,7 @@ describe('A train tick', () => {
 
   /** The train's pull request runs "Train tests", so tf dispatches no tests.yml run of its own on the train (#1978). */
   test('It dispatches no tests.yml run for the train it opened', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
+    const checkout = made();
     const loop = await startTrain(checkout, {
       ...trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
     });
@@ -115,7 +118,7 @@ describe('A train tick', () => {
 
   /** tf judges a train by its "Train tests" run alone, so a passing tests.yml run on the same head doesn't land it. */
   test('It splits a train whose "Train tests" run failed, though a tests.yml run on its head passed', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
+    const checkout = made();
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
     await startTrain(checkout, {
       ...trainStore(checkout, [
@@ -141,7 +144,7 @@ describe('A train tick', () => {
    * #40 and opens a new train pull request, so a failure of the new batch splits under the new number (#3510).
    */
   test('It closes the pull request of a failed train rebuilt with the next batch and opens a new one', async () => {
-    const checkout = await trainCheckout(repo, [12, 15]);
+    const checkout = made();
     const sha = pushTrain(
       checkout.cwd,
       checkout.main,
@@ -169,10 +172,16 @@ describe('A train tick', () => {
  * train pull request left open would sit with no tests, and the culprit's fix would wait on it (#2065).
  */
 describe('An empty train', () => {
+  // The train #12 rode alone, pushed before tf looks.
+  const rode = given(async () => {
+    const checkout = await trainCheckout(repo, [12]);
+    const { cwd, main, heads } = checkout;
+    return { checkout, sha: pushTrain(cwd, main, heads, 'train') };
+  });
+
   /** With the culprit held and nothing else waiting, the train is rebuilt on main and tf closes its pull request. */
   test('It empties the train and closes its pull request when its lone rider failed it and is held', async () => {
-    const checkout = await trainCheckout(repo, [12]);
-    const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
+    const { checkout, sha } = rode();
     const { github } = await startTrain(checkout, {
       ...trainStore(checkout, [
         feeder(checkout, 12),
@@ -213,8 +222,7 @@ describe('An empty train', () => {
 
   /** The open train's only rider closed, so its rebuild merges nothing and leaves nothing out (#2379). */
   test('It closes the open train pull request once its only rider closed, and opens none', async () => {
-    const checkout = await trainCheckout(repo, [12]);
-    const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
+    const { checkout, sha } = rode();
     const { github, output } = await startTrain(checkout, {
       ...trainStore(checkout, [{ number: 40, head: 'train', sha }]),
       'runs/7.json': trainRun(repo, 7, 'train', sha, failed),
@@ -233,8 +241,7 @@ describe('An empty train', () => {
 
   /** The only rider is already in main, as when another train landed it, and the run was cancelled (#2232, #2462). */
   test('It closes the open train pull request once its only rider merged into main, and opens none', async () => {
-    const checkout = await trainCheckout(repo, [12]);
-    const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
+    const { checkout, sha } = rode();
     const main = land(
       checkout.cwd,
       checkout.heads.get(12) ?? '',

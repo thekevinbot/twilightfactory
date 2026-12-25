@@ -7,17 +7,18 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { ready } from '../../../utils/browser.ts';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { openPage, ready } from '../../../utils/browser.ts';
 import { merged } from '../../../utils/history.ts';
 import { storedIssue } from '../../../utils/store.ts';
-import { HOUR, rows, systemTab } from '../../../utils/system-tab.ts';
+import { drawnTab, HOUR, rows } from '../../../utils/system-tab.ts';
 import { transcript, turn } from '../../../utils/transcripts.ts';
-import { warmLoop } from '../../../utils/warm-loop.ts';
+import { sharedLoop } from '../../../utils/warm-loop.ts';
+import { serveWebPane } from '../../../utils/web-pane.ts';
+import { whenDone } from '../../../utils/when-done.ts';
 
 const repo = 'acme/widgets';
 const config = mkdtempSync(path.join(tmpdir(), 'tf-claude-'));
-const tf = warmLoop(repo, { env: { TZ: 'UTC', CLAUDE_CONFIG_DIR: config } });
 const day = new Date(Date.now() - 24 * HOUR).toISOString().slice(0, 10);
 
 const filed = (number: number, labels: string[], createdAt: string) => ({
@@ -29,10 +30,10 @@ const filed = (number: number, labels: string[], createdAt: string) => ({
  * branch of no issue. The agents of issue #5 and pull request #9 spent one turn each.
  */
 describe("The system tab's tables", () => {
-  let page: Page;
-  let stop: () => void;
-  beforeEach(async () => {
-    const { cwd, env, seed } = tf();
+  const seeded = async ({
+    cwd,
+    seed,
+  }: Pick<ReturnType<typeof tf>, 'cwd' | 'seed'>) => {
     merged(cwd, 'issue-5', 7, `${day}T10:00:00Z`, 10);
     merged(cwd, 'agent-tests-speed', 8, `${day}T11:30:00Z`, 4);
     const [five, nine] = [`${day}T09:00:00Z`, `${day}T11:00:00Z`];
@@ -42,13 +43,25 @@ describe("The system tab's tables", () => {
       ...filed(5, ['bug'], `${day}T08:00:00Z`),
       ...filed(6, ['red'], `${day}T09:00:00Z`),
     });
-    ({ page, stop } = await systemTab(cwd, env));
+  };
+  const tf = sharedLoop(repo, seeded, {
+    env: { TZ: 'UTC', CLAUDE_CONFIG_DIR: config },
+  });
+
+  let page: Page;
+  let trains: Page;
+  beforeAll(async () => {
+    const { cwd, env } = tf();
+    const { url, stop } = await serveWebPane({ cwd, env });
+    whenDone(stop);
+    page = await drawnTab(url);
     await ready(
       page,
       page.locator(`#system .throughput tr[data-day="${day}"]`),
     );
+    ({ page: trains } = await openPage(new URL('/trains/', url).href));
+    await ready(trains, trains.locator('section.main'));
   }, 60_000);
-  afterEach(() => stop());
 
   /** The wait is from a pull request's last push to its landing (#3217). These two merged as they were pushed. */
   test('show merges, issues, lines, the gap between merges and the wait per day', async () => {
@@ -66,9 +79,8 @@ describe("The system tab's tables", () => {
 
   /** Main's card on the trains tab shows only main's state, so none of these numbers are there (#2866). */
   test("are not on the trains tab's card for main", async () => {
-    await page.locator('nav[aria-label="tabs"] a[data-tab="trains"]').click();
-    await page.locator('section.main').waitFor();
-    expect(await page.locator('section.main .throughput').count()).toBe(0);
+    expect(await trains.locator('section.main').count()).toBe(1);
+    expect(await trains.locator('section.main .throughput').count()).toBe(0);
   });
 
   /** A failing main is tf's own to file, so it counts apart from the bugs (#3211). */

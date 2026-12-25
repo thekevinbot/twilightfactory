@@ -74,17 +74,14 @@ describe('The queue chart', () => {
 
   /** tf's own train, split and fork branches are no part of the queue, so the split train counts nowhere (#3245). */
   test('counts open, opened and landed pull requests per hour, without tf train branches, reading nothing from GitHub', async () => {
-    await page.locator('#system button[data-zoom="hour"]').click();
-    await expect
-      .poll(() => chart(page, 'data-metric="queue"'), { interval: 20 })
-      .toBe(
-        `queue per hour: ${[
-          `${local(top - 3 * HOUR)} open 1 opened 1 landed 0`,
-          `${local(top - 2 * HOUR)} open 3 opened 2 landed 0`,
-          `${local(top - HOUR)} open 1 opened 0 landed 1`,
-          `${local(top)} open 1 opened 0 landed 0`,
-        ].join('; ')}`,
-      );
+    expect(await chart(page, 'data-metric="queue"')).toBe(
+      `queue per hour: ${[
+        `${local(top - 3 * HOUR)} open 1 opened 1 landed 0`,
+        `${local(top - 2 * HOUR)} open 3 opened 2 landed 0`,
+        `${local(top - HOUR)} open 1 opened 0 landed 1`,
+        `${local(top)} open 1 opened 0 landed 0`,
+      ].join('; ')}`,
+    );
     expect(
       (await tf().github.requests()).filter(({ method }) => method === 'GET'),
     ).toEqual([]);

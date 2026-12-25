@@ -7,7 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { ready } from '../../../utils/browser.ts';
 import { merged } from '../../../utils/history.ts';
 import { storedIssue } from '../../../utils/store.ts';
@@ -18,11 +18,11 @@ import {
   systemTab,
   thisHour,
 } from '../../../utils/system-tab.ts';
-import { warmLoop } from '../../../utils/warm-loop.ts';
+import { sharedLoop, warmLoop } from '../../../utils/warm-loop.ts';
+import { whenDone } from '../../../utils/when-done.ts';
 import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-const tf = warmLoop(repo);
 const MINUTE = 60_000;
 const last = thisHour() - HOUR;
 const first = last + 30 * MINUTE;
@@ -43,13 +43,18 @@ const filed = (
 });
 
 let page: Page;
-let stop: () => void;
-const open = async () => {
-  const { cwd, env } = tf();
-  ({ page, stop } = await systemTab(cwd, env));
+const open = async ({
+  cwd,
+  env,
+}: {
+  cwd: string;
+  env: Record<string, string>;
+}) => {
+  const tab = await systemTab(cwd, env);
+  ({ page } = tab);
+  whenDone(tab.stop);
   await ready(page, page.locator('#system button[data-zoom="minute"]'));
 };
-afterEach(() => stop());
 
 const zoom = (bucket: string) =>
   page.locator(`#system button[data-zoom="${bucket}"]`).click();
@@ -80,13 +85,12 @@ const drawn = () =>
 
 /** In the last local hour the pull request of issue #5, opened four hours earlier, and one of no issue landed a minute apart. */
 describe('The charts of what landed', () => {
-  beforeEach(async () => {
-    const { cwd, seed } = tf();
+  const tf = sharedLoop(repo, async ({ cwd, seed }) => {
     merged(cwd, 'issue-5', 7, iso(first), 10);
     merged(cwd, 'agent-tests-speed', 8, iso(second), 4);
     await seed(filed(5, first - 4 * HOUR, 'octocat', []));
-    await open();
-  }, 60_000);
+  });
+  beforeAll(() => open(tf()), 60_000);
 
   /** Merges and lines each have a bar at both minutes. */
   test('hold a bar per minute zoomed in', async () => {
@@ -126,6 +130,10 @@ describe('The charts of what landed', () => {
 
   /** A zoom puts new canvases in the page, and each is drawn again. */
   test('are drawn again zoomed out', async () => {
+    await zoom('minute');
+    await expect
+      .poll(says('data-metric="merges"'), SOON)
+      .toBe(`merges per minute: ${local(first)} 1, ${local(second)} 1`);
     await zoom('hour');
     await expect
       .poll(says('data-metric="merges"'), SOON)
@@ -150,6 +158,7 @@ describe('The charts of what landed', () => {
  * next the bot filed one with no label and someone else filed a bug.
  */
 describe('The chart of issues filed', () => {
+  const tf = warmLoop(repo);
   beforeEach(async () => {
     const { cwd, seed } = tf();
     const agent = path.join(cwd, 'agents/tests-speed');
@@ -164,7 +173,7 @@ describe('The chart of issues filed', () => {
       ...filed(14, second, 'thekevinbot', []),
       ...filed(15, second + 1000, 'octocat', ['bug']),
     });
-    await open();
+    await open(tf());
   }, 60_000);
 
   /** So a night's backlog shows where it came from (#3246). It comes from tf's copy, never from GitHub (#3273). */

@@ -6,22 +6,23 @@ import { chmod, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { given } from '../../../utils/given.ts';
+import { looked } from '../../../utils/push.ts';
 import {
   feeder,
-  LOOKED,
   startTrain,
   trainStore,
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
-import { settledAfter } from '../../../utils/until.ts';
+import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
 
-// Another git process holds `branch` during the checkout's first two fetches, and has let go by its third. The pull
-// request's look and the train's each fetch, in either order, so one of the two is the train's.
-const heldForTwoFetches = async (cwd: string, branch: string) => {
+// Another git process holds `branch` during the checkout's first fetch, and has let go by its second. The pull request's
+// look and the train's each fetch, in either order. An error in the train's leaves the train unbuilt for a minute, and
+// one in the pull request's leaves its look unfinished.
+const heldForOneFetch = async (cwd: string, branch: string) => {
   const lock = path.join(cwd, '.git/refs/remotes/origin', `${branch}.lock`);
   const seen = path.join(cwd, '.git/fetches');
   const script = path.join(cwd, '.git/upload-pack.sh');
@@ -29,7 +30,7 @@ const heldForTwoFetches = async (cwd: string, branch: string) => {
     script,
     `#!/bin/sh
 echo fetch >> '${seen}'
-if [ "$(wc -l < '${seen}')" -gt 2 ]; then rm -f '${lock}'; else touch '${lock}'; fi
+if [ "$(wc -l < '${seen}')" -gt 1 ]; then rm -f '${lock}'; else touch '${lock}'; fi
 exec git-upload-pack "$@"
 `,
   );
@@ -41,7 +42,7 @@ const held = given(async () => {
   const checkout = await trainCheckout(repo, [12]);
   const { cwd, origin, main } = checkout;
   git(origin, 'update-ref', 'refs/heads/train-3', main);
-  await heldForTwoFetches(cwd, 'train-3');
+  await heldForOneFetch(cwd, 'train-3');
   return checkout;
 });
 
@@ -56,6 +57,6 @@ test('The train is built, with no error shown, though another git process holds 
     trainStore(checkout, [feeder(checkout, 12)]),
   );
   expect(await checkout.pushed('train')).not.toBe('');
-  expect(await settledAfter(output, LOOKED)).toBe(true);
+  expect(await until(() => output().includes(looked(12)))).toBe(true);
   expect(output()).not.toContain('cannot lock ref');
 });
