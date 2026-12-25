@@ -9,7 +9,7 @@ import { repo } from './claude.ts';
 import { idleGitHub } from './github.ts';
 import { runLoop } from './loop.ts';
 import { checkout } from './repo.ts';
-import { mainRun, seedStore } from './store.ts';
+import { type Files, filesAt, mainRun, seedStore } from './store.ts';
 import { serveWebPane } from './web-pane.ts';
 import { whenDone } from './when-done.ts';
 import { SOON_MS, until } from './until.ts';
@@ -23,10 +23,7 @@ interface Options {
   prepare?: (cwd: string) => void;
 }
 
-const boot = async (
-  files: Record<string, unknown>,
-  { config, env = {}, prepare }: Options,
-) => {
+const boot = async (files: Files, { config, env = {}, prepare }: Options) => {
   const { cwd } = await checkout(repo);
   if (config) {
     await appendFile(path.join(cwd, '.twilightfactory.toml'), config);
@@ -42,7 +39,7 @@ const boot = async (
     'main.json': { branch: 'main', sha },
     'runs/1.json': mainRun(1, sha),
     [`statuses/${sha}.json`]: { sha, statuses: [] },
-    ...files,
+    ...filesAt(files, sha),
   });
   const loop = await runLoop(cwd, { ...github.env, ...env });
   whenDone(loop.stop);
@@ -83,10 +80,7 @@ export const rowNumbers = (page: Page) =>
 
 // The review site beside tf's loop and a Claude Code session, one set for every test in the file or describe that
 // calls it.
-export const reviewSite = (
-  files: Record<string, unknown>,
-  options: Options = {},
-) => {
+export const reviewSite = (files: Files, options: Options = {}) => {
   let booted: Awaited<ReturnType<typeof boot>> | undefined;
   beforeAll(async () => {
     booted = await boot(files, options);
@@ -100,11 +94,7 @@ export const reviewSite = (
 };
 
 // The site's mod tab. Each test gets a page of its own, open once `ready` is drawn.
-export const modTab = (
-  files: Record<string, unknown>,
-  ready: string,
-  options: Options = {},
-) => {
+export const modTab = (files: Files, ready: string, options: Options = {}) => {
   const site = reviewSite(files, options);
   let page: Page | undefined;
   beforeEach(async () => {

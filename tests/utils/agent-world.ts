@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { type claudePerTest, openIssue, repo } from './claude.ts';
 import { answerModel } from './model.ts';
 import { checkout } from './repo.ts';
+import { type Files, filesAt } from './store.ts';
 import { git } from './train-git.ts';
 
 export const issue91 = (labels: string[] = []) =>
@@ -22,10 +23,10 @@ export const stateFileOf = (cwd: string, issue: number) =>
   path.join(worktreeOf(cwd, issue), '.state/agent/agent.json');
 
 // One commit on main, with `files` in the store when Claude Code opens.
-export const storedWorld = (files: Record<string, unknown>) => async () => ({
-  ...(await checkout(repo)),
-  files,
-});
+export const storedWorld = (files: Files) => async () => {
+  const made = await checkout(repo);
+  return { ...made, files: filesAt(files, made.sha) };
+};
 
 // #91 is open and unclaimed. Origin is a bare repository on disk, so tf can push to it, and #91's worktree holds the
 // commit its agent delivers.

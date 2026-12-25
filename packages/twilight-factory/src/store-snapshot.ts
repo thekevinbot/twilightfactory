@@ -1,4 +1,4 @@
-import * as gh from 'twilight-gh/conventions';
+import * as gh from 'twilight-gh';
 import { processAlive } from './agent-requests.js';
 import type { AgentRow } from './agent-table.js';
 import { agentWorktree, commitsAhead } from './agent-worktree.js';
@@ -6,8 +6,9 @@ import { storedProgress } from './check-run-files.js';
 import { loadConfig } from './config.js';
 import { database } from './dirsql.js';
 import { ASKED, type IssueMarks, issueState, noMarks, stateIcon } from './issue-marks.js';
-import type { MainState } from './current-state.js';
+import { type MainState, readState } from './current-state.js';
 import { mainLabel, warnings } from './main-label.js';
+import { mainStore } from './main-store.js';
 import { message } from './messages.js';
 import type { IssueStatus } from './pane-issues.js';
 import { failingLine, pausedLine } from './rate-limit.js';
@@ -32,24 +33,13 @@ const labelsOf = (row: Row): string[] => {
 
 const TF_MARKER = /^<!-- tf:.*-->$/;
 
-// `green` is the last run that passed, whose length a running one's clock runs against.
-const mainState = async (cwd: string, run: Row | undefined, green: Row | undefined, fixing: number[]): Promise<MainState> => {
-  if (!run) {
-    return { state: 'GO', fixing };
+// A run in progress, against the last run that passed: how far it is, and the clock the row draws.
+const progressOf = async (cwd: string, run: gh.Run | null, green: Row | undefined): Promise<Partial<MainState>> => {
+  if (run === null || run.status === 'completed') {
+    return {};
   }
-  if (run.status !== 'completed') {
-    const typical = green && (Date.parse(text(green.ended)) - Date.parse(text(green.started))) / 1000;
-    return {
-      state: 'STOP',
-      running: 'plain',
-      started: text(run.started) || undefined,
-      typical: typical || undefined,
-      progress: await storedProgress(cwd, text(run.sha)),
-      fixing,
-    };
-  }
-  const failing = run.conclusion !== 'success';
-  return { state: 'STOP', fixing, ...(failing ? { failing: true as const } : {}) };
+  const typical = green && (Date.parse(text(green.ended)) - Date.parse(text(green.started))) / 1000;
+  return { started: run.startedAt, typical: typical || undefined, progress: await storedProgress(cwd, run.headSha) };
 };
 
 const QUERIES = [
@@ -58,7 +48,6 @@ const QUERIES = [
   "SELECT fixes.pull_request, fixes.issue FROM pull_request_fixes AS fixes JOIN pull_requests ON pull_requests.number = fixes.pull_request WHERE pull_requests.state = 'open'",
   "SELECT pull_requests.number, draft, pull_requests.mergeable, auto_merge, merge_state_status, blocked_since FROM pull_requests LEFT JOIN merge_states ON merge_states.number = pull_requests.number AND merge_states.head = pull_requests.head_sha WHERE state = 'open'",
   'SELECT worktree, kind, state, pid, refusal, starting FROM agents',
-  "SELECT id, sha, status, conclusion, started FROM runs WHERE workflow = 'tests.yml' AND branch = 'main' ORDER BY id DESC LIMIT 1",
   "SELECT started, ended FROM runs WHERE workflow = 'tests.yml' AND branch = 'main' AND conclusion = 'success' ORDER BY id DESC LIMIT 1",
   // On an issue, or on an open pull request that closes it.
   "SELECT issue, NULL AS pull_request, body, created_at FROM issue_comments WHERE body LIKE '%<!-- tf:%' UNION ALL SELECT fixes.issue, fixes.pull_request, comments.body, comments.created_at FROM pull_request_comments AS comments JOIN pull_request_fixes AS fixes ON fixes.pull_request = comments.pull_request JOIN pull_requests ON pull_requests.number = comments.pull_request WHERE pull_requests.state = 'open' AND comments.kind = 'comment' AND comments.body LIKE '%<!-- tf:%' ORDER BY created_at DESC",
@@ -173,8 +162,10 @@ const tree = <T extends IssueStatus>(issues: Row[], withRow: (listed: IssueStatu
 export const storeSnapshot = async (cwd: string, repo: string) => {
   const db = database(cwd);
   await db.ready;
-  const [[issues, fixes, pulls, agents, runs, greens, comments, syncs], release, behind, configWarning] = await Promise.all([
+  const [[issues, fixes, pulls, agents, greens, comments, syncs], { run, ...state }, release, behind, configWarning] = await Promise.all([
     Promise.all(QUERIES.map(sql => db.query(sql))) as Promise<Row[][]>,
+    // As its machine reads it, so the pane and `tf status` agree.
+    readState(mainStore(cwd).read),
     releaseOffer(cwd),
     behindOrigin(cwd),
     // A config that can't be read is a warning too, so the list stays up while it is fixed.
@@ -194,8 +185,7 @@ export const storeSnapshot = async (cwd: string, repo: string) => {
       ...(marks.asking.has(listed.number) ? { asking: true as const } : {}),
       ...(refusals.has(listed.number) ? { refusal: refusals.get(listed.number) } : {}),
     });
-  const fixing = (issues ?? []).filter(row => isOpen(row) && labelsOf(row).includes(gh.RED_LABEL)).map(row => Number(row.number));
-  const main = await mainState(cwd, runs?.[0], greens?.[0], fixing);
+  const main: MainState = { ...state, ...(await progressOf(cwd, run, greens?.[0])) };
   return {
     repo,
     main: { ...main, ...mainLabel(main) },

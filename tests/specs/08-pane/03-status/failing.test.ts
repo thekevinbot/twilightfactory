@@ -14,8 +14,8 @@ const FIXING = 'fixing #93';
 /** Main's newest run failed, and tf filed #93 for it. An older tf once asked Kevin a question there. */
 describe('Main fails and has its issue', () => {
   const claude = claudePerTest({
-    world: storedWorld({
-      'runs/2.json': mainRun(2, 'a'.repeat(40), { conclusion: 'failure' }),
+    world: storedWorld(head => ({
+      'runs/2.json': mainRun(2, head, { conclusion: 'failure' }),
       ...openIssue(93, 'main fails', {
         labels: ['red', 'claim'],
         comments: [
@@ -29,7 +29,7 @@ describe('Main fails and has its issue', () => {
           },
         ],
       }),
-    }),
+    })),
     started: term => shown(term.getByText(FIXING), 30_000),
   });
 
@@ -50,9 +50,9 @@ describe('Main fails and has its issue', () => {
 /** Main's newest run hit GitHub's time limit, and no issue is open for it. */
 describe('Main fails and has no issue', () => {
   const claude = claudePerTest({
-    world: storedWorld({
-      'runs/2.json': mainRun(2, 'a'.repeat(40), { conclusion: 'timed_out' }),
-    }),
+    world: storedWorld(head => ({
+      'runs/2.json': mainRun(2, head, { conclusion: 'timed_out' }),
+    })),
     started: term => shown(term.getByText('failing'), 30_000),
   });
 
@@ -89,9 +89,9 @@ describe('GitHub refuses to start the tests on main', () => {
 /** Somebody cancelled main's newest run. The one before it passed on the same commit. */
 describe('A tests run on main was cancelled', () => {
   const claude = claudePerTest({
-    world: storedWorld({
-      'runs/2.json': mainRun(2, 'a'.repeat(40), { conclusion: 'cancelled' }),
-    }),
+    world: storedWorld(head => ({
+      'runs/2.json': mainRun(2, head, { conclusion: 'cancelled' }),
+    })),
     started: term => shown(term.getByText(/passing|failing/), 30_000),
   });
 

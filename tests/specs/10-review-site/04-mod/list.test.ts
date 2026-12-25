@@ -24,8 +24,8 @@ const pull = (number: number, issue: number) => ({
 
 // Main's newest run failed and #7 fixes it, with its agent at work. tf asks Kevin about #8, which has a pull request,
 // and nobody has started #6. Epic #9 has #10 in review, #11 done and #14 blocked by GitHub.
-const FILES = {
-  'runs/2.json': mainRun(2, SHA, { conclusion: 'failure' }),
+const files = (head: string) => ({
+  'runs/2.json': mainRun(2, head, { conclusion: 'failure' }),
   ...openIssue(6, 'Nobody yet'),
   ...openIssue(7, 'Main fails', { labels: ['red', 'claim'] }),
   ...openIssue(8, 'Asks Kevin', {
@@ -62,7 +62,7 @@ const FILES = {
       },
     ],
   },
-};
+});
 
 const look = async (page: Page, number: number, cell: string) => {
   const found = rowOf(page, number).locator(cell);
@@ -75,7 +75,7 @@ const look = async (page: Page, number: number, cell: string) => {
 /** One loop for every test here, and a fresh page for each. */
 describe('The mod tab', () => {
   const tab = modTab(
-    FILES,
+    files,
     '.mod-pane .issue-row[data-number="7"] .emoji:text("🤖")',
   );
 

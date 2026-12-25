@@ -25,6 +25,13 @@ export const seedStore = (
 };
 
 // One tests.yml run on main, as the sync writes runs/<id>.json.
+// What a store holds, or how to make it from the commit main is on.
+export type Files =
+  | Record<string, unknown>
+  | ((head: string) => Record<string, unknown>);
+export const filesAt = (files: Files, head: string) =>
+  typeof files === 'function' ? files(head) : files;
+
 export const mainRun = (
   id: number,
   sha: string,
