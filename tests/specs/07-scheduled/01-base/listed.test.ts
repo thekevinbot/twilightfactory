@@ -57,6 +57,16 @@ describe('The scheduled agents', () => {
     });
   });
 
+  /** A typo in one agent's cron leaves it listed with no fires, and the others' as they are, so Kevin sees which to mend. */
+  test('An agent whose cron makes no sense is listed without fires', async () => {
+    agent('good', {});
+    agent('typo', { cron: 'every morning' });
+    expect(JSON.parse(await run('agents', '--json'))).toEqual([
+      expect.objectContaining({ name: 'good', next: expect.any(String) }),
+      { name: 'typo', cron: 'every morning', active: true },
+    ]);
+  });
+
   /** Notes are the agent's memory between runs. The task names their folder and says they are committed, as an offer: Kevin wanted them optional (#1360). */
   test('An agent is offered a committed notes folder of its own', async () => {
     agent('qa', {});
