@@ -89,7 +89,7 @@ const drawInput = (input: Control, drawing: Drawing) => {
     createElement(
       Text,
       { wrap: 'truncate-end' },
-      label ? `${label}: ` : '',
+      label === undefined ? '' : `${label}: `,
       ...parts,
       ringed ? createElement(Text, { key: 'go', color: DIM }, ` ⏎ ${submitLabel}`) : '',
     ),

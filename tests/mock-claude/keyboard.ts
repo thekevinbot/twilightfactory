@@ -151,12 +151,13 @@ const paste = async (text: string) => {
   await pasteInPrompt(text);
 };
 
+// A click on a button presses it and leaves the ring and the keys where they are. One on a field gives it both.
 const click = async (row: number, column: number) => {
   const body = bodyAt(takenRows(), paneLines()?.length ?? 0);
   const control = controlAt(row - body.row, column - body.column);
-  if (control) {
-    await takeKeys();
-    await focusByPerson(control);
+  if (control?.type === 'Input') {
+    await takeKeys(control);
+  } else {
     press(control);
   }
 };

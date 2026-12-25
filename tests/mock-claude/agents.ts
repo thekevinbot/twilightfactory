@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { agentsFrom, drawAgentRows } from './agent-rows.ts';
 import { type Conversation, MODEL, type Reason, callsIn, converse, tell, textIn } from './conversation.ts';
-import { raise } from './hooks.ts';
+import { raise, raiseByMod } from './hooks.ts';
 import { type HookGroup, refusal } from './permissions.ts';
 import { repaint } from './repaint.ts';
 import { session } from './session.ts';
@@ -132,7 +132,7 @@ const begin = ({ prompt, description, subagentType, cwd = session().cwd }: Ask, 
 };
 
 // Starts an agent unless its type is unknown, or a hook or rule refuses it.
-const start = async (ask: Ask, from: From): Promise<{ model?: string; agentId?: string; deny?: string }> => {
+const start = async (ask: Ask, from: From, raised = raise): Promise<{ model?: string; agentId?: string; deny?: string }> => {
   const { prompt, description, subagentType, cwd } = ask;
   if (!types.has(subagentType)) {
     return { deny: `Agent type '${subagentType}' not found. Available agents: ${[...types.keys()].join(', ')}` };
@@ -149,7 +149,7 @@ const start = async (ask: Ask, from: From): Promise<{ model?: string; agentId?: 
     fork: false,
     cwd,
   };
-  return raise('agent.spawn', e, () => begin(ask, from));
+  return raised('agent.spawn', e, () => begin(ask, from));
 };
 
 // $.agent.spawn, which the same hooks and rules can refuse as the Agent tool.
@@ -158,7 +158,7 @@ export const spawnAgent = async (ask: Ask) => {
   const { prompt, description, subagentType } = ask;
   const call = { type: 'tool_use' as const, id, name: 'Agent', input: { prompt, description, subagent_type: subagentType } };
   const refused = await refusal(call, { cwd: session().cwd, hooks: [] });
-  return refused === undefined ? start(ask, { toolUseId: id, spawnedBy: 'tf', background: true, report: () => undefined }) : { deny: refused };
+  return refused === undefined ? start(ask, { toolUseId: id, spawnedBy: 'tf', background: true, report: () => undefined }, raiseByMod) : { deny: refused };
 };
 
 interface Parent {

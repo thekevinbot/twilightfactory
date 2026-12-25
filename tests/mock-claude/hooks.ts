@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { logLine } from './chat-log.ts';
 
 export type Event = Readonly<Record<string, unknown>>;
@@ -39,6 +40,18 @@ export const on = (event: string, ...given: [Hook] | [Event, Hook]) => {
   added.push({ event, matcher, hook });
 };
 
+// The hook whose work led here, and whether it still runs.
+const frame = new AsyncLocalStorage<{ running: boolean }>();
+
+const inFrame = async (hook: () => unknown) => {
+  const current = { running: true };
+  try {
+    return await frame.run(current, hook);
+  } finally {
+    current.running = false;
+  }
+};
+
 const run = async ($: Engine, chain: Added[], e: Event, bottom: (e: Event) => unknown): Promise<unknown> => {
   const [first, ...rest] = chain;
   if (first === undefined) {
@@ -50,7 +63,7 @@ const run = async ($: Engine, chain: Added[], e: Event, bottom: (e: Event) => un
     return below;
   };
   try {
-    return await first.hook($, Object.freeze(e), next);
+    return await inFrame(() => first.hook($, Object.freeze(e), next));
   } catch (error) {
     // Claude Code skips a hook that fails too, but says so only in its debug log. Said in the chat, a spec's failure
     // shows it.
@@ -67,3 +80,7 @@ export const raise = <T>(event: string, e: Event, bottom: (e: Event) => T | Prom
     e,
     bottom,
   ) as Promise<T>;
+
+// What a mod asks for itself. Its own hooks hear it only while the hook that asks still runs: not from a button's press, nor
+// from a timer or work that outlives the hook that began it.
+export const raiseByMod: typeof raise = (event, e, bottom) => (frame.getStore()?.running ? raise(event, e, bottom) : Promise.resolve(bottom(e)));

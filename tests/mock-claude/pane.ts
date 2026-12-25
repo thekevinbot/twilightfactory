@@ -1,6 +1,6 @@
 import { type Child, type Control, controls } from './elements.ts';
 import type { Field } from './field.ts';
-import { engineWith, raise } from './hooks.ts';
+import { engineWith, raise, raiseByMod } from './hooks.ts';
 import { type Room, docked, seats } from './layout.ts';
 import { byPerson } from './person.ts';
 import { repaint } from './repaint.ts';
@@ -23,7 +23,8 @@ let order: Control[] = [];
 // Claude Code keeps the ring by its place among the controls, not by what is drawn there.
 let ring = 0;
 let ringMoves = 0;
-let personMoved = false;
+// What waits for the next frame.
+let waiting: (() => void)[] = [];
 let scroll = 0;
 let lines: string[] = [];
 let rects = new Map<string, Rect>();
@@ -107,6 +108,11 @@ const render = async () => {
     settleFields(order);
   }
   paintPane();
+  const woken = waiting;
+  waiting = [];
+  for (const wake of woken) {
+    wake();
+  }
 };
 
 const renderAll = async () => {
@@ -154,29 +160,36 @@ type Origin = { kind: 'person' } | { kind: 'plugin'; name: string };
 
 const MOD: Origin = { kind: 'plugin', name: 'tf' };
 
-const moveRing = (key: string, origin: Origin) =>
-  raise<{ deny?: string }>('ui.focus', { component: 'Pane', requestId: id, plugin: 'tf', element: key, origin }, e => ringOn(String(e.element)));
+// A move loses to one made since it was asked for.
+const moveRing = (key: string, origin: Origin, { raised = raise, moves = ringMoves } = {}) =>
+  raised<{ deny?: string }>('ui.focus', { component: 'Pane', requestId: id, plugin: 'tf', element: key, origin }, e =>
+    ringMoves === moves ? ringOn(String(e.element)) : { deny: 'the focus moved meanwhile' },
+  );
 
 export const focusByPerson = async (control: Control | undefined) => {
   if (control) {
-    personMoved = true;
     await moveRing(control.props.key, { kind: 'person' });
   }
 };
 
 const isDrawn = (key: string) => order.some(({ props }) => props.key === key);
 
+const nextFrame = (atMost: number) =>
+  new Promise<void>(resolve => {
+    waiting.push(resolve);
+    setTimeout(resolve, atMost);
+  });
+
+// Resolves in the frame that draws it, before anything else that waits for the frame.
 const onceDrawn = async (key: string) => {
   const until = Date.now() + FOCUS_WAIT_MS;
   while (!isDrawn(key) && Date.now() < until) {
-    await new Promise(resolve => {
-      setTimeout(resolve, 5);
-    });
+    await nextFrame(until - Date.now());
   }
   return isDrawn(key);
 };
 
-// The mod's own move. It waits a while for an element not drawn yet, and loses to a move made meanwhile.
+// The mod's own move. It waits a while for an element not drawn yet.
 export const focusByMod = async (key: string) => {
   const moves = ringMoves;
   if (!focused) {
@@ -185,7 +198,7 @@ export const focusByMod = async (key: string) => {
   if (!(await onceDrawn(key))) {
     return { deny: `no element "${key}"` };
   }
-  return ringMoves === moves ? moveRing(key, MOD) : { deny: 'another move came first' };
+  return moveRing(key, MOD, { raised: raiseByMod, moves });
 };
 
 export const giveKeys = () => {
@@ -194,19 +207,23 @@ export const giveKeys = () => {
   paintPane();
 };
 
-// The keys go to the element that asks for them, unless the person has moved the ring before.
-export const takeKeys = async () => {
-  if (focused || !placed) {
+// The keys go to the field clicked, or else to the element that asks for them.
+export const takeKeys = async (clicked?: Control) => {
+  if (!placed) {
     return;
   }
-  await rendering;
-  focused = true;
-  invalidate();
-  paintPane();
-  const first = order.find(({ props }) => props.autoFocus);
-  if (first && !personMoved) {
-    await moveRing(first.props.key, MOD);
+  if (!focused) {
+    const moves = ringMoves;
+    focused = true;
+    invalidate();
+    paintPane();
+    await rendering;
+    const first = order.find(({ props }) => props.autoFocus);
+    if (first && !clicked) {
+      await moveRing(first.props.key, MOD, { moves });
+    }
   }
+  await focusByPerson(clicked);
 };
 
 interface Ask {
@@ -223,7 +240,8 @@ export const openPane = async (pane: { id: string; title: string }, { person, fo
   placed = true;
   invalidate();
   if (focus) {
-    await takeKeys();
+    // The mod is answered before the ring moves.
+    void takeKeys();
   }
   return { isPlaced: true };
 };
