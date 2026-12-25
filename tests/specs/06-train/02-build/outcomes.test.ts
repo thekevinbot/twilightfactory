@@ -42,6 +42,13 @@ const cancelledRun = async (pulls: number[], branch: string) => {
   return { checkout, sha, loop };
 };
 
+// Leaves tf's checkout with a signer that can't sign, as a loop without the bot's key has.
+const breakSigner = (cwd: string) => {
+  git(cwd, 'config', 'commit.gpgsign', 'true');
+  git(cwd, 'config', 'gpg.program', 'false');
+  git(cwd, 'config', 'gpg.format', 'openpgp');
+};
+
 /**
  * A merge that fails for a reason other than a conflict, here a signer that can't sign, as a loop without the bot's key
  * has, fails loudly with git's reason (#1905). tf used to leave the pull request out, push main's head as train, and open
@@ -51,9 +58,7 @@ describe('A train git cannot build', () => {
   /** Pushing a train without the pull request would hide the problem. */
   test('A feeder whose merge commit git refuses to write fails the tick with git’s reason and pushes no train', async () => {
     const checkout = await trainCheckout(repo, [12]);
-    git(checkout.cwd, 'config', 'commit.gpgsign', 'true');
-    git(checkout.cwd, 'config', 'gpg.program', 'false');
-    git(checkout.cwd, 'config', 'gpg.format', 'openpgp');
+    breakSigner(checkout.cwd);
     const loop = await startTrain(checkout, {
       ...trainStore(checkout, [feeder(checkout, 12)]),
     });
@@ -62,6 +67,27 @@ describe('A train git cannot build', () => {
     expect(said()).toMatch(/gpg failed to sign/);
     expect(checkout.branch('train')).toBe('');
     expect(await loop.pullWrites()).toEqual([]);
+  });
+
+  /** tf went on leaving every pull request out of a fix train, and tested main alone in its place (#1905, #3396). */
+  test('The halves of a failed train git refuses to sign fail with git’s reason, and none is pushed', async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
+    const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads);
+    breakSigner(checkout.cwd);
+    const loop = await startTrain(checkout, {
+      ...trainStore(checkout, [
+        feeder(checkout, 12),
+        feeder(checkout, 15),
+        { number: 40, head: 'train', sha },
+      ]),
+      'runs/900.json': trainRun(repo, 900, 'train', sha, {
+        conclusion: 'failure',
+      }),
+    });
+    const said = () => `${loop.output()}${loop.errors()}`;
+    await until(() => /gpg failed to sign/.test(said()));
+    expect(said()).toMatch(/gpg failed to sign/);
+    expect(fixTrains(checkout.origin)).toBe('');
   });
 });
 
