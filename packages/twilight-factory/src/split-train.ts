@@ -1,14 +1,13 @@
-import { type GitHub, fetchBranch, fetchBranches, git, splitBranches, splitTrain, startFixTrain } from './fix-train.js';
+import { originHeads } from './commit-git.js';
+import { type GitHub, git, type Rider, splitBranches, splitTrain, startFixTrain } from './fix-train.js';
 import type { Origin } from './train-lineage.js';
 
 // The main commit a train was built on: the first parent of its oldest merge that main lacks. A merged pull request
 // may carry a newer main of its own, so merge-base with main would name that instead. Main itself when none is found.
-const baseOf = async (cwd: string, branch: string, head: string) => {
-  // One fetch for both; the failed train's branch may be gone already, and then main is fetched alone.
+const baseOf = async (cwd: string, head: string) => {
   const main = 'refs/remotes/origin/main';
-  await fetchBranches(cwd, 'main', branch).catch(() => fetchBranch(cwd, 'main'));
-  const [oldest] = (await git(cwd, 'rev-list', '--first-parent', '--reverse', head, '--not', main).catch(() => '')).split('\n');
-  return oldest ? git(cwd, 'rev-parse', `${oldest}^1`).catch(() => main) : main;
+  const merges = await git(cwd, 'rev-list', '--first-parent', '--reverse', '--parents', head, '--not', main).catch(() => '');
+  return merges.split('\n')[0]?.split(' ')[1] ?? main;
 };
 
 // A failed train with more than one pull request becomes two fix trains, each with its own pull request into main,
@@ -18,14 +17,11 @@ export const splitFailedTrain = async (
   github: GitHub,
   repo: string,
   failed: { branch: string; number: number; headSha: string },
-  pulls: number[],
-  branches: ReadonlyMap<number, string>,
+  riders: Rider[],
   onError: (error: Error) => void = () => undefined,
   run?: number,
 ) => {
-  const listing = await git(cwd, 'ls-remote', '--heads', 'origin', `refs/heads/split-${failed.number}-*`);
-  const taken = listing.split('\n').map(line => line.replace(/^.*\trefs\/heads\//, ''));
-  const names = splitBranches(failed.branch, failed.number, taken);
+  const names = splitBranches(failed.branch, failed.number, (await originHeads(cwd)).keys());
   const origin: Origin = {
     kind: 'split',
     trigger: 'split',
@@ -33,12 +29,10 @@ export const splitFailedTrain = async (
     parentPullRequest: failed.number,
     ...(run === undefined ? {} : { parentRun: run }),
   };
-  const onto = await baseOf(cwd, failed.branch, failed.headSha);
+  const onto = await baseOf(cwd, failed.headSha);
   // Side by side: each has a worktree of its own, and one that fails must not hold back the other.
   const halves = await Promise.allSettled(
-    splitTrain(pulls).map((half, index) =>
-      half.length > 0 ? startFixTrain(cwd, github, repo, names[index] ?? '', half, branches, onError, origin, onto) : false,
-    ),
+    splitTrain(riders).map((half, index) => (half.length > 0 ? startFixTrain(cwd, github, repo, names[index] ?? '', half, onError, origin, onto) : false)),
   );
   const lost = halves.find(half => half.status === 'rejected');
   if (lost) {

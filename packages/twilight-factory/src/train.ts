@@ -10,7 +10,18 @@ import { type Config, loadConfig } from './config.js';
 import { commitGit, originHeads } from './commit-git.js';
 import { storedMergeStates } from './merge-states.js';
 import { storeSynced } from './store-events.js';
-import { buildFixTrain, fixTrainState, forkBranch, identity, nextTrainBranch, relistRebuilt, startFixTrain, TRAIN_WORKFLOW } from './fix-train.js';
+import {
+  buildFixTrain,
+  fixTrainState,
+  forkBranch,
+  identity,
+  nextTrainBranch,
+  relistRebuilt,
+  type Rider,
+  riderOf,
+  startFixTrain,
+  TRAIN_WORKFLOW,
+} from './fix-train.js';
 import { fixTrainInput } from './fix-train-input.js';
 import { splitFailedTrain } from './split-train.js';
 import { heldCulprits, holdCulprit, releaseHeld } from './held-culprit.js';
@@ -44,10 +55,8 @@ export const leftOutHeads = (body: string): string[] => {
   return at === -1 ? [] : [...body.slice(at).matchAll(/\b[0-9a-f]{40}\b/g)].map(([sha]) => sha);
 };
 
-type Built = Pick<Pull, 'number' | 'branch' | 'head'>;
-
-const trainBody = (merged: Built[], leftOut: Built[]) => {
-  const list = (pulls: Built[]) => pulls.map(({ number, head }) => `- #${number} at ${head}`);
+const trainBody = (merged: Rider[], leftOut: Rider[]) => {
+  const list = (pulls: Rider[]) => pulls.map(({ number, head }) => `- #${number} at ${head}`);
   return [
     'A train: main with these pull requests merged in. It lands them together once its tests pass.',
     ['Riders:', ...list(merged)].join('\n'),
@@ -86,14 +95,14 @@ const retire = async ({ github, repo }: Context, open: gh.OpenPull, renew: boole
   }
 };
 
-const renews = (failed: boolean, merged: Built[]) => failed && merged.length > 0;
+const renews = (failed: boolean, merged: Rider[]) => failed && merged.length > 0;
 
 // Merges each candidate's head onto main with --no-ff; a head that doesn't merge cleanly is aborted and left out.
-const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: gh.OpenPull | undefined, failed = false) => {
+const build = async ({ cwd, github, repo }: Context, candidates: Rider[], open: gh.OpenPull | undefined, failed = false) => {
   const dir = await mkdtemp(path.join(tmpdir(), 'tf-train-'));
   await git(cwd, 'worktree', 'add', '-q', '--detach', dir, MAIN);
-  const merged: Built[] = [];
-  const leftOut: Built[] = [];
+  const merged: Rider[] = [];
+  const leftOut: Rider[] = [];
   let empty = false;
   let renew = false;
   let sha = '';
@@ -132,7 +141,7 @@ const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: 
     return;
   }
   const body = trainBody(merged, leftOut);
-  const members = (pulls: Built[]) => pulls.map(({ number, head }) => ({ pull_request: number, head }));
+  const members = (pulls: Rider[]) => pulls.map(({ number, head }) => ({ pull_request: number, head }));
   const record = (number: number) =>
     recordTrain(cwd, TRAIN_BRANCH, number, open ? { kind: 'regular', trigger: 'rebuild', parentSha: open.headSha } : { kind: 'regular', trigger: 'build' }, {
       sha,
@@ -158,8 +167,6 @@ const build = async ({ cwd, github, repo }: Context, candidates: Built[], open: 
     await gh.enableAutoMerge(github, { nodeId: opened.nodeId, draft: false });
   }
 };
-
-const branchesOf = (pulls: gh.OpenPull[]) => new Map(pulls.map(({ number, head }) => [number, head]));
 
 // A fix train is split or rebuilt as fixTrainState decides. One whose members all left, as a culprit's push does, is
 // deleted, which closes its pull request and lets them ride again. Returns whether it started a train run.
@@ -189,10 +196,11 @@ const tickFixTrain = async (
   if (state !== 'REBUILD' && state !== 'SPLIT') {
     return false;
   }
+  const aboard = listed.filter(({ number }) => pulls.includes(number)).map(riderOf);
   // A rebuild keeps this branch and its pull request (#2230). A split goes to new branches, one per half, and this one
   // goes, or it would keep its old head and split again every tick (#2389).
   if (state === 'REBUILD') {
-    const built = await buildFixTrain(cwd, pulls, open.head, branchesOf(listed));
+    const built = await buildFixTrain(cwd, aboard, open.head);
     recordTrain(cwd, open.head, open.number, { kind: kindOf(open.head), trigger: 'rebuild', parentSha: open.headSha }, built);
     await relistRebuilt(
       github,
@@ -204,7 +212,7 @@ const tickFixTrain = async (
     return true;
   }
   const failed = { branch: open.head, number: open.number, headSha: open.headSha };
-  const started = await splitFailedTrain(cwd, github, repo, failed, pulls, branchesOf(listed), onFixTrainError, headRun?.id);
+  const started = await splitFailedTrain(cwd, github, repo, failed, aboard, onFixTrainError, headRun?.id);
   await git(cwd, 'push', '-q', 'origin', '--delete', open.head);
   return started;
 };
@@ -342,7 +350,7 @@ export const trainTick = async ({
   const openFixTrains = new Set(fixTrains.filter(({ head }) => !dropped.has(head)).map(({ head }) => head));
   forgetAll('fix-train', branch => openFixTrains.has(branch));
   runnersFull ||= await tickFixTrains(context, heads, fixTrains, dropped, listed, runs, conflicting, frozen);
-  // Read again: the steps above push and delete fix trains, and their builds fetch main.
+  // Read again: the steps above push and delete fix trains.
   const now = await originHeads(cwd);
   const main = mainOf(now);
   const regular = new Set(
@@ -418,7 +426,7 @@ const act = async (context: Context, state: TrainState, { feeders, train, open, 
 
 // With no train in flight, pull requests Kevin dropped on the system tab ride the new one alone; the rest wait for the
 // next (#2892). Picks that no longer wait fall back to every candidate.
-const picksOf = (candidates: Built[], picked: number[]) => {
+const picksOf = (candidates: Rider[], picked: number[]) => {
   const chosen = new Set(picked);
   const kept = candidates.filter(({ number }) => chosen.has(number));
   return kept.length > 0 ? kept : candidates;
@@ -442,8 +450,7 @@ const startNextTrain = async (
   }
   const taken = (await originHeads(cwd)).keys();
   const origin: Origin = { kind: 'next', trigger: 'next', ...(beside === undefined ? {} : { beside }) };
-  const branches = new Map(waiting.map(({ number, branch }) => [number, branch]));
-  await startFixTrain(cwd, github, repo, nextTrainBranch(taken), [...branches.keys()], branches, onFixTrainError, origin);
+  await startFixTrain(cwd, github, repo, nextTrainBranch(taken), waiting, onFixTrainError, origin);
 };
 
 // Kevin forks one pull request off the trains: it gets a fix train of its own on main, which lands it like any other,
@@ -468,7 +475,7 @@ export const forkTrain = async (context: Context, forked: number) => {
     throw new Error(`#${forked} has no head to fetch`);
   }
   if (
-    !(await startFixTrain(cwd, github, repo, forkBranch(forked), [forked], branchesOf([pull]), onFixTrainError, {
+    !(await startFixTrain(cwd, github, repo, forkBranch(forked), [riderOf(pull)], onFixTrainError, {
       kind: 'fork',
       trigger: 'fork',
     }))
@@ -487,7 +494,7 @@ export const forkTrain = async (context: Context, forked: number) => {
   }
   const others = openFeeders
     .filter(p => p.number !== forked && fetched.has(p.number) && riding.has(p.headSha))
-    .map(({ number, head, headSha }) => ({ number, branch: head, head: headSha }))
+    .map(riderOf)
     .toSorted((a, b) => a.number - b.number);
   await build(context, others, open);
 };
@@ -578,7 +585,7 @@ const forkFixers = async (
     if (!free.has(number) || riding.has(headSha) || (await isAncestor(cwd, headSha, main))) {
       continue;
     }
-    if (await startFixTrain(cwd, github, repo, forkBranch(number), [number], branchesOf([fixer]), onFixTrainError, { kind: 'fork', trigger: 'fork' })) {
+    if (await startFixTrain(cwd, github, repo, forkBranch(number), [riderOf(fixer)], onFixTrainError, { kind: 'fork', trigger: 'fork' })) {
       forked.add(number);
       return forked;
     }
@@ -599,7 +606,6 @@ const unloadFailedTrain = async (
 ) => {
   const riding = new Set(onTrain);
   const boarded = feeders.filter(({ head }) => riding.has(head));
-  const onBoard = boarded.map(({ number }) => number);
   const [only] = boarded;
   const parent = { branch: failed.head, number: failed.number, headSha: failed.headSha };
   // A rider that pushed or closed since the run is no longer on board, but the run tested it, so the one left isn't the
@@ -608,8 +614,8 @@ const unloadFailedTrain = async (
     await holdCulprit(cwd, { number: only.number, head: only.head }, parent, run);
     return true;
   }
-  if (onBoard.length > 0 && onTrain.length > 1 && !runnersFull) {
-    await splitFailedTrain(cwd, github, repo, parent, onBoard, new Map(boarded.map(({ number, branch }) => [number, branch])), onFixTrainError, run);
+  if (boarded.length > 0 && onTrain.length > 1 && !runnersFull) {
+    await splitFailedTrain(cwd, github, repo, parent, boarded, onFixTrainError, run);
     return true;
   }
   return false;

@@ -60,8 +60,8 @@ export const fixTrainState = (input: FixTrainInput): FixTrainState => {
 
 const ascending = (pulls: number[]) => pulls.toSorted((a, b) => a - b);
 
-export const splitTrain = (pulls: number[]): [number[], number[]] => {
-  const sorted = ascending(pulls);
+export const splitTrain = (riders: Rider[]): [Rider[], Rider[]] => {
+  const sorted = riders.toSorted((a, b) => a.number - b.number);
   const half = Math.ceil(sorted.length / 2);
   return [sorted.slice(0, half), sorted.slice(half)];
 };
@@ -126,15 +126,6 @@ export const git = (cwd: string, ...args: string[]) =>
       })
     : pastRefLocks(args, () => run(cwd, args));
 
-// Queued with tf's other git writes, so it never races the pull of main on a ref lock (#2239).
-export const fetchBranches = (cwd: string, ...branches: string[]) =>
-  serially(() => git(cwd, 'fetch', '-q', 'origin', ...branches.map(branch => `+refs/heads/${branch}:refs/remotes/origin/${branch}`)));
-
-export const fetchBranch = async (cwd: string, branch: string) => {
-  await fetchBranches(cwd, branch);
-  return `refs/remotes/origin/${branch}`;
-};
-
 // A checkout without an identity still merges; tf's own carries the bot's.
 export const identity = async (cwd: string) =>
   (await git(cwd, 'config', 'user.email').then(
@@ -144,41 +135,44 @@ export const identity = async (cwd: string) =>
     ? []
     : ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'];
 
+// A pull request to merge into a train, at the head the tick fetched.
+export interface Rider {
+  number: number;
+  branch: string;
+  head: string;
+}
+
+export const riderOf = ({ number, head, headSha }: gh.OpenPull): Rider => ({ number, branch: head, head: headSha });
+
 // Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns what it built; its members
-// are the ones merged (#2721). A split passes `onto`, its failed train's base, so each half tests a subset of what failed (#3535).
+// are the ones merged (#2721). The caller has just fetched main and every head. A split passes `onto`, its failed train's
+// base, so each half tests a subset of what failed (#3535).
 // An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
 // Each merge names its pull request's branch, as a regular train's does, so tf throughput counts its issue (#2727).
-export const buildFixTrain = async (cwd: string, pulls: number[], branch: string, branches: ReadonlyMap<number, string>, onto?: string): Promise<Build> => {
-  const start = onto ?? (await fetchBranch(cwd, 'main'));
+export const buildFixTrain = async (cwd: string, riders: Rider[], branch: string, onto = 'refs/remotes/origin/main'): Promise<Build> => {
   const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
-  await git(cwd, 'worktree', 'add', '-q', '--detach', dir, start);
+  await git(cwd, 'worktree', 'add', '-q', '--detach', dir, onto);
   const members: Member[] = [];
   const leftOut: Member[] = [];
   try {
     const as = await identity(dir);
     const base = await git(dir, 'rev-parse', 'HEAD');
-    for (const pull of ascending(pulls)) {
-      await git(dir, 'fetch', '-q', 'origin', `refs/pull/${pull}/head`);
-      const head = await git(dir, 'rev-parse', 'FETCH_HEAD');
-      const merged = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', fixTrainMessage(pull, branches.get(pull)), 'FETCH_HEAD').then(
+    const inOrder = riders.toSorted((a, b) => a.number - b.number);
+    for (const { number, branch: from, head } of inOrder) {
+      const merged = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Fix train: pull request #${number} from ${from}`, head).then(
         () => true,
         () => false,
       );
       if (!merged) {
         await git(dir, 'merge', '--abort').catch(() => undefined);
       }
-      (merged ? members : leftOut).push({ pull_request: pull, head });
+      (merged ? members : leftOut).push({ pull_request: number, head });
     }
     await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`);
     return { sha: await git(dir, 'rev-parse', 'HEAD'), base, members, leftOut };
   } finally {
     await git(cwd, 'worktree', 'remove', '--force', dir);
   }
-};
-
-const fixTrainMessage = (pull: number, branch: string | undefined) => {
-  const message = `Fix train: pull request #${pull}`;
-  return branch ? `${message} from ${branch}` : message;
 };
 
 export type GitHub = ReturnType<typeof gh.client>;
@@ -251,13 +245,12 @@ export const startFixTrain = async (
   github: GitHub,
   repo: string,
   branch: string,
-  pulls: number[],
-  branches: ReadonlyMap<number, string>,
+  riders: Rider[],
   onError: (error: Error) => void,
   origin: Origin,
   onto?: string,
 ) => {
-  const built = await buildFixTrain(cwd, pulls, branch, branches, onto);
+  const built = await buildFixTrain(cwd, riders, branch, onto);
   const number = await openFixTrain(cwd, github, repo, branch, built);
   if (number !== undefined) {
     recordTrain(cwd, branch, number, origin, built);
