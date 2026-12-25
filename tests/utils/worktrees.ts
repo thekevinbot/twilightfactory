@@ -12,6 +12,13 @@ export const trackMain = ({ cwd }: Checkout) =>
     '[branch "main"]\n\tremote = origin\n\tmerge = refs/heads/main\n',
   );
 
+// A new branch at origin's main in .worktrees/<branch>, as tf makes one for an agent.
+export const newWorktree = ({ cwd }: Checkout, branch: string) => {
+  const dir = path.join(cwd, '.worktrees', branch);
+  git(cwd, 'worktree', 'add', '-q', dir, '-b', branch, 'origin/main');
+  return dir;
+};
+
 // A branch with a commit of its own, pushed to origin and checked out in .worktrees/<branch>.
 export const pushedWorktree = (
   { cwd, main }: Checkout,
