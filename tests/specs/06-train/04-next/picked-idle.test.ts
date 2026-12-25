@@ -5,7 +5,8 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { feeder, trainRun, trainStore } from '../../../utils/train.ts';
-import { git, pushTrain } from '../../../utils/train-git.ts';
+import { pushTrain } from '../../../utils/train-git.ts';
+import { openedPulls, ridersOn } from '../../../utils/train-outcome.ts';
 import { trainsTab } from '../../../utils/trains-tab.ts';
 import { until } from '../../../utils/until.ts';
 
@@ -34,12 +35,7 @@ describe('Picked pull requests with no train open', () => {
     'section.apart li.cell[data-pull="14"]',
   );
   const opened = async () =>
-    (await tab().github.requests())
-      .filter(
-        ({ method, absoluteUrl }) =>
-          method === 'POST' && absoluteUrl.endsWith(`/repos/${repo}/pulls`),
-      )
-      .map(({ body }) => JSON.parse(body).head);
+    (await openedPulls(tab().github)).map(({ head }) => head);
   beforeAll(async () => {
     const { page } = tab();
     const status = await page.evaluate(
@@ -62,16 +58,6 @@ describe('Picked pull requests with no train open', () => {
     await seed({ 'runs/9.json': run('in_progress') });
     await until(async () => (await opened()).length > 0);
     expect(await opened()).toEqual(['train']);
-    const riders = git(
-      checkout.origin,
-      'log',
-      '--format=%H',
-      'refs/heads/train',
-    ).split('\n');
-    expect(
-      [12, 13, 14].filter(number =>
-        riders.includes(checkout.heads.get(number) ?? ''),
-      ),
-    ).toEqual([13, 14]);
+    expect(ridersOn(checkout, 'train')).toEqual([13, 14]);
   });
 });

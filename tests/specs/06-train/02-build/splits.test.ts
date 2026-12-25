@@ -3,7 +3,8 @@
  * broke it, so tf splits its pull requests into two fix trains, each tested on its own, and splits a failed half again
  * until one pull request is left (#1805, #1856, #2580). Read from the sync's copy of GitHub (#3396).
  */
-import { beforeEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   startTrain,
@@ -18,21 +19,12 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
-import { timeLeft } from '../../../utils/until.ts';
+import { openedPulls, ridersOn } from '../../../utils/train-outcome.ts';
+import { polled, timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 const TRAIN_PR = 40;
 const failed = { status: 'completed', conclusion: 'failure' };
-
-// Whether origin's `branch` holds `sha`.
-const holds = (origin: string, branch: string, sha: string) => {
-  try {
-    git(origin, 'merge-base', '--is-ancestor', sha, `refs/heads/${branch}`);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 // Train `name` of `pulls`, open as pull request #`number`, whose run failed, once tf has pushed `halves`. `moved` lands
 // a commit on main after it.
@@ -62,17 +54,6 @@ const failedTrain = async (
   return { checkout, sha, github, output };
 };
 
-// What tf sent GitHub to open each pull request.
-const openedPulls = async ({
-  requests,
-}: Awaited<ReturnType<typeof startTrain>>['github']) =>
-  (await requests())
-    .filter(
-      ({ method, absoluteUrl }) =>
-        method === 'POST' && absoluteUrl.endsWith('/pulls'),
-    )
-    .map(({ body }) => JSON.parse(body) as Record<string, string>);
-
 /** Each test starts tf on a train or a half that has just failed, and reads the branches and pull requests it makes (#1805, #2580). */
 describe('A failed train splits', () => {
   warmTrain(repo);
@@ -83,11 +64,8 @@ describe('A failed train splits', () => {
       [12, 15],
       ['split-40-a', 'split-40-b'],
     );
-    const { origin, heads } = checkout;
-    expect(holds(origin, 'split-40-a', heads.get(12) ?? '')).toBe(true);
-    expect(holds(origin, 'split-40-a', heads.get(15) ?? '')).toBe(false);
-    expect(holds(origin, 'split-40-b', heads.get(15) ?? '')).toBe(true);
-    expect(holds(origin, 'split-40-b', heads.get(12) ?? '')).toBe(false);
+    expect(ridersOn(checkout, 'split-40-a')).toEqual([12]);
+    expect(ridersOn(checkout, 'split-40-b')).toEqual([15]);
   });
 
   /** Halves split by order: the lower pull requests on one, the upper on the other. */
@@ -96,13 +74,8 @@ describe('A failed train splits', () => {
       [12, 15, 18, 21],
       ['split-40-a', 'split-40-b'],
     );
-    const { origin, heads } = checkout;
-    const on = (branch: string) =>
-      [12, 15, 18, 21].filter(pull =>
-        holds(origin, branch, heads.get(pull) ?? ''),
-      );
-    expect(on('split-40-a')).toEqual([12, 15]);
-    expect(on('split-40-b')).toEqual([18, 21]);
+    expect(ridersOn(checkout, 'split-40-a')).toEqual([12, 15]);
+    expect(ridersOn(checkout, 'split-40-b')).toEqual([18, 21]);
   });
 
   /** Each half's pull request is titled as a half of the failed train and lists its members (#2580, #2721). */
@@ -116,11 +89,11 @@ describe('A failed train splits', () => {
       .poll(
         async () =>
           (await openedPulls(github))
-            .toSorted((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
+            .toSorted((a, b) => a.title.localeCompare(b.title))
             .map(({ head, title, body }) => [
               head,
               title,
-              body?.match(/^- #\d+$/gm),
+              body.match(/^- #\d+$/gm),
             ]),
         { timeout: timeLeft(), interval: 25 },
       )
@@ -140,11 +113,8 @@ describe('A failed train splits', () => {
         number: 41,
       },
     );
-    const { origin, heads } = checkout;
-    expect(holds(origin, 'split-40-aa', heads.get(12) ?? '')).toBe(true);
-    expect(holds(origin, 'split-40-aa', heads.get(15) ?? '')).toBe(false);
-    expect(holds(origin, 'split-40-ab', heads.get(15) ?? '')).toBe(true);
-    expect(holds(origin, 'split-40-ab', heads.get(12) ?? '')).toBe(false);
+    expect(ridersOn(checkout, 'split-40-aa')).toEqual([12]);
+    expect(ridersOn(checkout, 'split-40-ab')).toEqual([15]);
   });
 
   /**
@@ -223,17 +193,15 @@ describe('A failed train splits', () => {
       'runs/9.json': trainRun(repo, 9, 'train-5', sha, failed),
     });
     expect(await checkout.pushed('split-41-a')).not.toBe('');
-    expect(
-      holds(checkout.origin, 'split-41-a', checkout.heads.get(15) ?? ''),
-    ).toBe(true);
-    expect(holds(checkout.origin, 'split-41-a', moved)).toBe(false);
+    checkout.heads.set(12, moved);
+    expect(ridersOn(checkout, 'split-41-a')).toEqual([15]);
   });
+});
 
-  /**
-   * Train #40 failed with #12 and #15, which ride split-40-a and split-40-b. It was rebuilt with #18 and #21 and failed
-   * again. The second split starts halves of its own and leaves the first split's halves and members alone (#2722).
-   */
-  test('It splits a second failure of train #40 onto new branches and keeps split-40-a and split-40-b as they were', async () => {
+/** Train #40 failed with #12 and #15, which ride split-40-a and split-40-b. It was rebuilt with #18 and #21 and failed again (#2722). */
+describe('A train that fails a second time', () => {
+  warmTrain(repo);
+  const failedTwice = given(async () => {
     const checkout = await trainCheckout(repo, [12, 15, 18, 21]);
     const { cwd, main, heads } = checkout;
     const only = (...pulls: number[]) =>
@@ -241,6 +209,12 @@ describe('A failed train splits', () => {
     const halfA = pushTrain(cwd, main, only(12), 'split-40-a');
     const halfB = pushTrain(cwd, main, only(15), 'split-40-b');
     const sha = pushTrain(cwd, main, only(18, 21));
+    return { checkout, sha, halfA, halfB };
+  });
+
+  /** The second split starts halves of its own and leaves the first split's halves and members alone (#2722). */
+  test('It splits the second failure of train #40 onto new branches and keeps split-40-a and split-40-b as they were', async () => {
+    const { checkout, sha, halfA, halfB } = failedTwice();
     const { github } = await startTrain(checkout, {
       ...trainStore(checkout, [
         ...[12, 15, 18, 21].map(pull => feeder(checkout, pull)),
@@ -250,21 +224,13 @@ describe('A failed train splits', () => {
       ]),
       'runs/9.json': trainRun(repo, 9, 'train', sha, failed),
     });
-    const opened = () => openedPulls(github);
-    await expect
-      .poll(opened, { timeout: timeLeft(), interval: 25 })
-      .toHaveLength(2);
+    const opened = await polled(
+      () => openedPulls(github),
+      pulls => pulls.length > 1,
+    );
     // tf builds them side by side, so either may open first.
-    const second = (await opened()).map(({ head = '' }) => head).toSorted();
-    expect(
-      second.map(head => [
-        holds(checkout.origin, head, heads.get(18) ?? ''),
-        holds(checkout.origin, head, heads.get(21) ?? ''),
-      ]),
-    ).toEqual([
-      [true, false],
-      [false, true],
-    ]);
+    const halves = opened.map(({ head }) => head).toSorted();
+    expect(halves.map(head => ridersOn(checkout, head))).toEqual([[18], [21]]);
     expect([
       checkout.branch('split-40-a'),
       checkout.branch('split-40-b'),
@@ -276,12 +242,10 @@ describe('A failed train splits', () => {
 describe('A half whose pull request already exists', () => {
   // Nothing changes after the refusal, so its next look is one of its own.
   warmTrain(repo, { refreshMs: 100 });
-  let checkout: Awaited<ReturnType<typeof trainCheckout>>;
-  let loop: Awaited<ReturnType<typeof startTrain>>;
-  beforeEach(async () => {
-    checkout = await trainCheckout(repo, [12, 15]);
+  const refused = given(async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
-    loop = await startTrain(
+    const { output } = await startTrain(
       checkout,
       {
         ...trainStore(checkout, [
@@ -301,13 +265,15 @@ describe('A half whose pull request already exists', () => {
     if (!(await checkout.pushed('split-40-a'))) {
       throw new Error('tf never pushed split-40-a');
     }
-  }, 60_000);
+    return { checkout, output };
+  });
 
   /** The half's branch stays, so that pull request isn't closed under it; only another refusal deletes it (#2389). */
   test("It keeps the half's branch", async () => {
-    const next = (await trainTicks(loop.output, 0, 0)) + 1;
-    expect(await trainTicks(loop.output, next)).toBeGreaterThanOrEqual(next);
+    const { checkout, output } = refused();
+    const next = (await trainTicks(output, 0, 0)) + 1;
+    expect(await trainTicks(output, next)).toBeGreaterThanOrEqual(next);
     expect(checkout.branch('split-40-a')).not.toBe('');
-    expect(loop.output()).not.toContain('a fix train has no pull request');
+    expect(output()).not.toContain('a fix train has no pull request');
   });
 });

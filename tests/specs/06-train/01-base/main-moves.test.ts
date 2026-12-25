@@ -10,39 +10,19 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import {
-  git,
   land,
   pullAt,
   pushCommit,
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { commitsOn, rebuilt, ridersOn } from '../../../utils/train-outcome.ts';
 import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
 const TRAIN_PR = 40;
 const running = { status: 'in_progress', conclusion: null };
-
-const contains = (origin: string, sha: string, ref: string) => {
-  try {
-    git(origin, 'merge-base', '--is-ancestor', sha, ref);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-// Origin's `name` once tf has pushed it away from `from`, or `from` after `ms`.
-const movedFrom = async (
-  branch: (name: string) => string,
-  name: string,
-  from: string,
-  ms: number,
-) => {
-  await until(() => branch(name) !== from, ms);
-  return branch(name);
-};
 
 /** What tf does to trains when main moves under them, and to pull requests waiting behind a train in flight (#2379). */
 describe('Trains when main moves', () => {
@@ -219,12 +199,9 @@ describe('Trains when main moves', () => {
         conclusion: 'failure',
       }),
     });
-    const rebuilt = await movedFrom(checkout.branch, 'train', train, 800);
-    expect(
-      [main, ...checkout.heads.values()].map(sha =>
-        contains(checkout.origin, sha, rebuilt),
-      ),
-    ).toEqual([true, true, true]);
+    await rebuilt(checkout, 'train', train);
+    expect(commitsOn(checkout.origin, 'train')).toContain(main);
+    expect(ridersOn(checkout, 'train')).toEqual([12, 15]);
   });
 
   /**
@@ -268,12 +245,9 @@ describe('Trains when main moves', () => {
         conclusion: 'success',
       }),
     });
-    const rebuilt = await movedFrom(checkout.branch, 'train-2', fixTrain, 800);
-    expect(
-      [main, ...checkout.heads.values()].map(sha =>
-        contains(checkout.origin, sha, rebuilt),
-      ),
-    ).toEqual([true, true, true]);
+    await rebuilt(checkout, 'train-2', fixTrain);
+    expect(commitsOn(checkout.origin, 'train-2')).toContain(main);
+    expect(ridersOn(checkout, 'train-2')).toEqual([12, 15]);
     expect(checkout.branch('train')).toBe('');
   });
 });

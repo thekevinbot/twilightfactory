@@ -3,7 +3,8 @@
  * and one whose members all left is deleted so they can ride again (#2051, #2231, #1992). Read from the sync's copy of
  * GitHub (#3396).
  */
-import { beforeEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   LOOKED,
@@ -19,21 +20,12 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { commitsOn, rebuilt, ridersOn } from '../../../utils/train-outcome.ts';
 import { polled, settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
 const failed = { status: 'completed', conclusion: 'failure' };
-
-// Whether origin's `branch` holds `sha`.
-const holds = (origin: string, branch: string, sha: string) => {
-  try {
-    git(origin, 'merge-base', '--is-ancestor', sha, `refs/heads/${branch}`);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 const passed = { status: 'completed', conclusion: 'success' };
 
@@ -44,7 +36,7 @@ const conflictingFixTrain = async (left = false) => {
   const { cwd, heads } = checkout;
   const sha = pushTrain(cwd, checkout.main, heads, 'split-40-a');
   const main = pushCommit(cwd, checkout.main, 'refs/heads/main', 'later.txt');
-  const now = { ...checkout, main };
+  const now = { ...checkout, main, sha };
   await startTrain(now, {
     ...trainStore(now, [
       ...(left ? [] : [feeder(now, 12)]),
@@ -56,24 +48,18 @@ const conflictingFixTrain = async (left = false) => {
   return now;
 };
 
-// Polls until origin's `branch` holds `sha`, for up to 600ms.
-const reaches = async (origin: string, branch: string, sha: string) => {
-  await until(() => holds(origin, branch, sha));
-  return holds(origin, branch, sha);
-};
-
 // Fix train split-40-a of #12 and #15 passed, then main moved with a change #12 conflicts with, though GitHub still
 // calls #12 clean. `pushed` is #12's head after its agent pushed, if it has.
-const droppedSuspect = async (rebuilt: boolean) => {
+const droppedSuspect = async (dropped: boolean) => {
   const checkout = await trainCheckout(repo, [12, 15]);
   const { cwd, heads } = checkout;
   const sha = pushTrain(cwd, checkout.main, heads, 'split-40-a');
   const main = pushCommit(cwd, checkout.main, 'refs/heads/main', 'pr-12.txt');
   const now = { ...checkout, main };
-  const half = rebuilt
+  const half = dropped
     ? pushTrain(cwd, main, new Map([[15, heads.get(15) ?? '']]), 'split-40-a')
     : sha;
-  const twelve = rebuilt
+  const twelve = dropped
     ? pushCommit(cwd, main, 'refs/heads/issue-12', 'pr-12-fixed.txt')
     : (heads.get(12) ?? '');
   const loop = await startTrain(now, {
@@ -84,12 +70,13 @@ const droppedSuspect = async (rebuilt: boolean) => {
         number: 41,
         head: 'split-40-a',
         sha: half,
-        ...(rebuilt ? {} : { mergeable: 'CONFLICTING' }),
+        ...(dropped ? {} : { mergeable: 'CONFLICTING' }),
       },
     ]),
     'runs/9.json': trainRun(repo, 9, 'split-40-a', sha, passed),
   });
-  return { checkout: now, loop, twelve };
+  heads.set(12, twelve);
+  return { checkout: now, loop, half };
 };
 
 // tf's answer on a pull request, as its agent posts one when it pushed nothing.
@@ -138,15 +125,13 @@ describe('A fix train after its run', () => {
     });
     const branch = await polled(
       () =>
-        ['split-40-b', 'train'].find(name =>
-          holds(checkout.origin, name, main),
+        ['split-40-b', 'train'].find(
+          name => ![sha, ''].includes(checkout.branch(name)),
         ) ?? '',
       Boolean,
     );
-    expect(branch).not.toBe('');
-    expect(holds(checkout.origin, branch, checkout.heads.get(12) ?? '')).toBe(
-      true,
-    );
+    expect(commitsOn(checkout.origin, branch).has(main)).toBe(true);
+    expect(ridersOn(checkout, branch)).toEqual([12]);
   });
 
   /**
@@ -155,7 +140,7 @@ describe('A fix train after its run', () => {
    */
   test("It deletes a fix train whose culprit pushed a fix, and puts the culprit's new head on the regular train", async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
-    const { cwd, main, heads, origin } = checkout;
+    const { cwd, main, heads } = checkout;
     const sha = pushTrain(
       cwd,
       main,
@@ -176,7 +161,8 @@ describe('A fix train after its run', () => {
       ]),
     });
     expect(await checkout.pushed('train')).not.toBe('');
-    expect(holds(origin, 'train', fixed)).toBe(true);
+    heads.set(12, fixed);
+    expect(ridersOn(checkout, 'train')).toEqual([12, 15]);
     expect(checkout.branch('split-40-a')).toBe('');
   });
 
@@ -186,11 +172,11 @@ describe('A fix train after its run', () => {
    * its agent pushes. Seen 2026-12-09: two such suspects rode the next train and failed it twice.
    */
   test('It rebuilds a fix train without a suspect that conflicts with the new main, and keeps the suspect off the regular train', async () => {
-    const { checkout, loop } = await droppedSuspect(false);
-    const { origin, heads, main } = checkout;
-    await until(() => holds(origin, 'split-40-a', main));
-    expect(holds(origin, 'split-40-a', heads.get(15) ?? '')).toBe(true);
-    expect(holds(origin, 'split-40-a', heads.get(12) ?? '')).toBe(false);
+    const { checkout, loop, half } = await droppedSuspect(false);
+    const { origin, main } = checkout;
+    await rebuilt(checkout, 'split-40-a', half);
+    expect(commitsOn(origin, 'split-40-a').has(main)).toBe(true);
+    expect(ridersOn(checkout, 'split-40-a')).toEqual([15]);
     expect(
       git(
         origin,
@@ -203,14 +189,14 @@ describe('A fix train after its run', () => {
       ).split('\n'),
     ).toEqual(['Fix train: pull request #15 from issue-15']);
     expect(await settledAfter(loop.output, LOOKED)).toBe(true);
-    expect(holds(origin, 'train', heads.get(12) ?? '')).toBe(false);
+    expect(ridersOn(checkout, 'train')).not.toContain(12);
   });
 
   /** Once the dropped suspect's agent pushed a head that merges, it rides the regular train (#2234). */
   test('It puts a dropped suspect on the regular train once its agent pushed', async () => {
-    const { checkout, twelve } = await droppedSuspect(true);
+    const { checkout } = await droppedSuspect(true);
     expect(await checkout.pushed('train')).not.toBe('');
-    expect(holds(checkout.origin, 'train', twelve)).toBe(true);
+    expect(ridersOn(checkout, 'train')).toContain(12);
   });
 
   /**
@@ -218,10 +204,11 @@ describe('A fix train after its run', () => {
    * it sits blocked and its members stay off every regular train (#2050, #2462).
    */
   test('It rebuilds a fix train that conflicts with main on the new main with the same pull requests', async () => {
-    const { origin, main, heads } = await conflictingFixTrain();
-    expect(await reaches(origin, 'split-40-a', main)).toBe(true);
-    expect(holds(origin, 'split-40-a', heads.get(12) ?? '')).toBe(true);
-    expect(holds(origin, 'split-40-a', heads.get(15) ?? '')).toBe(true);
+    const checkout = await conflictingFixTrain();
+    const { origin, main, sha } = checkout;
+    await rebuilt(checkout, 'split-40-a', sha);
+    expect(commitsOn(origin, 'split-40-a').has(main)).toBe(true);
+    expect(ridersOn(checkout, 'split-40-a')).toEqual([12, 15]);
   });
 
   /**
@@ -230,9 +217,10 @@ describe('A fix train after its run', () => {
    */
   test('It keeps the branch of a fix train rebuilt after its lowest member left', async () => {
     const checkout = await conflictingFixTrain(true);
-    const { origin, main, heads } = checkout;
-    expect(await reaches(origin, 'split-40-a', main)).toBe(true);
-    expect(holds(origin, 'split-40-a', heads.get(15) ?? '')).toBe(true);
+    const { origin, main, sha } = checkout;
+    await rebuilt(checkout, 'split-40-a', sha);
+    expect(commitsOn(origin, 'split-40-a').has(main)).toBe(true);
+    expect(ridersOn(checkout, 'split-40-a')).toEqual([15]);
     expect(
       git(
         origin,
@@ -247,10 +235,8 @@ describe('A fix train after its run', () => {
 /** Failed fix train split-40-a holds #12, #15 and #18, and #12 was pushed since. tf has split it, and GitHub refused the halves' pull requests. #20 waits for a train. */
 describe('A split whose pull requests GitHub refuses', () => {
   const REFUSED = 'tf: train: a fix train has no pull request';
-  let checkout: Awaited<ReturnType<typeof trainCheckout>>;
-  let loop: Awaited<ReturnType<typeof startTrain>>;
-  beforeEach(async () => {
-    checkout = await trainCheckout(repo, [12, 15, 18, 20]);
+  const refused = given(async () => {
+    const checkout = await trainCheckout(repo, [12, 15, 18, 20]);
     const { cwd, heads } = checkout;
     const sha = pushTrain(
       cwd,
@@ -264,7 +250,7 @@ describe('A split whose pull requests GitHub refuses', () => {
       'refs/heads/issue-12',
       'pull-12-again.txt',
     );
-    loop = await startTrain(
+    const { output } = await startTrain(
       checkout,
       {
         ...trainStore(checkout, [
@@ -281,17 +267,18 @@ describe('A split whose pull requests GitHub refuses', () => {
           github.refusePulls('No commits between main and split-40-aa'),
       },
     );
-    await until(() => loop.output().includes(REFUSED), 30_000);
-  }, 60_000);
+    await until(() => output().includes(REFUSED), 30_000);
+    return { checkout, output };
+  });
 
   /**
    * It must not stop every other train (#2389). Seen for hours: a fix train whose lowest member had pushed split every
    * tick, GitHub refused the halves' pull requests, and nothing else landed.
    */
   test('It still builds the regular train, and says so', async () => {
-    expect(loop.output()).toContain(REFUSED);
+    const { checkout, output } = refused();
+    expect(output()).toContain(REFUSED);
     expect(await checkout.pushed('train')).not.toBe('');
-    const twenty = checkout.heads.get(20) ?? '';
-    expect(holds(checkout.origin, 'train', twenty)).toBe(true);
+    expect(ridersOn(checkout, 'train')).toContain(20);
   });
 });

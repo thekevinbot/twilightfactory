@@ -19,6 +19,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { openedPulls, rebuilt } from '../../../utils/train-outcome.ts';
 import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
@@ -26,21 +27,14 @@ warmTrain(repo);
 
 // Train's merges since `main`: the heads merged in.
 const ridersOf = (origin: string, main: string, train: string) =>
-  git(origin, 'rev-list', '--first-parent', '--merges', `${main}..${train}`)
+  git(origin, 'log', '--first-parent', '--format=%P', `${main}..${train}`)
     .split('\n')
-    .filter(Boolean)
-    .map(merge => git(origin, 'rev-parse', `${merge}^2`))
+    .map(parents => parents.split(' ')[1])
     .toSorted();
 
 const openedTrain = async (
   github: Awaited<ReturnType<typeof startTrain>>['github'],
-) =>
-  (await github.requests()).some(
-    ({ method, absoluteUrl, body }) =>
-      method === 'POST' &&
-      absoluteUrl.endsWith('/pulls') &&
-      JSON.parse(body).head === 'train',
-  );
+) => (await openedPulls(github)).some(({ head }) => head === 'train');
 
 /** The origin can refuse the push of `train`, as a server-side rule does. */
 describe('A refused push of train', () => {
@@ -86,8 +80,8 @@ describe('A train removed by hand', () => {
     expect(await openedTrain(loop.github)).toBe(false);
     git(origin, 'update-ref', '-d', 'refs/heads/train');
     rmSync(path.join(cwd, '.twilightfactory', 'pull-requests', '40.json'));
-    const rebuilt = await checkout.pushed('train');
-    expect(ridersOf(origin, main, rebuilt)).toEqual(
+    const again = await checkout.pushed('train');
+    expect(ridersOf(origin, main, again)).toEqual(
       [...heads.values()].toSorted(),
     );
     expect(await until(() => openedTrain(loop.github))).toBe(true);
@@ -109,7 +103,7 @@ describe('A train removed by hand', () => {
       moved,
       trainStore(moved, [feeder(moved, 12), feeder(moved, 15)]),
     );
-    await until(() => ![stale, ''].includes(checkout.branch('train')));
+    await rebuilt(checkout, 'train', stale);
     expect(ridersOf(origin, current, checkout.branch('train'))).toEqual(
       [...heads.values()].toSorted(),
     );

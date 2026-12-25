@@ -4,6 +4,7 @@
  * out rode no train after it, though each merged cleanly onto main. Read from the sync's copy of GitHub (#3396).
  */
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   startTrain,
@@ -11,58 +12,37 @@ import {
   trainStore,
   warmTrain,
 } from '../../../utils/train.ts';
-import {
-  git,
-  land,
-  pushTrain,
-  trainCheckout,
-} from '../../../utils/train-git.ts';
-import { until } from '../../../utils/until.ts';
+import { land, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import { rebuilt, ridersOn } from '../../../utils/train-outcome.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
 
-// Whether origin's `branch` holds `sha`.
-const holds = (origin: string, branch: string, sha: string) => {
-  try {
-    git(origin, 'merge-base', '--is-ancestor', sha, `refs/heads/${branch}`);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /** What tf does with a pull request a second train couldn't merge (#2721). */
 describe('A pull request left out of a second train', () => {
+  const leftOut = given(async () => {
+    const checkout = await trainCheckout(repo, [12, 13, 14], {
+      clash: [13, 14],
+      committed: new Date(Date.now() - 60 * 60_000),
+    });
+    const { cwd, heads } = checkout;
+    const only = (pull: number) => new Map([[pull, heads.get(pull) ?? '']]);
+    const train = pushTrain(cwd, checkout.main, only(12), 'train');
+    const main = land(cwd, train, 'Merge pull request #40 from acme/train');
+    const second = pushTrain(cwd, main, only(13), 'train-2');
+    return { checkout: { ...checkout, main }, train, second };
+  });
+
   /**
    * #12's train landed. #13 and #14 waited an hour and conflict with each other, so train-2 took #13 alone and is
    * testing. #14 merges onto main and was never on train-2, so the next regular train carries it.
    */
   test('It rides the next regular train', async () => {
-    const hourAgo = new Date(Date.now() - 60 * 60_000);
-    const checkout = await trainCheckout(repo, [12, 13, 14], {
-      clash: [13, 14],
-      committed: hourAgo,
-    });
-    const { cwd, heads, origin } = checkout;
-    const train = pushTrain(
-      cwd,
-      checkout.main,
-      new Map([[12, heads.get(12) ?? '']]),
-      'train',
-    );
-    const main = land(cwd, train, 'Merge pull request #40 from acme/train');
-    const second = pushTrain(
-      cwd,
-      main,
-      new Map([[13, heads.get(13) ?? '']]),
-      'train-2',
-    );
-    const now = { ...checkout, main };
-    await startTrain(now, {
-      ...trainStore(now, [
-        feeder(now, 13),
-        feeder(now, 14),
+    const { checkout, train, second } = leftOut();
+    await startTrain(checkout, {
+      ...trainStore(checkout, [
+        feeder(checkout, 13),
+        feeder(checkout, 14),
         { number: 41, head: 'train-2', sha: second },
       ]),
       'runs/10.json': trainRun(repo, 10, 'train-2', second, {
@@ -70,8 +50,8 @@ describe('A pull request left out of a second train', () => {
         conclusion: null,
       }),
     });
-    await until(() => holds(origin, 'train', heads.get(14) ?? ''));
-    expect(holds(origin, 'train', heads.get(14) ?? '')).toBe(true);
-    expect(holds(origin, 'train', heads.get(13) ?? '')).toBe(false);
+    await rebuilt(checkout, 'train', train);
+    // #12 landed, so it is on main and on every train since.
+    expect(ridersOn(checkout, 'train')).toEqual([12, 14]);
   });
 });

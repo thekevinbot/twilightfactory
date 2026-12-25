@@ -92,7 +92,7 @@ export const tfCore = ({
     signedIn,
     firstSignIn: firstSignIn.promise,
     notify: screen.notify,
-    // The scheduled machine reads the issue run's pull requests, so it goes again once they are there.
+    // The scheduled machine waits for the issue run's first full read.
     firstRead: () => void machines.scheduled(),
   });
   const { blockers, trainRun } = issueRun;

@@ -201,6 +201,24 @@ export const pushHeads = (cwd: string, heads: Map<number, string>) => {
   }
 };
 
+interface Merge {
+  ref: string;
+  base: string;
+  head: string;
+  message?: string;
+}
+
+// Merges `head` into `base` on origin's `ref`, as an agent merges main into its pull request. Returns the merge.
+export const pushMerge = (
+  cwd: string,
+  { ref, base, head, message = `Merge ${head} into ${ref}` }: Merge,
+) => {
+  const [sha = ''] = importCommits(originOf(cwd), [
+    { ref, message, files: treeOf(head), from: base, merge: head },
+  ]);
+  return track(cwd, ref, sha);
+};
+
 // Long ago, so tf's own rebuild on the same main never shares a train's sha.
 const PAST = new Date('2026-01-01T00:00:00Z');
 
@@ -254,16 +272,8 @@ export const pushCommit = (
 // Lands `head` on origin's main with a merge commit, as GitHub lands a train's pull request. Returns main's new head.
 export const land = (cwd: string, head: string, message: string) => {
   const ref = 'refs/heads/main';
-  const [sha = ''] = importCommits(originOf(cwd), [
-    {
-      ref,
-      message,
-      files: treeOf(head),
-      from: git(originOf(cwd), 'rev-parse', ref),
-      merge: head,
-    },
-  ]);
-  return track(cwd, ref, sha);
+  const base = git(originOf(cwd), 'rev-parse', ref);
+  return pushMerge(cwd, { ref, base, head, message });
 };
 
 // A pull request's head committed `minutes` ago on `base`, pushed to refs/pull/<n>/head: tf counts how long a pull

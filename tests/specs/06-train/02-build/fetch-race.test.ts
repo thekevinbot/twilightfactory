@@ -5,6 +5,7 @@
 import { chmod, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   LOOKED,
@@ -36,15 +37,20 @@ exec git-upload-pack "$@"
   git(cwd, 'config', 'remote.origin.uploadpack', script);
 };
 
+const held = given(async () => {
+  const checkout = await trainCheckout(repo, [12]);
+  const { cwd, origin, main } = checkout;
+  git(origin, 'update-ref', 'refs/heads/train-3', main);
+  await heldForTwoFetches(cwd, 'train-3');
+  return checkout;
+});
+
 /**
  * tf gave up on a train or a pull request when its fetch met another git process on one branch, showed the failure in
  * the pane, and often looked again only a minute later (#2239). Now it fetches again, builds the train and shows no error.
  */
 test('The train is built, with no error shown, though another git process holds a branch as tf fetches', async () => {
-  const checkout = await trainCheckout(repo, [12]);
-  const { cwd, origin, main } = checkout;
-  git(origin, 'update-ref', 'refs/heads/train-3', main);
-  await heldForTwoFetches(cwd, 'train-3');
+  const checkout = held();
   const { output } = await startTrain(
     checkout,
     trainStore(checkout, [feeder(checkout, 12)]),

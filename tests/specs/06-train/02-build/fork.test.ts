@@ -6,6 +6,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   startTrain,
@@ -14,32 +15,18 @@ import {
   trainTicks,
   warmTrain,
 } from '../../../utils/train.ts';
-import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import { openedPulls, ridersOn } from '../../../utils/train-outcome.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
 
-// Whether origin's `branch` holds `sha`.
-const holds = (origin: string, branch: string, sha: string) => {
-  try {
-    git(origin, 'merge-base', '--is-ancestor', sha, `refs/heads/${branch}`);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /** Forking one pull request off a regular train in flight (#2447). */
 describe('Forking a pull request off a train in flight', () => {
-  /**
-   * The forked pull request leaves the regular train: it is rebuilt on main without it and keeps its other riders, so a
-   * failure of either train no longer holds back the other. The fork gets a branch of its own, and a pull request into main
-   * whose title names #15, so the list of trains says what it is (#2447).
-   */
-  test('`tf fork 15` takes #15 off the regular train, keeps #12 on it, and builds fork-15', async () => {
+  // tf has looked at the train, #12 and #15 on it, whose run is in progress.
+  const inFlight = given(async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
-    const { cwd, origin, heads } = checkout;
-    const sha = pushTrain(cwd, checkout.main, heads, 'train');
+    const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads, 'train');
     const loop = await startTrain(checkout, {
       ...trainStore(checkout, [
         feeder(checkout, 12),
@@ -52,20 +39,23 @@ describe('Forking a pull request off a train in flight', () => {
       }),
     });
     await trainTicks(loop.output, 1);
+    return { checkout, loop };
+  });
+
+  /**
+   * The forked pull request leaves the regular train: it is rebuilt on main without it and keeps its other riders, so a
+   * failure of either train no longer holds back the other. The fork gets a branch of its own, and a pull request into main
+   * whose title names #15, so the list of trains says what it is (#2447).
+   */
+  test('`tf fork 15` takes #15 off the regular train, keeps #12 on it, and builds fork-15', async () => {
+    const { checkout, loop } = inFlight();
     await promisify(execFile)('tf', ['fork', '15'], {
-      cwd,
+      cwd: checkout.cwd,
       env: { ...process.env, ...loop.env },
     });
-    expect(holds(origin, 'train', heads.get(15) ?? '')).toBe(false);
-    expect(holds(origin, 'train', heads.get(12) ?? '')).toBe(true);
-    expect(holds(origin, 'fork-15', heads.get(15) ?? '')).toBe(true);
-    const opened = (await loop.github.requests())
-      .filter(
-        ({ method, absoluteUrl }) =>
-          method === 'POST' && absoluteUrl.endsWith('/pulls'),
-      )
-      .map(({ body }) => JSON.parse(body));
-    expect(opened).toContainEqual(
+    expect(ridersOn(checkout, 'train')).toEqual([12]);
+    expect(ridersOn(checkout, 'fork-15')).toEqual([15]);
+    expect(await openedPulls(loop.github)).toContainEqual(
       expect.objectContaining({
         head: 'fork-15',
         base: 'main',

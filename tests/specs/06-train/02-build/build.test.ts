@@ -20,6 +20,7 @@ import {
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { commitsOn } from '../../../utils/train-outcome.ts';
 import { until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
@@ -194,7 +195,7 @@ describe('An empty train', () => {
     const checkout = await trainCheckout(repo, [12]);
     const { cwd, main, heads } = checkout;
     pushTrain(cwd, main, heads, 'culprit-12');
-    git(cwd, 'push', '-q', '--force', 'origin', `${main}:refs/heads/train`);
+    pushTrain(cwd, main, new Map());
     const fixed = pushCommit(
       cwd,
       heads.get(12) ?? '',
@@ -206,20 +207,7 @@ describe('An empty train', () => {
       trainStore(checkout, [{ ...feeder(checkout, 12), sha: fixed }]),
     );
     expect(
-      await until(() => {
-        try {
-          git(
-            checkout.origin,
-            'merge-base',
-            '--is-ancestor',
-            fixed,
-            'refs/heads/train',
-          );
-          return true;
-        } catch {
-          return false;
-        }
-      }),
+      await until(() => commitsOn(checkout.origin, 'train').has(fixed)),
     ).toBe(true);
   });
 

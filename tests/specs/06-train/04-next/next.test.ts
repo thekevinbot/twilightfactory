@@ -3,7 +3,8 @@
  * `train-2` (#2580), built on main, and listing only what it carries (#2721). The train in flight and its run are left
  * alone (#2379). Read from the sync's copy of GitHub (#3396), against a bare origin on disk.
  */
-import { beforeEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   startTrain,
@@ -11,27 +12,25 @@ import {
   trainStore,
   warmTrain,
 } from '../../../utils/train.ts';
+import { pullAt, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
 import {
-  git,
-  pullAt,
-  pushTrain,
-  trainCheckout,
-} from '../../../utils/train-git.ts';
-import { until } from '../../../utils/until.ts';
+  commitsOn,
+  openedPulls,
+  ridersOn,
+} from '../../../utils/train-outcome.ts';
+import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
-// A checkout with each of `pulls` open, committed that many minutes ago, and #12 on `train`, whose run is in progress. Made
-// in a hook, as a slow runner needs most of a second for its commits.
+// A checkout with each of `pulls` open, committed that many minutes ago, and #12 on `train`, whose run is in progress.
 const trainInFlight = (
   pulls: [pull: number, minutes: number][],
   clash: number[] = [],
-) => {
-  let made: { checkout: Checkout; train: string } | undefined;
-  beforeEach(async () => {
+) =>
+  given(async () => {
     const [, minutes = 0] = pulls[0] ?? [];
     const checkout = await trainCheckout(repo, [12, ...clash], {
       clash,
@@ -46,21 +45,11 @@ const trainInFlight = (
       }
     }
     const { cwd, main, heads } = checkout;
-    made = {
-      checkout,
-      train: pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']])),
-    };
-  }, 60_000);
-  return () => {
-    if (!made) {
-      throw new Error('the hook made no checkout');
-    }
-    return made;
-  };
-};
+    const riders = new Map([[12, heads.get(12) ?? '']]);
+    return { checkout, train: pushTrain(cwd, main, riders) };
+  });
 
-// Starts tf's loop on it. Resolves once tf opened train-2's pull request, with its head and title and body, or with none
-// after the wait. `carried` is every commit on train-2.
+// Starts tf's loop on it. Resolves with the pull requests tf opened once it has opened one, or with none after the wait.
 const behindTrain = async ({
   checkout,
   train,
@@ -68,10 +57,9 @@ const behindTrain = async ({
   checkout: Checkout;
   train: string;
 }) => {
-  const { heads } = checkout;
   const { github } = await startTrain(checkout, {
     ...trainStore(checkout, [
-      ...[...heads.keys()].map(number => feeder(checkout, number)),
+      ...[...checkout.heads.keys()].map(number => feeder(checkout, number)),
       { number: 40, head: 'train', sha: train },
     ]),
     'runs/9.json': trainRun(repo, 9, 'train', train, {
@@ -79,22 +67,10 @@ const behindTrain = async ({
       conclusion: null,
     }),
   });
-  const opened = async () =>
-    (await github.requests())
-      .filter(
-        ({ method, absoluteUrl }) =>
-          method === 'POST' && absoluteUrl.endsWith(`/repos/${repo}/pulls`),
-      )
-      .map(({ body }) => JSON.parse(body));
-  await until(async () => (await opened()).length > 0);
-  const carried = checkout.branch('train-2')
-    ? git(checkout.origin, 'rev-list', 'refs/heads/train-2').split('\n')
-    : [];
-  return {
-    opened: await opened(),
-    carried,
-    carries: (pull: number) => carried.includes(heads.get(pull) ?? 'none'),
-  };
+  return polled(
+    () => openedPulls(github),
+    opened => opened.length > 0,
+  );
 };
 
 /** The next train, for pull requests that waited over 30 minutes behind the one in flight. */
@@ -113,12 +89,12 @@ describe('Pull requests waiting behind a train in flight', () => {
      */
     test('start train-2, titled "Train 2", carrying them all', async () => {
       const { checkout, train } = inFlight();
-      const { opened, carries } = await behindTrain(inFlight());
+      const opened = await behindTrain(inFlight());
       expect(opened.map(({ head, title }) => [head, title])).toEqual([
         ['train-2', 'Train 2'],
       ]);
       expect(checkout.otherTrains()).toEqual(['train-2']);
-      expect([13, 14, 15].map(carries)).toEqual([true, true, true]);
+      expect(ridersOn(checkout, 'train-2')).toEqual([13, 14, 15]);
       expect(checkout.branch('train')).toBe(train);
     });
   });
@@ -137,8 +113,8 @@ describe('Pull requests waiting behind a train in flight', () => {
      * train-2 takes #13 alone. Its pull request lists what it carries, so nobody reads #14 as aboard (#2721).
      */
     test("leave the one train-2 couldn't merge out of its pull request's body", async () => {
-      const { opened, carries } = await behindTrain(inFlight());
-      expect([carries(13), carries(14)]).toEqual([true, false]);
+      const opened = await behindTrain(inFlight());
+      expect(ridersOn(inFlight().checkout, 'train-2')).toEqual([13]);
       expect(opened[0]?.body).toContain('#13');
       expect(opened[0]?.body).not.toContain('#14');
     });
@@ -160,16 +136,9 @@ describe('Pull requests waiting behind a train in flight', () => {
      */
     test('start one train-2 on main that carries all five', async () => {
       const { checkout, train } = inFlight();
-      const { opened, carried, carries } = await behindTrain(inFlight());
-      expect([15, 17, 19, 21, 23, 12].map(carries)).toEqual([
-        true,
-        true,
-        true,
-        true,
-        true,
-        false,
-      ]);
-      expect(carried).toContain(checkout.main);
+      const opened = await behindTrain(inFlight());
+      expect(ridersOn(checkout, 'train-2')).toEqual([15, 17, 19, 21, 23]);
+      expect(commitsOn(checkout.origin, 'train-2')).toContain(checkout.main);
       expect(opened).toContainEqual(
         expect.objectContaining({ head: 'train-2', base: 'main' }),
       );
@@ -185,9 +154,9 @@ describe('Pull requests waiting behind a train in flight', () => {
     /** It starts a train on its own, not held back by a long train run (#2379, #2217). */
     test('starts train-2 by itself', async () => {
       const { checkout, train } = inFlight();
-      const { opened, carried, carries } = await behindTrain(inFlight());
-      expect([carries(15), carries(12)]).toEqual([true, false]);
-      expect(carried).toContain(checkout.main);
+      const opened = await behindTrain(inFlight());
+      expect(ridersOn(checkout, 'train-2')).toEqual([15]);
+      expect(commitsOn(checkout.origin, 'train-2')).toContain(checkout.main);
       expect(opened).toContainEqual(
         expect.objectContaining({ head: 'train-2', base: 'main' }),
       );

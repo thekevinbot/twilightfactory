@@ -5,30 +5,21 @@
  * against a bare origin on disk.
  */
 import type { Page } from 'playwright-core';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { browser } from '../../../utils/browser.ts';
 import { idleGitHub } from '../../../utils/github.ts';
+import { given } from '../../../utils/given.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { runtimeDir } from '../../../utils/runtime-dir.ts';
 import { seedStore } from '../../../utils/store.ts';
 import { feeder, trainRun, trainStore } from '../../../utils/train.ts';
-import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import { openedPulls, ridersOn } from '../../../utils/train-outcome.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 import { timeLeft, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
-
-type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
-
-const contains = (origin: string, sha: string, ref: string) => {
-  try {
-    git(origin, 'merge-base', '--is-ancestor', sha, ref);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 // #12 on `train`, its run in progress, and #13 and #14 opened minutes ago behind it, with tf's loop and the review
 // site up and its trains tab open. The site starts first when `siteFirst`, else beside the loop.
@@ -78,15 +69,7 @@ const waiting = async (pulls: number[], siteFirst = false) => {
 
 // The heads and titles of the pull requests tf opened.
 const openedBy = (github: Awaited<ReturnType<typeof idleGitHub>>) => async () =>
-  (await github.requests())
-    .filter(
-      ({ method, absoluteUrl }) =>
-        method === 'POST' && absoluteUrl.endsWith(`/repos/${repo}/pulls`),
-    )
-    .map(({ body }) => {
-      const { head, title } = JSON.parse(body);
-      return [head, title];
-    });
+  (await openedPulls(github)).map(({ head, title }) => [head, title]);
 
 // The site's trains tab, with its start button once the loop lets it be pressed.
 const trainsTab = async (url: string) => {
@@ -119,30 +102,14 @@ const pressedThroughRedraw = async (
   return opened;
 };
 
-const trainTwo = (checkout: Checkout) =>
-  [12, 13, 14].map(number =>
-    contains(
-      checkout.origin,
-      checkout.heads.get(number) ?? '',
-      'refs/heads/train-2',
-    ),
-  );
-
 // Opens a world before each test and closes it after, so one is open at a time: three at once made a press take six
 // times as long on one CPU.
-const opening = (open: () => ReturnType<typeof waiting>) => {
-  let world: Awaited<ReturnType<typeof waiting>> | undefined;
-  beforeEach(async () => {
-    world = await open();
+const opening = (open: () => ReturnType<typeof waiting>) =>
+  given(async () => {
+    const world = await open();
     whenDone(world.stop);
-  }, 60_000);
-  return () => {
-    if (!world) {
-      throw new Error('no world open');
-    }
     return world;
-  };
-};
+  });
 
 /** Kevin, #2732: "We need a manual way to launch a new train." */
 describe('Start a train now, with a train in flight and two pull requests waiting under 30 minutes', () => {
@@ -157,7 +124,7 @@ describe('Start a train now, with a train in flight and two pull requests waitin
     await expect
       .poll(opened, { timeout: timeLeft(), interval: 10 })
       .toEqual([['train-2', 'Train 2']]);
-    expect(trainTwo(checkout)).toEqual([false, true, true]);
+    expect(ridersOn(checkout, 'train-2')).toEqual([13, 14]);
   });
 });
 

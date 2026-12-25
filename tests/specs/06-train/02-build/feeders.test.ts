@@ -2,7 +2,8 @@
  * Feeders, the pull requests a train carries, when they conflict or change while a train is out (#1799, #1975, #2053).
  * Read from the sync's copy of GitHub (#3396).
  */
-import { beforeEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   startTrain,
@@ -11,32 +12,24 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import {
-  git,
   pushCommit,
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import {
+  commitsOn,
+  openedPulls,
+  rebuilt,
+  ridersOn,
+} from '../../../utils/train-outcome.ts';
 import { polled } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
 const failed = { status: 'completed', conclusion: 'failure' };
 
-const contains = (origin: string, sha: string, ref: string) => {
-  try {
-    git(origin, 'merge-base', '--is-ancestor', sha, ref);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 // The failed train's fix trains, #12 on one and #18 on the other, pushed to origin with their pull requests open.
-const halves = ({
-  cwd,
-  main,
-  heads,
-}: Awaited<ReturnType<typeof trainCheckout>>) =>
+const halves = ({ cwd, main, heads }: Checkout) =>
   [
     { number: 41, head: 'split-40-a', pull: 12 },
     { number: 42, head: 'split-40-b', pull: 18 },
@@ -46,41 +39,27 @@ const halves = ({
     sha: pushTrain(cwd, main, new Map([[pull, heads.get(pull) ?? '']]), head),
   }));
 
-// The body tf sent when it opened the train's pull request, once it has, or undefined after `ms`.
+// The body tf sent when it opened the train's pull request, once it has.
 const trainBody = async (
   github: Awaited<ReturnType<typeof startTrain>>['github'],
-  ms: number,
 ) => {
-  const sent = async () =>
-    (await github.requests())
-      .filter(
-        ({ method, absoluteUrl }) =>
-          method === 'POST' && absoluteUrl.endsWith('/pulls'),
-      )
-      .map(({ body }) => JSON.parse(body))
-      .find(({ head }) => head === 'train')?.body as string | undefined;
-  return polled(sent, body => body !== undefined, ms);
+  const train = async () =>
+    (await openedPulls(github)).find(({ head }) => head === 'train');
+  return (await polled(train, Boolean))?.body ?? '';
 };
 
-// Origin's `name` once tf has pushed it away from `from`, or `from` after `ms`.
-const movedFrom = (
-  branch: (name: string) => string,
-  name: string,
-  from: string,
-  ms: number,
-) =>
-  polled(
-    () => branch(name),
-    sha => sha !== from,
-    ms,
-  );
+type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
+
+// Whether the train is built on main.
+const onMain = ({ origin, main }: Checkout) =>
+  commitsOn(origin, 'train').has(main);
 
 /** A feeder GitHub marks as conflicting with main waits for its own agent to resolve it, so the train goes without it. */
 describe('A feeder that conflicts with main', () => {
   /** With another feeder open, tf builds the train from that one alone and never names the conflicting one (#1799). */
   test('It leaves a feeder GitHub marks as conflicting off the train it builds', async () => {
     const checkout = await trainCheckout(repo, [12, 15]);
-    const { origin, main, heads } = checkout;
+    const { heads } = checkout;
     const { github } = await startTrain(
       checkout,
       trainStore(checkout, [
@@ -88,13 +67,9 @@ describe('A feeder that conflicts with main', () => {
         feeder(checkout, 15, 'CONFLICTING'),
       ]),
     );
-    const train = await checkout.pushed('train');
-    expect(
-      [main, heads.get(12) ?? '', heads.get(15) ?? ''].map(sha =>
-        contains(origin, sha, train),
-      ),
-    ).toEqual([true, true, false]);
-    const body = (await trainBody(github, 400)) ?? '';
+    const body = await trainBody(github);
+    expect(onMain(checkout)).toBe(true);
+    expect(ridersOn(checkout, 'train')).toEqual([12]);
     expect(body).toContain(`#12 at ${heads.get(12)}`);
     expect(body).not.toContain('#15');
   });
@@ -108,18 +83,14 @@ describe('A feeder that conflicts with another feeder', () => {
   /** The lower pull request rides; the other is left off `train` and listed under "Left out". */
   test('It merges the first of two clashing feeders and lists the second as left out in the train body', async () => {
     const checkout = await trainCheckout(repo, [12, 15], { clash: [12, 15] });
-    const { origin, main, heads } = checkout;
+    const { heads } = checkout;
     const { github } = await startTrain(
       checkout,
       trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
     );
-    const train = await checkout.pushed('train');
-    expect(
-      [main, heads.get(12) ?? '', heads.get(15) ?? ''].map(sha =>
-        contains(origin, sha, train),
-      ),
-    ).toEqual([true, true, false]);
-    const body = (await trainBody(github, 400)) ?? '';
+    const body = await trainBody(github);
+    expect(onMain(checkout)).toBe(true);
+    expect(ridersOn(checkout, 'train')).toEqual([12]);
     const leftOut = body.indexOf("Left out, as they don't merge cleanly:");
     expect(leftOut).toBeGreaterThan(-1);
     expect(body.slice(0, leftOut)).toContain(`#12 at ${heads.get(12)}`);
@@ -178,31 +149,21 @@ describe('A feeder that changes mid-train', () => {
     return { checkout, files, train, moved: '' };
   };
 
-  // The checkout is made in a hook, so a test's second goes to what tf does.
+  // Made in a hook, so a test's second goes to what tf does.
   const inHook = (make: () => ReturnType<typeof pushedWorld>) => {
-    let made: Awaited<ReturnType<typeof pushedWorld>> | undefined;
-    beforeEach(async () => {
-      made = await make();
-    }, 60_000);
+    const made = given(make);
     return async () => {
-      if (!made) {
-        throw new Error('no checkout');
-      }
-      await startTrain(made.checkout, made.files);
-      return made;
+      const world = made();
+      await startTrain(world.checkout, world.files);
+      return world;
     };
   };
 
-  // Which of #12, #15 and #18 each half holds, once tf has pushed both.
-  const splitOf = async ({
-    origin,
-    heads,
-    pushed,
-  }: Awaited<ReturnType<typeof trainCheckout>>) => {
-    const tips = [await pushed('split-40-a'), await pushed('split-40-b')];
-    return tips.map(tip =>
-      [12, 15, 18].filter(pull => contains(origin, heads.get(pull) ?? '', tip)),
-    );
+  // Who rides each half, once tf has pushed both. #15 may have a new head since.
+  const splitOf = async (checkout: Checkout) => {
+    await checkout.pushed('split-40-a');
+    await checkout.pushed('split-40-b');
+    return ['split-40-a', 'split-40-b'].map(half => ridersOn(checkout, half));
   };
 
   /** Two riders of three are as they were when the train failed. */
@@ -237,13 +198,10 @@ describe('A feeder that changes mid-train', () => {
       /** Once #12 and #18 are on their fix trains, `train` is rebuilt with #15's new head alone. */
       test('It rebuilds with the pushed rider once the others have split', async () => {
         const { checkout, train, moved } = await start();
-        const { origin, main, heads, branch } = checkout;
-        const rebuilt = await movedFrom(branch, 'train', train, 800);
-        expect(
-          [main, moved, heads.get(12) ?? '', heads.get(18) ?? ''].map(sha =>
-            contains(origin, sha, rebuilt),
-          ),
-        ).toEqual([true, true, false, false]);
+        checkout.heads.set(15, moved);
+        await rebuilt(checkout, 'train', train);
+        expect(onMain(checkout)).toBe(true);
+        expect(ridersOn(checkout, 'train')).toEqual([15]);
       });
     });
 
@@ -254,13 +212,9 @@ describe('A feeder that changes mid-train', () => {
       /** Once #12 and #18 are on their fix trains, `train` is rebuilt with #21 alone. */
       test('It rebuilds without the closed rider once every rider has left', async () => {
         const { checkout, train } = await start();
-        const { origin, main, heads, branch } = checkout;
-        const rebuilt = await movedFrom(branch, 'train', train, 800);
-        expect(
-          [main, ...[21, 12, 15, 18].map(pull => heads.get(pull) ?? '')].map(
-            sha => contains(origin, sha, rebuilt),
-          ),
-        ).toEqual([true, true, false, false, false]);
+        await rebuilt(checkout, 'train', train);
+        expect(onMain(checkout)).toBe(true);
+        expect(ridersOn(checkout, 'train')).toEqual([21]);
       });
     });
   });

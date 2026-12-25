@@ -3,6 +3,7 @@
  * without a word, as every later look waited behind it. Here the call is tf's write of main's ruleset, which comes first.
  */
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import { answerRulesets, oldRules } from '../../../utils/rulesets.ts';
 import {
   feeder,
@@ -17,8 +18,10 @@ const repo = 'acme/widgets';
 const LATE = /tf: train: tick did not finish/;
 const ENDED = /tf: train: late tick ended/g;
 
-const withAnswers = async (answers: object[]) => {
-  const checkout = await trainCheckout(repo, [12]);
+type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
+
+// tf's loop with #12 open, and what it has printed. GitHub answers its writes of main's ruleset with `answers`.
+const withAnswers = async (checkout: Checkout, answers: object[]) => {
   const { output } = await startTrain(
     checkout,
     {
@@ -27,7 +30,7 @@ const withAnswers = async (answers: object[]) => {
     },
     { answer: api => answerRulesets(api, repo, answers) },
   );
-  return { checkout, output };
+  return output;
 };
 
 /** GitHub takes the first write and stays silent, then answers the next. */
@@ -36,10 +39,12 @@ describe('A train build GitHub never answers', () => {
     refreshMs: 100,
     env: { TF_TRAIN_TICK_MS: '350', TF_GITHUB_STALL_MS: '370' },
   });
+  const open = given(() => trainCheckout(repo, [12]));
 
   /** tf says the build did not finish, and builds the train on a later look (#2383, #2379). */
   test('tf says it did not finish, and a later look builds the train', async () => {
-    const { checkout, output } = await withAnswers([
+    const checkout = open();
+    const output = await withAnswers(checkout, [
       { status: 200, fixedDelayMilliseconds: 60_000 },
       { status: 200, jsonBody: { id: 1 } },
     ]);
@@ -51,10 +56,12 @@ describe('A train build GitHub never answers', () => {
 /** Every answer comes, but after the time limit, by when a newer look may have built another train. */
 describe('A train build whose answer comes too late', () => {
   warmTrain(repo, { refreshMs: 100, env: { TF_TRAIN_TICK_MS: '50' } });
+  const open = given(() => trainCheckout(repo, [12]));
 
   /** The late build wakes and stops there: it pushes no train from what it read before (#2384). */
   test('It pushes nothing once GitHub answers', async () => {
-    const { checkout, output } = await withAnswers([
+    const checkout = open();
+    const output = await withAnswers(checkout, [
       { status: 422, jsonBody: {}, fixedDelayMilliseconds: 150 },
     ]);
     const ended = () => output().match(ENDED)?.length ?? 0;

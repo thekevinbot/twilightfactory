@@ -4,6 +4,7 @@
  * still needs a fix train (#1805, #2580, #3396).
  */
 import { expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   LOOKED,
@@ -12,22 +13,29 @@ import {
   trainStore,
   warmTrain,
 } from '../../../utils/train.ts';
-import { git, pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import { pushTrain, trainCheckout } from '../../../utils/train-git.ts';
+import { openedPulls, ridersOn } from '../../../utils/train-outcome.ts';
 import { settledAfter } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
+const halfStarted = given(async () => {
+  const checkout = await trainCheckout(repo, [18, 21]);
+  const { cwd, main, heads } = checkout;
+  const lower = new Map([[18, heads.get(18) ?? '']]);
+  return {
+    checkout,
+    half: pushTrain(cwd, main, lower, 'split-40-a'),
+    sha: pushTrain(cwd, main, heads),
+  };
+});
 
 /**
  * tf split the whole train again, so #18 rode two fix trains at once and its tests ran twice. Now it starts one for #21
  * alone (#3396).
  */
 test('It starts a fix train for #21 alone once #18 of failed train #40 is on split-40-a', async () => {
-  const checkout = await trainCheckout(repo, [18, 21]);
-  const { cwd, main, heads, origin } = checkout;
-  const lower = new Map([[18, heads.get(18) ?? '']]);
-  const half = pushTrain(cwd, main, lower, 'split-40-a');
-  const sha = pushTrain(cwd, main, heads);
+  const { checkout, half, sha } = halfStarted();
   const { github, output } = await startTrain(checkout, {
     ...trainStore(checkout, [
       feeder(checkout, 18),
@@ -41,14 +49,7 @@ test('It starts a fix train for #21 alone once #18 of failed train #40 is on spl
   });
   expect(await checkout.pushed('split-40-2-a')).not.toBe('');
   expect(await settledAfter(output, LOOKED)).toBe(true);
-  const opened = (await github.requests())
-    .filter(
-      ({ method, absoluteUrl }) =>
-        method === 'POST' && absoluteUrl.endsWith('/pulls'),
-    )
-    .map(({ body }) => String(JSON.parse(body).head));
-  expect(opened.toSorted().join(', ')).toBe('split-40-2-a');
-  const merged = git(origin, 'log', '--format=%s', '--merges', 'split-40-2-a');
-  expect(merged).toContain('#21');
-  expect(merged).not.toContain('#18');
+  const opened = await openedPulls(github);
+  expect(opened.map(({ head }) => head)).toEqual(['split-40-2-a']);
+  expect(ridersOn(checkout, 'split-40-2-a')).toEqual([21]);
 });

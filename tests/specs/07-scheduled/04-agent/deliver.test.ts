@@ -5,8 +5,9 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { autoMerged, commit } from '../../../utils/delivery.ts';
+import { given } from '../../../utils/given.ts';
 import { agentsOnMain } from '../../../utils/scheduled.ts';
 import {
   openPull,
@@ -15,6 +16,7 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import { git, trainCheckout } from '../../../utils/train-git.ts';
+import { openedPulls } from '../../../utils/train-outcome.ts';
 import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
@@ -34,26 +36,24 @@ const qaFinished = (due: string, merge: 'main' | 'train' = 'train') => {
       witness: { cron: YEARLY },
     }),
   });
-  let ready: { checkout: Awaited<ReturnType<typeof trainCheckout>> };
-  let head = '';
-  beforeEach(async () => {
+  const ready = given(async () => {
     const checkout = await trainCheckout(repo, []);
     const { cwd } = checkout;
     const dir = path.join(cwd, '.worktrees/agent-qa');
     git(cwd, 'worktree', 'add', '-q', '--no-track', dir, '-b', 'agent-qa');
     commit(dir, 'a.txt', 'one\n', 'Cover the help text', 'It had no spec.');
-    head = commit(dir, 'a.txt', 'two\n', 'Fix a typo');
+    const head = commit(dir, 'a.txt', 'two\n', 'Fix a typo');
     mkdirSync(path.join(dir, '.state/scheduled'), { recursive: true });
     writeFileSync(path.join(dir, '.state/.gitignore'), '*\n');
     writeFileSync(
       path.join(dir, '.state/scheduled/agent.json'),
       JSON.stringify({ state: 'complete', tries: 1, due }),
     );
-    ready = { checkout };
-  }, 60_000);
+    return { checkout, head };
+  });
   // tf sees the finished run once the store is there, with pull request #40 from it when `pull` is given.
   return async (pull?: Record<string, unknown>) => {
-    const { checkout } = ready;
+    const { checkout, head } = ready();
     const loop = await startTrain(checkout, {
       ...trainStore(checkout, []),
       ...(pull
@@ -63,13 +63,9 @@ const qaFinished = (due: string, merge: 'main' | 'train' = 'train') => {
         : {}),
     });
     const opened = async () =>
-      (await loop.github.requests())
-        .filter(
-          ({ method, absoluteUrl }) =>
-            method === 'POST' && absoluteUrl.endsWith(`/repos/${repo}/pulls`),
-        )
-        .map(({ body }) => JSON.parse(body))
-        .filter(({ head: from }) => from === 'agent-qa');
+      (await openedPulls(loop.github)).filter(
+        ({ head: from }) => from === 'agent-qa',
+      );
     const started = (name: string) =>
       loop
         .starts()

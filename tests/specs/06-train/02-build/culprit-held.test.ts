@@ -3,7 +3,8 @@
  * works. The pull requests behind it move on without it, and it rides again once its agent pushes or main moves (#1961,
  * #1992, #2052, #2580). Read from the sync's copy of GitHub (#3396).
  */
-import { beforeEach, describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import { seedStore } from '../../../utils/store.ts';
 import {
   feeder,
@@ -15,24 +16,15 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import {
-  git,
   pushCommit,
   pushTrain,
   trainCheckout,
 } from '../../../utils/train-git.ts';
+import { commitsOn, rebuilt, ridersOn } from '../../../utils/train-outcome.ts';
 import { settledAfter, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
-
-const holds = (origin: string, branch: string, sha: string) => {
-  try {
-    git(origin, 'merge-base', '--is-ancestor', sha, `refs/heads/${branch}`);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 // Train #40 holds only #12, and its run 9 failed just now. The other pull requests wait behind it. `moved` lands a
 // commit on main while the train is tested.
@@ -73,20 +65,13 @@ const heldInHook = (
   pulls: number[],
   options: { moved?: boolean },
   ready: (start: Held) => Promise<unknown>,
-) => {
-  let found: Held | undefined;
-  beforeEach(async () => {
-    found = await held(pulls, options);
+) =>
+  given(async () => {
+    const found = await held(pulls, options);
     await ready(found);
     await settledAfter(found.loop.output, LOOKED, 10_000);
-  }, 60_000);
-  return () => {
-    if (!found) {
-      throw new Error('no held culprit');
-    }
     return found;
-  };
-};
+  });
 
 const holding = ({ checkout }: Held) => checkout.pushed('culprit-12', 10_000);
 
@@ -97,10 +82,8 @@ describe('A held culprit with #15 waiting', () => {
   /** The next train is built from the waiting pull requests, and the culprit is left off it. */
   test('It rebuilds train with the waiting #15 and without culprit #12', async () => {
     const { checkout, sha } = start();
-    const { origin, heads } = checkout;
-    await until(() => holds(origin, 'train', heads.get(15) ?? ''));
-    expect(checkout.branch('train')).not.toBe(sha);
-    expect(holds(origin, 'train', heads.get(12) ?? '')).toBe(false);
+    await rebuilt(checkout, 'train', sha);
+    expect(ridersOn(checkout, 'train')).toEqual([15]);
   });
 });
 
@@ -161,14 +144,12 @@ describe('Releasing a held culprit', () => {
     });
     await until(
       () =>
-        holds(checkout.origin, 'train', later) &&
-        holds(checkout.origin, 'train', checkout.heads.get(12) ?? ''),
+        commitsOn(checkout.origin, 'train').has(later) &&
+        ridersOn(checkout, 'train').length > 0,
     );
     expect(checkout.branch('culprit-12')).toBe('');
-    expect(holds(checkout.origin, 'train', later)).toBe(true);
-    expect(holds(checkout.origin, 'train', checkout.heads.get(12) ?? '')).toBe(
-      true,
-    );
+    expect(commitsOn(checkout.origin, 'train')).toContain(later);
+    expect(ridersOn(checkout, 'train')).toEqual([12]);
   });
 
   /**
@@ -185,8 +166,9 @@ describe('Releasing a held culprit', () => {
       'fix-12.txt',
     );
     await seedStore(checkout.cwd, files(new Map([[12, fixed]])));
-    await until(() => holds(checkout.origin, 'train', fixed));
-    expect(holds(checkout.origin, 'train', fixed)).toBe(true);
+    checkout.heads.set(12, fixed);
+    await until(() => ridersOn(checkout, 'train').length > 0);
+    expect(ridersOn(checkout, 'train')).toEqual([12]);
   });
 });
 
@@ -200,10 +182,9 @@ describe('A culprit whose train failed behind main', () => {
    */
   test('It still moves #15 on without culprit #12 when main gained a commit before the run failed', async () => {
     const { checkout, main } = start();
-    const { origin, heads } = checkout;
-    await until(() => holds(origin, 'train', heads.get(15) ?? ''));
-    expect(holds(origin, 'train', heads.get(15) ?? '')).toBe(true);
-    expect(holds(origin, 'train', main)).toBe(true);
+    await until(() => ridersOn(checkout, 'train').includes(15));
+    expect(ridersOn(checkout, 'train')).toEqual([15]);
+    expect(commitsOn(checkout.origin, 'train')).toContain(main);
   });
 });
 
@@ -219,7 +200,6 @@ describe('A lone culprit whose emptied train closes', () => {
    */
   test('It puts lone culprit #12 on a train built on the newer main when main gained a commit before the run failed', async () => {
     const { checkout, main, sha, files } = start();
-    const { origin, heads } = checkout;
     expect(checkout.branch('train')).toBe(main);
     await seedStore(checkout.cwd, {
       ...files(),
@@ -227,10 +207,8 @@ describe('A lone culprit whose emptied train closes', () => {
         state: 'closed',
       }),
     });
-    const rides = () =>
-      holds(origin, 'train', main) &&
-      holds(origin, 'train', heads.get(12) ?? '');
-    await until(rides);
-    expect(rides()).toBe(true);
+    await rebuilt(checkout, 'train', main);
+    expect(commitsOn(checkout.origin, 'train')).toContain(main);
+    expect(ridersOn(checkout, 'train')).toEqual([12]);
   });
 });
