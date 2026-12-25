@@ -60,9 +60,12 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     void serveToggles($);
     void serveViews($);
     const cli = cliPath($.plugin.root);
+    // The newest notice's output. Every write takes it from here: of writes made at once an older one can land last, or one
+    // not at all (#3396).
+    let { noticeDetail } = await read($, snapshot);
     // The next notice or read draws what a failed update missed.
     const mark = (change: Partial<Snapshot>) =>
-      void update($, snapshot, last => ({ ...last, ...change }))
+      void update($, snapshot, last => ({ ...last, ...change, noticeDetail }))
         .then(() => resize($))
         .catch(() => undefined);
     const sync = () => {
@@ -101,7 +104,10 @@ export function sessionHooks(on: Parameters<Register>[0]) {
         onChange: () => void refresh('github'),
         onRestart: () => mark({ restarting: Date.now() }),
         onLine: line => void agentRequest($, home, line),
-        onOutput: noticeDetail => mark({ noticeDetail }),
+        onOutput: output => {
+          noticeDetail = output;
+          mark({});
+        },
       })
         .catch((error: unknown) => mark({ failure: 'crashed', failureDetail: error instanceof Error ? error.message : String(error) }))
         .then(() => {
@@ -182,7 +188,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
       // Nor while a loop just started has yet to listen: its `changed: loop` line brings the next read.
       const starting = Date.now() - loopStarted < STEADY_MS && /ECONNREFUSED|ENOENT/.test(detail ?? '');
       const failed = (last: Snapshot) => (restarting(last) || starting ? last : { ...last, failure, failureDetail: detail });
-      await update($, snapshot, last => (value ? { ...value, ...syncFailure(), noticeDetail: last.noticeDetail } : failed(last)));
+      await update($, snapshot, last => (value ? { ...value, ...syncFailure(), noticeDetail } : failed(last)));
       if (statuses) {
         await trackClosed($, previous, listed, statuses);
       }
