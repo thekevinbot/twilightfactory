@@ -1,6 +1,5 @@
-// An epic's sub-issue that changed, and the epic's counts after the change.
+// An open epic's counts of sub-issues, after one of them or the epic itself changed.
 export interface SubIssueChange {
   parent: number;
-  sub: number;
   subIssues: { total: number; open: number };
 }

@@ -1,7 +1,7 @@
 import type { Handler } from './events.js';
 import type { Issue, IssueComment, LabeledIssue } from './issue-changes.js';
 import type { MainValues } from './main-watcher.js';
-import type { ClosedPullRequest, ConflictedPullRequest, PullRequest } from './pull-requests.js';
+import type { ClosedPullRequest, PullRequest } from './pull-requests.js';
 import type { ActionsRun, RunsValues } from './runs-watcher.js';
 import type { SubIssueChange } from './sub-issues.js';
 import type { TestRun } from './test-run-watcher.js';
@@ -9,11 +9,10 @@ import type { TrainRun } from './train-activity.js';
 
 // What each event type carries. A family (`pull_request`) gets every event of its types.
 export interface GHEvents {
-  pull_request: PullRequest | ClosedPullRequest | ConflictedPullRequest;
+  pull_request: PullRequest | ClosedPullRequest;
   'pull_request.opened': PullRequest;
   'pull_request.edited': PullRequest;
   'pull_request.closed': ClosedPullRequest;
-  'pull_request.conflicted': ConflictedPullRequest;
   main: MainValues[keyof MainValues];
   'main.run': MainValues['main.run'];
   'main.completed_run': MainValues['main.completed_run'];
@@ -37,10 +36,7 @@ export interface GHEvents {
   issue_comment: IssueComment;
   'issue_comment.created': IssueComment;
   sub_issues: SubIssueChange;
-  'sub_issues.sub_issue_added': SubIssueChange;
-  'sub_issues.sub_issue_removed': SubIssueChange;
-  'sub_issues.sub_issue_closed': SubIssueChange;
-  'sub_issues.sub_issue_reopened': SubIssueChange;
+  'sub_issues.counted': SubIssueChange;
   test_run: TestRun;
   'test_run.completed': TestRun;
   train_run: TrainRun;

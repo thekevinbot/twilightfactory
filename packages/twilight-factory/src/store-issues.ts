@@ -21,22 +21,34 @@ const toIssue = (row: Row, agents: Set<string>): Issue => ({
   agent: agents.has(`issue-${row.number}`),
 });
 
-const counts = (all: Issues, parent: number) => {
-  let total = 0;
-  let open = 0;
-  for (const issue of all.values()) {
-    if (issue.parent === parent) {
-      total += 1;
-      open += issue.state === 'open' ? 1 : 0;
+// The open epics, each with how many sub-issues it has.
+const epicsOf = (all: Issues) => {
+  const epics = new Map<number, { total: number; open: number }>();
+  for (const { parent, state } of all.values()) {
+    if (parent !== null && all.get(parent)?.state === 'open') {
+      const { total, open } = epics.get(parent) ?? { total: 0, open: 0 };
+      epics.set(parent, { total: total + 1, open: open + (state === 'open' ? 1 : 0) });
     }
   }
-  return { total, open };
+  return epics;
 };
 
-const subIssue = (fire: Fire, all: Issues, type: string, parent: number, sub: number) =>
-  fire(type, `${parent}:${sub}:${type}`, { parent, sub, subIssues: counts(all, parent) });
+const counted = (fire: Fire, parent: number, subIssues: { total: number; open: number }) =>
+  fire('sub_issues.counted', `${parent}:${subIssues.open}/${subIssues.total}`, { parent, subIssues });
 
-const opened = (fire: Fire, all: Issues, issue: Issue, started: number) => {
+// An epic that reopens counts as new: tf may not have heard of its sub-issues while it was closed.
+const epicsMoved = (fire: Fire, before: Issues, now: Issues) => {
+  const [had, has] = [epicsOf(before), epicsOf(now)];
+  const parents = new Set([...had.keys(), ...has.keys()]);
+  for (const parent of parents) {
+    const [was, is] = [had.get(parent), has.get(parent) ?? { total: 0, open: 0 }];
+    if (now.get(parent)?.state === 'open' && (was?.total !== is.total || was.open !== is.open)) {
+      counted(fire, parent, is);
+    }
+  }
+};
+
+const opened = (fire: Fire, issue: Issue, started: number) => {
   const recent = after(issue.created, started) || issue.agent;
   if (issue.state === 'open' || recent) {
     fire('issues.opened', `${issue.number}`, issue);
@@ -44,19 +56,11 @@ const opened = (fire: Fire, all: Issues, issue: Issue, started: number) => {
   if (issue.state === 'closed' && recent) {
     fire('issues.closed', `${issue.number}:closed`, issue);
   }
-  if (issue.parent !== null) {
-    subIssue(fire, all, 'sub_issues.sub_issue_added', issue.parent, issue.number);
-  }
 };
 
-const stateMoved = (fire: Fire, all: Issues, was: Issue, issue: Issue) => {
-  if (was.state === issue.state) {
-    return;
-  }
-  const closed = issue.state === 'closed';
-  fire(closed ? 'issues.closed' : 'issues.reopened', `${issue.number}:${issue.state}`, issue);
-  if (issue.parent !== null) {
-    subIssue(fire, all, closed ? 'sub_issues.sub_issue_closed' : 'sub_issues.sub_issue_reopened', issue.parent, issue.number);
+const stateMoved = (fire: Fire, was: Issue, issue: Issue) => {
+  if (was.state !== issue.state) {
+    fire(issue.state === 'closed' ? 'issues.closed' : 'issues.reopened', `${issue.number}:${issue.state}`, issue);
   }
 };
 
@@ -70,18 +74,6 @@ const labelsMoved = (fire: Fire, was: Issue, issue: Issue) => {
     if (!issue.labels.includes(label)) {
       fire('issues.unlabeled', `${issue.number}:-${label}`, { ...issue, label });
     }
-  }
-};
-
-const parentMoved = (fire: Fire, all: Issues, was: Issue, issue: Issue) => {
-  if (was.parent === issue.parent) {
-    return;
-  }
-  if (was.parent !== null) {
-    subIssue(fire, all, 'sub_issues.sub_issue_removed', was.parent, issue.number);
-  }
-  if (issue.parent !== null) {
-    subIssue(fire, all, 'sub_issues.sub_issue_added', issue.parent, issue.number);
   }
 };
 
@@ -100,18 +92,19 @@ export const issueFamily: Family<Issues> = {
     );
   },
   changes: (before, now, fire, started) => {
+    // First, so an epic is known as one by the time its own change is heard.
+    epicsMoved(fire, before, now);
     for (const [number, issue] of now) {
       const was = before.get(number);
       if (!was) {
-        opened(fire, now, issue, started);
+        opened(fire, issue, started);
         continue;
       }
-      stateMoved(fire, now, was, issue);
+      stateMoved(fire, was, issue);
       labelsMoved(fire, was, issue);
       if (edited(was, issue)) {
         fire('issues.edited', `${number}:edited`, issue);
       }
-      parentMoved(fire, now, was, issue);
     }
   },
   replay: (all, type, fire) => {
@@ -122,8 +115,10 @@ export const issueFamily: Family<Issues> = {
       if (type.startsWith('issues') && issue.state === 'closed' && issue.agent) {
         fire('issues.closed', `${issue.number}:closed`, issue);
       }
-      if (type.startsWith('sub_issues') && issue.parent !== null && all.get(issue.parent)?.state === 'open') {
-        subIssue(fire, all, 'sub_issues.sub_issue_added', issue.parent, issue.number);
+    }
+    if (type.startsWith('sub_issues')) {
+      for (const [parent, subIssues] of epicsOf(all)) {
+        counted(fire, parent, subIssues);
       }
     }
   },

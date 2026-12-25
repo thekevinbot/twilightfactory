@@ -4,7 +4,7 @@
  * refresh, up to a minute, later. Read from the sync's copy of GitHub (#3396).
  */
 import { beforeEach, describe, expect, test } from 'vitest';
-import { seedStore } from '../../../utils/store.ts';
+import { seedStore, storedIssue } from '../../../utils/store.ts';
 import {
   LOOKED,
   startTrain,
@@ -58,5 +58,33 @@ describe('An issue filed while tf runs', () => {
     await seedStore(cwd, filed(['claim', 'icebox']));
     expect(await settledAfter(since, /^changed: issues$/m)).toBe(true);
     expect(loop.starts()).toEqual([]);
+  });
+
+  /** Someone asked for its agent already, so taking icebox off is all it waits for (#1463). */
+  test('It starts the agent once icebox comes off', async () => {
+    const { cwd, loop } = at;
+    const before = loop.output().length;
+    const since = () => loop.output().slice(before);
+    await seedStore(cwd, filed(['claim', 'icebox']));
+    await settledAfter(since, /^changed: issues$/m);
+    await seedStore(cwd, filed(['claim']));
+    await until(() => loop.starts().length > 0);
+    expect(loop.starts()).toMatchObject([{ kind: 'issue', number: 12 }]);
+  });
+
+  /** Taking claim off takes the request back. Issue #13, claimed as icebox comes off #12, shows tf heard of both. */
+  test('It starts none once icebox comes off when claim went first', async () => {
+    const { cwd, loop } = at;
+    const before = loop.output().length;
+    const since = () => loop.output().slice(before);
+    await seedStore(cwd, filed(['claim', 'icebox']));
+    await settledAfter(since, /^changed: issues$/m);
+    await seedStore(cwd, filed(['icebox']));
+    await seedStore(cwd, {
+      ...filed([]),
+      'issues/13.json': storedIssue(repo, 13, { labels: ['claim'] }),
+    });
+    await until(() => loop.starts().some(({ number }) => number === 13));
+    expect(loop.starts().map(({ number }) => number)).toEqual([13]);
   });
 });
