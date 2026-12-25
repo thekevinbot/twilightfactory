@@ -69,6 +69,10 @@ export const watchCode = (onChange: () => void, every = SECOND) => {
     const next = files && JSON.stringify(files);
     if (next === undefined || next !== stamp) {
       version = files && hashOf(files);
+      // A file written since it was listed is read new and dated old, so this build has no version yet (#3396).
+      if (JSON.stringify(builtFiles(dirs)) !== next) {
+        version = undefined;
+      }
       stamp = version && next;
     }
     return { files, version };
