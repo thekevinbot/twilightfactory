@@ -59,17 +59,11 @@ const release = () => {
 const QUOTED_QUOTE = "'\\''";
 const quote = (word: string) => `'${word.replaceAll("'", QUOTED_QUOTE)}'`;
 
-const IDENTIFIER = /^[A-Za-z_]\w*$/;
-
 // Runs `command` in `cwd` with `wanted`, changing only the variables that differ from the shell's own: a fresh `env -i`
-// is one more program to start. A shell drops a variable whose name it couldn't use, so those still go through one.
+// is one more program to start.
 const inEnvironment = (own: NodeJS.ProcessEnv, wanted: NodeJS.ProcessEnv, cwd: string | undefined, command: string) => {
   const cd = cwd === undefined ? '' : `cd ${quote(cwd)} && `;
   const set = Object.entries(wanted).filter((entry): entry is [string, string] => entry[1] !== undefined);
-  if ([...Object.keys(own), ...Object.keys(wanted)].some(name => !IDENTIFIER.test(name))) {
-    const vars = set.map(([name, value]) => quote(`${name}=${value}`)).join(' ');
-    return `${cd}exec env -i ${vars} ${command}`;
-  }
   const unset = Object.keys(own).filter(name => wanted[name] === undefined);
   const changed = set.filter(([name, value]) => value !== own[name]);
   return [...unset.map(name => `unset ${name}; `), ...changed.map(([name, value]) => `export ${name}=${quote(value)}; `), cd, `exec ${command}`].join('');
