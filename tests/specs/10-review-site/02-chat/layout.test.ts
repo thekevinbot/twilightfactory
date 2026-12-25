@@ -12,6 +12,15 @@ const WIDTH = 1280;
 // The border's own width, and what a drag may be off by.
 const NEAR = 12;
 const TURN = 'Watch the trains.';
+// What draws last on a tab with a large library to load, which holds up the page: VS Code's files, the last chart and
+// the last machine's diagram.
+const LAST_DRAWN: Record<string, string[]> = {
+  '/files/': ['[role="tree"]'],
+  '/system/': [
+    '[data-chart="filed"] canvas[style]',
+    '[data-machine="train"] svg',
+  ],
+};
 
 const { open } = sharedChat(undefined, {
   [`A wide one.\n\n\`\`\`\n${'x'.repeat(600)}\n\`\`\`\n`]: 0,
@@ -29,8 +38,9 @@ describe.each(['/mod/', '/', '/files/', '/trains/', '/system/'])(
     let page: Page;
     beforeAll(async () => {
       page = await open(TURN, address);
-      if (address === '/files/') {
-        await tabOf(page).getByRole('tree').waitFor({ timeout: 20_000 });
+      const awaited = LAST_DRAWN[address] ?? [];
+      for (const last of awaited) {
+        await tabOf(page).locator(last).waitFor({ timeout: 20_000 });
       }
       await calm(page);
     }, HOOK_MS);

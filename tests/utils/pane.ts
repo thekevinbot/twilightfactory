@@ -12,11 +12,15 @@ export const KEY = {
 
 const KEY_REPEAT_MS = 33;
 
+// What a terminal sends when its window gets the focus. Claude Code does nothing on it, but reads the keys around it as
+// two.
+const FOCUS_IN = '\x1b[I';
+
 // One key after another, as fast as a held key repeats. Written at once, the second can miss the 50 ms Claude Code gives
-// the pane and land in the prompt.
+// the pane and land in the prompt. A Claude Code that stalls reads several at once, and would take them for a paste.
 export const press = async (term: Terminal, ...keys: string[]) => {
-  for (const key of keys) {
-    term.write(key);
+  for (const [index, key] of keys.entries()) {
+    term.write(index === 0 ? key : `${FOCUS_IN}${key}`);
     await new Promise(resolve => {
       // biome-ignore lint/plugin: the pace of a held key, which waits for nothing.
       setTimeout(resolve, KEY_REPEAT_MS);

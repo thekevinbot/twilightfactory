@@ -12,7 +12,8 @@ services:
       - "true"
     environment:
       # Unbounded, its heap grew to 2 GB over a few runs. On CI it runs once, too briefly to repay the slower compiler.
-      JAVA_OPTS: -Xmx1g -XX:TieredStopAtLevel=1 -XX:+UseSerialGC
+      # G1 clears it alongside the requests. The serial collector stopped every spec at once for a second, every few runs.
+      JAVA_OPTS: -Xmx1g -XX:TieredStopAtLevel=1 -XX:+UseG1GC -XX:ParallelGCThreads=4 -XX:ConcGCThreads=1
     volumes:
       - ./wiremock.p12:/home/wiremock/keystore.p12:ro
       - ./mappings:/home/wiremock/mappings:ro
