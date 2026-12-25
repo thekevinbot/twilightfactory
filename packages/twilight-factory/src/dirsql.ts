@@ -1,7 +1,7 @@
 import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { DirSQL, type QueryParams, type RowEvent } from 'dirsql';
-import { answered } from './leave.js';
+import { answered, isLeaving } from './leave.js';
 import { writeCliConfig } from './store-tables/cli-config.js';
 import { TABLES } from './store-tables/tables.js';
 
@@ -30,6 +30,13 @@ class Store extends DirSQL {
   }
 }
 
+const tables = TABLES.map(({ name, ddl, glob, onFile }) => ({
+  name,
+  ddl,
+  glob,
+  onFile: (file: string) => (isLeaving() ? [] : onFile(file)),
+}));
+
 const open = new Map<string, DirSQL>();
 
 // One instance per checkout for the life of the process: each runs a thread, and each watch on one held a libuv
@@ -48,7 +55,7 @@ export const database = (root: string) => {
   writeCliConfig(path.join(key, SETTINGS_DIR));
   // `.worktrees/` and `.twilightfactory/` are often gitignored.
   // Only `.state/` in each worktree; the rest of a checkout is thousands of files no table reads.
-  const db = new Store({ root: key, tables: TABLES, ignore: IGNORE, noIgnore: true });
+  const db = new Store({ root: key, tables, ignore: IGNORE, noIgnore: true });
   open.set(key, db);
   db.ready.catch(() => {
     if (open.get(key) === db) {
@@ -73,6 +80,9 @@ export const onRowChange = (db: DirSQL, listener: Heard) => {
     listeners = all;
     void (async () => {
       for await (const event of db.watch()) {
+        if (isLeaving()) {
+          return;
+        }
         for (const each of all) {
           each(event);
         }

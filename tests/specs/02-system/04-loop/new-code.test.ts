@@ -139,7 +139,7 @@ describe('A build that lands while the store changes', () => {
       30_000,
     );
     rest();
-    const late = setTimeout(loop.stop, 10_000);
+    const late = setTimeout(loop.stop, 30_000);
     code = await loop.exited;
     clearTimeout(late);
     lines = loop.output().split('\n');

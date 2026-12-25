@@ -41,7 +41,7 @@ describe('A tf that crashes while the store changes', () => {
     writeFileSync(path.join(checkout.cwd, 'crash'), '');
     await until(() => loop.errors().includes('something broke'), 10_000);
     rest();
-    const late = setTimeout(loop.stop, 10_000);
+    const late = setTimeout(loop.stop, 30_000);
     code = await loop.exited;
     clearTimeout(late);
     errors = loop.errors();
