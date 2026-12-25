@@ -54,15 +54,16 @@ const waitingSignIn = () =>
     }),
   );
 
+const NO_TOKEN = {
+  GH_TOKEN: '',
+  GITHUB_TOKEN: '',
+  GH_CONFIG_DIR: '/nonexistent',
+};
+
 /** Neither the environment nor gh has a token, and tf has saved none. */
 describe('No GitHub token', () => {
   const claude = claudePerTest({
-    env: {
-      GH_TOKEN: '',
-      GITHUB_TOKEN: '',
-      GH_CONFIG_DIR: '/nonexistent',
-      TF_GITHUB_CLIENT_ID: clientId,
-    },
+    env: { ...NO_TOKEN, TF_GITHUB_CLIENT_ID: clientId },
     world: async () => {
       await waitingSignIn();
       return checkout(repo);
@@ -112,5 +113,24 @@ describe('No GitHub token', () => {
     test('tf reads GitHub', () => {
       expect(read).toBe(true);
     });
+  });
+});
+
+/** GitHub gives a code only to an app it knows, and tf was told of none. */
+describe('No GitHub token, and no app to sign in with', () => {
+  const claude = claudePerTest({
+    env: { ...NO_TOKEN, TF_GITHUB_CLIENT_ID: '' },
+    world: () => checkout(repo),
+    started: term => shown(term.getByText('no GitHub token'), BOOT_MS),
+  });
+
+  /** The pane said main was passing and nothing else, while tf read nothing and started nothing (#3396). */
+  test('The chat says what to set or run, and the pane shows no failure', () => {
+    const { term } = claude();
+    expect(
+      term.getByText('sign-in needs TF_GITHUB_CLIENT_ID').isVisible(),
+    ).toBe(true);
+    expect(term.getByText('run gh auth login').isVisible()).toBe(true);
+    expect(term.getByText('tf crashed').isVisible()).toBe(false);
   });
 });
