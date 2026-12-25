@@ -24,14 +24,19 @@ describe('With nothing set', () => {
 
 /** A checkout with a theme and auto-pickup saved. */
 describe('With settings saved', () => {
-  /** A number read back as text would change what tf does with it. */
+  /**
+   * A number read back as text would change what tf does with it. It is there as soon as `tf set` returns: on a busy box a
+   * read right after it, as the settings popover makes, still found the old value (#3396).
+   */
   test('tf set keeps the others, and each value keeps its type', async () => {
     const { cwd, env, seed } = tf();
     await seed({ 'state.json': { theme: 'light', 'auto-pickup': true } });
     expect((await runTf(cwd, env, 'set', 'width', '80')).code).toBe(0);
-    await expect
-      .poll(settings, { timeout: 600, interval: 20 })
-      .toEqual({ theme: 'light', 'auto-pickup': true, width: 80 });
+    expect(await settings()).toEqual({
+      theme: 'light',
+      'auto-pickup': true,
+      width: 80,
+    });
   });
 });
 
