@@ -2,6 +2,8 @@
  * Builds and runs that end neither green nor red: a merge git can't write fails the tick loudly (#1905), and a cancelled
  * run counts as neither passed nor failed (#2232). Read from the sync's copy of GitHub (#3396).
  */
+import { chmodSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   feeder,
@@ -48,6 +50,35 @@ const breakSigner = (cwd: string) => {
   git(cwd, 'config', 'gpg.program', 'false');
   git(cwd, 'config', 'gpg.format', 'openpgp');
 };
+
+// Has git sign each commit in tf's checkout with a script that writes the same signature every time.
+const useSigner = (cwd: string) => {
+  const signer = path.join(cwd, '.git/signer');
+  writeFileSync(
+    signer,
+    `#!/bin/sh\nfor last; do :; done; printf 'bot-signature' > "$last.sig"\n`,
+  );
+  chmodSync(signer, 0o755);
+  writeFileSync(`${signer}.pub`, 'ssh-ed25519 AAAA bot\n');
+  git(cwd, 'config', 'commit.gpgsign', 'true');
+  git(cwd, 'config', 'gpg.format', 'ssh');
+  git(cwd, 'config', 'gpg.ssh.program', signer);
+  git(cwd, 'config', 'user.signingkey', `${signer}.pub`);
+};
+
+/** GitHub refuses an unsigned commit on a branch whose rules ask for signatures, a train's merge commits too (#3396). */
+describe('A checkout that signs its commits', () => {
+  /** An unsigned merge would keep the whole train from landing. */
+  test('The merge of #12 on its train is signed', async () => {
+    const checkout = await trainCheckout(repo, [12]);
+    useSigner(checkout.cwd);
+    await startTrain(checkout, trainStore(checkout, [feeder(checkout, 12)]));
+    const train = await checkout.pushed('train');
+    expect(git(checkout.origin, 'cat-file', 'commit', train)).toContain(
+      'gpgsig bot-signature',
+    );
+  });
+});
 
 /**
  * A merge that fails for a reason other than a conflict, here a signer that can't sign, as a loop without the bot's key

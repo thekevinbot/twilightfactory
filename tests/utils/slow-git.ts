@@ -17,11 +17,6 @@ const ELSEWHERE = `${ONCE} && { ${MAKE}
   (sleep 0.1; rm -r ${HALF}) > /dev/null 2>&1 & } ;;`;
 
 const CASES = {
-  // tf's own first worktree takes a tenth of a second to make.
-  add: `*'worktree add'*)
-  ${ONCE} && { ${MAKE}
-  sleep 0.1
-  rm -r ${HALF}; } ;;`,
   'add beside another': `*'worktree add'*)
   ${ELSEWHERE}`,
   'list beside another': `*'worktree list'*)

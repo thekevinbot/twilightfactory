@@ -1,6 +1,3 @@
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Feeder, type Train, type TrainState, trainState } from 'twilight-train-machine';
 import { storedHeadRun, storedMainPasses } from './actions-runs.js';
@@ -14,7 +11,8 @@ import {
   buildFixTrain,
   fixTrainState,
   forkBranch,
-  identity,
+  mergeRiders,
+  buildOf,
   nextTrainBranch,
   relistRebuilt,
   type Rider,
@@ -97,58 +95,22 @@ const retire = async ({ github, repo }: Context, open: gh.OpenPull, renew: boole
 
 const renews = (failed: boolean, merged: Rider[]) => failed && merged.length > 0;
 
-// Merges each candidate's head onto main with --no-ff; a head that doesn't merge cleanly is aborted and left out.
+// Merges each candidate's head onto main; a head that doesn't merge cleanly is left out.
 const build = async ({ cwd, github, repo }: Context, candidates: Rider[], open: gh.OpenPull | undefined, failed = false) => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'tf-train-'));
-  await git(cwd, 'worktree', 'add', '-q', '--detach', dir, MAIN);
-  const merged: Rider[] = [];
-  const leftOut: Rider[] = [];
-  let empty = false;
-  let renew = false;
-  let sha = '';
-  let base = '';
-  try {
-    const as = await identity(dir);
-    base = await git(dir, 'rev-parse', 'HEAD');
-    for (const pull of candidates) {
-      const failure = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Train: pull request #${pull.number} from ${pull.branch}`, pull.head).then(
-        () => undefined,
-        (error: unknown) => error,
-      );
-      if (failure === undefined) {
-        merged.push(pull);
-        continue;
-      }
-      // Anything but a conflict, such as a signer that can't sign, would leave every pull request out and the train empty (#1905).
-      const conflicted = (await git(dir, 'ls-files', '--unmerged')) !== '';
-      await git(dir, 'merge', '--abort').catch(() => undefined);
-      if (!conflicted) {
-        throw failure;
-      }
-      leftOut.push(pull);
-    }
-    empty = merged.length === 0 && leftOut.length === 0;
-    renew = renews(failed, merged);
-    if (open) {
-      await retire({ cwd, github, repo }, open, renew, empty);
-    }
-    await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${TRAIN_BRANCH}`);
-    sha = await git(dir, 'rev-parse', 'HEAD');
-  } finally {
-    await git(cwd, 'worktree', 'remove', '--force', dir);
+  const built = await mergeRiders(cwd, candidates, MAIN, ({ number, branch }) => `Train: pull request #${number} from ${branch}`);
+  const { merged, leftOut } = built;
+  const empty = merged.length === 0 && leftOut.length === 0;
+  const renew = renews(failed, merged);
+  if (open) {
+    await retire({ cwd, github, repo }, open, renew, empty);
   }
+  await git(cwd, 'push', '-q', '--force', 'origin', `${built.sha}:refs/heads/${TRAIN_BRANCH}`);
   if (open && empty) {
     return;
   }
   const body = trainBody(merged, leftOut);
-  const members = (pulls: Rider[]) => pulls.map(({ number, head }) => ({ pull_request: number, head }));
-  const record = (number: number) =>
-    recordTrain(cwd, TRAIN_BRANCH, number, open ? { kind: 'regular', trigger: 'rebuild', parentSha: open.headSha } : { kind: 'regular', trigger: 'build' }, {
-      sha,
-      base,
-      members: members(merged),
-      leftOut: members(leftOut),
-    });
+  const origin: Origin = open ? { kind: 'regular', trigger: 'rebuild', parentSha: open.headSha } : { kind: 'regular', trigger: 'build' };
+  const record = (number: number) => recordTrain(cwd, TRAIN_BRANCH, number, origin, buildOf(built));
   if (open && !renew) {
     await gh.updatePullRequestBody(github, repo, open.number, body);
     record(open.number);

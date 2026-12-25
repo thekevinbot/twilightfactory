@@ -30,7 +30,7 @@ export const splitFailedTrain = async (
     ...(run === undefined ? {} : { parentRun: run }),
   };
   const onto = await baseOf(cwd, failed.headSha);
-  // Side by side: each has a worktree of its own, and one that fails must not hold back the other.
+  // Side by side: one that fails must not hold back the other.
   const halves = await Promise.allSettled(
     splitTrain(riders).map((half, index) => (half.length > 0 ? startFixTrain(cwd, github, repo, names[index] ?? '', half, onError, origin, onto) : false)),
   );

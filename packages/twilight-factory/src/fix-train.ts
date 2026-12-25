@@ -1,6 +1,3 @@
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import * as gh from 'twilight-gh';
 import { type Build, type Member, type Origin, recordTrain } from './train-lineage.js';
 import { stillCurrent } from './train-tick-scope.js';
@@ -126,15 +123,6 @@ export const git = (cwd: string, ...args: string[]) =>
       })
     : pastRefLocks(args, () => run(cwd, args));
 
-// A checkout without an identity still merges; tf's own carries the bot's.
-export const identity = async (cwd: string) =>
-  (await git(cwd, 'config', 'user.email').then(
-    () => true,
-    () => false,
-  ))
-    ? []
-    : ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'];
-
 // A pull request to merge into a train, at the head the tick fetched.
 export interface Rider {
   number: number;
@@ -144,35 +132,74 @@ export interface Rider {
 
 export const riderOf = ({ number, head, headSha }: gh.OpenPull): Rider => ({ number, branch: head, head: headSha });
 
+// What git needs to write a commit in this checkout. One without an identity still merges; tf's own carries the bot's.
+const committer = async (cwd: string) => {
+  const [email, sign] = await Promise.all([
+    git(cwd, 'config', 'user.email').catch(() => ''),
+    git(cwd, 'config', '--type=bool', 'commit.gpgsign').catch(() => ''),
+  ]);
+  return {
+    as: email === '' ? ['-c', 'user.name=twilight factory', '-c', 'user.email=tf@localhost'] : [],
+    signed: sign === 'true' ? ['-S'] : [],
+  };
+};
+
+const inHistory = (cwd: string, commit: string, tip: string) =>
+  git(cwd, 'merge-base', '--is-ancestor', commit, tip).then(
+    () => true,
+    () => false,
+  );
+
+// Merges each rider's head onto `onto`, each with a merge commit of its own; one that conflicts is left out. git writes the merges without a checkout: making a worktree of a whole repository took most of a build (#3396).
+// Anything but a conflict, such as a signer that can't sign, fails the build: it would leave every rider out (#1905).
+export const mergeRiders = async (cwd: string, riders: Rider[], onto: string, title: (rider: Rider) => string) => {
+  const { as, signed } = await committer(cwd);
+  const [base = '', baseTree = ''] = (await git(cwd, 'rev-parse', onto, `${onto}^{tree}`)).split('\n');
+  const merged: Rider[] = [];
+  const leftOut: Rider[] = [];
+  let sha = base;
+  let tree = baseTree;
+  for (const rider of riders) {
+    const result = await git(cwd, 'merge-tree', '--write-tree', '--no-messages', sha, rider.head).catch((error: { code?: unknown }) => {
+      if (error.code === 1) {
+        return null;
+      }
+      throw error;
+    });
+    if (result === null) {
+      leftOut.push(rider);
+      continue;
+    }
+    merged.push(rider);
+    // Its commits came with an earlier rider's: git merge makes no commit then either.
+    if (result === tree && (await inHistory(cwd, rider.head, sha))) {
+      continue;
+    }
+    tree = result;
+    sha = await git(cwd, ...as, 'commit-tree', ...signed, '-p', sha, '-p', rider.head, '-m', title(rider), tree);
+  }
+  return { sha, base, merged, leftOut };
+};
+
+const membersOf = (riders: Rider[]): Member[] => riders.map(({ number, head }) => ({ pull_request: number, head }));
+
+export const buildOf = ({ sha, base, merged, leftOut }: Awaited<ReturnType<typeof mergeRiders>>): Build => ({
+  sha,
+  base,
+  members: membersOf(merged),
+  leftOut: membersOf(leftOut),
+});
+
 // Rebuilds the branch from main with each pull request's head; one that conflicts is left out. Returns what it built; its members
 // are the ones merged (#2721). The caller has just fetched main and every head. A split passes `onto`, its failed train's
 // base, so each half tests a subset of what failed (#3535).
 // An open fix train passes its own branch, so it keeps its pull request when its lowest member leaves (#2230).
 // Each merge names its pull request's branch, as a regular train's does, so tf throughput counts its issue (#2727).
 export const buildFixTrain = async (cwd: string, riders: Rider[], branch: string, onto = 'refs/remotes/origin/main'): Promise<Build> => {
-  const dir = await mkdtemp(path.join(tmpdir(), `tf-${branch}-`));
-  await git(cwd, 'worktree', 'add', '-q', '--detach', dir, onto);
-  const members: Member[] = [];
-  const leftOut: Member[] = [];
-  try {
-    const as = await identity(dir);
-    const base = await git(dir, 'rev-parse', 'HEAD');
-    const inOrder = riders.toSorted((a, b) => a.number - b.number);
-    for (const { number, branch: from, head } of inOrder) {
-      const merged = await git(dir, ...as, 'merge', '-q', '--no-ff', '-m', `Fix train: pull request #${number} from ${from}`, head).then(
-        () => true,
-        () => false,
-      );
-      if (!merged) {
-        await git(dir, 'merge', '--abort').catch(() => undefined);
-      }
-      (merged ? members : leftOut).push({ pull_request: number, head });
-    }
-    await git(dir, 'push', '-q', '--force', 'origin', `HEAD:refs/heads/${branch}`);
-    return { sha: await git(dir, 'rev-parse', 'HEAD'), base, members, leftOut };
-  } finally {
-    await git(cwd, 'worktree', 'remove', '--force', dir);
-  }
+  const inOrder = riders.toSorted((a, b) => a.number - b.number);
+  const built = await mergeRiders(cwd, inOrder, onto, ({ number, branch: from }) => `Fix train: pull request #${number} from ${from}`);
+  await git(cwd, 'push', '-q', '--force', 'origin', `${built.sha}:refs/heads/${branch}`);
+  return buildOf(built);
 };
 
 export type GitHub = ReturnType<typeof gh.client>;

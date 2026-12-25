@@ -12,6 +12,7 @@ import {
   warmTrain,
 } from '../../../utils/train.ts';
 import {
+  git,
   pushCommit,
   pushTrain,
   trainCheckout,
@@ -53,6 +54,28 @@ type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 // Whether the train is built on main.
 const onMain = ({ origin, main }: Checkout) =>
   commitsOn(origin, 'train').has(main);
+
+/** A pull request made on top of another carries the other's commits, so the two can ride one train (#3396). */
+describe('A feeder made on top of another', () => {
+  /** #12 already brings all of #15's commits, so #15 needs no merge of its own, but the train still lands it. */
+  test('It names both on the train and merges the shared commits once', async () => {
+    const checkout = await trainCheckout(repo, [12, 15]);
+    const { origin, cwd, main, heads } = checkout;
+    const onTop = heads.get(15) ?? '';
+    heads.set(12, pushCommit(cwd, onTop, 'refs/pull/12/head', 'pr-12.txt'));
+    const { github } = await startTrain(
+      checkout,
+      trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
+    );
+    const body = await trainBody(github);
+    expect(body).toContain(`#12 at ${heads.get(12)}`);
+    expect(body).toContain(`#15 at ${onTop}`);
+    expect(ridersOn(checkout, 'train')).toEqual([12, 15]);
+    expect(
+      git(origin, 'rev-list', '--merges', '--count', 'train', '--not', main),
+    ).toBe('1');
+  });
+});
 
 /** A feeder GitHub marks as conflicting with main waits for its own agent to resolve it, so the train goes without it. */
 describe('A feeder that conflicts with main', () => {
