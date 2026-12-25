@@ -137,7 +137,8 @@ export const mountChat = aside => {
     if (message === '' && images.length === 0) {
       return;
     }
-    const sending = images.map(({ type, data }) => ({ type, data }));
+    const sent = images;
+    const sending = sent.map(({ type, data }) => ({ type, data }));
     box.value = '';
     images = [];
     showImages();
@@ -147,6 +148,11 @@ export const mountChat = aside => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(sending.length > 0 ? { message, images: sending } : { message }),
     }).then(whyFailed, () => "The review site's server did not answer.");
+    if (failure !== undefined) {
+      box.value = [message, box.value].filter(Boolean).join('\n');
+      images = [...sent, ...images];
+      showImages();
+    }
     turns.fail(failure);
     send.disabled = false;
   });
