@@ -91,6 +91,18 @@ describe('A new comment on a pull request', () => {
     expect(stdout).toContain('.state/pr/comment.md');
   });
 
+  /** tf fetches the trains to see whether one names the pull request its culprit. That can fail, and the comment is still work. */
+  test('It starts the agent while git cannot reach GitHub', async () => {
+    const { checkout, sha } = open();
+    git(checkout.cwd, 'fetch', '-q', 'origin');
+    git(checkout.cwd, 'remote', 'set-url', 'origin', '/nowhere');
+    const loop = await looked(checkout, sha, [
+      comment(1, 'Please also handle a null input.', '2026-12-14T12:00:00Z'),
+    ]);
+    await until(() => loop.starts().length > 0);
+    expect(loop.starts().map(({ number }) => number)).toEqual([95]);
+  });
+
   /** A bot that comments after each push would restart the agent after every delivery (#799). */
   test('A bot’s comment starts no agent', async () => {
     const { checkout, sha } = open();
