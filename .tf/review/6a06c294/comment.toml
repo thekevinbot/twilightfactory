@@ -1,0 +1,14 @@
+target = "commit"
+commit = "2ed0948c4"
+file = "packages/twilight-factory/src/train.ts"
+line = 209
+column = 1
+level = 1
+comment = """
+Changed: Right after tf pushes a train, a second look no longer builds and opens the same train again. It also no longer blames the next pull request for the failure of the train before it.
+Why: tf judged its trains by its copy of GitHub, which is a few seconds behind its own pushes. Crowded test runs showed it (#3396).
+Risk: It touches what tf pushes and whom it sends back to an agent. If it is wrong, a train could wait for a run that never comes.
+Check: That a failed train of one pull request still sends that pull request to its agent, and the next train goes on without it.
+"""
+source = "systemd-stubs-2"
+created = 2026-12-26T06:11:22Z
