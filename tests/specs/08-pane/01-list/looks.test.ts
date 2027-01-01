@@ -79,6 +79,12 @@ describe('The icon and dot of a waiting issue', () => {
       term.getByText(/●(?= tests running \(plain\))/),
     ).toHaveFgColor(SUCCESS);
   });
+
+  /** A release waits on Kevin too, so its button stands out the same way, and steps back when there is none (#571). */
+  test('The release button is a warning while a release is due', async () => {
+    const { term } = claude();
+    await expectTerminal(term.getByText('release due')).toHaveFgColor(WARNING);
+  });
 });
 
 /** #91's agent works on, with the spinning dot held on its first frame. */

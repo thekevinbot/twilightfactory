@@ -1,15 +1,20 @@
 /** The status row while main fails: it names the issue whose agent is fixing it (#612). */
+import { expect as expectTerminal } from 'curtaincall-cli';
 import { describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
   claudePerTest,
   openIssue,
   repo,
+  sharedClaude,
   shown,
 } from '../../../utils/claude.ts';
 import { mainRun } from '../../../utils/store.ts';
 
 const FIXING = 'fixing #93';
+// Claude Code's dark theme, drawn in truecolor: an error, and what it dims text to.
+const ERROR = 'ff6b80';
+const DIMMED = '999999';
 
 /** Main's newest run failed, and tf filed #93 for it. An older tf once asked Kevin a question there. */
 describe('Main fails and has its issue', () => {
@@ -52,7 +57,8 @@ describe('Main fails and has its issue', () => {
  * one somebody stopped, and says why only in the job's annotation.
  */
 describe('Main fails and has no issue', () => {
-  const claude = claudePerTest({
+  const claude = sharedClaude({
+    env: { COLORTERM: 'truecolor' },
     world: storedWorld(head => ({
       'runs/2.json': mainRun(2, head, {
         conclusion: 'cancelled',
@@ -81,6 +87,13 @@ describe('Main fails and has no issue', () => {
       .join('\n');
     expect(screen).toMatch(/🔴 +◯? *failing/);
     expect(screen).not.toMatch(/fixing|\bred\b/);
+  });
+
+  /** Its dot is the one thing on the row that has to stand out (#992). Nothing is released from a main that fails, so the button steps back (#571). */
+  test('Its dot is the colour of an error, and the release button is dim', async () => {
+    const { term } = claude();
+    await expectTerminal(term.getByText(/◯(?= *failing)/)).toHaveFgColor(ERROR);
+    await expectTerminal(term.getByText(/release(?= )/)).toHaveFgColor(DIMMED);
   });
 });
 
