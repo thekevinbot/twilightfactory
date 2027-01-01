@@ -15,6 +15,7 @@ import type { Arrow } from './table';
 import { isSettingInput, settingsMove } from './settings';
 import { STATUS_KEYS, askView, statusRow } from './status-row';
 import { workerGuard } from './worker-guard';
+import { agentHooks } from './agent-hooks';
 import { sessionHooks } from './session-hooks';
 import type { Fading, Running, Snapshot } from '../types';
 
@@ -72,6 +73,7 @@ export const register: Register = on => {
   agentRows(on);
 
   sessionHooks(on);
+  agentHooks(on);
 
   // When what the pane draws changes, Claude Code keeps the ring at its index and raises no ui.focus (#693). A row
   // still drawn gets the ring back once that frame is drawn (#718, #2079); one gone is

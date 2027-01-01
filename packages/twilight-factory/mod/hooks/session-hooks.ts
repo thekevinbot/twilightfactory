@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code';
 import type { Register } from 'claude-code';
-import { agentEnded, agentRequest, followTranscripts } from './agent-requests';
+import { agentRequest, followTranscripts } from './agent-requests';
 import { serveStarts } from './agents';
 import { STEADY_MS, backoff } from './backoff';
 import { serveToggles } from './epics';
@@ -19,7 +19,6 @@ import { keepShownReviewServed } from './review';
 import { relayAgain, relayChat } from './session-chat';
 import { serveViews } from './status-row';
 import { about } from './prompts';
-import { withPremise } from './worker-guard';
 import type { Opened, Snapshot } from '../types';
 
 const opened = atom({ plugin: 'tf', key: 'opened' } as const, { number: 0 } as Opened, { shape: 'opened-1' });
@@ -32,7 +31,7 @@ const REFRESH_MS = 60_000;
 const AGENTS_MS = 500;
 
 // The session's hooks: its start runs the loop, follows its output and reads the state, and a loaded session reads it again.
-// The rest follow agents and add tf to the prompt.
+// The rest add tf to the prompt and open its pane.
 export function sessionHooks(on: Parameters<Register>[0]) {
   // One refresh at a time: a slow one must not overlap the next tick, or it starts a second agent in a worktree.
   // A change during a refresh folds into one more after it, since that refresh may have read GitHub before it.
@@ -271,28 +270,5 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     session.paneRows = wanted(await read($, snapshot), await read($, opened));
     await $.ui.open({ id: PANE, title: TITLE, rows: session.paneRows });
     return { text: 'tf pane opened' };
-  });
-
-  // The issue rows and the issue view's agent row follow agents as they start and stop.
-  on('agent.spawn', async ($, e, next) => {
-    const started = await next(e);
-    void refreshAgents($).catch(() => undefined);
-    $.ui.invalidate('ui.render');
-    return started;
-  });
-
-  // tf's machines read a tf-worker's end from its state file (#805).
-  on('turn.complete', async ($, e, next) => {
-    const ended = await next(e);
-    if (e.agentId) {
-      await agentEnded($, e.agentId, e.reason === 'answer').catch(() => undefined);
-    }
-    return ended;
-  });
-
-  on('agent.report', async ($, e, next) => {
-    const reported = await withPremise($, e, await next(e));
-    $.ui.invalidate('ui.render');
-    return reported;
   });
 }
