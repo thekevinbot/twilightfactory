@@ -62,12 +62,12 @@ const paintPane = () => {
   if (!placed || tree === undefined) {
     return;
   }
-  const { columns } = room();
+  const { columns, rows } = room();
   // The mod often renders what it did before, which Ink takes 5 ms to draw.
-  const from = JSON.stringify([tree, columns, focused && ring, order.map(fieldIn)]);
+  const from = JSON.stringify([tree, columns, rows, focused && ring, order.map(fieldIn)]);
   if (from !== drawnFrom) {
     drawnFrom = from;
-    ({ lines, rects } = drawTree(tree, columns, { ringed: focused ? ringedControl() : undefined, fieldOf: fieldIn }));
+    ({ lines, rects } = drawTree(tree, { columns, rows: docked ? rows : 0 }, { ringed: focused ? ringedControl() : undefined, fieldOf: fieldIn }));
   }
   scroll = clamped(scroll);
   repaint();

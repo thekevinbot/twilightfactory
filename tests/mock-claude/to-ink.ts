@@ -118,12 +118,14 @@ const draw = (element: Element, drawing: Drawing, inverse: boolean, at: number):
   }
 };
 
-// The tree's lines at its full height, and where each of its controls is on them, in the controls' order.
-export const drawTree = (tree: Child, columns: number, drawing: Omit<Drawing, 'place'>) => {
+// The tree's lines at its full height, over at least `rows`, and where each of its controls is on them, in the controls' order.
+export const drawTree = (tree: Child, { columns, rows }: { columns: number; rows: number }, drawing: Omit<Drawing, 'place'>) => {
   const placed = new Map<Control, Rect>();
   // Ink has laid the tree out by the time it hands over an element.
   const place = (control: Control, element: DOMElement) => placed.set(control, rectOf(element));
-  const lines = renderToString(inText(tree, { ...drawing, place }, false, 0), { columns }).split('\n');
+  // In a box of its own: a tree that grows doesn't fill the pane, but what it places under its last row shows there.
+  const body = createElement(Box, { key: 'body', flexDirection: 'column', width: columns }, inText(tree, { ...drawing, place }, false, 0));
+  const lines = renderToString(createElement(Box, { flexDirection: 'column', minHeight: rows }, body), { columns }).split('\n');
   return { lines, rects: controls(tree).map(control => placed.get(control)) };
 };
 
