@@ -11,6 +11,7 @@ import {
   sharedClaude,
   shown,
 } from '../../../utils/claude.ts';
+import { modWithCli } from '../../../utils/agent-world.ts';
 import { admin } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { until } from '../../../utils/until.ts';
@@ -72,7 +73,8 @@ const signedOut = {
     await waitingSignIn();
     return checkout(repo);
   },
-  started: (term: Terminal) => shown(term.getByText('sign in to GitHub')),
+  // The end of the line that gives the code.
+  started: (term: Terminal) => shown(term.getByText(PAGE)),
 };
 
 // The code the chat gives.
@@ -102,9 +104,9 @@ describe('No GitHub token', () => {
   });
 });
 
-/** The code in the chat has been typed in on GitHub's page. */
-describe('Once the code is entered', () => {
-  const claude = claudePerTest(signedOut);
+// The code in the chat is typed in on GitHub's page. Says whether tf read GitHub after it.
+const entered = (options: Parameters<typeof claudePerTest>[0]) => {
+  const claude = claudePerTest(options);
   let read = false;
   beforeEach(async () => {
     const { github, term } = claude();
@@ -121,10 +123,38 @@ describe('Once the code is entered', () => {
       20_000,
     );
   }, 60_000);
+  return () => read;
+};
+
+/** The code in the chat has been typed in on GitHub's page. */
+describe('Once the code is entered', () => {
+  const read = entered(signedOut);
 
   /** The part of tf that reads GitHub asked for a code of its own, which it showed nobody, and waited for that one. */
   test('tf reads GitHub', () => {
-    expect(read).toBe(true);
+    expect(read()).toBe(true);
+  });
+});
+
+/**
+ * The part of tf that reads GitHub ends when it finds no token, and starts again after the sign-in. On a busy machine it
+ * can take so long to end that the sign-in comes first.
+ */
+describe('Once the code is entered while the last reader of GitHub is still ending', () => {
+  const read = entered({
+    ...signedOut,
+    plugin: modWithCli(`
+      if (process.argv[2] === 'sync') {
+        process.on('exit', code => {
+          if (code) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
+        });
+      }
+    `),
+  });
+
+  /** Nothing started it again, so tf read nothing until its next look a minute later (#3396). */
+  test('tf reads GitHub', () => {
+    expect(read()).toBe(true);
   });
 });
 
