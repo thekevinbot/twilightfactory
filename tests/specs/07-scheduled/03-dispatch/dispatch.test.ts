@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runTf } from '../../../utils/command.ts';
+import { given } from '../../../utils/given.ts';
 import { agentsOnMain } from '../../../utils/scheduled.ts';
 import { mainRun, seedStore } from '../../../utils/store.ts';
 import { startTrain, warmTrain, trainStore } from '../../../utils/train.ts';
@@ -77,7 +78,7 @@ const loop = async ({ flaky, ci }: { flaky: number; ci: number }) => {
         .starts()
         .some(request => (request as { name?: string }).name === name),
     // The ids of the runs tf gave the agent to read.
-    given: (name: string) =>
+    handed: (name: string) =>
       JSON.parse(
         readFileSync(
           path.join(cwd, `.worktrees/agent-${name}/.state/runs/runs.json`),
@@ -132,23 +133,6 @@ describe('A scheduled agent that dispatches a workflow', () => {
     expect(await dispatches()).toEqual([]);
   });
 
-  /** An agent that is off costs no runner time on its own, but Kevin can still ask for one run of it (#2347). */
-  test('tf dispatches for an agent that is off only when asked to run it', async () => {
-    const { witnessed, dispatches, runNow } = await loop({
-      flaky: 20 * HOUR_MS,
-      ci: 40 * MINUTE_MS,
-    });
-    expect(await witnessed()).toBe(true);
-    expect(await dispatches('rest.yml')).toEqual([]);
-    await runNow('resting');
-    expect(
-      await polled(
-        () => dispatches('rest.yml'),
-        found => found.length > 0,
-      ),
-    ).toEqual([{ ref: 'main', inputs: { n: '3' } }]);
-  });
-
   /** The sync feeds the flaky run and the last CI run, so no tick lists runs itself (#2652, #3396). */
   test('tf lists no runs while the flaky agent waits for a quiet spell', async () => {
     const { witnessed, runReads } = await loop({
@@ -158,6 +142,28 @@ describe('A scheduled agent that dispatches a workflow', () => {
     expect(await witnessed()).toBe(true);
     expect(await runReads()).toEqual([]);
   });
+
+  /** tf has looked at all its agents, and the one that is off has no run. */
+  describe('That is off', () => {
+    const looked = given(async () => {
+      const started = await loop({ flaky: 20 * HOUR_MS, ci: 40 * MINUTE_MS });
+      await started.witnessed();
+      return started;
+    });
+
+    /** It costs no runner time on its own, but Kevin can still ask for one run of it (#2347). */
+    test('tf dispatches for an agent that is off only when asked to run it', async () => {
+      const { dispatches, runNow } = looked();
+      expect(await dispatches('rest.yml')).toEqual([]);
+      await runNow('resting');
+      expect(
+        await polled(
+          () => dispatches('rest.yml'),
+          found => found.length > 0,
+        ),
+      ).toEqual([{ ref: 'main', inputs: { n: '3' } }]);
+    });
+  });
 });
 
 /** tf looks at its scheduled agents once a refresh, a minute unless set, here a tenth of a second. */
@@ -166,7 +172,7 @@ describe('A scheduled agent whose workflow tf dispatched', () => {
 
   /** The run is for the agent to read, so tf starts it on that one and not on the one before. */
   test('It starts on that run once it ends', async () => {
-    const { dispatches, ends, startedAgent, given } = await loop({
+    const { dispatches, ends, startedAgent, handed } = await loop({
       flaky: 25 * HOUR_MS,
       ci: 40 * MINUTE_MS,
     });
@@ -174,6 +180,6 @@ describe('A scheduled agent whose workflow tf dispatched', () => {
     expect(startedAgent('tests-flaky')).toBe(false);
     ends(14);
     expect(await until(() => startedAgent('tests-flaky'))).toBe(true);
-    expect(given('tests-flaky')).toEqual([14]);
+    expect(handed('tests-flaky')).toEqual([14]);
   });
 });

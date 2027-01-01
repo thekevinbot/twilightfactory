@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { runTf } from '../../utils/command.ts';
+import { given } from '../../utils/given.ts';
 import { openPull } from '../../utils/train.ts';
 import { until } from '../../utils/until.ts';
 import { warmLoop } from '../../utils/warm-loop.ts';
@@ -21,36 +22,38 @@ const closed = async () =>
 
 /** Issue #91, whose agent opened pull request #92 from `issue-91`. */
 describe('tf close', () => {
-  /** Nobody names #92, and GitHub's own list holds none, so tf must find it in the copy. It closes before the issue (#1057). */
-  test("closes the open pull request on the issue's branch, then the issue, and reads nothing from GitHub", async () => {
-    const { sha, seed, github } = tf();
-    await seed({
-      'pull-requests/92.json': openPull(repo, 92, 'issue-91', sha, {
-        state: 'closed',
-      }),
-      'pull-requests/93.json': openPull(repo, 93, 'issue-91', sha),
+  /** The sync has read GitHub: #93 is open on the issue's branch, and #92 was closed before it. */
+  describe('With the pull request in the copy', () => {
+    given(async () => {
+      const { sha, seed } = tf();
+      await seed({
+        'pull-requests/92.json': openPull(repo, 92, 'issue-91', sha, {
+          state: 'closed',
+        }),
+        'pull-requests/93.json': openPull(repo, 93, 'issue-91', sha),
+      });
     });
-    expect(await close('91')).toEqual({ code: 0, stdout: '', stderr: '' });
-    expect(await closed()).toEqual([
-      `/repos/${repo}/pulls/93`,
-      `/repos/${repo}/issues/91`,
-    ]);
-    expect(
-      (await github.requests()).filter(({ method }) => method === 'GET'),
-    ).toEqual([]);
-  });
 
-  /** A failure there leaves the issue open, so Kevin can close it again (#1057, #1544). */
-  test('leaves the issue open and says so when its pull request fails to close', async () => {
-    const { sha, seed, github } = tf();
-    await github.refuseClose(93);
-    await seed({
-      'pull-requests/93.json': openPull(repo, 93, 'issue-91', sha),
+    /** Nobody names #93, and GitHub's own list holds none, so tf must find it in the copy. It closes before the issue (#1057). */
+    test("closes the open pull request on the issue's branch, then the issue, and reads nothing from GitHub", async () => {
+      expect(await close('91')).toEqual({ code: 0, stdout: '', stderr: '' });
+      expect(await closed()).toEqual([
+        `/repos/${repo}/pulls/93`,
+        `/repos/${repo}/issues/91`,
+      ]);
+      expect(
+        (await tf().github.requests()).filter(({ method }) => method === 'GET'),
+      ).toEqual([]);
     });
-    const { code, stderr } = await close('91');
-    expect(code).toBe(1);
-    expect(stderr).toMatch(/^tf: couldn't close #91: .*No closing today/);
-    expect(await closed()).toEqual([`/repos/${repo}/pulls/93`]);
+
+    /** A failure there leaves the issue open, so Kevin can close it again (#1057, #1544). */
+    test('leaves the issue open and says so when its pull request fails to close', async () => {
+      await tf().github.refuseClose(93);
+      const { code, stderr } = await close('91');
+      expect(code).toBe(1);
+      expect(stderr).toMatch(/^tf: couldn't close #91: .*No closing today/);
+      expect(await closed()).toEqual([`/repos/${repo}/pulls/93`]);
+    });
   });
 
   /**

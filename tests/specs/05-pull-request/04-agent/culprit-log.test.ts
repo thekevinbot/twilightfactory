@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, test } from 'vitest';
+import { given } from '../../../utils/given.ts';
 import {
   feeder,
   startTrain,
@@ -34,8 +35,8 @@ const LOG = [
 
 /** The parsed failures can miss some, so the agent reads each failed job's whole log from its failed step on. */
 describe("A culprit's failed run log", () => {
-  /** The log comes from the store's job log, with GitHub answering no reads. */
-  test("It writes the failed job's log from its failed step on into the culprit's worktree", async () => {
+  // tf has looked at #12's failed train.
+  const failed = given(async () => {
     const checkout = await trainCheckout(repo, [12]);
     pushHeads(checkout.cwd, checkout.heads);
     const sha = pushTrain(checkout.cwd, checkout.main, checkout.heads);
@@ -60,20 +61,19 @@ describe("A culprit's failed run log", () => {
       'job-logs/501.log': LOG,
     });
     await trainTicks(loop.output, 1);
+    return { cwd: checkout.cwd, env: loop.env };
+  });
+
+  /** The log comes from the store's job log, with GitHub answering no reads. */
+  test("It writes the failed job's log from its failed step on into the culprit's worktree", async () => {
+    const { cwd, env } = failed();
     const { stdout } = await promisify(execFile)('tf', ['prompt', 'pr', '12'], {
-      cwd: checkout.cwd,
-      env: { ...process.env, ...loop.env },
+      cwd,
+      env: { ...process.env, ...env },
     });
     expect(stdout).toContain('.state/pr/failed-run.log');
     const log = readFileSync(
-      path.join(
-        checkout.cwd,
-        '.worktrees',
-        'issue-12',
-        '.state',
-        'pr',
-        'failed-run.log',
-      ),
+      path.join(cwd, '.worktrees/issue-12/.state/pr/failed-run.log'),
       'utf8',
     );
     expect(log).toContain('AssertionError: expected 1 to be 2');

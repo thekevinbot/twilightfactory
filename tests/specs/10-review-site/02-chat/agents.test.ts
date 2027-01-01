@@ -3,7 +3,7 @@
  * the list gets a pane of its own (#2923). Each test has a new agent, as Claude Code writes one beside the transcript.
  */
 import type { Locator, Page } from 'playwright-core';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { boxOf, chatOf, dragTo, sharedChat } from '../../../utils/chat-site.ts';
 import { timeLeft } from '../../../utils/until.ts';
 
@@ -54,26 +54,38 @@ test('Clicking an agent opens its messages', async () => {
   await entry.getByText(FOUND).waitFor();
 });
 
-/** The pane sits beside the chat, takes any width, and follows the agent. */
-test('An agent dragged out of the list gets a resizable pane, and collapsing it puts the agent back', async () => {
+const paneOf = () =>
+  page.getByRole('region', { name: 'issue #9', exact: true });
+const dragOut = async () => {
   const chat = await boxOf(chatOf(page));
   await dragTo(page, button(), chat.x + chat.width + 200);
-  const pane = page.getByRole('region', { name: 'issue #9', exact: true });
-  await pane.getByText(FOUND).waitFor();
+  await paneOf().getByText(FOUND).waitFor();
+};
+
+/** The pane takes the agent's place in the list, and follows it. */
+test('An agent dragged out of the list gets a pane', async () => {
+  await dragOut();
   expect(await entry.count()).toBe(0);
-
   agent.says('Fixed the bug.');
-  await pane.getByText('Fixed the bug.').waitFor();
+  await paneOf().getByText('Fixed the bug.').waitFor();
+});
 
-  const { x } = await boxOf(pane);
-  await dragTo(
-    page,
-    page.getByRole('separator', { name: 'Resize issue #9' }),
-    x + 500,
-  );
-  expect(Math.abs((await boxOf(pane)).width - 500)).toBeLessThan(12);
+/** The agent has been dragged out of the list. */
+describe("An agent's pane", () => {
+  beforeEach(dragOut, HOOK_MS);
 
-  await pane.getByRole('button', { name: 'Collapse issue #9' }).click();
-  await pane.waitFor({ state: 'detached' });
-  await entry.waitFor();
+  /** It sits beside the chat, as wide as Kevin likes, until he is done with it. */
+  test('It can be resized, and collapsing it puts the agent back', async () => {
+    const { x } = await boxOf(paneOf());
+    await dragTo(
+      page,
+      page.getByRole('separator', { name: 'Resize issue #9' }),
+      x + 500,
+    );
+    expect(Math.abs((await boxOf(paneOf())).width - 500)).toBeLessThan(12);
+
+    await paneOf().getByRole('button', { name: 'Collapse issue #9' }).click();
+    await paneOf().waitFor({ state: 'detached' });
+    await entry.waitFor();
+  });
 });

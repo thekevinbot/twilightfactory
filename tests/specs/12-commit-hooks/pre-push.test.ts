@@ -32,9 +32,14 @@ describe('A push', () => {
     expect(output).toContain(sha);
   });
 
-  /** Commits origin has were checked when they were first pushed, and a delete pushes none. */
-  test('passes when origin has all its commits, and when it deletes a branch', () => {
+  /** Commits origin has were checked when they were first pushed. */
+  test('passes when origin has all its commits', () => {
     expect(clone.tryGit('push', 'origin', 'issue').status).toBe(0);
+  });
+
+  /** A delete pushes no commit. */
+  test('passes when it deletes a branch', () => {
+    clone.git('push', '-q', '--no-verify', 'origin', 'issue');
     expect(clone.tryGit('push', 'origin', '--delete', 'issue').status).toBe(0);
   });
 

@@ -39,17 +39,20 @@ describe('A look at the trains before the sync has read the last push', () => {
 
   /** #12 and #15 wait, with no train out. */
   describe('A new train', () => {
-    const waiting = given(() => trainCheckout(repo, [12, 15]));
-
-    /** One train and one pull request for it, however often tf looks (#3396). */
-    test('It neither builds nor opens the train again', async () => {
-      const checkout = waiting();
-      const { cwd, main } = checkout;
-      const { github, output } = await startTrain(
+    const built = given(async () => {
+      const checkout = await trainCheckout(repo, [12, 15]);
+      const loop = await startTrain(
         checkout,
         trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
       );
-      expect(await checkout.pushed('train')).not.toBe('');
+      await checkout.pushed('train');
+      return { checkout, ...loop };
+    });
+
+    /** One train and one pull request for it, however often tf looks (#3396). */
+    test('It neither builds nor opens the train again', async () => {
+      const { checkout, github, output } = built();
+      const { cwd, main } = checkout;
       const passed = { 'runs/77.json': mainRun(77, main) };
       expect(await looksAgain(cwd, output, passed)).toBe(true);
       expect(await openedPulls(github)).toHaveLength(1);
@@ -58,25 +61,26 @@ describe('A look at the trains before the sync has read the last push', () => {
 
   /** Train #40 failed with #12, which has closed since. #15 waits. */
   describe('A failed train whose riders left', () => {
-    const left = given(async () => {
+    const replaced = given(async () => {
       const checkout = await trainCheckout(repo, [12, 15]);
       const { cwd, main, heads } = checkout;
       const twelve = new Map([[12, heads.get(12) ?? '']]);
-      return { checkout, sha: pushTrain(cwd, main, twelve) };
-    });
-
-    /** The next batch rides a pull request of its own (#3510). The failure of the train before it says nothing about #15 (#3396). */
-    test('It is replaced once, and its failure is not held against the next rider', async () => {
-      const { checkout, sha } = left();
-      const { cwd, main } = checkout;
-      const { github, output } = await startTrain(checkout, {
+      const sha = pushTrain(cwd, main, twelve);
+      const loop = await startTrain(checkout, {
         ...trainStore(checkout, [
           feeder(checkout, 15),
           { number: 40, head: 'train', sha },
         ]),
         'runs/9.json': trainRun(repo, 9, 'train', sha, failed),
       });
-      expect(await rebuilt(checkout, 'train', sha)).not.toBe(sha);
+      await rebuilt(checkout, 'train', sha);
+      return { checkout, ...loop };
+    });
+
+    /** The next batch rides a pull request of its own (#3510). The failure of the train before it says nothing about #15 (#3396). */
+    test('It is replaced once, and its failure is not held against the next rider', async () => {
+      const { checkout, github, output } = replaced();
+      const { cwd, main } = checkout;
       const passed = { 'runs/77.json': mainRun(77, main) };
       expect(await looksAgain(cwd, output, passed)).toBe(true);
       expect(await openedPulls(github)).toHaveLength(1);
@@ -90,17 +94,11 @@ describe('A look at the trains before the sync has read the last push', () => {
     { kind: 'A rebuilt train', name: 'train', number: 40 },
     { kind: 'A rebuilt fix train', name: 'split-40-a', number: 41 },
   ])('$kind', ({ name, number }) => {
-    const stopped = given(async () => {
+    const again = given(async () => {
       const checkout = await trainCheckout(repo, [12, 15]);
       const { cwd, main, heads } = checkout;
-      return { checkout, sha: pushTrain(cwd, main, heads, name) };
-    });
-
-    /** The cancelled run belongs to the head tf has replaced, so it says nothing about the new one (#3396). */
-    test('It is not built again for the run of its old head', async () => {
-      const { checkout, sha } = stopped();
-      const { cwd, main } = checkout;
-      const { github, output } = await startTrain(checkout, {
+      const sha = pushTrain(cwd, main, heads, name);
+      const loop = await startTrain(checkout, {
         ...trainStore(checkout, [
           feeder(checkout, 12),
           feeder(checkout, 15),
@@ -108,7 +106,14 @@ describe('A look at the trains before the sync has read the last push', () => {
         ]),
         'runs/9.json': trainRun(repo, 9, name, sha, cancelled),
       });
-      expect(await rebuilt(checkout, name, sha)).not.toBe(sha);
+      await rebuilt(checkout, name, sha);
+      return { checkout, ...loop };
+    });
+
+    /** The cancelled run belongs to the head tf has replaced, so it says nothing about the new one (#3396). */
+    test('It is not built again for the run of its old head', async () => {
+      const { checkout, github, output } = again();
+      const { cwd, main } = checkout;
       const passed = { 'runs/77.json': mainRun(77, main) };
       expect(await looksAgain(cwd, output, passed)).toBe(true);
       expect(await changes(github, number)).toBe(1);

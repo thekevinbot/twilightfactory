@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright-core';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { addressOf } from '../../../utils/browser.ts';
 import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab } from '../../../utils/mod-tab.ts';
@@ -75,30 +75,42 @@ describe("The mod tab's status row", () => {
     expect(await page.locator('.mod-pane').isVisible()).toBe(false);
   });
 
-  /** A run on main is one press away, and the menu goes once it is asked for (#2109). */
-  test('The status opens a menu whose one item starts a plain run, and a toast says so', async () => {
-    const { page, github } = tab();
-    await status(page).locator('[data-action="status"]').click();
-    const items = popover(page).getByRole('button');
-    expect(await items.allTextContents()).toEqual(['trigger plain run']);
-    await page.keyboard.press('Escape');
-    await popover(page).waitFor({ state: 'hidden' });
-    await status(page).locator('[data-action="status"]').click();
-    await page.clock.install();
-    await items.click();
-    await toasts(page).waitFor();
-    expect(await toasts(page).textContent()).toBe(
-      'tf: started a plain run on main',
-    );
-    expect(await popover(page).isVisible()).toBe(false);
-    const runs = (await github.requests()).filter(({ absoluteUrl }) =>
-      absoluteUrl.endsWith('/actions/workflows/tests.yml/dispatches'),
-    );
-    expect(runs.map(({ body }) => JSON.parse(body).inputs.kind)).toEqual([
-      'plain',
-    ]);
-    await page.clock.fastForward(6000);
-    await toasts(page).waitFor({ state: 'detached' });
+  /** The status has been pressed. */
+  describe("The status's menu", () => {
+    const items = () => popover(tab().page).getByRole('button');
+    beforeEach(async () => {
+      const { page } = tab();
+      await status(page).locator('[data-action="status"]').click();
+      await items().waitFor();
+    }, 60_000);
+
+    /** Opening it starts nothing, so Kevin can look and leave (#2109). */
+    test('It has one item, and Escape closes it', async () => {
+      const { page } = tab();
+      expect(await items().allTextContents()).toEqual(['trigger plain run']);
+      await page.keyboard.press('Escape');
+      await popover(page).waitFor({ state: 'hidden' });
+    });
+
+    /** A run on main is one press away, and the menu goes once it is asked for (#2109). */
+    test('Its item starts a plain run, and a toast says so for a while', async () => {
+      const { page, github } = tab();
+      await page.clock.install();
+      await items().click();
+      await toasts(page).waitFor();
+      expect(await toasts(page).textContent()).toBe(
+        'tf: started a plain run on main',
+      );
+      expect(await popover(page).isVisible()).toBe(false);
+      const runs = (await github.requests()).filter(({ absoluteUrl }) =>
+        absoluteUrl.endsWith('/actions/workflows/tests.yml/dispatches'),
+      );
+      expect(runs.map(({ body }) => JSON.parse(body).inputs.kind)).toEqual([
+        'plain',
+      ]);
+      await page.clock.fastForward(6000);
+      await toasts(page).waitFor({ state: 'detached' });
+    });
   });
 
   /** Kevin turns tf up and down from here, and the choice has to outlive the page (#2108). */
