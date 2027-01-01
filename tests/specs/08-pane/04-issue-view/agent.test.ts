@@ -28,4 +28,13 @@ describe('An issue whose agent is at work', () => {
     // Claude Code's footer marks whose session is on screen.
     await shown(term.getByText('● issue #91'));
   });
+
+  /** What the agent does and where, without leaving the list for its session (#939). */
+  test('Its fourth tab shows the worktree and what the agent does there', async () => {
+    const { term } = claude();
+    term.write('4');
+    await shown(term.getByText(/^ *\S+\/\.worktrees\/issue-91 *$/m));
+    await shown(term.getByText(/· Read \S+/));
+    expect(term.getByText('The widget breaks').cells).toEqual([]);
+  });
 });
