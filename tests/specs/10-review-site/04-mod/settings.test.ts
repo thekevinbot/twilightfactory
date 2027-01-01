@@ -31,13 +31,18 @@ describe('A setting that is not on or off', () => {
     await field(page, 'theme').waitFor();
   }, 60_000);
 
-  /** tf reads a limit as a number, so 90 typed in a field must not be saved as text (#2108). */
-  test('What is typed is saved, and a number stays a number', async () => {
+  /** The field holds what is saved, and Enter saves what Kevin made of it (#2108). */
+  test('What is typed is saved with Enter', async () => {
     const { page } = tab();
     expect(await field(page, 'theme').inputValue()).toBe('light');
     await field(page, 'theme').fill('dark');
     await field(page, 'theme').press('Enter');
     await expect.poll(saved, { interval: 10 }).toMatchObject({ theme: 'dark' });
+  });
+
+  /** tf reads a limit as a number, so 90 typed in a field must not be saved as text (#2108). */
+  test('Its save button saves it too, and a number stays a number', async () => {
+    const { page } = tab();
     await field(page, 'limit').fill('90');
     await popover(page)
       .locator('.setting', { hasText: 'limit' })
