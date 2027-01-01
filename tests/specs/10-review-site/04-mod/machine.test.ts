@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { Locator, Page } from 'playwright-core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { openIssue, repo } from '../../../utils/claude.ts';
-import { modTab, openDrawn } from '../../../utils/mod-tab.ts';
+import { modTab, openDrawn, rowOf } from '../../../utils/mod-tab.ts';
 import { openPull } from '../../../utils/train.ts';
 import { git } from '../../../utils/train-git.ts';
 import { agentState } from '../../../utils/worktrees.ts';
@@ -94,6 +94,20 @@ describe("An open issue's machine", () => {
       expect(await lit(agent).allTextContents()).toEqual(['WAIT']);
       expect(await input(agent, 'alive')).toBe('yes');
     });
+
+    /** Its title stays where the click was, so a second look at the issue's own machine costs nothing (#2705). */
+    test('A second click puts it away again', async () => {
+      const { page } = tab();
+      const opener = page.getByRole('button', { name: 'agent machine' });
+      await opener.click();
+      await lit(machine(page, 'agent')).waitFor();
+      await opener.click();
+      await machine(page, 'agent')
+        .locator(':scope > .diagram')
+        .waitFor({ state: 'detached' });
+      expect(await opener.getAttribute('aria-expanded')).toBe('false');
+      expect(await lit(machine(page, 'issue')).count()).toBe(1);
+    });
   });
 
   /** #8's machine waits on its pull request's. */
@@ -111,6 +125,33 @@ describe("An open issue's machine", () => {
       expect(
         await pull.getByRole('link', { name: '#13' }).getAttribute('href'),
       ).toBe(`https://github.com/${repo}/pull/13`);
+    });
+  });
+
+  /** The flowchart comes from the README beside the machine, which an installed tf can lack. */
+  describe('With no flowchart to draw', () => {
+    beforeEach(async () => {
+      const { page } = tab();
+      await page.route('**/api/machine?*', async route => {
+        const answer = await route.fetch();
+        const { diagram: _, ...held } = await answer.json();
+        await route.fulfill({ json: held });
+      });
+      await rowOf(page, 7).locator('.title').click();
+      await machine(page, 'issue').locator('.states').waitFor();
+    }, 60_000);
+
+    /** It still says where the issue is (#2535). */
+    test('It lists its states, with the one it is in marked', async () => {
+      const states = machine(tab().page, 'issue').locator('.states li');
+      expect(await states.allTextContents()).toEqual(
+        expect.arrayContaining(['WAIT', 'AGENT', 'CLEANUP']),
+      );
+      expect(
+        await states
+          .and(tab().page.locator('[aria-current="true"]'))
+          .allTextContents(),
+      ).toEqual(['AGENT']);
     });
   });
 
