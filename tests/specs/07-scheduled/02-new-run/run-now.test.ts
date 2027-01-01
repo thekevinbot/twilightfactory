@@ -6,10 +6,10 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Locator } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   claudePerTest,
+  gone,
   openIssue,
   repo,
   rung,
@@ -74,16 +74,6 @@ const world = async (...dueNow: string[]) => {
 const HOOK_MS = 10_000;
 const DAY_MS = 24 * 60 * 60_000;
 
-const gone = (locator: Locator, timeout: number) =>
-  vi.waitFor(
-    () => {
-      if (locator.isVisible()) {
-        throw new Error(`still shown: ${locator}`);
-      }
-    },
-    { timeout, interval: 10 },
-  );
-
 type Term = ReturnType<ReturnType<typeof claudePerTest>>['term'];
 
 // Puts the keyboard on the robot button.
@@ -93,7 +83,7 @@ const toRobot = async (term: Term) => {
   term.write('\t');
   await shown(term.getByText('x close'), HOOK_MS);
   term.write('\x1b[A');
-  await gone(term.getByText('x close'), HOOK_MS);
+  await gone(term, 'x close');
   for (const key of [
     /review(?= +release)/,
     /(?<=review +)release/,
@@ -151,6 +141,16 @@ describe('The scheduled agents list', () => {
     await rung(term.getByText(/nightly(?= +\d{4}-)/));
     term.write('\x1b[B');
     await rung(term.getByText(/qa(?= +\d{4}-)/));
+  });
+
+  /** The list covers the status row, so Escape goes back to the button it came from and not to the row's start (#1239). */
+  test('Escape closes it, with the ring back on the robot button', async () => {
+    const { term } = claude();
+    term.write('\r');
+    await rung(term.getByText('Esc close'));
+    term.write('\x1b');
+    await rung(term.getByText(/🤖(?= +⚙)/));
+    await gone(term, 'Esc close');
   });
 
   /** Enter on qa in the list, which asks before it runs. */
