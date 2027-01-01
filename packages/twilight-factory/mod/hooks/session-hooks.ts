@@ -42,6 +42,7 @@ export function sessionHooks(on: Parameters<Register>[0]) {
   // And one reader of GitHub, the same way.
   let syncing = false;
   let syncStarted = 0;
+  let signedIn = 0;
   // Why it last died. It stands until a new one has read GitHub or stayed up a while, so the pane doesn't flicker between crashes.
   let syncCrash: string | undefined;
   const syncFailure = (): Partial<Snapshot> =>
@@ -93,6 +94,9 @@ export function sessionHooks(on: Parameters<Register>[0]) {
             mark(syncFailure());
             // The next refresh starts it again.
             retry();
+          } else if (signedIn >= syncStarted) {
+            // It had looked for a token before the loop signed in, and was still ending when that refresh came.
+            void refresh('tick');
           }
         });
     };
@@ -109,6 +113,9 @@ export function sessionHooks(on: Parameters<Register>[0]) {
           // The new loop listens, so the read this line brings is its own.
           if (line === 'changed: loop') {
             said = { ...said, restarting: undefined };
+          }
+          if (line === 'changed: sign-in') {
+            signedIn = Date.now();
           }
           void agentRequest($, home, line);
         },
