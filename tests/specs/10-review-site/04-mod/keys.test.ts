@@ -119,10 +119,14 @@ describe('The mod tab from the keyboard', () => {
   });
 
   /** The terminal's status row opens its run menu from the keyboard, and so does this one (#2109). */
-  test('Enter on the status row opens the run menu', async () => {
+  test('Enter on the status row opens the run menu, and Escape shuts it with the row still ringed', async () => {
     const { page } = tab();
     await press(page, 'ArrowUp', 'ArrowUp', 'Enter');
-    await page.getByRole('button', { name: 'trigger plain run' }).waitFor();
+    const run = page.getByRole('button', { name: 'trigger plain run' });
+    await run.waitFor();
+    await press(page, 'Escape');
+    await run.waitFor({ state: 'hidden' });
+    expect(await ringed(page)).toEqual(['status']);
   });
 
   /** Tab walks a page's rows as in any browser, and Enter is how a link opens there (#2104). */
@@ -225,6 +229,32 @@ describe('The mod tab from the keyboard', () => {
       .waitFor({ state: 'hidden' });
     expect(await rowNumbers(page)).toEqual([9, 8, 6, 5]);
     expect(await github.writes()).toEqual(before);
+  });
+
+  /** The rows he searched for stay until he is done with them: one Escape brings back the list, the next the prompt (#2109). */
+  test('Escape on a searched list shows every issue again', async () => {
+    const { page } = tab();
+    await press(page, 'ArrowUp', '/');
+    await page.keyboard.type('nobody yet');
+    await press(page, 'Enter', 'Escape');
+    expect(await rowNumbers(page)).toEqual([9, 8, 6, 5]);
+    expect(await ringed(page)).toEqual(['#9']);
+    await press(page, 'Escape');
+    expect(await ringed(page)).toEqual([]);
+  });
+
+  /** A click beside the pane takes the keys away from it, and the open issue is still what Escape is for (#2119). */
+  test('Escape closes an open issue after a click in the chat, but not while he types there', async () => {
+    const { page } = tab();
+    const view = page.locator('.mod-pane .issue-view h2');
+    await press(page, 'ArrowUp', 'Enter');
+    await view.getByText('#9 An epic').waitFor();
+    await prompt(page).click();
+    await press(page, 'Escape');
+    expect(await view.isVisible()).toBe(true);
+    await chatOf(page).getByText('Watch the trains.').click();
+    await press(page, 'Escape');
+    await view.waitFor({ state: 'detached' });
   });
 
   /** Enter opens the ringed issue in place of the list, and Escape comes back to the same row (#2119). */

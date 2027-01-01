@@ -105,6 +105,15 @@ describe('The review tab', () => {
     await shows(page, 'A known gap.');
   });
 
+  /** A link in the chat or an issue may name a flag of any level, so it opens over the level he had picked (#2589). */
+  test('A link to a flag of another level brings back all of them', async () => {
+    await level(page, 'L1').click();
+    await shows(page, 'Could lose work.');
+    await page.goto(`${site().url}#bb02`);
+    await shows(page, 'For the record.');
+    expect(await level(page, 'All').getAttribute('aria-pressed')).toBe('true');
+  });
+
   /** A reload, a shared link, and the browser's back and forward all land on the card Kevin was on (#1947). */
   test('The address names the card, through back, forward and a reload', async () => {
     await page.keyboard.press('ArrowRight');
@@ -132,6 +141,39 @@ describe('With no flags', () => {
   test('A flag written while the page is open shows without a reload', async () => {
     writeFlag(site().cwd, 'ab12', flag(3, 'Shows by itself.', 'issue #40'));
     await shows(page, 'Shows by itself.');
+  });
+});
+
+/** tf can't read the flags, as when one of them isn't a file it understands. */
+describe('With flags tf cannot read', () => {
+  const site = reviewSite({}, { prepare: cwd => landFlags(cwd, FLAGS) });
+  let page: Page;
+  beforeEach(async () => {
+    ({ page } = await openPage(site().url, opened =>
+      opened.route('**/api/reviews', route =>
+        route.fulfill({ status: 500, json: { error: 'no such flag' } }),
+      ),
+    ));
+    await ready(page, page.locator('#reviews').getByText('no such flag'));
+    await page.unroute('**/api/reviews');
+  }, 60_000);
+
+  /** The reason stands where the cards would be, and the next flag written has the page read them again (#1474, #1482). */
+  test('The page says why, and deals them once it can', async () => {
+    writeFlag(site().cwd, 'ab14', flag(0, 'Written since.', 'issue #5'));
+    await cardOf(page).waitFor();
+    expect(await page.locator('#reviews').textContent()).not.toContain(
+      'no such flag',
+    );
+  });
+
+  /** A flag that was put right tells the page nothing, so coming back to the tab has it ask again (#2182). */
+  test('Coming back to the tab reads them again', async () => {
+    const tab = (name: string) =>
+      page.locator('nav.pages').getByRole('link', { name, exact: true });
+    await tab('mod').click();
+    await tab('review').click();
+    await cardOf(page).waitFor();
   });
 });
 

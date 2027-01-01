@@ -190,6 +190,26 @@ describe("A pull request flag's diff", () => {
     ]);
   });
 
+  /** Once he has read all that lies between two changes, a gap with nothing in it would only be in the way (#1446). */
+  test('Two changes meet once the lines between them are shown', async () => {
+    const between = diffOf(page(), 'src/big.ts')
+      .locator('tr.expand')
+      .filter({ has: page().getByLabel('show lines above') })
+      .getByLabel('show lines below');
+    await expect
+      .poll(() => numbers(page()))
+      .toEqual([...range(2, 8), ...range(27, 34)]);
+    await between.click();
+    await expect
+      .poll(() => numbers(page()))
+      .toEqual([...range(2, 18), ...range(27, 34)]);
+    await between.click();
+    await expect.poll(() => numbers(page())).toEqual(range(2, 34));
+    expect(
+      await diffOf(page(), 'src/big.ts').locator('tr.expand').count(),
+    ).toBe(2);
+  });
+
   /** Files fold one by one, and stay folded when the card is drawn again (#1933). */
   test('Each file folds, and stays folded when another part of the diff changes', async () => {
     const notes = diffOf(page(), 'docs/notes.md');
