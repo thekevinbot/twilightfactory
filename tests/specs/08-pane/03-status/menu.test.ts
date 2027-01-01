@@ -89,5 +89,11 @@ describe("The status row's menu", () => {
         .toEqual([]);
       expect(await dispatches()).toEqual([]);
     });
+
+    /** The list is right under the menu, and Enter on one of its issues would open that instead (#954). */
+    test('Down goes no further than its last item', async () => {
+      await press(claude().term, KEY.down, KEY.down, KEY.enter);
+      await expect.poll(dispatches, { interval: 10 }).toHaveLength(1);
+    });
   });
 });

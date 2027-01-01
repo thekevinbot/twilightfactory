@@ -12,6 +12,7 @@ import {
   openIssue,
   rung,
   shown,
+  unrung,
 } from '../../../utils/claude.ts';
 import { KEY, press, step, takeKeys } from '../../../utils/pane.ts';
 import { viewTakesInput } from '../../../utils/claude-deaf.ts';
@@ -113,6 +114,16 @@ describe('A setting that is text', () => {
     await open(claude(), 'theme');
     await shown(claude().term.getByText('light'), 5000);
   }, 60_000);
+
+  /** A field's own ring is only its cursor, so its name is drawn reversed while the keys go there, and must not stay so (#1004). */
+  test('Down goes on to the next setting, and Up comes back', async () => {
+    const { term } = claude();
+    term.write(KEY.down);
+    await rung(term.getByText(/(?<=━ )off/));
+    await unrung(term.getByText('theme'));
+    term.write(KEY.up);
+    await rung(term.getByText('theme'));
+  });
 
   /** Left moves within the text, not to another button, so a typo is fixed in place (#1004). */
   test('It is edited in place, and Enter saves it', async () => {

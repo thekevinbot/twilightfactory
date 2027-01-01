@@ -35,6 +35,7 @@ describe('An issue whose agent is at work', () => {
     term.write('4');
     await shown(term.getByText(/^ *\S+\/\.worktrees\/issue-91 *$/m));
     await shown(term.getByText(/· Read \S+/));
+    expect(term.getByText('Nothing logged yet').cells).toEqual([]);
     expect(term.getByText('The widget breaks').cells).toEqual([]);
   });
 });

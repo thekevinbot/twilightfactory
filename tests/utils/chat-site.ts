@@ -70,17 +70,33 @@ export const boxOf = async (locator: Locator) => {
   return box;
 };
 
-// Drops a PNG named shot.png, its bytes given in base64, on the prompt box.
-export const dropImage = async (page: Page, png: string) => {
-  const files = await page.evaluateHandle(base64 => {
+// What a drop or a paste of a PNG named shot.png carries, its bytes given in base64.
+const carrying = (page: Page, png: string) =>
+  page.evaluateHandle(base64 => {
     const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
     const transfer = new DataTransfer();
     transfer.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
     return transfer;
   }, png);
+
+// Drops the image in `png` on the prompt box.
+export const dropImage = async (page: Page, png: string) => {
+  const files = await carrying(page, png);
   const box = chatOf(page).getByRole('textbox');
   await box.dispatchEvent('dragover', { dataTransfer: files });
   await box.dispatchEvent('drop', { dataTransfer: files });
+};
+
+// Pastes the image in `png` into the chat's box. Playwright's own dispatchEvent makes a paste with an empty clipboard.
+export const pasteImage = async (page: Page, png: string) => {
+  const files = await carrying(page, png);
+  await chatOf(page)
+    .getByRole('textbox')
+    .evaluate((box, clipboardData) => {
+      box.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData, cancelable: true }),
+      );
+    }, files);
 };
 
 // Drags `handle` to `x` with the mouse.
