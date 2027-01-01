@@ -83,6 +83,13 @@ const noRepo = (repo: string | undefined): Plugin => ({
   },
 });
 
+// The page's scripts are plain JavaScript, so Vite's inline map of each only doubled what a page load fetches.
+const noSourceMaps: Plugin = {
+  name: 'tf-no-source-maps',
+  enforce: 'post',
+  transform: code => ({ code, map: { mappings: '' } }),
+};
+
 // How often it looks for a loop that stopped. The ask is one connect to a socket on this machine.
 const RETRY_MS = 100;
 
@@ -240,7 +247,7 @@ export const reviewServer = async (checkout: string) => {
       },
       // One plugin list for every checkout: Vite keys its shared cache of prebuilt libraries on the plugins' names, and a
       // server whose key differs deletes that cache under the pages of servers already running (#3278).
-      plugins: [filesPage, noRepo(repo)],
+      plugins: [filesPage, noRepo(repo), noSourceMaps],
       // A cold cache found by discovery held the page's first load about 600ms after the URL printed; the page's
       // libraries named up front are built before it prints. A new library the page imports goes in this list.
       optimizeDeps: { noDiscovery: true, include: ['idiomorph', 'marked', 'mermaid', 'chart.js/auto'] },
