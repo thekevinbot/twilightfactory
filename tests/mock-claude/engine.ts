@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { listAgents, messagesOf, registerAgent, sendTo, spawnAgent, stopAgent, viewAgent } from './agents.ts';
 import { logLine } from './chat-log.ts';
-import { runProcess, spawnProcess } from './child.ts';
+import { endSpawned, runProcess, spawnProcess } from './child.ts';
 import { httpFetch } from './http-fetch.ts';
 import { focusByMod, invalidate, openPane, panes } from './pane.ts';
 import { byTimer, isPerson } from './person.ts';
@@ -30,15 +30,21 @@ const sleep = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-const after = (ms: number, act: () => unknown) => {
-  const timer = setTimeout(() => byTimer(act), ms);
-  return { cancel: () => clearTimeout(timer) };
+const timers = new Set<NodeJS.Timeout>();
+
+const cancelled = (timer: NodeJS.Timeout) => {
+  clearTimeout(timer);
+  timers.delete(timer);
 };
 
-const every = (ms: number, act: () => unknown) => {
-  const timer = setInterval(() => byTimer(act), ms);
-  return { cancel: () => clearInterval(timer) };
+const cancelling = (timer: NodeJS.Timeout) => {
+  timers.add(timer);
+  return { cancel: () => cancelled(timer) };
 };
+
+const after = (ms: number, act: () => unknown) => cancelling(setTimeout(() => byTimer(act), ms));
+
+const every = (ms: number, act: () => unknown) => cancelling(setInterval(() => byTimer(act), ms));
 
 const callTool = async ({ tool, task_id: task }: { tool: string; task_id: string }) => {
   if (tool !== 'TaskStop') {
@@ -80,3 +86,16 @@ export const engineFor = (root: string) => ({
   prompt: { submit: submitByMod },
   tool: { call: callTool },
 });
+
+const unanswered = () => Promise.withResolvers().promise;
+
+// Ends what a mod still had going when it was reloaded: its timers, its processes, and every call it makes from here on.
+export const cutOff = ($: ReturnType<typeof engineFor>) => {
+  timers.forEach(cancelled);
+  endSpawned();
+  for (const noun of Object.values<Record<string, unknown>>($)) {
+    for (const [name, call] of Object.entries(noun)) {
+      noun[name] = typeof call === 'function' ? unanswered : call;
+    }
+  }
+};

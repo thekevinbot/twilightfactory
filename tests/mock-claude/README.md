@@ -13,4 +13,4 @@ just test-real tests/specs/08-pane
 
 A spec that passes in one and fails in the other means the mock is wrong, and Claude Code is right. Fix the mock; don't change the spec to suit it.
 
-`build.ts` bundles it into one file before the specs start. `main.ts` is where it begins, `engine.ts` is what a mod gets as `$`, and `paint.ts` puts the screen together.
+`build.ts` bundles it into one file before the specs start. `main.ts` is where it begins, `engine.ts` is what a mod gets as `$`, and `paint.ts` puts the screen together. When a file in the mod's `hooks` folder changes, it bundles the mod again and loads that, as Claude Code does.

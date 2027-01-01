@@ -34,6 +34,10 @@ export const engineWith = (reads: Set<string>): Engine => ({
   },
 });
 
+export const dropHooks = () => {
+  added.length = 0;
+};
+
 // What the mod's `register` is given.
 export const on = (event: string, ...given: [Hook] | [Event, Hook]) => {
   const [matcher, hook] = given.length === 2 ? given : [{}, given[0]];

@@ -23,11 +23,20 @@ interface End {
 }
 
 const running = new Set<ChildProcess>();
+const spawned = new Set<ChildProcess>();
 
-export const endChildren = () => {
-  for (const child of running) {
+const end = (children: Set<ChildProcess>) => {
+  for (const child of children) {
     child.kill();
   }
+};
+
+// What the mod started with $.process.spawn, which ends with it.
+export const endSpawned = () => end(spawned);
+
+export const endChildren = () => {
+  end(running);
+  end(spawned);
 };
 
 const withEnv = (env: Record<string, string> = {}) => ({ ...process.env, ...env });
@@ -51,7 +60,7 @@ export const runProcess = ([file = '', ...args]: string[], { cwd, env, input = '
 // $.process.spawn: its output as it comes, then how it ended. `throw` ends it at once, even while a `next` waits.
 export const spawnProcess = ({ argv: [file = '', ...args], cwd, env }: Start) => {
   const child = spawn(file, args, { cwd, env: withEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });
-  running.add(child);
+  spawned.add(child);
   const output = new PassThrough({ objectMode: true });
   const chunks: AsyncIterator<Chunk> = output[Symbol.asyncIterator]();
   const ended = Promise.withResolvers<End>();
@@ -60,7 +69,7 @@ export const spawnProcess = ({ argv: [file = '', ...args], cwd, env }: Start) =>
   child
     .on('error', error => output.destroy(error))
     .on('close', (code, signal) => {
-      running.delete(child);
+      spawned.delete(child);
       ended.resolve({ code, signal });
       output.end();
     });
