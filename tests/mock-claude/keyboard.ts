@@ -50,7 +50,7 @@ const PASSED = Symbol('passed');
 
 // Whether the mod left the key to Claude Code.
 const passes = async (site: { component: string; requestId: string }, key: string) => {
-  const e = { ...site, plugin: 'tf', key, ctrl: false, meta: false, shift: /^[A-Z]$/.test(key) };
+  const e = { ...site, plugin: 'tf', key: key === ' ' ? 'space' : key, ctrl: false, meta: false, shift: /^[A-Z]$/.test(key) };
   const slow = new Promise<symbol>(resolve => {
     setTimeout(resolve, HOOK_MS, PASSED);
   });

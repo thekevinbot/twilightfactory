@@ -44,10 +44,10 @@ describe('Searching the issue list', () => {
    * The field takes a moment to get the keys. Until then x, a and j acted on the ringed issue, and any other letter went to
    * the prompt and took the keys there with it, so the search never got them (#3396).
    */
-  test('Letters typed right after / all land in the field', async () => {
+  test('What is typed right after / all lands in the field', async () => {
     const { term } = claude();
-    await press(term, '/', 'x', 'a', 'j', 'l');
-    await shown(term.getByText('xajl  ⏎ go'));
+    await press(term, '/', 'x', 'a', ' ', '/', 'l');
+    await shown(term.getByText('xa /l  ⏎ go'));
   });
 
   /** A / opens the field only from the list. Taken in the field too, it would be lost from titles such as `a/b` (#1648). */
