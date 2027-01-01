@@ -20,8 +20,6 @@ import {
   trackMain,
 } from '../../../utils/worktrees.ts';
 
-const START_MS = 30_000;
-
 type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
@@ -56,7 +54,7 @@ describe('A failed rebuild', () => {
       );
       return pushCommit(cwd, main, 'refs/heads/main', 'new.txt');
     }),
-    started: term => shown(term.getByText('error TS2304'), START_MS),
+    started: term => shown(term.getByText('error TS2304')),
   });
 
   /** The error is there to act on, in the one place raw output belongs (#849). */
@@ -84,7 +82,7 @@ describe('Many failed rebuilds at once', () => {
 }`,
     ),
     started: term =>
-      shown(term.getByText(`tf: pulled main to abc123${FAILED}`), START_MS),
+      shown(term.getByText(`tf: pulled main to abc123${FAILED}`)),
   });
 
   /**
@@ -105,7 +103,7 @@ const unreachable = {
     git(cwd, 'config', 'branch.main.remote', 'gone');
     return main;
   }),
-  started: (term: Terminal) => shown(term.getByText(LABEL), START_MS),
+  started: (term: Terminal) => shown(term.getByText(LABEL)),
 };
 
 /** tf starts on a main whose remote isn't there. */
@@ -156,8 +154,7 @@ describe('A merged worktree tf keeps', () => {
       writeFileSync(path.join(edited, 'unsaved.txt'), '');
       return git(origin, 'rev-parse', 'main');
     }),
-    started: term =>
-      shown(term.getByText('fatal: cannot remove a locked'), START_MS),
+    started: term => shown(term.getByText('fatal: cannot remove a locked')),
   });
 
   /** tf's own reason is safe in the chat whole. Of git's, the chat says only that git failed (#852). */
@@ -179,7 +176,7 @@ describe('A main that tracks nothing', () => {
   const NOTICE =
     'tf: did not pull main: There is no tracking information for main';
   const claude = claudePerTest({
-    started: term => shown(term.getByText(NOTICE), START_MS),
+    started: term => shown(term.getByText(NOTICE)),
   });
 
   /** These are tf's own words for a choice it made, so the chat has them whole and nothing is an error (#849). */
@@ -210,7 +207,7 @@ if (process.argv[2] === 'run') {
   }
 }`,
     ),
-    started: term => shown(term.getByText('tf: pulled main to'), START_MS),
+    started: term => shown(term.getByText('tf: pulled main to')),
   });
 
   /** tf restarts after each merge, and said the same of each kept worktree every time (#2237). */
@@ -229,8 +226,7 @@ describe('What tf says about one issue', () => {
   console.log('notice: pulled main to abc1234');
 }`,
     ),
-    started: term =>
-      shown(term.getByText('tf: pulled main to abc1234'), START_MS),
+    started: term => shown(term.getByText('tf: pulled main to abc1234')),
   });
 
   /** It belongs to the issue's row. The chat has only what concerns the whole repository, and none of tf's raw lines. */

@@ -35,7 +35,7 @@ describe('While tf still reads GitHub for the first time', () => {
     });
     // Two ticks, so at least one began with the fix train stored.
     const next = (await trainLooks(loop.output, 0, 0)) + 2;
-    if ((await trainLooks(loop.output, next, 30_000)) < next) {
+    if ((await trainLooks(loop.output, next)) < next) {
       throw new Error('tf did not look at the trains');
     }
   }, 60_000);

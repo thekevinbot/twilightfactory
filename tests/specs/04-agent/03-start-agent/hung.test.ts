@@ -30,7 +30,7 @@ const starts = async (claude: Claude) => {
         throw new Error('the agent has not started');
       }
     },
-    { timeout: 30_000, interval: 10 },
+    { timeout: timeLeft(), interval: 10 },
   );
 };
 

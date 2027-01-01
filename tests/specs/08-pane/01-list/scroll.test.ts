@@ -47,7 +47,7 @@ describe('A list taller than the pane', () => {
   const claude = claudePerTest({ world: storedWorld(issues) });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(label(FIRST)), 30_000);
+    await shown(term.getByText(label(FIRST)));
     await takeKeys(term, label(FIRST));
   }, 60_000);
 

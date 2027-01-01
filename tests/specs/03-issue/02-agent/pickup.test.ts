@@ -45,7 +45,7 @@ const issues = async () => {
     [
       ...new Set(loop.starts().map(({ kind, number }) => `${kind} #${number}`)),
     ].sort();
-  await until(() => names().length > 0, 30_000);
+  await until(() => names().length > 0);
   return { checkout, loop, names };
 };
 

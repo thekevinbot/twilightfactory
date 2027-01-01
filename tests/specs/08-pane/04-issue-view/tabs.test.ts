@@ -63,10 +63,10 @@ type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
 // Opens #91 and waits for `loaded`, which `tf issue` takes a Node start to answer.
 const open = async ({ term }: Claude, loaded: string) => {
-  await shown(term.getByText(ROW), 30_000);
+  await shown(term.getByText(ROW));
   await takeKeys(term, ROW);
   term.write(KEY.enter);
-  await shown(term.getByText(loaded), 30_000);
+  await shown(term.getByText(loaded));
 };
 
 const rowOf = ({ term }: Claude, text: string) =>

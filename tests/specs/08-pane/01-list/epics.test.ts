@@ -33,7 +33,7 @@ describe('An epic with open and closed sub-issues', () => {
   const at = (text: string) => claude().term.getByText(text).cells[0];
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(EPIC), 30_000);
+    await shown(term.getByText(EPIC));
     await takeKeys(term, EPIC);
     await shown(term.getByText('e expand'));
   }, 60_000);

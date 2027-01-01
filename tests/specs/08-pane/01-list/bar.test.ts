@@ -42,7 +42,7 @@ describe('The command bar', () => {
   });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(ASKING), 30_000);
+    await shown(term.getByText(ASKING));
     await takeKeys(term, REVIEWED);
   }, 60_000);
 

@@ -67,7 +67,7 @@ describe('A build that changes one package', () => {
   const ended = world(async () => {
     const source = await tfFromSource('twilight-train-machine');
     const loop = await started(await trainCheckout(repo, []), source.cli);
-    await trainTicks(loop.output, 1, 30_000);
+    await trainTicks(loop.output, 1);
     await source.buildChanged();
     return ending(loop);
   });
@@ -131,13 +131,12 @@ describe('A build that lands while the store changes', () => {
     const build = tfBuild();
     const checkout = await trainCheckout(repo, []);
     const loop = await started(checkout, build.cli);
-    await trainTicks(loop.output, 1, 30_000);
+    await trainTicks(loop.output, 1);
     const rest = busyStore(checkout.cwd);
     build.rebuild('');
     await polled(
       () => loop.output().split('\n'),
       printed => printed.includes(EXIT),
-      30_000,
     );
     rest();
     return ending(loop);

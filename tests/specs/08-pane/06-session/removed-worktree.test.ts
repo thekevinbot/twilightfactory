@@ -32,7 +32,7 @@ describe('A session whose worktree is gone', () => {
     build.rebuild(
       `if (process.argv[2] === 'run') { (await import('node:fs')).writeFileSync(${JSON.stringify(again)}, ''); }`,
     );
-    await until(() => existsSync(again), 15_000);
+    await until(() => existsSync(again));
     await seedStore(main.cwd, openIssue(92, 'Filed since'));
     await shown(claude.term.getByText('#92 Filed since')).catch(
       () => undefined,

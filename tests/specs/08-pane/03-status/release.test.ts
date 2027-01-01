@@ -29,7 +29,7 @@ describe('The release button', () => {
   });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText('#91 Newest issue'), 30_000);
+    await shown(term.getByText('#91 Newest issue'));
     await shown(term.getByText(DUE), 5000);
     await takeKeys(term, '#91 Newest issue');
     term.write(KEY.up);
@@ -114,7 +114,7 @@ describe('The release button', () => {
 describe('A click on the release button', () => {
   const claude = claudePerTest({
     gitHub: { released },
-    started: term => shown(term.getByText(DUE), 30_000),
+    started: term => shown(term.getByText(DUE)),
   });
   beforeEach(async () => {
     const { term } = claude();
@@ -135,7 +135,7 @@ describe('A click on the release button', () => {
 describe('A release that is due', () => {
   const claude = claudePerTest({
     gitHub: { released },
-    started: term => shown(term.getByText(DUE), 30_000),
+    started: term => shown(term.getByText(DUE)),
   });
   const quiet = async (term: Terminal) => {
     await gone(term, DUE);

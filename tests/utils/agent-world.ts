@@ -9,6 +9,7 @@ import { answerModel } from './model.ts';
 import { checkout } from './repo.ts';
 import { type Files, filesAt } from './store.ts';
 import { git } from './train-git.ts';
+import { timeLeft } from './until.ts';
 
 export const issue91 = (labels: string[] = []) =>
   openIssue(91, 'Fix the thing', {
@@ -69,7 +70,7 @@ export const agentAtWork = async (claude: Claude) => {
         throw new Error('the agent is not at work');
       }
     },
-    { timeout: 30_000, interval: 10 },
+    { timeout: timeLeft(), interval: 10 },
   );
 };
 

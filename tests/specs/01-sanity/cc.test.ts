@@ -20,8 +20,6 @@ const pkg = fileURLToPath(
 );
 const cli = path.join(pkg, 'dist/cli.js');
 
-const HOOK_MS = 60_000;
-
 const issues = {
   ...openIssue(91, 'Open and in review'),
   ...openIssue(90, 'Open and waiting'),
@@ -64,8 +62,7 @@ describe('oversight/tf-mod in a thin terminal', () => {
     world: storedWorld(issues),
     columns: 100,
     // Only tf's mod prints its loop's notices, and an idle checkout always gets this one, so the mod has loaded.
-    started: term =>
-      shown(term.getByText('tf: did not pull main'), HOOK_MS / 2),
+    started: term => shown(term.getByText('tf: did not pull main')),
   });
 
   /** Up from an empty prompt opens the pane, docked along the bottom. */

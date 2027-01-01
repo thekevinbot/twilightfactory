@@ -96,7 +96,7 @@ const tf = sharedLoop(
         ]),
       ),
     });
-    await tfStatus(cwd, env, 15_000);
+    await tfStatus(cwd, env);
   },
   {
     config: 'merge = "main"\n',

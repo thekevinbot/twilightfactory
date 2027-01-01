@@ -30,9 +30,9 @@ describe('After /clear', () => {
       { has: 'Said after it', without: SAID },
       'Only me.',
     );
-    await shown(term.getByText(ROW), HOOK_MS / 2);
+    await shown(term.getByText(ROW));
     term.submit(SAID);
-    await shown(term.getByText('Heard you.'), HOOK_MS / 2);
+    await shown(term.getByText('Heard you.'));
   }, HOOK_MS);
 
   /** No change on GitHub brings the pane back by itself, so the mod has to ask tf for its state again (#927, #1714). */
@@ -76,7 +76,7 @@ describe("After /clear, the review site's chat", () => {
     term.submit(SAID);
     await said(SAID).waitFor();
     // Typed during a turn, /clear waits for its end.
-    await shown(term.getByText('Done.'), HOOK_MS / 2);
+    await shown(term.getByText('Done.'));
   }, HOOK_MS);
   afterEach(() => site.stop());
 

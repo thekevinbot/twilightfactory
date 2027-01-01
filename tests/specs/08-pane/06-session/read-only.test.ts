@@ -29,7 +29,7 @@ describe('A later session opened beside it', () => {
       const { appendFileSync } = await import('node:fs');
       appendFileSync('.git/started-' + process.argv[2], '.');
     `),
-    started: term => shown(term.getByText(READ_ONLY), 30_000),
+    started: term => shown(term.getByText(READ_ONLY)),
   });
   // Whether the pane ever showed a crash meanwhile, as the next read would clear one.
   let crashed = false;
@@ -40,7 +40,7 @@ describe('A later session opened beside it', () => {
     const drawn = await until(() => {
       crashed ||= term.getByText('tf crashed').isVisible();
       return term.getByText(title).isVisible();
-    }, 15_000);
+    });
     if (!drawn) {
       throw new Error(`never showed "${title}"`);
     }
@@ -84,13 +84,13 @@ describe('A later session opened beside it', () => {
 describe('A later session left alone', () => {
   const claude = claudePerTest({
     behindOlder: true,
-    started: term => shown(term.getByText(READ_ONLY), 30_000),
+    started: term => shown(term.getByText(READ_ONLY)),
   });
   beforeEach(async () => {
     const { closeOlder, term } = claude();
     closeOlder();
     // Its own loop tries again every few seconds.
-    await until(() => !term.getByText(READ_ONLY).isVisible(), 30_000);
+    await until(() => !term.getByText(READ_ONLY).isVisible());
   }, 60_000);
 
   /** Kevin should not have to restart it to act from it, and with no loop at all tf would stop. */
@@ -115,12 +115,12 @@ describe('A later session', () => {
       },
     },
     // The row cuts the rest off.
-    started: term => shown(term.getByText(READ_ONLY), 30_000),
+    started: term => shown(term.getByText(READ_ONLY)),
   });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText('#91 Newest issue'), 30_000);
-    await shown(term.getByText('release due'), 30_000);
+    await shown(term.getByText('#91 Newest issue'));
+    await shown(term.getByText('release due'));
     await takeKeys(term, '#91 Newest issue');
     term.write(KEY.up);
     await rung(term.getByText('passing'));

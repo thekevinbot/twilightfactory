@@ -41,7 +41,7 @@ describe('A second tf sync', () => {
           throw new Error('the first sync has not read GitHub yet');
         }
       },
-      { timeout: HOOK_MS / 2, interval: 20 },
+      { timeout: timeLeft(), interval: 20 },
     );
   }, HOOK_MS);
   afterEach(async () => {

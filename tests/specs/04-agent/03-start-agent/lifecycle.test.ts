@@ -62,11 +62,7 @@ const pulls = async ({ github }: Claude) =>
 
 // For a hook: from an agent's answer, tf's push and its pull request can take a slow runner most of a second.
 const opensPull = (claude: Claude) =>
-  until(
-    'a pull request',
-    async () => (await pulls(claude)).length > 0,
-    HOOK_MS / 4,
-  );
+  until('a pull request', async () => (await pulls(claude)).length > 0);
 
 // Types a prompt that has the session start a subagent of its own, named `issue #91`.
 const startsOwn = async (claude: Claude, background: boolean) => {
@@ -84,7 +80,7 @@ const startsOwn = async (claude: Claude, background: boolean) => {
     },
   );
   claude.term.write('please take 91');
-  await shown(claude.term.getByText('please take 91'), HOOK_MS / 4);
+  await shown(claude.term.getByText('please take 91'));
   claude.term.write('\r');
 };
 
@@ -109,14 +105,9 @@ describe('An adopted subagent', () => {
       'the subagent at work',
       async () =>
         (await asked(claude(), 'You are the agent for the widget.')) > 1,
-      HOOK_MS / 4,
     );
     await seed(issue91(['claim']));
-    await until(
-      'the takeover',
-      () => stateOf(cwd, 91).state === 'working',
-      HOOK_MS / 4,
-    );
+    await until('the takeover', () => stateOf(cwd, 91).state === 'working');
     await answerModel(
       github.token,
       { has: 'You are the agent for the widget.', without: 'please take 91' },
@@ -160,11 +151,7 @@ describe("An agent's liveness", () => {
           `tf-claude-config-*/projects/*/*/subagents/agent-${stateOf(cwd, 91).agent}.jsonl`,
         ),
       )[0];
-    await until(
-      "#91's transcript",
-      () => transcript() !== undefined,
-      HOOK_MS / 4,
-    );
+    await until("#91's transcript", () => transcript() !== undefined);
     transcripts = path.dirname(transcript() ?? '');
   }, HOOK_MS);
 
@@ -221,10 +208,10 @@ describe('The a key over a finished agent', () => {
     await startsOwn(claude(), false);
     term.write('\x18');
     term.write('\t');
-    await shown(term.getByText('a start an agent'), HOOK_MS / 4);
+    await shown(term.getByText('a start an agent'));
     term.write('\r');
-    await shown(term.getByText('agent · completed'), HOOK_MS / 4);
-    await shown(term.getByText('start agent'), HOOK_MS / 4);
+    await shown(term.getByText('agent · completed'));
+    await shown(term.getByText('start agent'));
   }, HOOK_MS);
 
   /** For the a key as for the pane. The state file half is in 03-issue/02-agent/key.test.ts. */
@@ -237,7 +224,7 @@ describe('The a key over a finished agent', () => {
   describe('Once it started', () => {
     beforeEach(async () => {
       claude().term.write('a');
-      await until('the new agent', newAgent, HOOK_MS / 4);
+      await until('the new agent', newAgent);
     }, HOOK_MS);
 
     /** Claude Code slides the message in, so on a slow machine it is whole well after the agent is (#1276). */

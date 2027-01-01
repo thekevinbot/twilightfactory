@@ -8,7 +8,7 @@ const WIDE = 260;
 const RUNNING = /tests running \(plain\)/;
 
 const started: NonNullable<Parameters<typeof claudePerTest>[0]>['started'] =
-  term => shown(term.getByText(RUNNING), 30_000);
+  term => shown(term.getByText(RUNNING));
 
 /** A run began a minute ago, 412 of its 840 tests are done and none has failed. The last one that passed took 5 minutes. */
 describe('A run with no failures', () => {
@@ -57,9 +57,9 @@ describe('A run with a failure in a narrow pane', () => {
   const claude = claudePerTest({
     columns: 110,
     started: async term => {
-      await shown(term.getByText(/Claude Code v\d/), 30_000);
+      await shown(term.getByText(/Claude Code v\d/));
       term.submit('/twilightfactory');
-      await shown(term.getByText(/🟢 +●.* review +release due/), 30_000);
+      await shown(term.getByText(/🟢 +●.* review +release due/));
     },
     gitHub: {
       running: { done: 412, total: 840, failed: ['It opens the menu'] },
@@ -83,7 +83,7 @@ describe('A run whose first failure has a long name', () => {
     columns: 109,
     rows: 60,
     started: async term => {
-      await shown(term.getByText(/Claude Code v\d/), 30_000);
+      await shown(term.getByText(/Claude Code v\d/));
       term.submit('/twilightfactory');
       await started(term);
     },

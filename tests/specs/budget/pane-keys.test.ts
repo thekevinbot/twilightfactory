@@ -49,7 +49,7 @@ describe('A key in the pane', () => {
         () => shown(term.getByText(OLDER)),
       ],
     ];
-    await shown(term.getByText(NEWEST), 30_000);
+    await shown(term.getByText(NEWEST));
     await takeKeys(term, NEWEST);
     const times: Record<string, number[]> = {};
     for (let round = 0; round < ROUNDS; round += 1) {

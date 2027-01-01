@@ -112,7 +112,7 @@ describe('A second pull whose build fails the same way', () => {
       `after_pull = "git push -q origin origin/next:main; echo '${ERROR}'; exit 2"\n`,
     );
     ({ output } = await startTrain(checkout, trainStore(checkout, [])));
-    if (!(await until(() => output().includes(FAILED), 30_000))) {
+    if (!(await until(() => output().includes(FAILED)))) {
       throw new Error(`the first build did not fail:\n${output()}`);
     }
   }, 60_000);
@@ -139,7 +139,7 @@ describe('A failed build with a failed pull after it', () => {
   let world: Behind;
   let output: () => string;
   const says = async (text: string) => {
-    if (!(await until(() => output().includes(text), 30_000))) {
+    if (!(await until(() => output().includes(text)))) {
       throw new Error(`tf never said "${text}":\n${output()}`);
     }
   };
@@ -211,7 +211,7 @@ describe('A main tf cannot pull', () => {
       world = await behind();
       const { checkout, cwd } = world;
       ({ output } = await startTrain(checkout, trainStore(checkout, [])));
-      await until(() => notices(output(), PULL).length > 0, 30_000);
+      await until(() => notices(output(), PULL).length > 0);
       git(cwd, 'config', '--unset', 'branch.main.merge');
     }, 60_000);
 

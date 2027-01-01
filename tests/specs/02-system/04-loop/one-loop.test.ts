@@ -23,7 +23,7 @@ const running = async () => {
   whenDone(github.stop);
   const loop = await runLoop(cwd, github.env);
   whenDone(loop.stop);
-  await tfStatus(cwd, loop.env, 30_000);
+  await tfStatus(cwd, loop.env);
   return { cwd, loop };
 };
 
@@ -57,7 +57,7 @@ describe('A loop started after one was killed', () => {
     await loop.exited;
     const next = await runLoop(cwd, loop.env);
     whenDone(next.stop);
-    status = await tfStatus(cwd, loop.env, 30_000);
+    status = await tfStatus(cwd, loop.env);
   }, 60_000);
 
   /** Otherwise every `tf` command after a crash finds no loop (#1542). */

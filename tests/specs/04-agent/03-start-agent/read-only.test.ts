@@ -46,7 +46,7 @@ describe('A session that is not the active one', () => {
       files: openIssue(91, 'Open and in review'),
     }),
     // The row cuts the rest off.
-    started: term => shown(term.getByText('⚠ read-only: another'), 30_000),
+    started: term => shown(term.getByText('⚠ read-only: another')),
   });
 
   /** The a key names the reason and leaves the issue to the active session (#625). */

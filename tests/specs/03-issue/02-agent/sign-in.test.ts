@@ -121,7 +121,7 @@ const restarted = async () => {
     TF_GITHUB_CLIENT_ID: clientId,
     TF_REFRESH_MS: '200',
   });
-  const acted = await until(async () => (await dispatches(github)) > 0, 30_000);
+  const acted = await until(async () => (await dispatches(github)) > 0);
   first.stop();
   if (!acted) {
     throw new Error(`tf did not sign in:\n${first.output()}${first.errors()}`);
@@ -175,10 +175,7 @@ describe('Sign-in retry', () => {
       GH_CONFIG_DIR: await mkdtemp(path.join(tmpdir(), 'tf-gh-')),
       TF_GITHUB_CLIENT_ID: clientId,
     });
-    await until(
-      async () => (await signInState(clientId)) === 'expired',
-      30_000,
-    );
+    await until(async () => (await signInState(clientId)) === 'expired');
   }, 60_000);
   afterEach(async () => {
     loop.stop();

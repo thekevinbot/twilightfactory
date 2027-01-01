@@ -15,7 +15,6 @@ import { admin } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { until } from '../../../utils/until.ts';
 
-const BOOT_MS = 30_000;
 const PAGE = 'https://github.com/login/device';
 const TOKEN_URL = '/login/oauth/access_token';
 const clientId = `Iv1.${randomUUID().replaceAll('-', '')}`;
@@ -73,8 +72,7 @@ const signedOut = {
     await waitingSignIn();
     return checkout(repo);
   },
-  started: (term: Terminal) =>
-    shown(term.getByText('sign in to GitHub'), BOOT_MS),
+  started: (term: Terminal) => shown(term.getByText('sign in to GitHub')),
 };
 
 // The code the chat gives.
@@ -135,7 +133,7 @@ describe('No GitHub token, and no app to sign in with', () => {
   const claude = claudePerTest({
     env: { ...NO_TOKEN, TF_GITHUB_CLIENT_ID: '' },
     world: () => checkout(repo),
-    started: term => shown(term.getByText('no GitHub token'), BOOT_MS),
+    started: term => shown(term.getByText('no GitHub token')),
   });
 
   /** The pane said main was passing and nothing else, while tf read nothing and started nothing (#3396). */

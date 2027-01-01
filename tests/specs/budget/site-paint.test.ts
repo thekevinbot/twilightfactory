@@ -28,7 +28,7 @@ const tf = sharedLoop(
   repo,
   async ({ cwd, env, seed }) => {
     await seed(await busyMonth(cwd, config, repo));
-    await tfStatus(cwd, env, 15_000);
+    await tfStatus(cwd, env);
   },
   { env: { CLAUDE_CONFIG_DIR: config } },
 );

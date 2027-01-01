@@ -35,7 +35,7 @@ const tf = sharedLoop(repo, async ({ cwd, env, seed }) => {
     'runs/1.json': mainRun(1, head),
     'issues/91.json': storedIssue(repo, 91),
   });
-  await tfStatus(cwd, env, 15_000);
+  await tfStatus(cwd, env);
 });
 
 // A page in a context of its own, so no visit reads another's cache, on a server from serveWebPane.

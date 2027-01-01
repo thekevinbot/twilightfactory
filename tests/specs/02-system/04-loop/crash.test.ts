@@ -36,7 +36,7 @@ describe('A tf that crashes while the store changes', () => {
       loop.stop();
       await github.stop();
     });
-    await trainTicks(loop.output, 1, 30_000);
+    await trainTicks(loop.output, 1);
     const rest = busyStore(checkout.cwd);
     writeFileSync(path.join(checkout.cwd, 'crash'), '');
     await until(() => loop.errors().includes('something broke'), 10_000);

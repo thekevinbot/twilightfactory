@@ -38,7 +38,7 @@ const epic = {
 /** Two plain issues, with the prompt holding the keys. */
 describe('The prompt and the pane', () => {
   const claude = claudePerTest({ world: storedWorld(issues) });
-  beforeEach(() => shown(claude().term.getByText(NEWEST), 30_000), 60_000);
+  beforeEach(() => shown(claude().term.getByText(NEWEST)), 60_000);
 
   /** Up rings the newest open issue. After Escape typed text lands in the prompt, so the pane never traps the keys. */
   test('Up from an empty prompt gives the pane the keys on the newest open issue, and Escape hands them back', {
@@ -59,7 +59,7 @@ describe('An issue filed while the pane has the keys', () => {
   const claude = claudePerTest({ world: storedWorld(issues) });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(NEWEST), 30_000);
+    await shown(term.getByText(NEWEST));
     await takeKeys(term, NEWEST);
     term.write('j');
     await rung(term.getByText('#90 Older issue'));
@@ -81,10 +81,10 @@ describe('An issue opened from the list', () => {
   const claude = claudePerTest({ world: storedWorld(issues) });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(NEWEST), 30_000);
+    await shown(term.getByText(NEWEST));
     await takeKeys(term, NEWEST);
     term.write(KEY.enter);
-    await shown(term.getByText('Last line of the body'), 30_000);
+    await shown(term.getByText('Last line of the body'));
     await viewIsRead();
   }, 60_000);
 
@@ -112,7 +112,7 @@ describe("Vim's keys and the arrows on an expanded epic", () => {
   const claude = claudePerTest({ world: storedWorld(epic) });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText('#120 Nest the pane'), 30_000);
+    await shown(term.getByText('#120 Nest the pane'));
     await takeKeys(term, '#120 Nest the pane');
     term.write('e');
     await shown(term.getByText('#121 First child'));

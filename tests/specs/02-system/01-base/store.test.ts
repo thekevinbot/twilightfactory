@@ -24,7 +24,7 @@ beforeAll(async () => {
   });
   const loop = await runLoop(cwd, github.env);
   // tf takes most of a second to start.
-  await until(async () => (await filed()).length > 0, 30_000);
+  await until(async () => (await filed()).length > 0);
   return async () => {
     loop.stop();
     await github.stop();

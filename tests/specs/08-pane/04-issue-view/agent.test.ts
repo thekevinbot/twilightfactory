@@ -14,8 +14,8 @@ describe('An issue whose agent is at work', () => {
     const { term } = claude();
     await takeKeys(term, ROW);
     term.write(KEY.enter);
-    await shown(term.getByText('The widget breaks on empty input.'), 30_000);
-    await shown(term.getByText('agent · running'), 30_000);
+    await shown(term.getByText('The widget breaks on empty input.'));
+    await shown(term.getByText('agent · running'));
   }, 60_000);
 
   /** With an agent there is nothing to start, so the ring opens on the agent's row and one Enter leads to it (#938). */

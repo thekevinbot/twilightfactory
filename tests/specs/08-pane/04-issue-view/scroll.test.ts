@@ -28,10 +28,10 @@ describe('An issue longer than the pane', () => {
   });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(ROW), 30_000);
+    await shown(term.getByText(ROW));
     await takeKeys(term, ROW);
     term.write(KEY.enter);
-    await shown(term.getByText('A line of the issue'), 30_000);
+    await shown(term.getByText('A line of the issue'));
     await viewTakesInput();
   }, 60_000);
 
@@ -48,7 +48,7 @@ describe('An issue longer than the pane', () => {
     beforeEach(async () => {
       const { term } = claude();
       await scroll(term, KEY.down);
-      await shown(term.getByText(END), 30_000);
+      await shown(term.getByText(END));
       await gone(term, TABS);
     }, 60_000);
 

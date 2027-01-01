@@ -3,7 +3,6 @@ import { describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 
-const BOOT_MS = 30_000;
 const LAST = 101;
 const COUNT = 12;
 const END = 'further down the pane than it belongs';
@@ -34,9 +33,9 @@ describe('A dozen issues in a pane under the chat', () => {
     rows: 60,
     world: storedWorld(issues),
     started: async term => {
-      await shown(term.getByText(/Claude Code v\d/), BOOT_MS);
+      await shown(term.getByText(/Claude Code v\d/));
       term.submit('/twilightfactory');
-      await shown(term.getByText('#112 Issue 112'), BOOT_MS);
+      await shown(term.getByText('#112 Issue 112'));
     },
   });
 

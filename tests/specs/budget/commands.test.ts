@@ -22,7 +22,7 @@ const tf = sharedLoop(repo, async ({ cwd, sha, env, seed }) => {
     'releases/releases.json': [],
     'issues/91.json': storedIssue(repo, 91),
   });
-  await tfStatus(cwd, env, 15_000);
+  await tfStatus(cwd, env);
 });
 
 const median = (args: string[]) => {

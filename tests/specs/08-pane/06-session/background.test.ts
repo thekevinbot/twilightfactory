@@ -13,8 +13,7 @@ describe('A background Claude Code', () => {
     modelDelayMs: 0,
     launch: command =>
       `exec -a "claude bg-pty-host" bash -c "${command}; exit"`,
-    started: term =>
-      shown(term.getByText('tf: off in a background session'), 30_000),
+    started: term => shown(term.getByText('tf: off in a background session')),
   });
 
   // By the time a session answers its first message, a loop started with it has read GitHub.
@@ -22,7 +21,7 @@ describe('A background Claude Code', () => {
     const { github, term } = claude();
     await answerModel(github.token, { has: 'Anyone there?' }, 'Only me.');
     term.submit('Anyone there?');
-    await shown(term.getByText('Only me.'), 30_000);
+    await shown(term.getByText('Only me.'));
   }, 60_000);
 
   /** With no pane, no loop and no reader of GitHub, it can't act or use up the rate limit. */

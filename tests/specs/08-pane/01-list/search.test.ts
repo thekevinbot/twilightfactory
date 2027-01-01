@@ -16,7 +16,7 @@ describe('Searching the issue list', () => {
   });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText('#90 Open since last week'), 30_000);
+    await shown(term.getByText('#90 Open since last week'));
     await takeKeys(term, '#91 Open and in review');
   }, 60_000);
 

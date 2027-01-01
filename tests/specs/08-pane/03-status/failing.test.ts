@@ -30,7 +30,7 @@ describe('Main fails and has its issue', () => {
         ],
       }),
     })),
-    started: term => shown(term.getByText(FIXING), 30_000),
+    started: term => shown(term.getByText(FIXING)),
   });
 
   /** The fix never waits on Kevin, so the row doesn't say it does (#1481). tf's state stays out of Claude Code's own footer, so it is on the screen once (#743). */
@@ -69,7 +69,7 @@ describe('Main fails and has no issue', () => {
         ],
       }),
     })),
-    started: term => shown(term.getByText('failing'), 30_000),
+    started: term => shown(term.getByText('failing')),
   });
 
   /** Nobody is on it yet, so the row must not claim a fix. The word is failing, never red (#612). */
@@ -89,7 +89,7 @@ describe('GitHub refuses to start the tests on main', () => {
   const claude = claudePerTest({
     gitHub: { refuseDispatch: true },
     world: storedWorld({ 'runs/1.json': mainRun(1, 'a'.repeat(40)) }),
-    started: term => shown(term.getByText('tests dispatch failed'), 30_000),
+    started: term => shown(term.getByText('tests dispatch failed')),
   });
 
   /** "tests due" would read as if they were about to start, while nothing on main gets tested until the refusal ends (#1343). */
@@ -108,7 +108,7 @@ describe('A tests run on main was cancelled', () => {
     world: storedWorld(head => ({
       'runs/2.json': mainRun(2, head, { conclusion: 'cancelled' }),
     })),
-    started: term => shown(term.getByText(/passing|failing/), 30_000),
+    started: term => shown(term.getByText(/passing|failing/)),
   });
 
   /** A cancelled run says nothing about main, so the row must not call it a failure (#349). */

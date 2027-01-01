@@ -11,7 +11,6 @@ import {
 import { KEY, takeKeys } from '../../../utils/pane.ts';
 import { openPull } from '../../../utils/train.ts';
 
-const BOOT_MS = 30_000;
 const ROW = '#91 Draw markdown';
 const LINES = ['one', 'two', 'three', 'four'];
 const body = LINES.join('\n\n');
@@ -53,16 +52,16 @@ describe('An issue opened in a pane under the chat', () => {
     rows: 60,
     world: storedWorld(inReview),
     started: async term => {
-      await shown(term.getByText(/Claude Code v\d/), BOOT_MS);
+      await shown(term.getByText(/Claude Code v\d/));
       term.submit('/twilightfactory');
-      await shown(term.getByText(ROW), BOOT_MS);
+      await shown(term.getByText(ROW));
     },
   });
   beforeEach(async () => {
     const { term } = claude();
     await takeKeys(term, ROW);
     term.write(KEY.enter);
-    await shown(term.getByText('Esc back'), BOOT_MS);
+    await shown(term.getByText('Esc back'));
     await viewTakesInput();
   }, 60_000);
 

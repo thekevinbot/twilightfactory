@@ -55,7 +55,7 @@ const tf = sharedLoop(repo, async ({ cwd, env, seed }) => {
       state: 'merged',
     }),
   });
-  await tfStatus(cwd, env, 15_000);
+  await tfStatus(cwd, env);
 });
 
 let url = '';

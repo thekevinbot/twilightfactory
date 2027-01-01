@@ -76,7 +76,7 @@ if (process.argv[2] === 'run' && !existsSync('ended')) {
     // Wide enough that the status row doesn't cut the label.
     columns: 220,
     world: storedWorld(openIssue(91, 'Newest issue')),
-    started: term => shown(term.getByText(ROW), 30_000),
+    started: term => shown(term.getByText(ROW)),
   });
 
   /**

@@ -78,7 +78,7 @@ const list = {
     }),
     ...pull(96, 91, { mergeable: 'conflicting' }),
   }),
-  started: (term: Terminal) => shown(term.getByText(CONFLICTED), 30_000),
+  started: (term: Terminal) => shown(term.getByText(CONFLICTED)),
 };
 
 // The cells of the row that shows `text`.

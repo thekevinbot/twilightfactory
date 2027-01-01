@@ -25,7 +25,6 @@ import { mainRun } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
 
 const HOOK_MS = 60_000;
-const BOOT_MS = 30_000;
 
 // Claude Code's dark theme, drawn in truecolor.
 const WARNING = 'ffc107';
@@ -59,7 +58,7 @@ describe('The icon and dot of a waiting issue', () => {
         fixes: [88],
       }),
     }),
-    started: term => shown(term.getByText('#90 Open since'), BOOT_MS),
+    started: term => shown(term.getByText('#90 Open since')),
   });
 
   /** A blocked issue waits by design, so it must not look like one waiting for pickup. A pull request says more (#2165). */
@@ -133,10 +132,7 @@ describe('An issue that closes', () => {
     env: { TF_FADE_HOLD_MS: '60000' },
     world: storedWorld(closing),
   });
-  beforeEach(
-    () => shown(claude().term.getByText('#40 Gets dropped'), BOOT_MS),
-    HOOK_MS,
-  );
+  beforeEach(() => shown(claude().term.getByText('#40 Gets dropped')), HOOK_MS);
 
   /**
    * The icon tells a fix from a close without one (#914). GitHub can lag and list the issue open again meanwhile; the
@@ -174,10 +170,7 @@ describe('The row of an issue that closed', () => {
     env: { TF_FADE_HOLD_MS: '200', TF_FADE_MS: '100' },
     world: storedWorld(closing),
   });
-  beforeEach(
-    () => shown(claude().term.getByText('#40 Gets dropped'), BOOT_MS),
-    HOOK_MS,
-  );
+  beforeEach(() => shown(claude().term.getByText('#40 Gets dropped')), HOOK_MS);
 
   /** It goes by itself once it has faded, and the open issues stay (#914). */
   test('It leaves the list when its fade ends', async () => {
@@ -206,7 +199,7 @@ describe('A row whose issue is being closed', () => {
   beforeEach(async () => {
     const { cwd, term } = claude();
     writeFileSync(path.join(cwd, HELD), '');
-    await shown(term.getByText('#91 Fix the thing'), BOOT_MS);
+    await shown(term.getByText('#91 Fix the thing'));
     await takeKeys(term, '#91 Fix the thing');
   }, HOOK_MS);
 
@@ -245,9 +238,9 @@ describe('Sub-issues in a narrow pane', () => {
       }),
     }),
     started: async term => {
-      await shown(term.getByText(/Claude Code v\d/), BOOT_MS);
+      await shown(term.getByText(/Claude Code v\d/));
       term.submit('/twilightfactory');
-      await shown(term.getByText('#120'), BOOT_MS);
+      await shown(term.getByText('#120'));
     },
   });
   beforeEach(async () => {

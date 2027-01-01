@@ -30,10 +30,7 @@ describe('Blocked issues in the list', () => {
       ...openIssue(121, 'title 121', { labels: ['icebox'] }),
     }),
   });
-  beforeEach(
-    () => shown(claude().term.getByText('#152 title 152'), 30_000),
-    60_000,
-  );
+  beforeEach(() => shown(claude().term.getByText('#152 title 152')), 60_000);
 
   /**
    * The lowest-numbered blocker holds the row, so it stays put between refreshes. A chain sits under its head, one level

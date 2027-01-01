@@ -35,7 +35,7 @@ describe("The status row's menu", () => {
         JSON.parse(body),
       ]);
   beforeEach(async () => {
-    await shown(claude().term.getByText(LAST), 30_000);
+    await shown(claude().term.getByText(LAST));
     await viewTakesInput();
   }, 60_000);
 

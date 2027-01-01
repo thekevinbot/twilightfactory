@@ -5,6 +5,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { issue91, storedWorld } from '../../utils/agent-world.ts';
 import { claudePerTest } from '../../utils/claude.ts';
+import { timeLeft } from '../../utils/until.ts';
 
 /** Claude Code watched from its first frame until the pane draws. */
 describe('Opening tf', () => {
@@ -19,7 +20,7 @@ describe('Opening tf', () => {
             throw new Error('the pane has not drawn #91');
           }
         },
-        { timeout: 30_000, interval: 10 },
+        { timeout: timeLeft(), interval: 10 },
       ),
   });
 

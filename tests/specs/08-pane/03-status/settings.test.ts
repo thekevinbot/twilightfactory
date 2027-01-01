@@ -52,7 +52,7 @@ type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 // ring: on a busy box Claude Code drops arrows sent at a held key's pace.
 const STOPS = ['passing', /review(?= +release)/, /release due/, '🤖', BUTTON];
 const ringButton = async ({ term }: Claude) => {
-  await shown(term.getByText(LAST), 30_000);
+  await shown(term.getByText(LAST));
   await takeKeys(term, NEWEST);
   for (const stop of STOPS) {
     await step(

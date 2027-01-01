@@ -10,7 +10,6 @@ import { openIssue, sharedClaude, shown } from '../../../utils/claude.ts';
 import { until } from '../../../utils/until.ts';
 
 const HOOK_MS = 60_000;
-const BOOT_MS = 30_000;
 
 // What a merged change to the pane's words does to the mod's files.
 const reword = (mod: string, from: string, to: string) => {
@@ -40,19 +39,19 @@ describe('When the code of the mod changes under a running session', () => {
   beforeAll(async () => {
     const { term, seed } = claude();
     const row = term.getByText('#41 Gets fixed');
-    await shown(row, BOOT_MS);
-    await shown(term.getByText('release due'), BOOT_MS);
+    await shown(row);
+    await shown(term.getByText('release due'));
     await seed(
       openIssue(41, 'Gets fixed', {
         state: 'closed',
         stateReason: 'completed',
       }),
     );
-    await shown(term.getByText(/✅ +● #41 Gets fixed/), BOOT_MS);
+    await shown(term.getByText(/✅ +● #41 Gets fixed/));
     reword(plugin, 'release due', 'release now');
-    await shown(term.getByText('release now'), BOOT_MS);
+    await shown(term.getByText('release now'));
     fading = row.cells.length > 0;
-    left = await until(() => row.cells.length === 0, BOOT_MS);
+    left = await until(() => row.cells.length === 0);
   }, HOOK_MS);
 
   /** Merged columns once didn't show, and it looked as if the mod needed a restart (#983). */

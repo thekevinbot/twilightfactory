@@ -67,14 +67,14 @@ describe('The agents under the prompt', () => {
       starting('Read the tests', READ_TESTS, 'toolu_issue_end'),
     ]);
     term.write(ASK);
-    await shown(term.getByText(ASK), 30_000);
+    await shown(term.getByText(ASK));
     term.write(KEY.enter);
-    await shown(term.getByText('◯ general-purpose'), 30_000);
+    await shown(term.getByText('◯ general-purpose'));
     await takeKeys(term, '#91 Fix the thing');
     term.write(KEY.enter);
-    await shown(term.getByText('agent · running'), 30_000);
+    await shown(term.getByText('agent · running'));
     term.write(KEY.enter);
-    await shown(term.getByText('● issue #91'), 30_000);
+    await shown(term.getByText('● issue #91'));
   }, 60_000);
 
   /** Named like its issue and numbered, as Kevin asked, with the time and tokens Claude Code gives a row (#1719). */

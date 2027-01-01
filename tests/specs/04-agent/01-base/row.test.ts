@@ -156,7 +156,7 @@ describe("An issue row whose pull request's agent works", () => {
   beforeEach(async () => {
     const { cwd, term } = claude();
     head = git(cwd, 'rev-parse', 'issue-91');
-    await shown(term.getByText('#91 Open and in review'), 30_000);
+    await shown(term.getByText('#91 Open and in review'));
   }, 60_000);
 
   /** The robot is for an issue's own agent, and this one is the pull request's (#995). */

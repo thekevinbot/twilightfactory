@@ -48,7 +48,7 @@ describe('A slow push', () => {
           throw new Error('no push reached origin');
         }
       },
-      { timeout: 30_000, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
     await stopped;
   }, 60_000);

@@ -121,7 +121,7 @@ export const bootClaude = async ({
   launch,
   gitHub,
   behindOlder = false,
-  started = term => shown(term.getByText(/🟢\s+passing/), BOOT_MS / 2),
+  started = term => shown(term.getByText(/🟢\s+passing/)),
 }: Options = {}) => {
   const { cwd, sha, files: extra }: World = await world();
   const github = await idleGitHub(repo, sha, gitHub);
@@ -145,7 +145,7 @@ export const bootClaude = async ({
     });
     if (behindOlder) {
       older = await runLoop(cwd, github.env, { answers: false });
-      await tfStatus(cwd, older.env, BOOT_MS / 4);
+      await tfStatus(cwd, older.env);
     }
     const term = await startClaude(createTerminalFactory(terminals), columns, {
       cwd,

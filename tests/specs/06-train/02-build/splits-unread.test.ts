@@ -40,7 +40,7 @@ describe('Halves the sync has not read yet', () => {
       ]),
       'runs/9.json': trainRun(repo, 9, 'train', sha, { conclusion: 'failure' }),
     });
-    await until(async () => (await opened()).length === 2, 30_000);
+    await until(async () => (await opened()).length === 2);
   }, 60_000);
 
   /**

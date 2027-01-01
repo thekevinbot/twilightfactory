@@ -33,7 +33,7 @@ describe.each([FULL_WIDTH, 200])('At %i columns', columns => {
   const claude = claudePerTest({ columns, world });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(OLDER), 30_000);
+    await shown(term.getByText(OLDER));
     await shown(term.getByText(RELEASE), 5000);
   }, 60_000);
 
@@ -64,7 +64,7 @@ describe('The keys on the status row', () => {
   const claude = claudePerTest({ world });
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(OLDER), 30_000);
+    await shown(term.getByText(OLDER));
     await shown(term.getByText(RELEASE), 5000);
     await takeKeys(term, NEWEST);
   }, 60_000);
@@ -94,12 +94,12 @@ const addressIn = (term: Term) => term.getByText(ADDRESS);
 
 // For a hook: Enter on the review button, and the review site has started.
 const openReview = async (term: Term) => {
-  await shown(term.getByText(OLDER), 30_000);
+  await shown(term.getByText(OLDER));
   await takeKeys(term, NEWEST);
   await press(term, KEY.up, KEY.right);
   await rung(term.getByText(REVIEW));
   term.write(KEY.enter);
-  await shown(addressIn(term), 15_000);
+  await shown(addressIn(term));
 };
 
 /** Enter on the review button has opened the review: the hook waits for the review site to start. */
@@ -180,7 +180,7 @@ describe('A review server that dies', () => {
     killed = serverIn(cwd);
     process.kill(Number(killed), 'SIGKILL');
     down = await until(async () => !(await answers(url)), 5000);
-    await until(() => answers(url), 30_000);
+    await until(() => answers(url));
   }, 60_000);
 
   /** Kevin had the address open, and the site refused every connection until he restarted Claude Code (#2766). */

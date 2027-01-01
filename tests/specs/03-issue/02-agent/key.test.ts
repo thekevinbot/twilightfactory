@@ -22,10 +22,10 @@ const HOOK_MS = 60_000;
 
 // Puts the pane's cursor on issue #91's row, with its keys shown.
 const onRow = async ({ term }: ReturnType<Pool>) => {
-  await shown(term.getByText(/#91 /), HOOK_MS / 4);
+  await shown(term.getByText(/#91 /));
   term.write('\x18');
   term.write('\t');
-  await shown(term.getByText('a start an agent'), HOOK_MS / 4);
+  await shown(term.getByText('a start an agent'));
 };
 
 const writes = async ({ github }: ReturnType<Pool>, pattern: RegExp) =>
@@ -103,10 +103,10 @@ describe('An issue an open pull request closes', () => {
 
   beforeEach(async () => {
     const { term } = claude();
-    await shown(term.getByText(/#91 /), HOOK_MS / 4);
+    await shown(term.getByText(/#91 /));
     term.write('\x18');
     term.write('\t');
-    await shown(term.getByText('x close'), HOOK_MS / 4);
+    await shown(term.getByText('x close'));
   }, HOOK_MS);
 
   /** The row's keys and the issue's view offer no start, and a says why (#938). */

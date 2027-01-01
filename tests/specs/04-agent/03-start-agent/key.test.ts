@@ -58,7 +58,7 @@ const withIssue = (options: Parameters<typeof claudePerTest>[0]) => {
   beforeEach(async () => {
     const { seed, term } = claude();
     await seed(openIssue(91, 'Open and in review'));
-    await shown(term.getByText(/#91 /), 30_000);
+    await shown(term.getByText(/#91 /));
   }, 60_000);
   return claude;
 };
@@ -69,7 +69,7 @@ const onIssue = (options: Parameters<typeof claudePerTest>[0]) => {
   beforeEach(async () => {
     const { term } = claude();
     await takeKeys(term, /#91 /);
-    await shown(term.getByText('a start an agent'), 30_000);
+    await shown(term.getByText('a start an agent'));
   }, 60_000);
   return claude;
 };
@@ -221,7 +221,7 @@ if (process.argv[2] === 'run') {
   const claude = onIssue({ modelDelayMs: 0, world: () => world(), plugin });
   beforeEach(async () => {
     writeFileSync(path.join(plugin, '../dist/broken'), '');
-    await shown(claude().term.getByText('tf crashed'), 30_000);
+    await shown(claude().term.getByText('tf crashed'));
   }, 60_000);
 
   /** tf makes the worktree and the task, so there is no agent without it. The key must say so, not do nothing (#3396). */

@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { admin } from './github.ts';
+import { timeLeft } from './until.ts';
 
 interface Claude {
   sha: string;
@@ -82,6 +83,6 @@ export const fileOnGitHub = async (
         throw new Error(`tf has not read #${number} from GitHub`);
       }
     },
-    { timeout: 30_000, interval: 10 },
+    { timeout: timeLeft(), interval: 10 },
   );
 };

@@ -39,10 +39,10 @@ describe('tf restarting mid-train', () => {
         conclusion: null,
       }),
     });
-    await trainTicks(first.output, 1, 30_000);
+    await trainTicks(first.output, 1);
     first.stop();
     second = await runLoop(checkout.cwd, first.github.env);
-    await trainTicks(second.output, 1, 30_000);
+    await trainTicks(second.output, 1);
   }, 60_000);
   afterEach(() => second.stop());
 

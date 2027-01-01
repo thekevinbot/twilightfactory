@@ -284,7 +284,7 @@ describe('A split whose pull requests GitHub refuses', () => {
           github.refusePulls('No commits between main and split-40-aa'),
       },
     );
-    await until(() => output().includes(REFUSED), 30_000);
+    await until(() => output().includes(REFUSED));
     return { checkout, output };
   });
 

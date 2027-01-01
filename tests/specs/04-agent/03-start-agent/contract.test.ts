@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { agentAtWork, agentWorld, asked } from '../../../utils/agent-world.ts';
 import { claudePerTest, shown } from '../../../utils/claude.ts';
 import { answerModel } from '../../../utils/model.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 type Claude = ReturnType<ReturnType<typeof claudePerTest>>;
 
@@ -26,7 +27,7 @@ const calls = async ({ github }: Claude, text: string) =>
 // Types a prompt and returns once the model was asked something with `text` in it.
 const says = async (claude: Claude, prompt: string, text = prompt) => {
   claude.term.write(prompt);
-  await shown(claude.term.getByText(prompt), HOOK_MS / 4);
+  await shown(claude.term.getByText(prompt));
   claude.term.write('\r');
   await vi.waitFor(
     async () => {
@@ -34,7 +35,7 @@ const says = async (claude: Claude, prompt: string, text = prompt) => {
         throw new Error(`the model was never asked: ${text}`);
       }
     },
-    { timeout: HOOK_MS / 4, interval: 10 },
+    { timeout: timeLeft(), interval: 10 },
   );
 };
 

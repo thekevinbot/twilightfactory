@@ -25,7 +25,7 @@ describe('A click on an issue row', () => {
     }),
   });
   beforeEach(async () => {
-    await shown(claude().term.getByText(OLDER), 30_000);
+    await shown(claude().term.getByText(OLDER));
     await viewTakesInput();
   }, 60_000);
 

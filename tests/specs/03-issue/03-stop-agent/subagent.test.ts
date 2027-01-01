@@ -28,16 +28,16 @@ describe("Stopping an issue's subagent", () => {
     const { seed, term } = claude();
     // An issue that opens claimed waits for the minute's tick (#1813), so claim it once tf knows it.
     await seed(openIssue(91, 'Widget'));
-    await shown(term.getByText('#91 Widget'), 30_000);
+    await shown(term.getByText('#91 Widget'));
     await seed(openIssue(91, 'Widget', { labels: ['claim'] }));
-    await shown(robot(), 30_000);
+    await shown(robot());
     await vi.waitFor(
       () => {
         if (pid() === undefined) {
           throw new Error('no pid yet');
         }
       },
-      { timeout: 30_000, interval: 10 },
+      { timeout: timeLeft(), interval: 10 },
     );
   }, 60_000);
 

@@ -93,11 +93,11 @@ export const startedLoop = async (...args: Parameters<typeof runLoop>) => {
 };
 
 // `tf status`, which asks the loop in `cwd` for its state, as a person or agent reads it. A loop just started answers once its socket is up.
-export const tfStatus = (cwd: string, env: Record<string, string>, ms = 500) =>
+export const tfStatus = (cwd: string, env: Record<string, string>) =>
   retried(async () => {
     const { stdout } = await promisify(execFile)('tf', ['status'], {
       cwd,
       env: { ...process.env, ...env },
     });
     return stdout;
-  }, ms);
+  });

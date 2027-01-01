@@ -12,6 +12,7 @@ import {
   modWithCli,
 } from '../../../utils/agent-world.ts';
 import { claudePerTest, openIssue } from '../../../utils/claude.ts';
+import { timeLeft } from '../../../utils/until.ts';
 
 const HOOK_MS = 60_000;
 
@@ -22,7 +23,7 @@ const met = (what: string, done: () => boolean | Promise<boolean>) =>
         throw new Error(`not yet: ${what}`);
       }
     },
-    { timeout: HOOK_MS / 4, interval: 10 },
+    { timeout: timeLeft(), interval: 10 },
   );
 
 /** Repeated start requests for one issue start only one subagent (#1854). */

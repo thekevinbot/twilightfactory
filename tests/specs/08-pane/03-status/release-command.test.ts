@@ -21,7 +21,7 @@ describe('tf release', () => {
       'releases/releases.json': [],
     });
     const loop = await runLoop(cwd, github.env);
-    await tfStatus(cwd, loop.env, 15_000);
+    await tfStatus(cwd, loop.env);
     const release = (at: string) =>
       promisify(execFile)('tf', ['release', at], {
         cwd,

@@ -15,7 +15,7 @@ describe('Open, iceboxed and closed issues', () => {
         stateReason: 'completed',
       }),
     }),
-    started: term => shown(term.getByText('#90 Open'), 30_000),
+    started: term => shown(term.getByText('#90 Open')),
   });
 
   /** The list is what tf may work on next, so an issue parked on purpose or already closed would only be in the way (#1158). */

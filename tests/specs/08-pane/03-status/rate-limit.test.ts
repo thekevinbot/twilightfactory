@@ -10,11 +10,11 @@ const reset = new Date(Date.now() + HOUR_MS);
 describe("The token's rate limit is spent", () => {
   const claude = claudePerTest({
     gitHub: { limitedUntil: reset },
-    started: term => shown(term.getByText(/review +/), 30_000),
+    started: term => shown(term.getByText(/review +/)),
   });
   beforeEach(async () => {
     const { github } = claude();
-    await until(async () => (await github.requests()).length > 0, 30_000);
+    await until(async () => (await github.requests()).length > 0);
   }, 60_000);
 
   /** Without it the list just stops changing, and Kevin can't tell a pause from a broken tf. */
