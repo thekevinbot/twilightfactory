@@ -21,14 +21,16 @@ const openMarks = async (cwd: string) => {
   return head && !(await isAncestor(cwd, head, 'origin/main')) ? head : undefined;
 };
 
-// A push updates origin's tracking ref, so a marked file reads as pending until its PR merges and main is pulled.
-export const markedHashes = async (cwd: string) => {
-  if ((await openMarks(cwd)) === undefined) {
+const hashesOn = async (cwd: string, open: string | undefined) => {
+  if (open === undefined) {
     return new Set<string>();
   }
   const names = await git(cwd, ['diff', '--name-only', `origin/main...origin/${MARKS}`, '--', REVIEW_FILES_DIR]).catch(() => '');
   return new Set(names.split('\n').flatMap(name => (name.endsWith('/comment.toml') ? [path.basename(path.dirname(name))] : [])));
 };
+
+// A push updates origin's tracking ref, so a marked file reads as pending until its PR merges and main is pulled.
+export const markedHashes = async (cwd: string) => hashesOn(cwd, await openMarks(cwd));
 
 const reviewer = async (cwd: string) => (await git(cwd, ['config', 'user.name']).catch(() => '')) || userInfo().username;
 
@@ -37,15 +39,20 @@ const day = (now: Date) => `${now.getFullYear()}-${String(now.getMonth() + 1).pa
 // tf pulls main in the checkout, so the edits are committed with a scratch index onto the open marks branch, or onto
 // origin/main when none is open, and pushed; no checkout is touched (#1460).
 const pushReviewed = async (cwd: string, texts: Map<string, string>, parent: string, now: Date) => {
-  const reviewed = stringify({ reviewed: { by: await reviewer(cwd), on: new TomlDate(day(now)) } });
   const scratch = await mkdtemp(path.join(tmpdir(), 'tf-review-'));
   const env = { ...process.env, GIT_INDEX_FILE: path.join(scratch, 'index'), GIT_TERMINAL_PROMPT: '0' };
   try {
-    await git(cwd, ['read-tree', parent], { env });
-    for (const [hash, text] of texts) {
-      const blob = await git(cwd, ['hash-object', '-w', '--stdin'], { env, input: `${text}${text.endsWith('\n') ? '' : '\n'}\n${reviewed}\n` });
-      await git(cwd, ['update-index', '--add', '--cacheinfo', `100644,${blob},${REVIEW_FILES_DIR}/${hash}/comment.toml`], { env });
-    }
+    const reviewed = stringify({ reviewed: { by: await reviewer(cwd), on: new TomlDate(day(now)) } });
+    const [entries] = await Promise.all([
+      Promise.all(
+        [...texts].map(async ([hash, text]) => {
+          const blob = await git(cwd, ['hash-object', '-w', '--stdin'], { env, input: `${text}${text.endsWith('\n') ? '' : '\n'}\n${reviewed}\n` });
+          return `100644 ${blob}\t${REVIEW_FILES_DIR}/${hash}/comment.toml\n`;
+        }),
+      ),
+      git(cwd, ['read-tree', parent], { env }),
+    ]);
+    await git(cwd, ['update-index', '--add', '--index-info'], { env, input: entries.join('') });
     const tree = await git(cwd, ['write-tree'], { env });
     const message = `Mark review ${[...texts.keys()].join(', ')} reviewed`;
     const commit = await git(cwd, ['commit-tree', tree, '-p', parent, '-m', message], { env });
@@ -59,24 +66,21 @@ const pushReviewed = async (cwd: string, texts: Map<string, string>, parent: str
 let marking: Promise<unknown> = Promise.resolve();
 
 const markNow = async (cwd: string, hashes: string[], now: Date): Promise<{ found: boolean; url?: string }> => {
-  const already = await markedHashes(cwd);
-  const texts = new Map<string, string>();
-  let found = false;
-  const unique = new Set(hashes);
-  for (const hash of unique) {
-    const text = await git(cwd, ['show', `origin/main:${REVIEW_FILES_DIR}/${hash}/comment.toml`]).catch(() => undefined);
-    if (text === undefined) {
-      continue;
-    }
-    found = true;
-    if (!('reviewed' in parse(text) || already.has(hash))) {
-      texts.set(hash, text);
-    }
-  }
+  const open = await openMarks(cwd);
+  const unique = [...new Set(hashes)];
+  const [already, files] = await Promise.all([
+    hashesOn(cwd, open),
+    Promise.all(unique.map(hash => git(cwd, ['show', `origin/main:${REVIEW_FILES_DIR}/${hash}/comment.toml`]).catch(() => undefined))),
+  ]);
+  const landed = unique.flatMap((hash, index) => {
+    const text = files[index];
+    return text === undefined ? [] : [{ hash, text }];
+  });
+  const found = landed.length > 0;
+  const texts = new Map(landed.filter(({ hash, text }) => !('reviewed' in parse(text) || already.has(hash))).map(({ hash, text }) => [hash, text]));
   if (texts.size === 0) {
     return { found };
   }
-  const open = await openMarks(cwd);
   await pushReviewed(cwd, texts, open ?? (await git(cwd, ['rev-parse', '--verify', 'origin/main^{commit}'])), now);
   if (open !== undefined) {
     return { found };
