@@ -30,15 +30,27 @@ const middle = async (page: Page, selector: string) => {
 };
 const circle = (pull: number) => `section.apart li.cell[data-pull="${pull}"]`;
 
-// Drags a box from under the queue's left edge to above its right, so it covers every circle.
-const boxAll = async (page: Page) => {
+const queueOf = async (page: Page) => {
   const queue = await page.locator('section.apart .riders').boundingBox();
   if (!queue) {
     throw new Error('the queue is not drawn');
   }
-  await page.mouse.move(queue.x - 4, queue.y + queue.height + 8);
+  return queue;
+};
+
+// The empty space under the queue's left edge.
+const underQueue = async (page: Page) => {
+  const { x, y, height } = await queueOf(page);
+  return { x: x - 4, y: y + height + 8 };
+};
+
+// Drags a box from there to above the queue's right edge, so it covers every circle.
+const boxAll = async (page: Page) => {
+  const from = await underQueue(page);
+  const { x, y, width } = await queueOf(page);
+  await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(queue.x + queue.width, queue.y + 4, { steps: 3 });
+  await page.mouse.move(x + width, y + 4, { steps: 3 });
   await page.mouse.up();
 };
 
@@ -84,6 +96,27 @@ describe('Picking pull requests for a train', () => {
     expect(await newTrain(page).count()).toBe(0);
     await page.mouse.up();
     expect(await github.writes()).toEqual([]);
+  });
+
+  /** With Shift he adds to what he has, one circle or a boxful at a time, and a click beside them all starts over (#2872). */
+  test('shift adds to the picks, and a click on empty space drops them', async () => {
+    const { page } = tab();
+    const empty = await underQueue(page);
+    await page.mouse.click(empty.x, empty.y);
+    expect(await picked(page)).toEqual([]);
+    const last = await middle(page, circle(15));
+    await page.keyboard.down('Shift');
+    await page.mouse.click(last.x, last.y);
+    expect(await picked(page)).toEqual(['15']);
+    const first = await middle(page, circle(13));
+    await page.mouse.move(empty.x, first.y);
+    await page.mouse.down();
+    await page.mouse.move(first.x, first.y, { steps: 3 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    expect(await picked(page)).toEqual(['13', '15']);
+    await page.mouse.click(empty.x, empty.y);
+    expect(await picked(page)).toEqual([]);
   });
 
   /** The dropped ones ride a train of their own at once; the one he left out waits (#2872, #2732). */
