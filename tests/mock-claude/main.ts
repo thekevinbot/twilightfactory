@@ -40,6 +40,8 @@ const SETTLED_MS = 50;
 export const start = async (register: Register, registerNow: (root: string) => Promise<Register>) => {
   const root = process.argv[process.argv.indexOf('--plugin-dir') + 1] ?? '';
   process.on('SIGTERM', quit).on('SIGHUP', quit);
+  // What a mod leaves to fail on its own, such as a promise nobody awaits, ends nothing. Claude Code doesn't even say so.
+  process.on('uncaughtException', error => logLine(`uncaught: ${error.stack}`));
   process.stdout.write(FULLSCREEN);
   paneRoomIs(() => bodyRoom(takenRows()));
   paintWith(paint);
