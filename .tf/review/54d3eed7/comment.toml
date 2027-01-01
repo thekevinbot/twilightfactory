@@ -1,0 +1,14 @@
+target = "file"
+commit = "a09050f62"
+file = "packages/twilight-factory/mod/hooks/search.tsx"
+line = 46
+column = 1
+level = 3
+comment = """
+Changed: What you type right after / in the pane now always lands in the search field. Before, letters typed while the field was still being drawn could end up in the chat prompt.
+Why: A spec failed now and then on real Claude Code because of it (#3396).
+Risk: Claude Code can't hold keys back for a field that isn't drawn yet, so tf collects them itself and draws the field again with them in it. This is a workaround, and a key tf doesn't know, such as an accented letter, isn't collected.
+Check: That typing / and a word quickly fills the search field.
+"""
+source = "systemd-stubs-2"
+created = 2027-01-01T21:55:41Z
