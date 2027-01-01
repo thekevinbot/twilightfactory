@@ -1,7 +1,13 @@
 /** A search field over the issue list, hidden until / opens it, that narrows the list as Kevin types (#1648). */
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
-import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
+import {
+  claudePerTest,
+  gone,
+  openIssue,
+  rung,
+  shown,
+} from '../../../utils/claude.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
 
 /** Two issues, with the keys on the first. */
@@ -57,5 +63,36 @@ describe('Searching the issue list', () => {
     await shown(term.getByText('⏎ go'));
     await press(term, 'a', '/', 'b');
     await shown(term.getByText('a/b  ⏎ go'));
+  });
+});
+
+/** More issues than a few quick presses of Down pass, with the field open over them. */
+describe('Closing the search field', () => {
+  const claude = claudePerTest({
+    world: storedWorld({
+      ...openIssue(97, 'First'),
+      ...openIssue(96, 'Second'),
+      ...openIssue(95, 'Third'),
+      ...openIssue(94, 'Fourth'),
+      ...openIssue(93, 'Fifth'),
+      ...openIssue(92, 'Sixth'),
+      ...openIssue(91, 'Seventh'),
+    }),
+  });
+  beforeEach(async () => {
+    const { term } = claude();
+    await takeKeys(term, '#97 First');
+    term.write('/');
+    await shown(term.getByText('⏎ go'));
+  }, 60_000);
+
+  /** tf put the ring back on the first issue a moment after the field closed, also when Kevin had moved on by then. */
+  test('The arrows pressed right after Escape count', async () => {
+    const { term } = claude();
+    term.write(KEY.escape);
+    await gone(term, 'Search');
+    const { down } = KEY;
+    await press(term, down, down, down, down, down);
+    await rung(term.getByText('#92 Sixth'));
   });
 });
