@@ -187,21 +187,12 @@ export const valueChanged = (atom: string) => {
   }
 };
 
-const focusByPerson = (key: string | undefined, place: number) => moveRing(key, { kind: 'person' }, { place });
-const focusPlace = (place: number) => focusByPerson(order[place]?.props.key, place);
-
-// Tab: on from the last control the ring goes nowhere.
-export const tabRing = async () => {
-  if (order.length > 0) {
-    await focusPlace(ring + 1);
-  }
-};
-
 // Down and Up: in the order the controls are drawn, and round from either end. Nowhere comes before the first.
 export const stepRing = async (by: 1 | -1) => {
   if (order.length > 0) {
     const from = ring === NOWHERE && by < 0 ? 0 : ring;
-    await focusPlace((from + by + order.length) % order.length);
+    const place = (from + by + order.length) % order.length;
+    await moveRing(order[place]?.props.key, { kind: 'person' }, { place });
   }
 };
 
@@ -242,21 +233,14 @@ export const giveKeys = () => {
   paintPane();
 };
 
-// A click on a field gives it the keys.
-export const takeKeys = async (clicked?: Control) => {
-  if (!placed) {
-    return;
-  }
-  if (!focused) {
+export const takeKeys = async () => {
+  if (placed && !focused) {
     focused = true;
-    mayAutoFocus = clicked === undefined;
+    mayAutoFocus = true;
     invalidate();
     paintPane();
     await rendering;
     await autoFocusing;
-  }
-  if (clicked) {
-    await focusByPerson(clicked.props.key, order.indexOf(clicked));
   }
 };
 
@@ -284,9 +268,6 @@ export const pressControl = (control: Control) => {
   const { type, props } = control;
   return byPerson(() => (type === 'Button' ? props.onPress?.({ element: props.key }) : props.onSubmit?.(fieldIn(control).text)));
 };
-
-export const isInPane = (row: number, column: number) =>
-  placed && row >= 0 && column >= 0 && row < (docked ? room().rows : Math.min(room().rows, lines.length));
 
 // The control drawn at a cell of the pane's body. One drawn later is on top.
 export const controlAt = (row: number, column: number) =>

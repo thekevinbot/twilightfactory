@@ -102,8 +102,6 @@ const draw = (element: Element, drawing: Drawing, inverse: boolean, at: number):
   const key = String(props.key ?? at);
   const inner = () => children.map((child, i) => inText(child, drawing, inverse, i));
   switch (type) {
-    case 'Fragment':
-      return createElement(Fragment, { key }, ...inner());
     case 'Box':
       return createElement(Box, { ...props, key }, ...inner());
     case 'Text':

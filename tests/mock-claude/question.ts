@@ -5,7 +5,6 @@ import { drawMarked } from './to-ink.ts';
 interface Question {
   text: string;
   options: string[];
-  at: number;
   answer: (option: string) => void;
   dismiss: (error: Error) => void;
 }
@@ -26,7 +25,7 @@ const redraw = () => {
 // $.ui.ask: the option picked. Escape rejects it. The pane doesn't get the keys back after.
 export const ask = (text: string, options: string[]) =>
   new Promise<string>((answer, dismiss) => {
-    open = { text, options, at: 0, answer, dismiss };
+    open = { text, options, answer, dismiss };
     giveKeys();
     redraw();
   });
@@ -36,30 +35,15 @@ const close = () => {
   redraw();
 };
 
-const pick = ({ options, answer }: Question, at: number) => {
-  const option = options[at];
-  if (option !== undefined) {
-    close();
-    answer(option);
-  }
-};
-
+// Enter picks the first option, as no spec moves to another.
 export const questionKey = (key: string) => {
-  if (!open) {
-    return;
-  }
-  const last = open.options.length + OWN.length - 1;
-  if (key === 'escape') {
-    const { dismiss } = open;
+  const asked = open;
+  if (asked && key === 'escape') {
     close();
-    dismiss(new Error('dismissed'));
-  } else if (key === 'up' || key === 'down') {
-    open.at = Math.max(0, Math.min(last, open.at + (key === 'up' ? -1 : 1)));
-    repaint();
-  } else if (key === 'return') {
-    pick(open, open.at);
-  } else {
-    pick(open, Number(key) - 1);
+    asked.dismiss(new Error('dismissed'));
+  } else if (asked && key === 'return') {
+    close();
+    asked.answer(asked.options[0] ?? '');
   }
 };
 
@@ -68,9 +52,9 @@ export const questionRows = (columns: number): string[] => {
   if (!open) {
     return [];
   }
-  const { text, options, at } = open;
+  const { text, options } = open;
   const rule = '─'.repeat(columns);
-  const rows = [...options, ...OWN].map((option, i) => `${i === at ? '❯' : ' '} ${i + 1}. ${option}`);
+  const rows = [...options, ...OWN].map((option, i) => `${i === 0 ? '❯' : ' '} ${i + 1}. ${option}`);
   return [
     rule,
     ' ☐ Plugin',

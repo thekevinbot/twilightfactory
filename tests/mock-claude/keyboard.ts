@@ -12,14 +12,12 @@ import {
   controlFor,
   giveKeys,
   hasKeys,
-  isInPane,
   paneId,
   paneLines,
   pressControl,
   ringedControl,
   scrollBy,
   stepRing,
-  tabRing,
   takeKeys,
   typeIn,
 } from './pane.ts';
@@ -33,12 +31,9 @@ const KEYS: Record<string, string> = {
   '\u001B[B': 'down',
   '\u001B[C': 'right',
   '\u001B[D': 'left',
-  '\u001B[H': 'home',
-  '\u001B[F': 'end',
   '\r': 'return',
   '\u001B': 'escape',
   '\u007F': 'backspace',
-  '\t': 'tab',
 };
 
 const CTRL_X = '\u0018';
@@ -113,7 +108,6 @@ const arrow = async (by: 1 | -1) => {
 const OWN: Record<string, () => unknown> = {
   escape: giveKeys,
   return: () => press(ringedControl()),
-  tab: tabRing,
   down: () => arrow(1),
   up: () => arrow(-1),
 };
@@ -151,16 +145,12 @@ const paste = async (text: string) => {
   await pasteInPrompt(text);
 };
 
-// A click on a button presses it and leaves the ring and the keys where they are. One on a field gives it both, and one
-// elsewhere in the pane gives the pane the keys.
-const click = async (row: number, column: number) => {
+// A click on a button presses it and leaves the ring and the keys where they are. No spec clicks elsewhere in the pane.
+const click = (row: number, column: number) => {
   const body = bodyAt(takenRows(), paneLines()?.length ?? 0);
-  const at = [row - body.row, column - body.column] as const;
-  const control = controlAt(...at);
+  const control = controlAt(row - body.row, column - body.column);
   if (control?.type === 'Button') {
     press(control);
-  } else if (isInPane(...at)) {
-    await takeKeys(control);
   }
 };
 
@@ -179,7 +169,7 @@ let chord = false;
 const handle = async (input: string) => {
   const at = /^\p{Cc}\[<0;(?<column>\d+);(?<row>\d+)M$/u.exec(input)?.groups;
   if (at) {
-    await click(Number(at.row) - 1, Number(at.column) - 1);
+    click(Number(at.row) - 1, Number(at.column) - 1);
   } else if (chord) {
     chord = false;
     if (input === '\t' && !isAsking()) {

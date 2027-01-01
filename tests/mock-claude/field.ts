@@ -14,9 +14,6 @@ export const typed = ({ text, cursor }: Field, input: string): Field => ({
 const EDITS: Record<string, (field: Field) => Field> = {
   backspace: ({ text, cursor }) => (cursor === 0 ? { text, cursor } : { text: text.slice(0, cursor - 1) + text.slice(cursor), cursor: cursor - 1 }),
   left: ({ text, cursor }) => ({ text, cursor: Math.max(0, cursor - 1) }),
-  right: ({ text, cursor }) => ({ text, cursor: Math.min(text.length, cursor + 1) }),
-  home: ({ text }) => ({ text, cursor: 0 }),
-  end: ({ text }) => fieldOf(text),
 };
 
 // The field after `key`, or nothing for a key that isn't text.
