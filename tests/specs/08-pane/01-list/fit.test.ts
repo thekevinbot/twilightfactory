@@ -1,5 +1,5 @@
-/** How tall a pane under the chat is: enough for every issue, each on one row. */
-import { describe, expect, test } from 'vitest';
+/** How tall a pane under the chat is: enough for every issue, each on one row, and for the rows of those that just closed. */
+import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import { claudePerTest, openIssue, shown } from '../../../utils/claude.ts';
 
@@ -53,5 +53,43 @@ describe('A dozen issues in a pane under the chat', () => {
       numbers.map(number => top + 112 - number),
     );
     expect(term.getByText(END).cells).toEqual([]);
+  });
+});
+
+const TWO = {
+  ...openIssue(41, 'Gets fixed'),
+  ...openIssue(40, 'Gets dropped'),
+};
+
+/** The same pane with only #41 and #40, whose rows hold for a minute once they close. */
+describe('The last open issues in a pane under the chat', () => {
+  const claude = claudePerTest({
+    columns: 100,
+    rows: 60,
+    env: { TF_FADE_HOLD_MS: '60000' },
+    world: storedWorld(TWO),
+    started: async term => {
+      await shown(term.getByText(/Claude Code v\d/));
+      term.submit('/twilightfactory');
+      await shown(term.getByText('#40 Gets dropped'));
+    },
+  });
+  beforeEach(async () => {
+    const { seed } = claude();
+    const ended = { state: 'closed', closedAt: '2026-12-14T02:00:00Z' };
+    await seed({
+      ...openIssue(41, 'Gets fixed', { ...ended, stateReason: 'completed' }),
+      ...openIssue(40, 'Gets dropped', {
+        ...ended,
+        stateReason: 'not_planned',
+      }),
+    });
+  }, 60_000);
+
+  /** No issue is open any more, but the pane keeps room for the rows that say how each ended until they fade (#914). */
+  test('Both rows stay in view once they close', async () => {
+    const { term } = claude();
+    await shown(term.getByText(/✅ +● #41 Gets fixed/));
+    await shown(term.getByText(/🚫 +● #40 Gets dropped/));
   });
 });
