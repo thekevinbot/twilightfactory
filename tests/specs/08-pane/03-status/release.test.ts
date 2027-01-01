@@ -9,7 +9,10 @@ import {
   rung,
   shown,
 } from '../../../utils/claude.ts';
-import { viewTakesInput } from '../../../utils/claude-deaf.ts';
+import {
+  questionTakesAnswer,
+  viewTakesInput,
+} from '../../../utils/claude-deaf.ts';
 import { KEY, click, takeKeys } from '../../../utils/pane.ts';
 import { mainRun } from '../../../utils/store.ts';
 
@@ -86,6 +89,24 @@ describe('The release button', () => {
         { interval: 50 },
       )
       .toEqual([{ at: sha, tagged: true }]);
+  });
+
+  /** GitHub takes no release, as with a token that may not cut one. */
+  describe('when GitHub refuses it', () => {
+    beforeEach(async () => {
+      await claude().github.refuseRelease();
+      await questionTakesAnswer();
+    }, 60_000);
+
+    /** Kevin confirmed one, so without a word he would take it as cut (#571). */
+    test("confirming says it couldn't be released, and the button still offers it", async () => {
+      const { sha, term } = claude();
+      term.write(KEY.enter);
+      // A toast wraps.
+      await shown(term.getByText("tf: couldn't release"));
+      await shown(term.getByText(`-${sha.slice(0, 7)}: crashed`));
+      await shown(term.getByText(DUE));
+    });
   });
 });
 
