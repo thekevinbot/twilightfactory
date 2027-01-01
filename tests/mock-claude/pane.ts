@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { type Child, type Control, controls } from './elements.ts';
 import type { Field } from './field.ts';
 import { engineWith, raise, raiseByMod } from './hooks.ts';
@@ -20,9 +21,14 @@ let room: () => Room = () => ({ columns: 0, rows: 0 });
 
 let tree: Child | undefined;
 let order: Control[] = [];
-// Claude Code keeps the ring by its place among the controls, not by what is drawn there.
-let ring = 0;
+const NOWHERE = -1;
+// Claude Code keeps the ring by its place among the controls, not by what is drawn there. It starts nowhere.
+let ring = NOWHERE;
 let ringMoves = 0;
+// Whether a control with `autoFocus` gets the ring: only until the ring first moves after the pane takes the keys.
+let mayAutoFocus = false;
+// The ring's way to that control.
+let autoFocusing: Promise<unknown> | undefined;
 // What waits for the next frame.
 let waiting: (() => void)[] = [];
 let scroll = 0;
@@ -43,21 +49,7 @@ export const hasKeys = () => focused;
 export const paneId = () => id;
 export const panes = () => (id === '' ? [] : [{ id, title, isPlaced: placed }]);
 export const ringedControl = () => order[ring];
-export const controlBeside = (by: 1 | -1) => order[ring + by];
 const ringedRect = () => rects[ring];
-// The nearest control on the next row that has one, up or down.
-export const controlAcross = (by: 1 | -1) => {
-  const from = ringedRect();
-  const away = (rect: Rect) => (from ? [(rect.row - from.row) * by, Math.abs(rect.column - from.column)] : [0, 0]);
-  const [nearest] = order
-    .flatMap((control, place) => {
-      const rect = rects[place];
-      const [rows = 0, columns = 0] = rect ? away(rect) : [];
-      return rows > 0 ? [{ control, rows, columns }] : [];
-    })
-    .sort((one, other) => one.rows - other.rows || one.columns - other.columns);
-  return nearest?.control;
-};
 export const controlFor = (hotkey: string) => order.find(({ props }) => props.hotkey === hotkey);
 export const canScroll = () => lines.length > room().rows;
 
@@ -91,9 +83,51 @@ export const scrollBy = (by: number) => {
   repaint();
 };
 
-// Whatever is drawn at the ring's place now has it.
+// Whatever is drawn at the ring's place now has it. With nothing there it goes nowhere, and stays there.
 const settleRing = () => {
-  ring = Math.max(0, Math.min(ring, order.length - 1));
+  ring = ringedControl() ? ring : NOWHERE;
+};
+
+type Origin = { kind: 'person' } | { kind: 'plugin'; name: string };
+
+const MOD: Origin = { kind: 'plugin', name: 'tf' };
+
+const keepInView = () => {
+  const rect = ringedRect();
+  if (rect) {
+    scroll = clamped(Math.max(rect.row + rect.height - room().rows, Math.min(scroll, rect.row)));
+  }
+};
+
+// Two controls may share a key: a person's move goes to the one at the `place` they went to, the mod's to the first.
+// A move to no key takes the ring nowhere.
+const ringOn = (key: string | undefined, place: number) => {
+  const at = order[place]?.props.key === key ? place : order.findIndex(({ props }) => props.key === key);
+  if (at === NOWHERE && key !== undefined) {
+    return { deny: `no element "${key}"` };
+  }
+  ring = at;
+  ringMoves += 1;
+  mayAutoFocus = false;
+  keepInView();
+  paintPane();
+  return {};
+};
+
+// A move loses to one made since it was asked for.
+const moveRing = (key: string | undefined, origin: Origin, { raised = raise, moves = ringMoves, place = NOWHERE } = {}) =>
+  raised<{ deny?: string }>('ui.focus', { component: 'Pane', requestId: id, plugin: 'tf', element: key, origin }, e =>
+    ringMoves === moves ? ringOn(e.element as string | undefined, place) : { deny: 'the focus moved meanwhile' },
+  );
+
+// A move of the mod's own that waited for the same frame goes first.
+const autoFocus = async () => {
+  await setImmediate();
+  const asking = order.find(({ props }) => props.autoFocus);
+  if (focused && mayAutoFocus && asking) {
+    mayAutoFocus = false;
+    await moveRing(asking.props.key, MOD);
+  }
 };
 
 const render = async () => {
@@ -123,6 +157,9 @@ const render = async () => {
   for (const wake of woken) {
     wake();
   }
+  if (mayAutoFocus) {
+    autoFocusing = autoFocus();
+  }
 };
 
 const renderAll = async () => {
@@ -147,39 +184,21 @@ export const valueChanged = (atom: string) => {
   }
 };
 
-const keepInView = () => {
-  const rect = ringedRect();
-  if (rect) {
-    scroll = clamped(Math.max(rect.row + rect.height - room().rows, Math.min(scroll, rect.row)));
+const focusByPerson = (key: string | undefined, place: number) => moveRing(key, { kind: 'person' }, { place });
+const focusPlace = (place: number) => focusByPerson(order[place]?.props.key, place);
+
+// Tab: on from the last control the ring goes nowhere.
+export const tabRing = async () => {
+  if (order.length > 0) {
+    await focusPlace(ring + 1);
   }
 };
 
-// Two controls may share a key: a person's move goes to the one at the `place` they went to, the mod's to the first.
-const ringOn = (key: string, place: number) => {
-  const at = order[place]?.props.key === key ? place : order.findIndex(({ props }) => props.key === key);
-  if (at < 0) {
-    return { deny: `no element "${key}"` };
-  }
-  ring = at;
-  ringMoves += 1;
-  keepInView();
-  paintPane();
-  return {};
-};
-
-type Origin = { kind: 'person' } | { kind: 'plugin'; name: string };
-
-const MOD: Origin = { kind: 'plugin', name: 'tf' };
-
-// A move loses to one made since it was asked for.
-const moveRing = (key: string, origin: Origin, { raised = raise, moves = ringMoves, place = -1 } = {}) =>
-  raised<{ deny?: string }>('ui.focus', { component: 'Pane', requestId: id, plugin: 'tf', element: key, origin }, e =>
-    ringMoves === moves ? ringOn(String(e.element), place) : { deny: 'the focus moved meanwhile' },
-  );
-
-export const focusByPerson = async (control: Control | undefined) => {
-  if (control) {
-    await moveRing(control.props.key, { kind: 'person' }, { place: order.indexOf(control) });
+// Down and Up: in the order the controls are drawn, and round from either end. Nowhere comes before the first.
+export const stepRing = async (by: 1 | -1) => {
+  if (order.length > 0) {
+    const from = ring === NOWHERE && by < 0 ? 0 : ring;
+    await focusPlace((from + by + order.length) % order.length);
   }
 };
 
@@ -209,32 +228,33 @@ export const focusByMod = async (key: string) => {
   if (!(await onceDrawn(key))) {
     return { deny: `no element "${key}"` };
   }
+  mayAutoFocus = false;
   return moveRing(key, MOD, { raised: raiseByMod, moves });
 };
 
 export const giveKeys = () => {
   focused = false;
+  ring = NOWHERE;
   invalidate();
   paintPane();
 };
 
-// The keys go to the field clicked, or else to the element that asks for them.
+// A click on a field gives it the keys.
 export const takeKeys = async (clicked?: Control) => {
   if (!placed) {
     return;
   }
   if (!focused) {
-    const moves = ringMoves;
     focused = true;
+    mayAutoFocus = clicked === undefined;
     invalidate();
     paintPane();
     await rendering;
-    const first = order.find(({ props }) => props.autoFocus);
-    if (first && !clicked) {
-      await moveRing(first.props.key, MOD, { moves });
-    }
+    await autoFocusing;
   }
-  await focusByPerson(clicked);
+  if (clicked) {
+    await focusByPerson(clicked.props.key, order.indexOf(clicked));
+  }
 };
 
 interface Ask {
@@ -261,6 +281,8 @@ export const pressControl = (control: Control) => {
   const { type, props } = control;
   return byPerson(() => (type === 'Button' ? props.onPress?.({ element: props.key }) : props.onSubmit?.(fieldIn(control).text)));
 };
+
+export const isInPane = (row: number, column: number) => placed && row >= 0 && column >= 0 && row < (docked ? room().rows : lines.length);
 
 // The control drawn at a cell of the pane's body. One drawn later is on top.
 export const controlAt = (row: number, column: number) =>

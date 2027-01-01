@@ -8,18 +8,18 @@ import { takenRows } from './paint.ts';
 import { byPerson } from './person.ts';
 import {
   canScroll,
-  controlAcross,
   controlAt,
-  controlBeside,
   controlFor,
-  focusByPerson,
   giveKeys,
   hasKeys,
+  isInPane,
   paneId,
   paneLines,
   pressControl,
   ringedControl,
   scrollBy,
+  stepRing,
+  tabRing,
   takeKeys,
   typeIn,
 } from './pane.ts';
@@ -105,7 +105,7 @@ const arrow = async (by: 1 | -1) => {
   if (canScroll()) {
     scrollBy(by);
   } else {
-    await focusByPerson(controlAcross(by));
+    await stepRing(by);
   }
 };
 
@@ -113,7 +113,7 @@ const arrow = async (by: 1 | -1) => {
 const OWN: Record<string, () => unknown> = {
   escape: giveKeys,
   return: () => press(ringedControl()),
-  tab: () => focusByPerson(controlBeside(1)),
+  tab: tabRing,
   down: () => arrow(1),
   up: () => arrow(-1),
 };
@@ -151,14 +151,16 @@ const paste = async (text: string) => {
   await pasteInPrompt(text);
 };
 
-// A click on a button presses it and leaves the ring and the keys where they are. One on a field gives it both.
+// A click on a button presses it and leaves the ring and the keys where they are. One on a field gives it both, and one
+// elsewhere in the pane gives the pane the keys.
 const click = async (row: number, column: number) => {
   const body = bodyAt(takenRows(), paneLines()?.length ?? 0);
-  const control = controlAt(row - body.row, column - body.column);
-  if (control?.type === 'Input') {
-    await takeKeys(control);
-  } else {
+  const at = [row - body.row, column - body.column] as const;
+  const control = controlAt(...at);
+  if (control?.type === 'Button') {
     press(control);
+  } else if (isInPane(...at)) {
+    await takeKeys(control);
   }
 };
 
