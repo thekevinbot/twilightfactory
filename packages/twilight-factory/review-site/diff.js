@@ -14,20 +14,7 @@ const hiddenBelow = (file, index) => (file.hunks[index + 1]?.newStart ?? file.li
 
 const context = (file, old, now) => ({ kind: 'ctx', old, new: now, text: file.lines[now - 1] ?? '' });
 
-const merged = hunks => {
-  const kept = [];
-  for (const hunk of hunks) {
-    const last = kept.at(-1);
-    if (last && end(last).new >= hunk.newStart) {
-      kept[kept.length - 1] = { ...last, lines: [...last.lines, ...hunk.lines] };
-    } else {
-      kept.push(hunk);
-    }
-  }
-  return kept;
-};
-
-// Reveals up to STEP unchanged lines above or below one hunk, joining it to a neighbour it reaches.
+// Reveals up to STEP unchanged lines above or below one hunk, as far as its neighbour.
 export const expand = (file, index, way) => {
   const hunk = file.hunks[index];
   if (!hunk) {
@@ -46,7 +33,7 @@ export const expand = (file, index, way) => {
           lines: [...Array.from({ length: count }, (_, i) => context(file, hunk.oldStart - count + i, hunk.newStart - count + i)), ...hunk.lines],
         }
       : { ...hunk, lines: [...hunk.lines, ...Array.from({ length: count }, (_, i) => context(file, after.old + i, after.new + i))] };
-  return { ...file, hunks: merged(file.hunks.with(index, grown)) };
+  return { ...file, hunks: file.hunks.with(index, grown) };
 };
 
 const flagged = (review, file, line) => review.target === 'file' && review.file === file.path && review.line !== null && line.new === review.line;
