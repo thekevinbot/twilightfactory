@@ -83,6 +83,8 @@ export const session = {
   // The ring's cell after a redraw moved it, drawn under a key of its own: a focus on that key waits for the frame
   // that brings it, so the engine can't take it on the frame before and then keep the ring at its index (#2079).
   moved: undefined as { key: string; as: string } | undefined,
+  // The search field, drawn under a key of its own each time it opens, for the same reason.
+  field: undefined as { key: string; as: string } | undefined,
   redraws: 0,
   // Whether the list draws the command bar under its rows.
   bar: false,
@@ -120,8 +122,9 @@ export function scrollList(rows: string[][], room: number, lead: string[]) {
 }
 
 // The key a list cell is drawn under, and the cell an element drawn under that key is.
-export const drawnKey = (key: string) => (session.moved?.key === key ? session.moved.as : key);
-export const cellOf = (element: string | undefined) => (element !== undefined && session.moved?.as === element ? session.moved.key : element);
+export const drawnKey = (key: string) => [session.moved, session.field].find(drawn => drawn?.key === key)?.as ?? key;
+export const cellOf = (element: string | undefined) =>
+  element === undefined ? undefined : ([session.moved, session.field].find(drawn => drawn?.as === element)?.key ?? element);
 
 // What puts the ring back after a redraw, if anything. A list cell the redraw moved it off takes a new key, so the focus
 // lands on the frame that moved it, not the one before (#2079). A key in the beat before it fires has moved the ring
