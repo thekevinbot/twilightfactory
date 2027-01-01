@@ -78,6 +78,16 @@ describe('With no port set', () => {
     expect(port < low || port > high).toBe(true);
     expect(await title(url)).toBe('tf review');
   });
+
+  /** The page's scripts are served as they were written, so a map back to their source only doubled what a page load fetches (#3396). */
+  test("The page's script comes without a source map", async () => {
+    const page = await (await fetch(url)).text();
+    const { src = '' } =
+      /<script type="module" src="(?<src>[^"@]+)"/.exec(page)?.groups ?? {};
+    const script = await (await fetch(new URL(src, url))).text();
+    expect(script).toContain('import ');
+    expect(script).not.toContain('sourceMapping');
+  });
 });
 
 /** The committed file holds what every machine shares, and a file git ignores holds this machine's own values (#1401). */
