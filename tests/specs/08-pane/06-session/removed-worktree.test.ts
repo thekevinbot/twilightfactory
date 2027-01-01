@@ -28,7 +28,7 @@ describe('A session whose worktree is gone', () => {
     });
     await shown(claude.term.getByText('#91 Newest issue'));
     git(main.cwd, 'worktree', 'remove', '--force', worktree);
-    const again = build.file('again');
+    const again = path.join(build.root, 'again');
     build.rebuild(
       `if (process.argv[2] === 'run') { (await import('node:fs')).writeFileSync(${JSON.stringify(again)}, ''); }`,
     );

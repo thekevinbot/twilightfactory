@@ -1,5 +1,5 @@
 /**
- * An `after_pull` that failed partway leaves some of tf's packages rebuilt and others not. The loop then crashes on
+ * An `after_pull` that failed partway leaves some of tf's files rebuilt and others not. The loop then crashes on
  * every start, before it could pull or build again, so a loop that crashes runs `after_pull` first (#1176).
  */
 import { existsSync, renameSync, writeFileSync } from 'node:fs';
@@ -7,29 +7,32 @@ import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { runLoop } from '../../../utils/loop.ts';
 import { checkout } from '../../../utils/repo.ts';
-import { tfBuild } from '../../../utils/tf-build.ts';
+import { fileWith, tfBuild } from '../../../utils/tf-build.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 
+// In the code that reads GitHub.
+const GITHUB = 'https://api.github.com';
+
 const BREAKS = [
-  /** tf imports by name what the package doesn't have yet, so its code doesn't load. */
+  /** tf imports by name what the file doesn't have yet, so its code doesn't load. */
   ['does not load', 'export {};\n'],
-  /** The package loads, and the crash comes later, outside anything tf waits for (#1174). */
+  /** The file loads, and the crash comes later, outside anything tf waits for (#1174). */
   [
     'crashes once it runs',
     "export * from './whole.js';\nsetTimeout(() => {\n  throw new Error('half built');\n}, 100);\n",
   ],
 ] as const;
 
-/** One package of a copy of tf's build is broken, and `after_pull` leaves a file where it runs. */
+/** The code that reads GitHub is broken in a copy of tf's build, and `after_pull` leaves a file where it runs. */
 describe.each(BREAKS)('A tf whose code %s', (_name, broken) => {
   let cwd = '';
   let code: number | null = null;
   let errors = '';
   beforeAll(async () => {
     const build = tfBuild();
-    const index = build.file('index.js', 'twilight-gh');
-    renameSync(index, build.file('whole.js', 'twilight-gh'));
-    writeFileSync(index, broken);
+    const file = fileWith(build.dist, GITHUB);
+    renameSync(file, path.join(build.dist, 'whole.js'));
+    writeFileSync(file, broken);
     ({ cwd } = await checkout('acme/widgets'));
     writeFileSync(
       path.join(cwd, '.twilightfactory.toml'),

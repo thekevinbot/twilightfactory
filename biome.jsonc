@@ -342,6 +342,7 @@
         "tests/utils/progress-reporter.ts",
         "tests/utils/body-clock.ts",
         "packages/docs/.vitepress/config.ts",
+        "packages/twilight-factory/cli.config.js",
         "packages/twilight-factory/review-workbench.config.js"
       ],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }

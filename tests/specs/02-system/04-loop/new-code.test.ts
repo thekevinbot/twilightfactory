@@ -2,14 +2,14 @@
  * tf rebuilds itself after each merge, and a loop goes on running the code it started with. So it ends once the build
  * on disk is new, and the mod starts it again on that one (#597). Each test runs a copy of tf's build.
  */
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { busyStore } from '../../../utils/busy-store.ts';
 import { idleGitHub } from '../../../utils/github.ts';
 import { runLoop } from '../../../utils/loop.ts';
 import { seedStore } from '../../../utils/store.ts';
-import { tfBuild } from '../../../utils/tf-build.ts';
+import { tfBuild, tfFromSource } from '../../../utils/tf-build.ts';
 import { trainStore, trainTicks } from '../../../utils/train.ts';
 import { pushCommit, trainCheckout } from '../../../utils/train-git.ts';
 import { whenDone } from '../../../utils/when-done.ts';
@@ -62,31 +62,18 @@ const ending = async (loop: Awaited<ReturnType<typeof started>>) => {
   return { code, lines: loop.output().split('\n') };
 };
 
-/** The code tf runs is spread over packages of this repository, and a merge may rebuild only one of them (#464). */
+/** The code tf runs is spread over packages of this repository, and a merge may change only one of them (#464). */
 describe('A build that changes one package', () => {
-  const packages = [
-    'twilight-agent-machine',
-    'twilight-gh',
-    'twilight-issue-machine',
-    'twilight-pull-request-machine',
-    'twilight-scheduled-machine',
-    'twilight-state-machine',
-    'twilight-system-machine',
-    'twilight-train-machine',
-  ];
-  const rebuilt = packages.map(name => ({
-    name,
-    ended: world(async () => {
-      const build = tfBuild();
-      const loop = await started(await trainCheckout(repo, []), build.cli);
-      await trainTicks(loop.output, 1, 30_000);
-      appendFileSync(build.file('index.js', name), '\n// rebuilt\n');
-      return ending(loop);
-    }),
-  }));
+  const ended = world(async () => {
+    const source = await tfFromSource('twilight-train-machine');
+    const loop = await started(await trainCheckout(repo, []), source.cli);
+    await trainTicks(loop.output, 1, 30_000);
+    await source.buildChanged();
+    return ending(loop);
+  });
 
   /** It ends with 0, which the mod takes as new code, and says so. */
-  test.each(rebuilt)('tf ends once $name is rebuilt', ({ ended }) => {
+  test('tf ends once it is rebuilt with that package', () => {
     expect(ended().code).toBe(0);
     expect(ended().lines).toContain(EXIT);
   });
@@ -97,7 +84,7 @@ describe('A build that lands while tf starts', () => {
   const ended = world(async () => {
     const build = tfBuild();
     build.rebuild(
-      `if (process.argv[2] === 'run') { (await import('node:fs')).appendFileSync(${JSON.stringify(build.file('core.js'))}, '\\n// rebuilt'); }`,
+      `if (process.argv[2] === 'run') { (await import('node:fs')).appendFileSync(${JSON.stringify(build.cli)}, '\\n// rebuilt'); }`,
     );
     return ending(await started(await trainCheckout(repo, []), build.cli));
   });
@@ -113,14 +100,16 @@ describe('A build that lands while tf starts', () => {
 describe('A build that lands while tf reads which build it is', () => {
   const ended = world(async () => {
     const build = tfBuild();
-    const last = build.file('rebuilt.js');
-    writeFileSync(last, '');
     build.rebuild(
       `if (process.argv[2] === 'run') {
         const { default: fs } = await import('node:fs');
         const read = fs.readFileSync;
+        let rebuilt = false;
         fs.readFileSync = (file, ...rest) => {
-          if (file === ${JSON.stringify(last)} && fs.statSync(file).size === 0) { fs.writeFileSync(file, '// rebuilt'); }
+          if (String(file).endsWith(${JSON.stringify(build.cli)}) && !rebuilt) {
+            rebuilt = true;
+            fs.appendFileSync(file, '\\n// rebuilt');
+          }
           return read(file, ...rest);
         };
         (await import('node:module')).syncBuiltinESMExports();
@@ -166,7 +155,7 @@ describe('A build still running', () => {
   const ended = world(async () => {
     const copy = tfBuild();
     const checkout = await trainCheckout(repo, []);
-    const build = `echo '// half' >> ${copy.file('status-row.js')}; sleep 5; echo '// rest' >> ${copy.file('core.js')}`;
+    const build = `echo '// half' >> ${copy.cli}; sleep 5; echo '// rest' >> ${copy.cli}`;
     appendFileSync(
       path.join(checkout.cwd, '.twilightfactory.toml'),
       `after_pull = "${build}"\n`,

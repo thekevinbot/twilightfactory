@@ -74,7 +74,7 @@
   ],
   "wireit": {
     "build": {
-      "command": "tsc -p tsconfig.json",
+      "command": "tsc -p tsconfig.json --noEmit && vite build --config cli.config.js",
       "clean": false,
       "dependencies": [
         "../gh:build",
@@ -88,6 +88,7 @@
         "build:workbench"
       ],
       "files": [
+        "cli.config.js",
         "src/**/*.ts",
         "tsconfig.json"
       ],

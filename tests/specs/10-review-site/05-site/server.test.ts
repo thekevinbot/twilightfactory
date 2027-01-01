@@ -4,6 +4,7 @@
  */
 import { spawn } from 'node:child_process';
 import {
+  appendFileSync,
   cpSync,
   mkdtempSync,
   readFileSync,
@@ -19,6 +20,7 @@ import { openIssue, repo } from '../../../utils/claude.ts';
 import { reviewSite, rowOf } from '../../../utils/mod-tab.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { served } from '../../../utils/serve.ts';
+import { fileWith } from '../../../utils/tf-build.ts';
 import { serveWebPane } from '../../../utils/web-pane.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 import { until } from '../../../utils/until.ts';
@@ -171,6 +173,8 @@ describe.each<{ beside: string; env: Record<string, string> }>([
 /** tf rebuilds itself after a merge, while the site Kevin has open runs on the old build. */
 describe('After tf is rebuilt', () => {
   const REBUILT = 'rebuilt-tf';
+  // In the server's code, and in the page's settings once it runs.
+  const HOLD = 'process.env.TF_FADE_HOLD_MS';
   const settings = (site: string) =>
     fetch(new URL('/@vite/env', site)).then(
       answer => answer.text(),
@@ -192,14 +196,10 @@ describe('After tf is rebuilt', () => {
     whenDone(site.stop);
     ({ url } = site);
     before = await settings(url);
-    const server = path.join(dist, 'review-server.js');
-    writeFileSync(
-      server,
-      readFileSync(server, 'utf8').replace(
-        'process.env.TF_FADE_HOLD_MS',
-        JSON.stringify(REBUILT),
-      ),
-    );
+    const server = fileWith(dist, HOLD);
+    const code = readFileSync(server, 'utf8');
+    writeFileSync(server, code.replace(HOLD, JSON.stringify(REBUILT)));
+    appendFileSync(path.join(dist, 'cli.js'), '\n// rebuilt\n');
     await until(async () => (await settings(url)).includes(REBUILT), 45_000);
   }, 60_000);
 

@@ -84,7 +84,7 @@ describe('A build that changes while tf waits for a sign-in', () => {
     if (!(await until(() => loop.output().includes(CODE), 30_000))) {
       throw new Error(`no code:\n${loop.output()}${loop.errors()}`);
     }
-    appendFileSync(build.file('index.js'), '\n// rebuilt\n');
+    appendFileSync(build.cli, '\n// rebuilt\n');
     void loop.exited.then(code => {
       ended = code;
     });
