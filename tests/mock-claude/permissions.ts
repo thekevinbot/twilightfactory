@@ -82,10 +82,15 @@ const ruling = (tool: string, { defaultMode = 'default', allow = [], deny = [] }
     : { decision: 'ask', reason: `Permission to use ${tool} needs an answer, and the mock asks nobody.` };
 };
 
-// Why the call may not run, or undefined when it may: the hooks first, then the rules, which the mod's tool.check can
-// overrule.
+// Why the call may not run, or undefined when it may: the rules first, which the mod's tool.check can overrule, then the
+// hooks.
 export const refusal = async (call: ToolUse, caller: Caller) => {
   const { permissions = {}, hooks } = await settings();
+  const e = { tool: call.name, input: call.input, tool_use_id: call.id, agentId: caller.agentId };
+  const { decision, reason } = await raise<Ruling>('tool.check', e, () => ruling(call.name, permissions));
+  if (decision !== 'allow') {
+    return reason ?? `Permission to use ${call.name} has been denied.`;
+  }
   const matching = [...(hooks?.PreToolUse ?? []), ...caller.hooks].filter(({ matcher = '.*' }) => new RegExp(`^(?:${matcher})$`).test(call.name));
   const commands = matching.flatMap(group => group.hooks);
   for (const { command } of commands) {
@@ -94,7 +99,4 @@ export const refusal = async (call: ToolUse, caller: Caller) => {
       return refused;
     }
   }
-  const e = { tool: call.name, input: call.input, tool_use_id: call.id, agentId: caller.agentId };
-  const { decision, reason } = await raise<Ruling>('tool.check', e, () => ruling(call.name, permissions));
-  return decision === 'allow' ? undefined : (reason ?? `Permission to use ${call.name} has been denied.`);
 };
