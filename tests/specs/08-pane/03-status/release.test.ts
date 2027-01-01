@@ -9,7 +9,8 @@ import {
   rung,
   shown,
 } from '../../../utils/claude.ts';
-import { KEY, takeKeys } from '../../../utils/pane.ts';
+import { viewTakesInput } from '../../../utils/claude-deaf.ts';
+import { KEY, click, takeKeys } from '../../../utils/pane.ts';
 import { mainRun } from '../../../utils/store.ts';
 
 const DUE = /release due/;
@@ -85,6 +86,27 @@ describe('The release button', () => {
         { interval: 50 },
       )
       .toEqual([{ at: sha, tagged: true }]);
+  });
+});
+
+/** The same button under the mouse: the hook clicks it and waits for its question. */
+describe('A click on the release button', () => {
+  const claude = claudePerTest({
+    gitHub: { released },
+    started: term => shown(term.getByText(DUE), 30_000),
+  });
+  beforeEach(async () => {
+    const { term } = claude();
+    await viewTakesInput();
+    click(term, DUE);
+    await shown(term.getByText('❯ 1. Release'), 10_000);
+  }, 60_000);
+
+  /** Kevin may reach for the mouse, and a release can't be taken back (#571). */
+  test('asks as Enter does, with nothing cut yet', async () => {
+    const { github, term } = claude();
+    await shown(term.getByText(`3 commits since ${TAG}`));
+    expect((await github.writes()).join()).not.toContain('/releases');
   });
 });
 
