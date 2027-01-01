@@ -70,8 +70,8 @@ const run = async ($: Engine, chain: Added[], e: Event, bottom: (e: Event) => un
     return await inFrame(() => first.hook($, Object.freeze(e), next));
   } catch (error) {
     // Claude Code skips a hook that fails too, but says so only in its debug log. Said in the chat, a spec's failure
-    // shows it.
-    logLine(`${first.event} hook skipped: ${error instanceof Error ? error.stack : error}`);
+    // shows it. Not its stack, which would push what Claude Code still shows there off the screen.
+    logLine(`${first.event} hook skipped: ${error}`);
     return below ?? run($, rest, e, bottom);
   }
 };
