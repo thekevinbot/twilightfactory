@@ -165,11 +165,14 @@ describe('The a key on an issue whose earlier agent ended', () => {
 describe("Claude Code's agent list", () => {
   const claude = withIssue({ modelDelayMs: 60_000 });
 
-  /** The list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on (#1719, #2046). */
-  test('names the agent issue #91, not tf:tf-worker', async () => {
+  /**
+   * The list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on (#1719, #2046). The
+   * time it has run and its tokens stay at the right edge, as on every other agent's row.
+   */
+  test('names the agent issue #91, not tf:tf-worker, with its time and tokens at the right edge', async () => {
     const { seed, term } = claude();
     await seed(openIssue(91, 'Open and in review', { labels: ['claim'] }));
-    await shown(term.getByText(/issue #91 .*tokens/));
+    await shown(term.getByText(/issue #91 {20,}\d+s · ↓ \d+ tokens/));
     expect(term.getByText('tf-worker').cells).toEqual([]);
   });
 });
