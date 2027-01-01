@@ -219,3 +219,29 @@ describe('File an issue', () => {
     expect(marked(site())).toEqual(['one']);
   });
 });
+
+/** GitHub can refuse the issue, as when its text breaks a rule there. */
+describe('An issue GitHub refuses', () => {
+  const site = flagged();
+  let page: Page;
+  beforeEach(async () => {
+    await site().github.refuseIssues();
+    page = await openReview(site().url);
+    await press(page, 'File an issue');
+  }, 60_000);
+
+  /** What Kevin typed is the only copy of it, so it stays in the box for another try (#2609). */
+  test('Says so, and keeps what was typed to be sent again', async () => {
+    const box = page.getByRole('textbox', { name: 'What should change' });
+    await box.fill('Ask before landing a fork.');
+    await press(page, 'Submit');
+    await page.getByRole('alert').getByText('File an issue failed').waitFor();
+    expect(await box.inputValue()).toBe('Ask before landing a fork.');
+    expect(
+      await cardOf(page)
+        .getByRole('button', { name: 'Submit', exact: true })
+        .isEnabled(),
+    ).toBe(true);
+    expect(await cardOf(page).getByText(PENDING).count()).toBe(0);
+  });
+});

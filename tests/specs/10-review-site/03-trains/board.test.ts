@@ -227,4 +227,16 @@ describe('The trains tab with something in every place', () => {
     await page.mouse.move(0, 0);
     await card.waitFor({ state: 'hidden', timeout: timeLeft() });
   });
+
+  /** A card with every file of a big pull request would cover the board, so it names six and counts the rest (#3381). */
+  test('names six files on a card and counts the others', async () => {
+    const { page } = tab();
+    await circle(16).hover({ timeout: timeLeft(), force: true });
+    const files = page.locator('.pull-card:popover-open .pull-card-files');
+    await files.waitFor({ timeout: timeLeft() });
+    expect(await files.locator('code').allTextContents()).toEqual(
+      ['a', 'b', 'c', 'd', 'e', 'f'].map(name => `${name}.txt`),
+    );
+    expect(await files.locator('xpath=..').textContent()).toContain('2 more');
+  });
 });

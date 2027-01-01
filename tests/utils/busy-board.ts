@@ -1,10 +1,16 @@
 import { openPull, feeder, trainRun, trainStore } from './train.ts';
 import { git, pullAt, pushTrain, type trainCheckout } from './train-git.ts';
+import { importCommits, originOf } from './origin-commits.ts';
 import { storedIssue } from './store.ts';
 
 type Checkout = Awaited<ReturnType<typeof trainCheckout>>;
 
 export const BUSY_PULLS = [11, 12, 13, 15, 16, 17, 18, 19, 20];
+
+// The files #16 adds.
+const WIDE = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(
+  name => `${name}.txt`,
+);
 
 const only = ({ heads }: Checkout, ...numbers: number[]) =>
   new Map(numbers.map(number => [number, heads.get(number) ?? '']));
@@ -14,6 +20,15 @@ const only = ({ heads }: Checkout, ...numbers: number[]) =>
 export const busyBoard = (checkout: Checkout): Record<string, unknown> => {
   const { cwd, heads, main, repo } = checkout;
   heads.set(14, pullAt(cwd, main, 14, 10));
+  const [wide = ''] = importCommits(originOf(cwd), [
+    {
+      ref: 'refs/pull/16/head',
+      message: 'pull request 16',
+      files: Object.fromEntries(WIDE.map(file => [file, `${file}\n`])),
+      from: main,
+    },
+  ]);
+  heads.set(16, wide);
   git(cwd, 'worktree', 'add', '-q', '.worktrees/issue-30', '-b', 'issue-30');
   const train = pushTrain(cwd, main, only(checkout, 11, 12));
   const split = pushTrain(cwd, main, only(checkout, 13), 'split-39-a');
