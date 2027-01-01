@@ -38,7 +38,11 @@ registerStopProcesses(program);
 program
   .command('review-server')
   .description("print the URL of this checkout's review site, starting its Vite server unless one runs")
-  .action(async () => (await import('./review-server.js')).reviewServer(process.cwd()));
+  .action(async () => {
+    // Read as Vite loads. By default its compiler starts a thread per CPU, a quarter of the CPU time of the server's start.
+    process.env.ROLLDOWN_WORKER_THREADS ??= '1';
+    await (await import('./review-server.js')).reviewServer(process.cwd());
+  });
 
 program
   .command('prompt')
