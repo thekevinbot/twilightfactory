@@ -92,23 +92,60 @@ describe('A read that brings nothing new', () => {
   });
 });
 
-/** tf's loop stops under an open tab, as when it crashes. */
+/** The pane keeps the issues tf last read, and says under ERROR what went wrong. */
 describe('A read that fails', () => {
   const tab = modTab(FILES, READY);
-  beforeEach(async () => {
-    const { page, loop } = tab();
-    loop.stop();
-    await page.locator('.mod-pane .failure-rows').waitFor({ timeout: 20_000 });
-  }, 60_000);
+  const rows = () => tab().page.locator('.mod-pane .failure-rows');
 
-  /** The issues tf last read are still worth having, so they stay (#2152). */
-  test("ERROR says tf isn't running, over the issues last read", async () => {
-    const { page } = tab();
-    const rows = page.locator('.mod-pane .failure-rows');
-    expect(await rows.locator('.heading').textContent()).toBe('ERROR');
-    expect(await rows.locator('.detail').textContent()).toBe(
-      "tf isn't running",
-    );
-    expect(await rowNumbers(page)).toEqual([6, 5]);
+  /** As when the token is revoked. The page is opened after that. */
+  describe('of GitHub, by tf', () => {
+    beforeEach(async () => {
+      await tab().seed({
+        'sync.json': {
+          syncedAt: '2026-12-14T00:00:00Z',
+          failing: {
+            since: '2026-12-14T00:00:00Z',
+            error: 'No access (403). See https://docs.github.com/rest.',
+          },
+        },
+      });
+      await rows().waitFor({ timeout: 20_000 });
+      await tab().page.reload();
+      await rows().waitFor({ timeout: 20_000 });
+    }, 60_000);
+
+    /** As in the terminal, GitHub's own words are under ERROR, and a page they name is one click away (#839, #2152). */
+    test('The issues tf has stay, the row says so, and ERROR has the reason', async () => {
+      const { page } = tab();
+      expect(await rowNumbers(page)).toEqual([6, 5]);
+      expect(
+        await page.locator('header.status-bar .status-row').textContent(),
+      ).toMatch(/⚠ can't read GitHub since \d\d:\d\d/);
+      expect(await rows().locator('.detail').textContent()).toBe(
+        'No access (403). See https://docs.github.com/rest.',
+      );
+      const link = rows().getByRole('link');
+      expect(await link.getAttribute('href')).toBe(
+        'https://docs.github.com/rest',
+      );
+      expect(await link.getAttribute('target')).toBe('_blank');
+    });
+  });
+
+  /** tf's loop stops under an open tab, as when it crashes. */
+  describe("of tf's loop, by the page", () => {
+    beforeEach(async () => {
+      tab().loop.stop();
+      await rows().getByText("tf isn't running").waitFor({ timeout: 20_000 });
+    }, 60_000);
+
+    /** The issues tf last read are still worth having, so they stay (#2152). */
+    test("ERROR says tf isn't running, over the issues last read", async () => {
+      expect(await rows().locator('.heading').textContent()).toBe('ERROR');
+      expect(await rows().locator('.detail').textContent()).toBe(
+        "tf isn't running",
+      );
+      expect(await rowNumbers(tab().page)).toEqual([6, 5]);
+    });
   });
 });
