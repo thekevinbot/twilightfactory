@@ -117,7 +117,9 @@ export const mountSystem = view => {
     if (!answer?.ok) {
       const body = await answer?.json().catch(() => ({}));
       const why = body?.error ?? `the loop answered ${answer?.status ?? 'nothing'}`;
-      near()?.after(Object.assign(document.createElement('p'), { className: 'why', textContent: `Couldn't ask: ${why}` }));
+      const button = near();
+      button?.parentElement.querySelector('.why')?.remove();
+      button?.after(Object.assign(document.createElement('p'), { className: 'why', textContent: `Couldn't ask: ${why}` }));
       return false;
     }
     await readSystem()
