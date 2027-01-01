@@ -15,6 +15,7 @@ import {
 } from '../../../utils/delivery.ts';
 import { FILED, issueIdOf } from '../../../utils/github-issues.ts';
 import { given } from '../../../utils/given.ts';
+import { lookedAgain } from '../../../utils/push.ts';
 import { seedStore } from '../../../utils/store.ts';
 import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
@@ -36,9 +37,8 @@ const left = (files: Record<string, string>, more: Partial<Finished> = {}) =>
   });
 
 // The same from the agent of pull request #40, whose one commit is pushed.
-const pullLeft = (files: Record<string, string>, refreshMs?: number) =>
+const pullLeft = (files: Record<string, string>) =>
   left(files, {
-    refreshMs,
     agent: 'pull',
     commits: dir => {
       commit(dir, 'a.txt', 'a\n', 'Fix the thing');
@@ -135,18 +135,17 @@ describe("An issue's agent that finished with nothing", () => {
 
 /** With nothing to change, it answers whoever asked. */
 describe("A pull request's agent that finished with a comment and no commit", () => {
-  const finishedAgent = pullLeft(
-    { 'pr/comment.md': 'The check already covers this.\n' },
-    50,
-  );
+  const finishedAgent = pullLeft({
+    'pr/comment.md': 'The check already covers this.\n',
+  });
 
-  /** Once, though tf looks at the finished agent on every tick. */
+  /** Once, though tf looks at the finished agent again. */
   test('has its comment posted on the pull request, once', async () => {
     const world = await finishedAgent();
     expect(await until(async () => (await world.commented()).length > 0)).toBe(
       true,
     );
-    expect(await world.ticks(2)).toBe(true);
+    expect(await lookedAgain(world)).toBe(true);
     expect(await world.commented()).toEqual([
       { body: expect.stringMatching(/^The check already covers this\.\n/) },
     ]);

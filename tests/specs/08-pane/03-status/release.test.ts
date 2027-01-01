@@ -49,7 +49,7 @@ describe('The release button', () => {
     await takeKeys(term, '#91 Newest issue');
     term.write('a');
     await expect
-      .poll(async () => (await github.writes()).join())
+      .poll(async () => (await github.writes()).join(), { interval: 10 })
       .toContain('/issues/91/labels');
     expect((await github.writes()).join()).not.toContain('/releases');
   });

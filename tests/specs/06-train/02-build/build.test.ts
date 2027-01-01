@@ -18,7 +18,7 @@ import {
   looksAgain,
   openedPulls,
 } from '../../../utils/train-outcome.ts';
-import { until } from '../../../utils/until.ts';
+import { polled, until } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
 warmTrain(repo);
@@ -46,30 +46,32 @@ describe('A train tick', () => {
   test('It builds train from main with both heads and opens its pull request with auto-merge on', async () => {
     const checkout = made();
     const { origin, heads, main } = checkout;
-    const { github } = await startTrain(checkout, {
-      ...trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
-    });
-    expect(
-      await until(async () => autoMerge(await github.requests()) !== undefined),
-    ).toBe(true);
-    const train = checkout.branch('train');
-    const merges = git(
+    const { github } = await startTrain(
+      checkout,
+      trainStore(checkout, [feeder(checkout, 12), feeder(checkout, 15)]),
+    );
+    const merged = await polled(
+      async () => autoMerge(await github.requests()),
+      sent => sent !== undefined,
+    );
+    // Each commit from the train's head down to main, with its parents.
+    const commits = git(
       origin,
       'rev-list',
       '--first-parent',
-      '--merges',
-      train,
-    ).split('\n');
-    expect(
-      merges.map(merge => git(origin, 'rev-parse', `${merge}^2`)).toSorted(),
-    ).toEqual([heads.get(12), heads.get(15)].toSorted());
-    expect(
-      git(origin, 'rev-list', '--first-parent', '--max-parents=1', train),
-    ).toBe(main);
+      '--parents',
+      'train',
+    )
+      .split('\n')
+      .map(line => line.split(' '));
+    expect(commits.pop()).toEqual([main]);
+    expect(commits.map(([, , head]) => head).toSorted()).toEqual(
+      [heads.get(12), heads.get(15)].toSorted(),
+    );
     expect(await openedPulls(github)).toMatchObject([
       { head: 'train', base: 'main' },
     ]);
-    expect(autoMerge(await github.requests())).toEqual({
+    expect(merged).toEqual({
       pullRequestId: expect.stringMatching(/^PR_\d+$/),
       mergeMethod: 'MERGE',
     });

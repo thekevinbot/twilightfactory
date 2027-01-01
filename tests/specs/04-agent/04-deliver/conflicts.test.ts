@@ -9,6 +9,7 @@ import { describe, expect, test } from 'vitest';
 import { commit } from '../../../utils/delivery.ts';
 import {
   BRANCH,
+  lookedAgain,
   pushedOnce,
   starts,
   stateOf,
@@ -18,14 +19,13 @@ import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
 
 // The agent's next commit edits the line someone else changed on the remote branch.
-const conflicting = (tries: number, refreshMs?: number) => {
+const conflicting = (tries: number) => {
   let their = '';
   const deliver = pushedOnce(
     dir => {
       commit(dir, 'tab.ts', 'mine\n', 'My change');
     },
     {
-      refreshMs,
       state: { tries },
       before: ({ cwd, origin }) => {
         their = theirs(cwd, origin, 'tab.ts', 'theirs\n');
@@ -85,15 +85,15 @@ describe("A pull request agent's push that conflicts", () => {
 
   /** Three more tries from the remote branch's own head conflicted too. */
   describe('on its sixth try', () => {
-    const deliver = conflicting(6, 100);
+    const deliver = conflicting(6);
 
     /**
      * At six tries tf resets the worktree and gives up on the agent, without a comment or a label. A stuck agent ends
      * quietly instead of pinging Kevin (#1042, #1463).
      */
     test('resets the worktree and stops starting the agent, without asking Kevin', async () => {
-      const { origin, dir, their, loop, stateFile, github, ticks } =
-        await deliver();
+      const world = await deliver();
+      const { origin, dir, their, loop, stateFile, github } = world;
       expect(await until(() => stateOf(stateFile)?.finished === true)).toBe(
         true,
       );
@@ -104,7 +104,7 @@ describe("A pull request agent's push that conflicts", () => {
       });
       expect(git(dir, 'rev-parse', 'HEAD')).toBe(their);
       expect(git(origin, 'rev-parse', BRANCH)).toBe(their);
-      expect(await ticks(2)).toBe(true);
+      expect(await lookedAgain(world)).toBe(true);
       expect(starts(loop.output())).toBe(0);
       expect(await github.writes()).not.toContainEqual(
         expect.stringMatching(/\/issues\/40\/(?:comments|labels)$/),

@@ -16,7 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   claudePerTest,
   openIssue,
@@ -24,6 +24,7 @@ import {
   shown,
 } from '../../../utils/claude.ts';
 import { admin } from '../../../utils/github.ts';
+import { takeKeys } from '../../../utils/pane.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { git } from '../../../utils/train-git.ts';
 import { timeLeft } from '../../../utils/until.ts';
@@ -50,17 +51,26 @@ const world = async (state?: object) => {
   return made;
 };
 
-// `a` pressed on open issue #91's row.
-const pressA = async ({
-  seed,
-  term,
-}: ReturnType<ReturnType<typeof claudePerTest>>) => {
-  await seed(openIssue(91, 'Open and in review'));
-  await shown(term.getByText(/#91 /));
-  term.write('\x18');
-  term.write('\t');
-  await shown(term.getByText('a start an agent'));
-  term.write('a');
+// Claude Code with open issue #91 in its pane.
+const withIssue = (options: Parameters<typeof claudePerTest>[0]) => {
+  const claude = claudePerTest(options);
+  beforeEach(async () => {
+    const { seed, term } = claude();
+    await seed(openIssue(91, 'Open and in review'));
+    await shown(term.getByText(/#91 /), 30_000);
+  }, 60_000);
+  return claude;
+};
+
+// The same with the ring on #91's row, where `a` starts its agent.
+const onIssue = (options: Parameters<typeof claudePerTest>[0]) => {
+  const claude = withIssue(options);
+  beforeEach(async () => {
+    const { term } = claude();
+    await takeKeys(term, /#91 /);
+    await shown(term.getByText('a start an agent'), 30_000);
+  }, 60_000);
+  return claude;
 };
 
 // The model is asked, by a tf-worker with tf's brief, to work on #91.
@@ -88,7 +98,7 @@ const briefed = (token: string) =>
 
 /** `a` on #91's row, where an earlier start left its worktree and branch. */
 describe('The a key on an issue whose worktree exists', () => {
-  const claude = claudePerTest({
+  const claude = onIssue({
     modelDelayMs: 0,
     world: () => world(),
   });
@@ -100,7 +110,7 @@ describe('The a key on an issue whose worktree exists', () => {
    */
   test("starts the agent there, with tf-worker's brief", async () => {
     const { github, term } = claude();
-    await pressA(claude());
+    term.write('a');
     await briefed(github.token);
     expect(term.getByText(/tf: no agent on #91/).cells).toEqual([]);
   });
@@ -115,12 +125,12 @@ const branchOnly = async () => {
 
 /** `a` on #91's row, where the issue's branch is left and its worktree is gone. */
 describe('The a key on an issue with only a branch', () => {
-  const claude = claudePerTest({ modelDelayMs: 0, world: branchOnly });
+  const claude = onIssue({ modelDelayMs: 0, world: branchOnly });
 
   /** git makes no branch that exists, so every press failed with a toast and the issue got no agent (#3396). */
   test('starts the agent in a new worktree on that branch', async () => {
     const { cwd, github, term } = claude();
-    await pressA(claude());
+    term.write('a');
     await briefed(github.token);
     expect(term.getByText(/tf: no agent on #91/).cells).toEqual([]);
     expect(
@@ -131,15 +141,15 @@ describe('The a key on an issue with only a branch', () => {
 
 /** `a` on #91's row, where an earlier agent ended with no commits and left its state file complete. */
 describe('The a key on an issue whose earlier agent ended', () => {
-  const claude = claudePerTest({
+  const claude = onIssue({
     modelDelayMs: 60_000,
     world: () => world({ state: 'complete', tries: 1, pid: 1 }),
   });
 
   /** The new agent marks the state file working, or tf takes its first commit for a finished delivery (#1169). */
   test('marks the state file working', async () => {
-    const { cwd } = claude();
-    await pressA(claude());
+    const { cwd, term } = claude();
+    term.write('a');
     await vi.waitFor(
       () => {
         if (!readFileSync(stateFile(cwd), 'utf8').includes('"working"')) {
@@ -153,13 +163,11 @@ describe('The a key on an issue whose earlier agent ended', () => {
 
 /** Claimed #91's agent, whose model never answers while the spec looks, so it stays in the list. */
 describe("Claude Code's agent list", () => {
-  const claude = claudePerTest({ modelDelayMs: 60_000 });
+  const claude = withIssue({ modelDelayMs: 60_000 });
 
   /** The list showed every tf agent by its type, `tf:tf-worker`, so nothing said which issue it was on (#1719, #2046). */
   test('names the agent issue #91, not tf:tf-worker', async () => {
     const { seed, term } = claude();
-    await seed(openIssue(91, 'Open and in review'));
-    await shown(term.getByText(/#91 /));
     await seed(openIssue(91, 'Open and in review', { labels: ['claim'] }));
     await shown(term.getByText(/issue #91 .*tokens/));
     expect(term.getByText('tf-worker').cells).toEqual([]);
@@ -180,7 +188,7 @@ const modWithoutBrief = () => {
 
 /** `a` when the mod can't register its tf-worker agent type. */
 describe('The a key with no tf-worker type', () => {
-  const claude = claudePerTest({
+  const claude = onIssue({
     modelDelayMs: 0,
     plugin: modWithoutBrief(),
     world: () => world(),
@@ -189,7 +197,7 @@ describe('The a key with no tf-worker type', () => {
   /** A failed registration says so on the pane with a fixed reason, rather than starting no agent silently (#1485). */
   test("says it couldn't register tf-worker", async () => {
     const { term } = claude();
-    await pressA(claude());
+    term.write('a');
     await shown(
       term.getByText("tf: no agent on #91: couldn't register tf-worker"),
     );

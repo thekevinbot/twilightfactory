@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { commit, type Finished, finished } from './delivery.ts';
 import { git } from './train-git.ts';
+import { until } from './until.ts';
 
 export const BRANCH = 'issue-12';
 
@@ -53,3 +54,18 @@ export const beforeStart = (output: string) =>
 
 export const looked = (number: number) =>
   `watching: agent end of pull request #${number}\n`;
+
+// Whether tf looked at pull request #40 once more after the look it was in. Someone renames it, which asks nothing of tf
+// but that look.
+export const lookedAgain = async ({
+  cwd,
+  loop,
+}: Pick<Awaited<ReturnType<ReturnType<typeof finished>>>, 'cwd' | 'loop'>) => {
+  const looks = () => loop.output().split(looked(40)).length - 1;
+  await until(() => looks() > 0);
+  const before = looks();
+  const file = path.join(cwd, '.twilightfactory/pull-requests/40.json');
+  const stored = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...stored, title: 'Renamed' }));
+  return until(() => looks() > before);
+};

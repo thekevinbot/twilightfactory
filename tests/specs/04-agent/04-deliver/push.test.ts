@@ -21,6 +21,7 @@ import {
   BRANCH,
   beforeStart,
   looked,
+  lookedAgain,
   pushedOnce,
   starts,
   stateOf,
@@ -124,7 +125,6 @@ describe("A pull request agent's push", () => {
         commit(worktree, 'tab.ts', 'mine\n', 'My change');
       },
       {
-        refreshMs: 100,
         // Another push of the same commit lands first, so this one's expected remote value is stale.
         before: made => {
           hook(
@@ -140,10 +140,11 @@ describe("A pull request agent's push", () => {
      * agent tf started found nothing to do. Now that push counts as delivered and starts no agent.
      */
     test('is delivered and starts no agent', async () => {
-      const { origin, dir, head, loop, stateFile, ticks } = await deliver();
+      const world = await deliver();
+      const { origin, dir, head, loop, stateFile } = world;
       expect(await until(() => !existsSync(stateFile))).toBe(true);
       expect(git(origin, 'rev-parse', BRANCH)).toBe(head);
-      expect(await ticks(2)).toBe(true);
+      expect(await lookedAgain(world)).toBe(true);
       expect(starts(loop.output())).toBe(0);
       expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
     });

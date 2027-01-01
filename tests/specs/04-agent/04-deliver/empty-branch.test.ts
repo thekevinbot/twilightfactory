@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { commit, finished } from '../../../utils/delivery.ts';
+import { lookedAgain } from '../../../utils/push.ts';
 import { git } from '../../../utils/train-git.ts';
 import { until } from '../../../utils/until.ts';
 
@@ -98,7 +99,6 @@ describe("A pull request's agent that reverted the branch's work", () => {
   const finishedAgent = finished({
     agent: 'pull',
     ...emptiedAndOpen(),
-    refreshMs: 50,
   });
 
   /** So the same holds when it is the one that empties the branch. */
@@ -109,7 +109,7 @@ describe("A pull request's agent that reverted the branch's work", () => {
       body: expect.stringContaining('Refs #12'),
       closes: false,
     });
-    expect(await world.ticks(2)).toBe(true);
+    expect(await lookedAgain(world)).toBe(true);
     expect(await closesIssue(world)).toBe(false);
   });
 });
