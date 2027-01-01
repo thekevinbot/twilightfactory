@@ -40,13 +40,22 @@ export async function openSettings($: EngineInterface) {
   const [first] = Object.entries(values ?? {});
   const ring = first ? ringKey(...first) : 'settings-back';
   const isOpen = () => settingsOpen($);
-  refocus($, ring, isOpen, () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)));
+  refocus(
+    $,
+    () => ring,
+    isOpen,
+    () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)),
+  );
 }
 
 async function closeSettings($: EngineInterface) {
   await update($, settings, () => ({ open: false }));
   await resize($);
-  refocus($, 'settings', async () => !(await settingsOpen($)));
+  refocus(
+    $,
+    () => 'settings',
+    async () => !(await settingsOpen($)),
+  );
 }
 
 async function save($: EngineInterface, key: string, value: string) {

@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code';
 
 import { PANE, drawnKey, resize, session } from './pane';
 import type { Ui } from './pane';
+import { refocus } from './refocus';
 import type { Fading, Issue, SearchView, Snapshot } from '../types';
 
 // A search field over the issue list, hidden until / opens it: typing narrows the list, Esc closes it (#1648).
@@ -12,8 +13,6 @@ export const SEARCH = 'search';
 const LABEL = 'Search';
 
 const search = atom({ plugin: 'tf', key: 'search' } as const, { open: false, text: '' } as SearchView, { shape: 'search-1' });
-
-const REFOCUS_MS = 50;
 
 // The keys that type a character. A key hook must name its keys.
 const A_TO_Z = [...'qwertyuiop', ...'asdfghjkl', ...'zxcvbnm'];
@@ -26,19 +25,7 @@ let early = '';
 // Drawn with what is typed in it, the field would lose the letters typed since, so its value stays the one it opened with.
 let openedWith = '';
 
-// Claude Code skips the pane's own ui.focus hook for a focus the mod raises off a key, so the ring is recorded here.
-function refocus($: EngineInterface, key: string | undefined) {
-  $.clock.after(REFOCUS_MS, () => {
-    if (key === undefined) {
-      return;
-    }
-    session.ringed = key;
-    void $.ui
-      .focus({ requestId: PANE, key })
-      .then(() => $.ui.invalidate('ui.render'))
-      .catch(() => undefined);
-  });
-}
+const firstRow = () => session.rows[0];
 
 // The list as last drawn, with at most the status menu over it.
 const listShown = () => session.over === undefined || session.over === 'menu';
@@ -71,10 +58,15 @@ async function openSearch($: EngineInterface) {
 
 async function closeSearch($: EngineInterface) {
   await update($, search, () => ({ open: false, text: '' }));
+  // The list's rows are drawn anew once the field goes, so the ring waits for them.
+  refocus(
+    $,
+    firstRow,
+    async () => !(await searchOpen($)),
+    async () => $.ui.invalidate('ui.render'),
+  );
   await resize($);
   $.ui.invalidate('ui.render');
-  // The list's rows are drawn anew once the field goes, so the ring waits for them.
-  $.clock.after(REFOCUS_MS, () => refocus($, session.rows[0]));
 }
 
 async function setText($: EngineInterface, text: string) {
@@ -150,7 +142,14 @@ export async function searchField($: EngineInterface, { Box, Input, Text }: Ui, 
         value={openedWith}
         submitLabel="go"
         onInput={value => void setText($, value)}
-        onSubmit={() => refocus($, session.rows[0])}
+        onSubmit={() =>
+          refocus(
+            $,
+            firstRow,
+            () => searchOpen($),
+            async () => $.ui.invalidate('ui.render'),
+          )
+        }
       />
     </Box>
   );

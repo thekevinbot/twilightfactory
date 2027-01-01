@@ -52,13 +52,21 @@ async function scheduledOpen($: EngineInterface) {
 export async function openScheduled($: EngineInterface) {
   await update($, scheduled, () => ({ open: true }));
   await load($);
-  refocus($, BACK, () => scheduledOpen($));
+  refocus(
+    $,
+    () => BACK,
+    () => scheduledOpen($),
+  );
 }
 
 async function closeScheduled($: EngineInterface) {
   await update($, scheduled, () => ({ open: false }));
   await resize($);
-  refocus($, 'scheduled', async () => !(await scheduledOpen($)));
+  refocus(
+    $,
+    () => 'scheduled',
+    async () => !(await scheduledOpen($)),
+  );
 }
 
 // The key goes on unanswered after 50 ms, so closeScheduled is not awaited.
