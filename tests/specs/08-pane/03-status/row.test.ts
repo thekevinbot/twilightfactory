@@ -1,6 +1,4 @@
 /** The status row on top of the pane: main's state, and the review and release buttons beside it (#571). */
-import { readdirSync, readFileSync, readlinkSync } from 'node:fs';
-import path from 'node:path';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FULL_WIDTH } from '../../../config.ts';
 import { storedWorld } from '../../../utils/agent-world.ts';
@@ -12,6 +10,7 @@ import {
   unrung,
 } from '../../../utils/claude.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
+import { processIn } from '../../../utils/processes.ts';
 import { until } from '../../../utils/until.ts';
 
 const NEWEST = '#91 Newest issue';
@@ -138,24 +137,7 @@ describe('The review button', () => {
   });
 });
 
-const read = <T>(from: () => T) => {
-  try {
-    return from();
-  } catch {
-    // The process ended while it was being read.
-  }
-};
-
-// The checkout's review server, found in /proc by its command and folder.
-const serverIn = (cwd: string) =>
-  readdirSync('/proc').find(
-    pid =>
-      /^\d+$/.test(pid) &&
-      read(() => readFileSync(path.join('/proc', pid, 'cmdline'), 'utf8'))
-        ?.split('\0')
-        .includes('review-server') &&
-      read(() => readlinkSync(path.join('/proc', pid, 'cwd'))) === cwd,
-  );
+const serverIn = (cwd: string) => processIn(cwd, 'review-server');
 
 const answers = (url: string) =>
   fetch(url).then(

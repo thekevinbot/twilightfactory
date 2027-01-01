@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,6 +28,25 @@ export const countingGit = () => {
     starts: () => readFileSync(log, 'utf8').split('\n').filter(Boolean),
   };
 };
+
+const read = <T>(from: () => T) => {
+  try {
+    return from();
+  } catch {
+    // The process ended while it was being read.
+  }
+};
+
+// The process started in `cwd` with `word` in its command, from /proc.
+export const processIn = (cwd: string, word: string) =>
+  readdirSync('/proc').find(
+    pid =>
+      /^\d+$/.test(pid) &&
+      read(() => readFileSync(path.join('/proc', pid, 'cmdline'), 'utf8'))
+        ?.split('\0')
+        .includes(word) &&
+      read(() => readlinkSync(path.join('/proc', pid, 'cwd'))) === cwd,
+  );
 
 // Each process's parent and resident memory in KB, from /proc.
 const processes = () => {
