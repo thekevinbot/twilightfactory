@@ -30,6 +30,7 @@ const rectOf = (element: DOMElement): Rect => {
 
 const plainMarkdown = (text: string) =>
   text
+    .trimEnd()
     .replace(/^#+ /gm, '')
     .replace(/\*\*(?<bold>.+?)\*\*/g, '$<bold>')
     .replace(/(?<!\w)_(?<italic>.+?)_(?!\w)/g, '$<italic>')

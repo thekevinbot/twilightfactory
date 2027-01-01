@@ -43,7 +43,7 @@ export const start = async (register: Register, registerNow: (root: string) => P
   // What a mod leaves to fail on its own, such as a promise nobody awaits, ends nothing. Claude Code doesn't even say so.
   process.on('uncaughtException', error => logLine(`uncaught: ${error.stack}`));
   process.stdout.write(FULLSCREEN);
-  paneRoomIs(() => bodyRoom(takenRows()));
+  paneRoomIs(asked => bodyRoom(takenRows(), asked));
   paintWith(paint);
   repaint();
   Object.assign(globalThis, { h, Fragment });

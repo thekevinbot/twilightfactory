@@ -27,9 +27,9 @@ export interface Room {
 }
 
 // The most the pane's body may take, over a bottom of `bottom` rows. An inline one takes a third of the screen, its box
-// included.
-export const bodyRoom = (bottom: number): Room =>
-  docked ? { columns: paneWidth - 1, rows: rows - bottom - 2 } : { columns: columns - 4, rows: Math.floor(rows / 3) - 2 };
+// included, or the rows the mod asks for when those are fewer.
+export const bodyRoom = (bottom: number, asked: number): Room =>
+  docked ? { columns: paneWidth - 1, rows: rows - bottom - 2 } : { columns: columns - 4, rows: Math.min(Math.floor(rows / 3) - 2, asked) };
 
 // The screen row of an inline pane's top border: a blank row parts its box from the prompt.
 export const boxTop = (bottom: number, bodyRows: number) => rows - bottom - 1 - (bodyRows + 2);

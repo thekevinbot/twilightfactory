@@ -17,7 +17,10 @@ let title = '';
 let placed = false;
 let askedBefore = false;
 let focused = false;
-let room: () => Room = () => ({ columns: 0, rows: 0 });
+// The rows the mod last asked for.
+let askedRows = Number.POSITIVE_INFINITY;
+let roomFor: (asked: number) => Room = () => ({ columns: 0, rows: 0 });
+const room = () => roomFor(askedRows);
 
 let tree: Child | undefined;
 let order: Control[] = [];
@@ -41,8 +44,8 @@ let readByRender = new Set<string>();
 let stale = false;
 let rendering: Promise<void> | undefined;
 
-export const paneRoomIs = (each: () => Room) => {
-  room = each;
+export const paneRoomIs = (each: (asked: number) => Room) => {
+  roomFor = each;
 };
 
 export const hasKeys = () => focused;
@@ -262,12 +265,12 @@ interface Ask {
   focus: boolean;
 }
 
-export const openPane = async (pane: { id: string; title: string }, { person, focus }: Ask) => {
+export const openPane = async (pane: { id: string; title: string; rows?: number | undefined }, { person, focus }: Ask) => {
   if (!(placed || seats(person, askedBefore))) {
     return { isPlaced: false, reason: 'the terminal is too narrow for a pane nobody asked for' };
   }
   askedBefore ||= person;
-  ({ id, title } = pane);
+  ({ id, title, rows: askedRows = Number.POSITIVE_INFINITY } = pane);
   placed = true;
   invalidate();
   if (focus) {
@@ -282,7 +285,8 @@ export const pressControl = (control: Control) => {
   return byPerson(() => (type === 'Button' ? props.onPress?.({ element: props.key }) : props.onSubmit?.(fieldIn(control).text)));
 };
 
-export const isInPane = (row: number, column: number) => placed && row >= 0 && column >= 0 && row < (docked ? room().rows : lines.length);
+export const isInPane = (row: number, column: number) =>
+  placed && row >= 0 && column >= 0 && row < (docked ? room().rows : Math.min(room().rows, lines.length));
 
 // The control drawn at a cell of the pane's body. One drawn later is on top.
 export const controlAt = (row: number, column: number) =>

@@ -53,7 +53,14 @@ const callTool = async ({ tool, task_id: task }: { tool: string; task_id: string
   return stopAgent(task);
 };
 
-const open = ({ id, title, focus = false }: { id: string; title: string; focus?: boolean }) => openPane({ id, title }, { person: isPerson(), focus });
+interface Opening {
+  id: string;
+  title: string;
+  rows?: number;
+  focus?: boolean;
+}
+
+const open = ({ id, title, rows, focus = false }: Opening) => openPane({ id, title, rows }, { person: isPerson(), focus });
 
 // `$`: the part of Claude Code's engine that tf's mod uses, each call with the shape Claude Code gives it.
 export const engineFor = (root: string) => ({
