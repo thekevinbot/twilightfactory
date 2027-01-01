@@ -27,7 +27,10 @@ let ringMoves = 0;
 let waiting: (() => void)[] = [];
 let scroll = 0;
 let lines: string[] = [];
-let rects = new Map<Control, Rect>();
+// Where each control of `order` is.
+let rects: (Rect | undefined)[] = [];
+// What `lines` and `rects` were drawn from.
+let drawnFrom = '';
 let readByRender = new Set<string>();
 let stale = false;
 let rendering: Promise<void> | undefined;
@@ -41,17 +44,14 @@ export const paneId = () => id;
 export const panes = () => (id === '' ? [] : [{ id, title, isPlaced: placed }]);
 export const ringedControl = () => order[ring];
 export const controlBeside = (by: 1 | -1) => order[ring + by];
-const ringedRect = () => {
-  const ringed = ringedControl();
-  return ringed && rects.get(ringed);
-};
+const ringedRect = () => rects[ring];
 // The nearest control on the next row that has one, up or down.
 export const controlAcross = (by: 1 | -1) => {
   const from = ringedRect();
   const away = (rect: Rect) => (from ? [(rect.row - from.row) * by, Math.abs(rect.column - from.column)] : [0, 0]);
   const [nearest] = order
-    .flatMap(control => {
-      const rect = rects.get(control);
+    .flatMap((control, place) => {
+      const rect = rects[place];
       const [rows = 0, columns = 0] = rect ? away(rect) : [];
       return rows > 0 ? [{ control, rows, columns }] : [];
     })
@@ -70,7 +70,13 @@ const paintPane = () => {
   if (!placed || tree === undefined) {
     return;
   }
-  ({ lines, rects } = drawTree(tree, room().columns, { ringed: focused ? ringedControl() : undefined, fieldOf: fieldIn }));
+  const { columns } = room();
+  // The mod often renders what it did before, which Ink takes 5 ms to draw.
+  const from = JSON.stringify([tree, columns, focused && ring, order.map(fieldIn)]);
+  if (from !== drawnFrom) {
+    drawnFrom = from;
+    ({ lines, rects } = drawTree(tree, columns, { ringed: focused ? ringedControl() : undefined, fieldOf: fieldIn }));
+  }
   scroll = clamped(scroll);
   repaint();
 };
@@ -258,7 +264,7 @@ export const pressControl = (control: Control) => {
 
 // The control drawn at a cell of the pane's body. One drawn later is on top.
 export const controlAt = (row: number, column: number) =>
-  order.findLast(control => {
-    const rect = rects.get(control);
+  order.findLast((_, place) => {
+    const rect = rects[place];
     return rect && row + scroll >= rect.row && row + scroll < rect.row + rect.height && column >= rect.column && column < rect.column + rect.width;
   });

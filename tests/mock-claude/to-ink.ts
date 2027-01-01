@@ -1,7 +1,7 @@
 import { Box, type DOMElement, Text, renderToString } from 'ink';
 import { Fragment, createElement } from 'react';
 import type { ReactNode } from 'react';
-import type { Child, Control, Element } from './elements.ts';
+import { type Child, type Control, type Element, controls } from './elements.ts';
 import type { Field } from './field.ts';
 import { ACCENT, DIM, colorOf } from './theme.ts';
 
@@ -118,13 +118,13 @@ const draw = (element: Element, drawing: Drawing, inverse: boolean, at: number):
   }
 };
 
-// The tree's lines at its full height, and where each control is on them.
+// The tree's lines at its full height, and where each of its controls is on them, in the controls' order.
 export const drawTree = (tree: Child, columns: number, drawing: Omit<Drawing, 'place'>) => {
-  const rects = new Map<Control, Rect>();
+  const placed = new Map<Control, Rect>();
   // Ink has laid the tree out by the time it hands over an element.
-  const place = (control: Control, element: DOMElement) => rects.set(control, rectOf(element));
+  const place = (control: Control, element: DOMElement) => placed.set(control, rectOf(element));
   const lines = renderToString(inText(tree, { ...drawing, place }, false, 0), { columns }).split('\n');
-  return { lines, rects };
+  return { lines, rects: controls(tree).map(control => placed.get(control)) };
 };
 
 // Rows of text in a box no wider than they need.

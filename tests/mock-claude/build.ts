@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,13 @@ const mod = fileURLToPath(new URL('../../packages/twilight-factory/mod/hooks/reg
 
 export const MOCK = path.join(tmpdir(), 'mock-claude/claude.mjs');
 
+// Node compiles a file anew on each start unless the cache is on before the file loads, and writes the cache on exit.
+const STARTER = `import { enableCompileCache, flushCompileCache } from 'node:module';
+enableCompileCache(import.meta.dirname + '/compiled');
+setTimeout(flushCompileCache, 500).unref();
+await import('./mock.mjs');
+`;
+
 // Vitest's global setup: the mock and tf's mod in one file, made once a run, so a start loads nothing else.
 export const setup = async () => {
   await build({
@@ -16,7 +24,7 @@ export const setup = async () => {
       resolveDir: here,
       loader: 'ts',
     },
-    outfile: MOCK,
+    outfile: path.join(path.dirname(MOCK), 'mock.mjs'),
     bundle: true,
     minify: true,
     platform: 'node',
@@ -35,4 +43,5 @@ export const setup = async () => {
     tsconfigRaw: '{}',
     logLevel: 'error',
   });
+  await writeFile(MOCK, STARTER);
 };
