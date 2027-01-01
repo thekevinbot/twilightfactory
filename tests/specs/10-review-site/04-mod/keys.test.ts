@@ -118,6 +118,24 @@ describe('The mod tab from the keyboard', () => {
     expect(await ringed(page)).toEqual(['#9']);
   });
 
+  /** The terminal's status row opens its run menu from the keyboard, and so does this one (#2109). */
+  test('Enter on the status row opens the run menu', async () => {
+    const { page } = tab();
+    await press(page, 'ArrowUp', 'ArrowUp', 'Enter');
+    await page.getByRole('button', { name: 'trigger plain run' }).waitFor();
+  });
+
+  /** Tab walks a page's rows as in any browser, and Enter is how a link opens there (#2104). */
+  test('Enter on a row reached by Tab opens it, and Escape closes it', async () => {
+    const { page } = tab();
+    await rowOf(page, 6).focus();
+    await press(page, 'Enter');
+    const heading = page.locator('.mod-pane .issue-view h2');
+    await heading.getByText('#6 Nobody yet').waitFor();
+    await press(page, 'Escape');
+    await rowOf(page, 6).waitFor();
+  });
+
   /** Kevin sees what he can do to the row he is on, and only that (#2104). */
   test("The command bar lists the ringed row's commands", async () => {
     const { page } = tab();

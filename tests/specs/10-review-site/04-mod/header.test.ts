@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { addressOf } from '../../../utils/browser.ts';
 import { openIssue, repo } from '../../../utils/claude.ts';
 import { modTab } from '../../../utils/mod-tab.ts';
+import { mainRun } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -28,6 +29,12 @@ const scheduledState = (cwd: string) =>
 const status = (page: Page) => page.locator('header.status-bar .status-row');
 const popover = (page: Page) => page.locator('header.status-bar .pane-popover');
 const toasts = (page: Page) => page.locator('.mod-pane .toast');
+
+// From now on the loop answers the page with an error at `to`.
+const refuse = (page: Page, to: string) =>
+  page.route(`**/api/${to}*`, route =>
+    route.fulfill({ status: 500, json: { error: 'refused for the spec' } }),
+  );
 
 /** One scheduled agent ran already and is due again far from now. No issue is open for tf to start by itself. */
 describe("The mod tab's status row", () => {
@@ -111,6 +118,17 @@ describe("The mod tab's status row", () => {
       await page.clock.fastForward(6000);
       await toasts(page).waitFor({ state: 'detached' });
     });
+
+    /** GitHub's words can name a private repository, so the page gets tf's own (#849, #2109). */
+    test("A run that can't start says so, without the reason", async () => {
+      const { page } = tab();
+      await refuse(page, 'dispatch');
+      await items().click();
+      await toasts(page).waitFor();
+      expect(await toasts(page).textContent()).toBe(
+        "tf: couldn't start a plain run",
+      );
+    });
   });
 
   /** Kevin turns tf up and down from here, and the choice has to outlive the page (#2108). */
@@ -152,6 +170,76 @@ describe("The mod tab's status row", () => {
     expect(readJson(scheduledState(cwd)).due).not.toBe(
       '2099-12-01T03:00:00.000Z',
     );
+  });
+
+  /** Kevin agreed to a run, so without a word he would wait for one that never comes (#2108). */
+  test("A scheduled agent that can't run says why", async () => {
+    const { page } = tab();
+    await refuse(page, 'agents/run');
+    page.on('dialog', dialog => void dialog.accept());
+    await status(page)
+      .getByRole('button', { name: 'scheduled agents' })
+      .click();
+    await popover(page).locator('.scheduled-agent').click();
+    await toasts(page)
+      .getByText('tf: nightly not started: refused for the spec')
+      .waitFor();
+  });
+});
+
+/** Tests run on main, 412 of 840 done, and two have failed. Nobody has scheduled an agent. */
+describe('The status row while tests run on main', () => {
+  const tab = modTab(
+    sha => ({
+      'runs/2.json': mainRun(2, sha, {
+        status: 'in_progress',
+        conclusion: null,
+        createdAt: '2026-12-15T00:00:00Z',
+        startedAt: '2026-12-15T00:00:00Z',
+      }),
+      [`check-runs/${sha}.json`]: {
+        sha,
+        checkRuns: [
+          {
+            id: 1,
+            name: 'tests progress',
+            title: '412/840',
+            summary: 'It opens the menu\nIt shows help',
+          },
+        ],
+      },
+    }),
+    'header.status-bar .status-row .count',
+  );
+
+  /** Kevin sees that something broke, and what, before the run ends (#1027). */
+  test('It says how far the run is, how many failed, and the first of them', async () => {
+    const { page } = tab();
+    expect(await status(page).locator('.state-cell').textContent()).toContain(
+      '▰▰▰▱▱▱▱▱ 412/840 · 2 failed It opens the menu',
+    );
+  });
+
+  /** An empty popover would look broken (#2108), and the button that opened it is the nearest way to shut it (#2117). */
+  test('The robot says there are no scheduled agents, and pressing it again shuts that', async () => {
+    const { page } = tab();
+    const robot = status(page).getByRole('button', {
+      name: 'scheduled agents',
+    });
+    await robot.click();
+    await popover(page)
+      .getByText('No scheduled agents.', { exact: true })
+      .waitFor();
+    await robot.click();
+    await popover(page).waitFor({ state: 'hidden' });
+  });
+
+  /** Empty settings and settings tf couldn't read are two things, so the popover says which (#2108). */
+  test("The gear says so when the settings can't be read", async () => {
+    const { page } = tab();
+    await refuse(page, 'settings');
+    await status(page).getByRole('button', { name: 'settings' }).click();
+    await popover(page).getByText('tf refused for the spec').waitFor();
   });
 });
 

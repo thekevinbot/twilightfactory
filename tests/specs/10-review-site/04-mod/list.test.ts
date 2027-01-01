@@ -4,9 +4,9 @@
  */
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
-import { boxOf } from '../../../utils/chat-site.ts';
+import { boxOf, chatOf } from '../../../utils/chat-site.ts';
 import { openIssue, repo } from '../../../utils/claude.ts';
-import { modTab, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
+import { modTab, ringed, rowNumbers, rowOf } from '../../../utils/mod-tab.ts';
 import { mainRun } from '../../../utils/store.ts';
 import { openPull } from '../../../utils/train.ts';
 
@@ -147,6 +147,20 @@ describe('The mod tab', () => {
       text: '✅',
       tone: ['dim'],
     });
+  });
+
+  /** The toggle is a stop for the arrows too, so the closed ones are in reach without the mouse (#2104). */
+  test("Enter on an epic's toggle shows its closed issues, and hides them again", async () => {
+    const { page } = tab();
+    await chatOf(page).getByRole('textbox').focus();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('e');
+    await page.keyboard.press('ArrowDown');
+    expect(await ringed(page)).toEqual(['closed:9']);
+    await page.keyboard.press('Enter');
+    expect(await rowNumbers(page)).toEqual([9, 10, 11, 14, 8, 7, 6]);
+    await page.keyboard.press('Enter');
+    expect(await rowNumbers(page)).toEqual([9, 10, 14, 8, 7, 6]);
   });
 
   /** The site has no page for a pull request, so its number goes to GitHub, beside the site and not instead of it (#2107, #2647). */
