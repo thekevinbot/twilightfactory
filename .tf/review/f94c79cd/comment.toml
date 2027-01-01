@@ -1,0 +1,14 @@
+target = "commit"
+commit = "d3cd76981"
+file = "packages/twilight-factory/cli.config.js"
+line = 26
+column = 1
+level = 1
+comment = """
+Changed: tf's own build is now about 90 bundled files instead of 285 separate ones, so tf's loop starts with a third less work. A running tf notices a new build by one file, `cli.js`, instead of reading all of them.
+Why: The tests start tf about 700 times a run, and this took the full run from 34 to 31 seconds (#3396).
+Risk: tf restarts itself on a new build after every merge. If this is wrong, it could stay on old code, or crash on a file a newer build removed; a build keeps the last one's files for a day against that. Error traces now name bundled files rather than source files. The test that rebuilt each of eight packages is now one that changes one package and runs the real build.
+Check: That after a merge that changes tf, the chat or pane shows tf restarting on its new code.
+"""
+source = "systemd-stubs-2"
+created = 2027-01-01T19:18:40Z
