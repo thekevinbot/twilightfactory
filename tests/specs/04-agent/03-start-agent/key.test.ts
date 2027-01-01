@@ -23,6 +23,7 @@ import {
   repo,
   shown,
 } from '../../../utils/claude.ts';
+import { modWithCli } from '../../../utils/agent-world.ts';
 import { admin } from '../../../utils/github.ts';
 import { takeKeys } from '../../../utils/pane.ts';
 import { checkout } from '../../../utils/repo.ts';
@@ -204,5 +205,34 @@ describe('The a key with no tf-worker type', () => {
     await shown(
       term.getByText("tf: no agent on #91: couldn't register tf-worker"),
     );
+  });
+});
+
+/** tf's loop ends once the spec says so, and dies on every start after that, as on a broken build. */
+describe('The a key while tf is down', () => {
+  const plugin = modWithCli(
+    `const { existsSync } = await import('node:fs');
+const broken = new URL('broken', import.meta.url);
+if (process.argv[2] === 'run') {
+  if (existsSync(broken)) { throw new Error('boom'); }
+  setInterval(() => existsSync(broken) && process.exit(1), 20);
+}`,
+  );
+  const claude = onIssue({ modelDelayMs: 0, world: () => world(), plugin });
+  beforeEach(async () => {
+    writeFileSync(path.join(plugin, '../dist/broken'), '');
+    await shown(claude().term.getByText('tf crashed'), 30_000);
+  }, 60_000);
+
+  /** tf makes the worktree and the task, so there is no agent without it. The key must say so, not do nothing (#3396). */
+  test('says that tf crashed, and starts no agent', async () => {
+    const { github, term } = claude();
+    term.write('a');
+    await shown(term.getByText('tf: no agent on #91: crashed'));
+    expect(
+      (await github.requests()).filter(({ absoluteUrl }) =>
+        absoluteUrl.includes('/v1/messages'),
+      ),
+    ).toEqual([]);
   });
 });
