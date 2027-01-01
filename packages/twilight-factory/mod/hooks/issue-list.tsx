@@ -54,13 +54,6 @@ function startTicking($: EngineInterface) {
   }
 }
 
-// A session that starts with rows still fading carries on fading them.
-export async function resumeFading($: EngineInterface) {
-  if ((await read($, fading)).issues.length > 0) {
-    startTicking($);
-  }
-}
-
 const anySpins = (live: Running[], issues: Issue[]): boolean => issues.some(issue => spins(live)(issue) || anySpins(live, issue.subIssues ?? []));
 
 // The clock runs while a dot spins, unless a spec pinned its frame.
@@ -123,6 +116,7 @@ export async function trackClosed($: EngineInterface, previous: Issue[], current
       }));
     return { now, issues: [...last.issues, ...closed] };
   });
+  // Also for rows that were fading when the mod was reloaded.
   if (issues.length > 0) {
     startTicking($);
   }

@@ -8,7 +8,7 @@ import { FADE_MS, HOLD_MS, envMs } from './fade';
 import { nextChange, readPane, runsAlready } from './pane-read';
 import { cliPath, wanted } from './format';
 import { STALE_MS, restarting, snapshotAge } from './pane-look';
-import { closedStatuses, rereadCrashedIssue, resumeFading, trackClosed } from './issue-list';
+import { closedStatuses, rereadCrashedIssue, trackClosed } from './issue-list';
 import { messageOf } from './failure';
 import { findHome } from './home';
 import { claudeProcess, loopOutput, originRepo, runSync } from './loop';
@@ -249,7 +249,6 @@ export function sessionHooks(on: Parameters<Register>[0]) {
     void followTranscripts($).catch(() => undefined);
     void relayChat($).catch(() => undefined);
     void keepShownReviewServed($).catch(() => undefined);
-    await resumeFading($);
     return next(e);
   });
 
