@@ -1,9 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { agentsFrom, drawAgentRows } from './agent-rows.ts';
+import { agentsFrom, drawAgentRows, viewRow } from './agent-rows.ts';
 import { type Conversation, MODEL, type Reason, callsIn, converse, tell, textIn } from './conversation.ts';
 import { raise, raiseByMod } from './hooks.ts';
 import { type HookGroup, refusal } from './permissions.ts';
-import { repaint } from './repaint.ts';
 import { session } from './session.ts';
 import { type Tool, toolsWith } from './tools.ts';
 import { agentTranscript } from './transcript.ts';
@@ -79,7 +78,7 @@ export const viewAgent = (id: string) => {
     return { deny: `no agent ${id}` };
   }
   viewedId = id;
-  repaint();
+  viewRow(id);
   return {};
 };
 

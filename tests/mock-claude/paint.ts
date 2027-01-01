@@ -26,7 +26,7 @@ const bottom = (): string[] => {
   const rule = '─'.repeat(columns);
   const named = agent ? ` ${agent.description} ─` : '';
   const placeholder = agent ? colored(`Message @${agent.type}…`, DIM) : '';
-  return [rule.slice(named.length) + named, cut(`❯\u00A0${promptText()}`) + (promptText() ? '' : placeholder), rule, footer(), ...agentRowLines(agent?.id)];
+  return [rule.slice(named.length) + named, cut(`❯\u00A0${promptText()}`) + (promptText() ? '' : placeholder), rule, footer(), ...agentRowLines()];
 };
 
 // The rows the pane can't have. A docked one stands beside a question, which is only as wide as the chat.
