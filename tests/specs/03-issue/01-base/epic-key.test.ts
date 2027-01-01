@@ -33,5 +33,8 @@ describe("An epic's row", () => {
       { timeout: timeLeft(), interval: 10 },
     );
     expect(existsSync(path.join(cwd, '.worktrees/issue-120'))).toBe(false);
+    // The a is the row's alone: passed on, it would be typed in the prompt and take the keys there.
+    await shown(term.getByText('e expand'));
+    expect(term.getByText(/❯ +a\b/).cells).toEqual([]);
   });
 });

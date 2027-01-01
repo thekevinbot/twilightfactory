@@ -101,6 +101,19 @@ describe('The dot of an issue with an agent at work', () => {
   });
 });
 
+/** #91's agent works on, with the dot left to spin. */
+describe('The moving dot of an issue with an agent at work', () => {
+  const claude = claudePerTest({ modelDelayMs: 0, world: agentWorld });
+  beforeEach(() => agentAtWork(claude()), HOOK_MS);
+
+  /** It turns for as long as the agent works, so a glance tells a pane that runs from one that hangs (#992). */
+  test('It turns', async () => {
+    const { term } = claude();
+    await shown(term.getByText(/🤖 +[◐◑] #91 Fix the thing/));
+    await shown(term.getByText(/🤖 +[◓◒] #91 Fix the thing/));
+  });
+});
+
 const closed = (number: number, title: string, stateReason: string) =>
   openIssue(number, title, {
     state: 'closed',

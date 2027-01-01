@@ -49,4 +49,13 @@ describe('Searching the issue list', () => {
     await press(term, '/', 'x', 'a', 'j', 'l');
     await shown(term.getByText('xajl  ⏎ go'));
   });
+
+  /** A / opens the field only from the list. Taken in the field too, it would be lost from titles such as `a/b` (#1648). */
+  test('A / typed in the field is text', async () => {
+    const { term } = claude();
+    term.write('/');
+    await shown(term.getByText('⏎ go'));
+    await press(term, 'a', '/', 'b');
+    await shown(term.getByText('a/b  ⏎ go'));
+  });
 });
