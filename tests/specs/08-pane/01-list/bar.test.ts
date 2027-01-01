@@ -14,7 +14,7 @@ import { openPull } from '../../../utils/train.ts';
 const REVIEWED = '#91 Open and in review';
 const ASKING = '#90 Open since last week';
 
-/** #91, which pull request #92 closes, and #90, where tf asked Kevin a question. The ring starts on #91. */
+/** #91, which pull request #92 closes, and #90, which #93 closes and where tf asked Kevin a question. The ring starts on #91. */
 describe('The command bar', () => {
   const claude = claudePerTest({
     modelDelayMs: 0,
@@ -34,6 +34,9 @@ describe('The command bar', () => {
       }),
       'pull-requests/92.json': openPull(repo, 92, 'issue-91', 'a'.repeat(40), {
         fixes: [91],
+      }),
+      'pull-requests/93.json': openPull(repo, 93, 'issue-90', 'b'.repeat(40), {
+        fixes: [90],
       }),
     }),
   });
@@ -85,7 +88,7 @@ describe('The command bar', () => {
       .toEqual(['/issues/91', '/pulls/92']);
   });
 
-  /** The session can then explain the question in place, so its prompt links the issue (#1167). */
+  /** The session can then explain the question in place, so its prompt links the issue and its pull request (#1167). */
   test('Only a row where tf asked Kevin offers d, which has the session explain the question', async () => {
     const { term } = claude();
     expect(term.getByText('d discuss').cells).toEqual([]);
@@ -98,5 +101,8 @@ describe('The command bar', () => {
         interval: 10,
       })
       .toBeGreaterThan(0);
+    expect(
+      await asked(claude(), `https://github.com/${repo}/pull/93`),
+    ).toBeGreaterThan(0);
   });
 });
