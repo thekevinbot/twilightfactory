@@ -27,7 +27,19 @@ const MINUTE = 60_000;
 const last = thisHour() - HOUR;
 const first = last + 30 * MINUTE;
 const second = first + MINUTE;
+const weekBefore = first - 7 * 24 * HOUR;
+// Minutes from each of that week's issues opening to its merge, out of order. Their median is 70.
+const LEADS = [201, 10, 100, 40];
 const iso = (at: number) => new Date(at).toISOString();
+
+// The local midnight a time's bar starts on: its own day's, or its week's Monday.
+const dayOf = (at: number, back = 0) => {
+  const day = new Date(at);
+  day.setHours(0, 0, 0, 0);
+  day.setDate(day.getDate() - back);
+  return local(day.getTime());
+};
+const weekOf = (at: number) => dayOf(at, (new Date(at).getDay() + 6) % 7);
 
 const filed = (
   number: number,
@@ -83,12 +95,22 @@ const drawn = () =>
     { timeout: timeLeft() },
   );
 
-/** In the last local hour the pull request of issue #5, opened four hours earlier, and one of no issue landed a minute apart. */
+/**
+ * In the last local hour the pull request of issue #5, opened four hours earlier, and one of no issue landed a minute apart.
+ * A week before, four pull requests landed.
+ */
 describe('The charts of what landed', () => {
   const tf = sharedLoop(repo, async ({ cwd, seed }) => {
+    const older = LEADS.map((lead, index) => {
+      const number = 20 + index;
+      merged(cwd, `issue-${number}`, 30 + index, iso(weekBefore));
+      return filed(number, weekBefore - lead * MINUTE, 'octocat', []);
+    });
     merged(cwd, 'issue-5', 7, iso(first), 10);
     merged(cwd, 'agent-tests-speed', 8, iso(second), 4);
-    await seed(filed(5, first - 4 * HOUR, 'octocat', []));
+    await seed(
+      Object.assign(filed(5, first - 4 * HOUR, 'octocat', []), ...older),
+    );
   });
   beforeAll(() => open(tf()), 60_000);
 
@@ -112,6 +134,47 @@ describe('The charts of what landed', () => {
     await expect
       .poll(says('data-metric="lines"'), SOON)
       .toBe(`lines per hour: ${local(last)} 14`);
+  });
+
+  /** A day's bar starts at its local midnight, and reaches back four weeks (#3206). */
+  test('sum them into one bar per day', async () => {
+    await zoom('day');
+    await expect
+      .poll(says('data-metric="merges"'), SOON)
+      .toBe(`merges per day: ${dayOf(weekBefore)} 4, ${dayOf(first)} 2`);
+    await drawn();
+  });
+
+  /** A week starts on Monday (#3206). */
+  test('sum them into one bar per week', async () => {
+    await zoom('week');
+    await expect
+      .poll(says('data-metric="merges"'), SOON)
+      .toBe(`merges per week: ${weekOf(weekBefore)} 4, ${weekOf(first)} 2`);
+    await drawn();
+  });
+
+  /** Turned over a chart, the wheel zooms one step out or in (#3214). */
+  test('zoom with the wheel', async () => {
+    await zoom('day');
+    const pressed = page.locator('#system .zoom [aria-pressed="true"]');
+    const steps: (string | null)[] = [];
+    await page.locator('#system figure[data-metric="merges"]').hover();
+    for (const turn of [100, -100, -100]) {
+      const was = await pressed.textContent();
+      await page.mouse.wheel(0, turn);
+      await expect.poll(() => pressed.textContent(), SOON).not.toBe(was);
+      steps.push(await pressed.textContent());
+    }
+    expect(steps).toEqual(['week', 'day', 'hour']);
+  });
+
+  /** In minutes, the median of the bar's merges, which four of them have between two. */
+  test('hold the median of a day with many merges', async () => {
+    await zoom('day');
+    await expect
+      .poll(says('data-metric="lead"'), SOON)
+      .toBe(`lead per day: ${dayOf(weekBefore)} 70, ${dayOf(first)} 240`);
   });
 
   /** In minutes, the median of the bar's merges. The merge with no issue has none (#3210). */
