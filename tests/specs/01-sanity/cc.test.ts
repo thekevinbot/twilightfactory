@@ -6,7 +6,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { storedWorld } from '../../utils/agent-world.ts';
-import { claudePerTest, openIssue, repo, shown } from '../../utils/claude.ts';
+import {
+  claudePerTest,
+  openIssue,
+  repo,
+  sharedClaude,
+  shown,
+} from '../../utils/claude.ts';
 import { checkout } from '../../utils/repo.ts';
 
 const pkg = fileURLToPath(
@@ -23,7 +29,7 @@ const issues = {
 
 /** tf's Claude Code mod, which opens the pane and starts tf's loop (#543). */
 describe('oversight/tf-mod in a wide terminal', () => {
-  const claude = claudePerTest({ world: storedWorld(issues) });
+  const claude = sharedClaude({ world: storedWorld(issues) });
 
   /** On a wide terminal Claude Code docks tf's pane on the right by itself. */
   test('It docks the pane on the right', async () => {

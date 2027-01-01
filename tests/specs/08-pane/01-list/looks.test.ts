@@ -17,6 +17,7 @@ import {
   gone,
   openIssue,
   repo,
+  sharedClaude,
   shown,
 } from '../../../utils/claude.ts';
 import { takeKeys } from '../../../utils/pane.ts';
@@ -33,7 +34,7 @@ const SUGGESTION = 'b1b9f9';
 
 /** Tests run on main, tf has asked Kevin a question on #90, and #90 blocks #89 and #88, which has a pull request. */
 describe('The icon and dot of a waiting issue', () => {
-  const claude = claudePerTest({
+  const claude = sharedClaude({
     env: { COLORTERM: 'truecolor' },
     world: storedWorld({
       'runs/2.json': mainRun(2, 'a'.repeat(40), {

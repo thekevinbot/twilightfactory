@@ -10,6 +10,7 @@ import {
   claudePerTest,
   gone,
   openIssue,
+  sharedClaude,
   shown,
 } from '../../../utils/claude.ts';
 import { until } from '../../../utils/until.ts';
@@ -28,7 +29,7 @@ const rowOf = ({ term }: Claude, text: string) =>
 
 /** tf's loop dies on start, as it does on a half-written build. */
 describe('A tf that crashes', () => {
-  const claude = claudePerTest({
+  const claude = sharedClaude({
     world,
     plugin: modWithCli(
       `if (process.argv[2] === 'run') { throw new Error('boom mid-rebuild ' + 'x'.repeat(2000) + ' TAIL'); }`,

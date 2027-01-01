@@ -4,9 +4,15 @@
  */
 import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Terminal } from 'curtaincall-cli';
 import { describe, expect, test } from 'vitest';
 import { modWithCli } from '../../../utils/agent-world.ts';
-import { claudePerTest, repo, shown } from '../../../utils/claude.ts';
+import {
+  claudePerTest,
+  repo,
+  sharedClaude,
+  shown,
+} from '../../../utils/claude.ts';
 import { git, pushCommit, trainCheckout } from '../../../utils/train-git.ts';
 import {
   closedPull,
@@ -91,17 +97,20 @@ describe('Many failed rebuilds at once', () => {
   });
 });
 
-/** Main tracks a remote that isn't there, as when GitHub can't be reached. */
+const LABEL = "couldn't pull main";
+// Main tracks a remote that isn't there, as when GitHub can't be reached.
+const unreachable = {
+  world: world(({ cwd, main }) => {
+    git(cwd, 'remote', 'add', 'gone', '/tmp/GIT_SAYS_THIS');
+    git(cwd, 'config', 'branch.main.remote', 'gone');
+    return main;
+  }),
+  started: (term: Terminal) => shown(term.getByText(LABEL), START_MS),
+};
+
+/** tf starts on a main whose remote isn't there. */
 describe('A main tf cannot pull', () => {
-  const LABEL = "couldn't pull main";
-  const claude = claudePerTest({
-    world: world(({ cwd, main }) => {
-      git(cwd, 'remote', 'add', 'gone', '/tmp/GIT_SAYS_THIS');
-      git(cwd, 'config', 'branch.main.remote', 'gone');
-      return main;
-    }),
-    started: term => shown(term.getByText(LABEL), START_MS),
-  });
+  const claude = sharedClaude(unreachable);
 
   /** Git's words can name a private repository or a path, so not even the pane shows them (#1826). */
   test("is a fixed label under ERROR, with none of git's words", async () => {
@@ -117,6 +126,11 @@ describe('A main tf cannot pull', () => {
     await shown(term.getByText('tf: did not pull main'));
     expect(linesWith(claude(), 'tf: tf:')).toEqual([]);
   });
+});
+
+/** The remote is back after a pull failed. */
+describe('A failed pull', () => {
+  const claude = claudePerTest(unreachable);
 
   /** A pull that finds nothing new is still a good one, so an old failure doesn't linger (#1826). */
   test('leaves the pane once a pull works, even with nothing new', async () => {

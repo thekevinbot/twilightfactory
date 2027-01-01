@@ -3,8 +3,14 @@
  * into GitHub's page, so the code has to reach them, and typing it once has to be enough (#3396).
  */
 import { randomUUID } from 'node:crypto';
+import type { Terminal } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { claudePerTest, repo, shown } from '../../../utils/claude.ts';
+import {
+  claudePerTest,
+  repo,
+  sharedClaude,
+  shown,
+} from '../../../utils/claude.ts';
 import { admin } from '../../../utils/github.ts';
 import { checkout } from '../../../utils/repo.ts';
 import { until } from '../../../utils/until.ts';
@@ -60,59 +66,67 @@ const NO_TOKEN = {
   GH_CONFIG_DIR: '/nonexistent',
 };
 
-/** Neither the environment nor gh has a token, and tf has saved none. */
-describe('No GitHub token', () => {
-  const claude = claudePerTest({
-    env: { ...NO_TOKEN, TF_GITHUB_CLIENT_ID: clientId },
-    world: async () => {
-      await waitingSignIn();
-      return checkout(repo);
-    },
-    started: term => shown(term.getByText('sign in to GitHub'), BOOT_MS),
-  });
-  const line = () =>
-    claude()
-      .term.getBuffer()
+// Neither the environment nor gh has a token, and tf has saved none.
+const signedOut = {
+  env: { ...NO_TOKEN, TF_GITHUB_CLIENT_ID: clientId },
+  world: async () => {
+    await waitingSignIn();
+    return checkout(repo);
+  },
+  started: (term: Terminal) =>
+    shown(term.getByText('sign in to GitHub'), BOOT_MS),
+};
+
+// The code the chat gives.
+const codeIn = (term: Terminal) =>
+  /enter (?<code>[A-Z]{8}) at/.exec(
+    term
+      .getBuffer()
       .map(row => row.join(''))
-      .join('\n');
-  const code = () => /enter (?<code>[A-Z]{8}) at/.exec(line())?.groups?.code;
+      .join('\n'),
+  )?.groups?.code;
+
+/** tf starts with no token to be found anywhere. */
+describe('No GitHub token', () => {
+  const claude = sharedClaude(signedOut);
 
   /** Until the code is typed in tf can do nothing, so the chat gives it with the page to type it on. */
   test('The chat gives the code and where to enter it', async () => {
-    expect(code()).toBeDefined();
-    await shown(
-      claude().term.getByText(`sign in to GitHub: enter ${code()} at ${PAGE}`),
-    );
+    const { term } = claude();
+    const code = codeIn(term);
+    expect(code).toBeDefined();
+    await shown(term.getByText(`sign in to GitHub: enter ${code} at ${PAGE}`));
   });
 
   /** The part of tf that reads GitHub can't start without a token. The sign-in says that already, so it is no crash. */
   test('The pane shows no failure', () => {
     expect(claude().term.getByText('tf crashed').isVisible()).toBe(false);
   });
+});
 
-  /** The code in the chat has been typed in on GitHub's page. */
-  describe('Once the code is entered', () => {
-    let read = false;
-    beforeEach(async () => {
-      const { github } = claude();
-      await answers(
-        answer(TOKEN_URL, code() ?? 'no code', 1, {
-          access_token: github.token,
-          token_type: 'bearer',
-          scope: 'repo',
-        }),
-      );
-      read = await until(
-        async () =>
-          (await github.requests()).some(({ method }) => method === 'GET'),
-        20_000,
-      );
-    }, 60_000);
+/** The code in the chat has been typed in on GitHub's page. */
+describe('Once the code is entered', () => {
+  const claude = claudePerTest(signedOut);
+  let read = false;
+  beforeEach(async () => {
+    const { github, term } = claude();
+    await answers(
+      answer(TOKEN_URL, codeIn(term) ?? 'no code', 1, {
+        access_token: github.token,
+        token_type: 'bearer',
+        scope: 'repo',
+      }),
+    );
+    read = await until(
+      async () =>
+        (await github.requests()).some(({ method }) => method === 'GET'),
+      20_000,
+    );
+  }, 60_000);
 
-    /** The part of tf that reads GitHub asked for a code of its own, which it showed nobody, and waited for that one. */
-    test('tf reads GitHub', () => {
-      expect(read).toBe(true);
-    });
+  /** The part of tf that reads GitHub asked for a code of its own, which it showed nobody, and waited for that one. */
+  test('tf reads GitHub', () => {
+    expect(read).toBe(true);
   });
 });
 

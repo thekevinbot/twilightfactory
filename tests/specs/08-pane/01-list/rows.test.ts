@@ -1,5 +1,5 @@
 /** The pane's list is a table: an icon, a dot, the issue with tf's latest note on it, and its pull request (#961, #980). */
-import { expect as expectTerminal } from 'curtaincall-cli';
+import { expect as expectTerminal, type Terminal } from 'curtaincall-cli';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { storedWorld } from '../../../utils/agent-world.ts';
 import {
@@ -7,6 +7,7 @@ import {
   openIssue,
   repo,
   rung,
+  sharedClaude,
   shown,
 } from '../../../utils/claude.ts';
 import { KEY, press, takeKeys } from '../../../utils/pane.ts';
@@ -41,55 +42,54 @@ const pull = (
   ),
 });
 
-/** #93 with pull request #97, #92 with none, and #91 whose pull request #96 conflicts. The ring starts on #93. */
-describe('The rows of the list', () => {
-  const claude = claudePerTest({
-    env: { COLORTERM: 'truecolor' },
-    world: storedWorld({
-      ...openIssue(93, 'In review', {
-        comments: [
-          comment(
-            1,
-            'tf started an agent.\n\n<!-- tf:start -->',
-            '2026-12-14T01:00:00Z',
-          ),
-        ],
-      }),
-      ...openIssue(92, 'A plain issue', {
-        comments: [
-          comment(
-            2,
-            'tf started a new agent.\n\n<!-- tf:retry -->',
-            '2026-12-14T01:00:00Z',
-          ),
-          comment(3, 'Any news here?', '2026-12-14T02:00:00Z'),
-        ],
-      }),
-      ...openIssue(91, 'In conflict'),
-      ...pull(97, 93, {
-        autoMerge: true,
-        comments: [
-          comment(
-            4,
-            'tf pushed a fix.\n\n<!-- tf:push -->',
-            '2026-12-14T03:00:00Z',
-          ),
-        ],
-      }),
-      ...pull(96, 91, { mergeable: 'conflicting' }),
+// #93 with pull request #97, #92 with none, and #91 whose pull request #96 conflicts.
+const list = {
+  env: { COLORTERM: 'truecolor' },
+  world: storedWorld({
+    ...openIssue(93, 'In review', {
+      comments: [
+        comment(
+          1,
+          'tf started an agent.\n\n<!-- tf:start -->',
+          '2026-12-14T01:00:00Z',
+        ),
+      ],
     }),
-  });
-  // The cells of the row that shows `text`.
-  const rowsOf = (screen: string[][]) => (text: string) =>
-    screen.find(cells => cells.join('').includes(text)) ?? [];
-  // A row's text, without the border that closes it.
-  const line = (cells: string[]) =>
-    cells.join('').replace(/│\s*$/, '').trimEnd();
-  beforeEach(async () => {
-    const { term } = claude();
-    await shown(term.getByText(CONFLICTED), 30_000);
-    await takeKeys(term, FIRST);
-  }, 60_000);
+    ...openIssue(92, 'A plain issue', {
+      comments: [
+        comment(
+          2,
+          'tf started a new agent.\n\n<!-- tf:retry -->',
+          '2026-12-14T01:00:00Z',
+        ),
+        comment(3, 'Any news here?', '2026-12-14T02:00:00Z'),
+      ],
+    }),
+    ...openIssue(91, 'In conflict'),
+    ...pull(97, 93, {
+      autoMerge: true,
+      comments: [
+        comment(
+          4,
+          'tf pushed a fix.\n\n<!-- tf:push -->',
+          '2026-12-14T03:00:00Z',
+        ),
+      ],
+    }),
+    ...pull(96, 91, { mergeable: 'conflicting' }),
+  }),
+  started: (term: Terminal) => shown(term.getByText(CONFLICTED), 30_000),
+};
+
+// The cells of the row that shows `text`.
+const rowsOf = (screen: string[][]) => (text: string) =>
+  screen.find(cells => cells.join('').includes(text)) ?? [];
+// A row's text, without the border that closes it.
+const line = (cells: string[]) => cells.join('').replace(/│\s*$/, '').trimEnd();
+
+/** Three issues, as the pane first draws them. */
+describe('The rows of the list', () => {
+  const claude = sharedClaude(list);
 
   /** The icon says how an issue stands at a glance; an unclaimed one has none, and an empty dot (#961, #1011). */
   test('Each row leads with its icon and a dot, which is empty on an unclaimed issue', async () => {
@@ -130,6 +130,12 @@ describe('The rows of the list', () => {
     expect(term.getByText('Any news here?').cells).toEqual([]);
     expect(term.getByText('tf started an agent.').cells).toEqual([]);
   });
+});
+
+/** The same three issues, with the ring on #93. */
+describe('The rows of the list once the pane has the keys', () => {
+  const claude = claudePerTest(list);
+  beforeEach(() => takeKeys(claude().term, FIRST), 60_000);
 
   // A new issue in the list says tf's loop follows the store, so the next change is seen on its own.
   const followed = async () => {

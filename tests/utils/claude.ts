@@ -4,7 +4,14 @@ import {
   expect as expectTerminal,
 } from 'curtaincall-cli';
 import { createTerminalFactory } from 'curtaincall-cli/vitest';
-import { afterEach, beforeEach, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  type TestContext,
+  vi,
+} from 'vitest';
 import { FULL_WIDTH } from '../config.ts';
 import { startClaude } from './claude-code.ts';
 import { idleGitHub } from './github.ts';
@@ -165,26 +172,50 @@ export const bootClaude = async ({
   }
 };
 
+const booted = (options: Options) => {
+  let claude: Awaited<ReturnType<typeof bootClaude>> | undefined;
+  return {
+    boot: async () => {
+      claude = await bootClaude(options);
+    },
+    // A failed test's output ends with the screen it saw.
+    print: ({ task }: Pick<TestContext, 'task'>) => {
+      if (claude && task.result?.errors?.length) {
+        process.stdout.write(
+          `The screen as "${task.name}" failed:\n${claude.term.toSnapshot()}\n`,
+        );
+      }
+    },
+    purge: async () => {
+      await claude?.purge();
+      claude = undefined;
+    },
+    current: () => {
+      if (!claude) {
+        throw new Error('no Claude Code yet: it boots in a hook');
+      }
+      return claude;
+    },
+  };
+};
+
 // One Claude Code per test, with tf's mod drawn and its loop running in an idle checkout of its own. It boots in a hook, so
 // a test's second goes to what it checks.
 export const claudePerTest = (options: Options = {}) => {
-  let claude: Awaited<ReturnType<typeof bootClaude>> | undefined;
-  beforeEach(async () => {
-    claude = await bootClaude(options);
-  }, BOOT_MS);
+  const claude = booted(options);
+  beforeEach(claude.boot, BOOT_MS);
   afterEach(async ({ task }) => {
-    if (claude && task.result?.errors?.length) {
-      process.stdout.write(
-        `The screen as "${task.name}" failed:\n${claude.term.toSnapshot()}\n`,
-      );
-    }
-    await claude?.purge();
-    claude = undefined;
+    claude.print({ task });
+    await claude.purge();
   }, BOOT_MS);
-  return () => {
-    if (!claude) {
-      throw new Error('no Claude Code yet: claudePerTest boots it in a hook');
-    }
-    return claude;
-  };
+  return claude.current;
+};
+
+// One Claude Code for a whole describe, whose tests only read its screen.
+export const sharedClaude = (options: Options = {}) => {
+  const claude = booted(options);
+  beforeAll(claude.boot, BOOT_MS);
+  afterEach(claude.print);
+  afterAll(claude.purge, BOOT_MS);
+  return claude.current;
 };
