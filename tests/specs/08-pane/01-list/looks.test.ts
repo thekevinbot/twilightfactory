@@ -145,6 +145,14 @@ describe('An issue that closes', () => {
     await shown(term.getByText('#43 Filed just now'));
     expect(term.getByText(/✅ +● #41 Gets fixed/).cells).not.toEqual([]);
   });
+
+  /** `icebox` parks an issue that is still open, so nothing ended that a ✅ could tell of (#2248). */
+  test('One that gets icebox instead goes at once, with no ✅', async () => {
+    const { term, seed } = claude();
+    await seed(openIssue(41, 'Gets fixed', { labels: ['icebox'] }));
+    await gone(term, '#41 Gets fixed');
+    expect(term.getByText('#42 Stays open').cells).not.toEqual([]);
+  });
 });
 
 /** The same, with a fade short enough to see end. */
