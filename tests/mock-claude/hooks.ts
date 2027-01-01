@@ -72,11 +72,14 @@ const run = async ($: Engine, chain: Added[], e: Event, bottom: (e: Event) => un
   }
 };
 
+// A list matches any one of its values.
+const matches = (matcher: Event, e: Event) => Object.entries(matcher).every(([key, value]) => [value].flat().includes(e[key]));
+
 // Runs the event through the mod's hooks, the first added first, and then `bottom`, which is Claude Code's own part.
 export const raise = <T>(event: string, e: Event, bottom: (e: Event) => T | Promise<T>, $: Engine = engine) =>
   run(
     $,
-    added.filter(each => each.event === event && Object.entries(each.matcher).every(([key, value]) => e[key] === value)),
+    added.filter(each => each.event === event && matches(each.matcher, e)),
     e,
     bottom,
   ) as Promise<T>;
