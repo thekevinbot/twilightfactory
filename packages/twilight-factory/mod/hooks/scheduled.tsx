@@ -8,6 +8,7 @@ import { readPane } from './pane-read';
 import { PANE, resize, scheduledRows, session } from './pane';
 import { terminalCountdown } from './countdown';
 import type { Ui } from './pane';
+import { refocus } from './refocus';
 import { refusal } from './session';
 import type { ScheduledAgent, ScheduledView } from '../types';
 
@@ -16,7 +17,6 @@ import type { ScheduledAgent, ScheduledView } from '../types';
 
 const scheduled = atom({ plugin: 'tf', key: 'scheduled' } as const, { open: false } as ScheduledView, { shape: 'scheduled-1' });
 
-const REFOCUS_MS = 50;
 const WIDTH = 48;
 const LIVE = new Set(['pending', 'running', 'waiting']);
 
@@ -44,25 +44,21 @@ async function load($: EngineInterface) {
   await resize($);
 }
 
-// Claude Code skips the pane's own ui.focus hook for a focus the mod raises off a key, so the ring is recorded here.
-function refocus($: EngineInterface, key: string) {
-  $.clock.after(REFOCUS_MS, () => {
-    session.ringed = key;
-    void $.ui.focus({ requestId: PANE, key }).catch(() => undefined);
-  });
+async function scheduledOpen($: EngineInterface) {
+  return (await read($, scheduled)).open;
 }
 
 // The ring starts on the Esc hint; Down walks the agents.
 export async function openScheduled($: EngineInterface) {
   await update($, scheduled, () => ({ open: true }));
   await load($);
-  refocus($, BACK);
+  refocus($, BACK, () => scheduledOpen($));
 }
 
 async function closeScheduled($: EngineInterface) {
   await update($, scheduled, () => ({ open: false }));
   await resize($);
-  refocus($, 'scheduled');
+  refocus($, 'scheduled', async () => !(await scheduledOpen($)));
 }
 
 // The key goes on unanswered after 50 ms, so closeScheduled is not awaited.

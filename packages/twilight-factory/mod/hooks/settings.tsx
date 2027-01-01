@@ -5,14 +5,13 @@ import { FAILED } from './failure';
 import { readPane, tellLoop } from './pane-read';
 import { PANE, resize, session, settingsRows } from './pane';
 import type { Ui } from './pane';
+import { refocus } from './refocus';
 import type { SettingsView } from '../types';
 
 // Settings are kept apart from the status menu's actions (#959): a popover of this checkout's .twilightfactory/state.json,
 // read and written through tf's loop, one row per key, edited in place (#1004).
 
 const settings = atom({ plugin: 'tf', key: 'settings' } as const, { open: false } as SettingsView, { shape: 'settings-1' });
-
-const REFOCUS_MS = 50;
 
 const NONE = 'No settings yet.';
 
@@ -34,40 +33,20 @@ async function load($: EngineInterface) {
   return value;
 }
 
-const RING_TRIES = 20;
-const RING_RETRY_MS = 100;
-
-// Claude Code skips the pane's own ui.focus hook for a focus the mod raises off a key, so the ring is recorded here.
-// Under load the engine's own move on the popover's redraw can land first and deny ours, which left the ring off ⚙
-// after Esc (#3184), so a denied ring is tried again until a key moves it or the popover opens or closes again.
-function refocus($: EngineInterface, key: string, open: boolean, then?: () => Promise<unknown>) {
-  const { keyMoves } = session;
-  $.clock.after(REFOCUS_MS, async () => {
-    session.ringed = key;
-    for (let tries = 0; tries < RING_TRIES && session.keyMoves === keyMoves && (await settingsOpen($)) === open; tries += 1) {
-      const { deny } = await $.ui.focus({ requestId: PANE, key }).catch((error: unknown) => ({ deny: String(error) }));
-      if (deny === undefined) {
-        session.ringed = key;
-        break;
-      }
-      await $.clock.sleep(RING_RETRY_MS);
-    }
-    await then?.();
-  });
-}
-
 // The values show once the ring is on the first, as keys typed before would go nowhere.
 export async function openSettings($: EngineInterface) {
   await update($, settings, () => ({ open: true }));
   const values = await load($);
   const [first] = Object.entries(values ?? {});
-  refocus($, first ? ringKey(...first) : 'settings-back', true, () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)));
+  const ring = first ? ringKey(...first) : 'settings-back';
+  const isOpen = () => settingsOpen($);
+  refocus($, ring, isOpen, () => update($, settings, last => (last.open ? { ...last, ringed: true as const } : last)));
 }
 
 async function closeSettings($: EngineInterface) {
   await update($, settings, () => ({ open: false }));
   await resize($);
-  refocus($, 'settings', false);
+  refocus($, 'settings', async () => !(await settingsOpen($)));
 }
 
 async function save($: EngineInterface, key: string, value: string) {
