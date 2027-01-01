@@ -1,0 +1,14 @@
+target = "file"
+commit = "e8c97eb8"
+file = "packages/twilight-factory/src/review-server.ts"
+line = 88
+column = 3
+level = 3
+comment = """
+Changed: The review site sends its scripts without source maps, so a page load fetches 679 KB in place of 1248. Its compiler also runs on one thread in place of one per CPU.
+Why: Both made every start and page load of the site dearer, on Kevin's machines and in the specs (#3396).
+Risk: The browser's tools show the scripts as served, with a few import paths rewritten. The first start in a checkout takes 1.5 s in place of 1.2, as one thread builds the page's libraries.
+Check: nothing, for the record.
+"""
+source = "systemd-stubs-2"
+created = 2027-01-01T19:45:59Z
