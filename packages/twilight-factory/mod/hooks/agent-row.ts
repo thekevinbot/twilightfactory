@@ -7,6 +7,8 @@ import { TF_AGENT } from './worker-guard';
 // draws the engine's time and tokens columns too.
 
 const GAP = 2;
+// Of `columns`, what the connector takes at each level a row is nested.
+const NESTED = 2;
 
 function elapsed(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -26,23 +28,26 @@ function tokens(n: number) {
   return n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(1)}m`;
 }
 
-// The tf agent at the top of the row's tree, and the row's number among that agent's subagents by start (0 for itself).
+// The tf agent at the top of the row's tree, with the row's number among that agent's subagents by start, and how many
+// levels down the row is.
 function rowName(agent: AgentInfo, all: AgentInfo[]) {
   const byId = new Map(all.map(each => [each.id, each]));
   let root = agent;
+  let level = 0;
   while (root.parentId && byId.has(root.parentId)) {
     root = byId.get(root.parentId) as AgentInfo;
+    level += 1;
   }
   if (!TF_AGENT.test(root.description)) {
     return;
   }
   if (root.id === agent.id) {
-    return root.description;
+    return { name: root.description, level };
   }
   const under = (each: AgentInfo): boolean =>
     each.parentId === root.id || (each.parentId !== undefined && byId.has(each.parentId) && under(byId.get(each.parentId) as AgentInfo));
   const order = all.filter(under).sort((a, b) => a.startTime - b.startTime || a.id.localeCompare(b.id));
-  return `${root.description} → ${order.findIndex(({ id }) => id === agent.id) + 1}`;
+  return { name: `${root.description} → ${order.findIndex(({ id }) => id === agent.id) + 1}`, level };
 }
 
 function agentRowBody(name: string, label: string, right: string, columns: number | undefined) {
@@ -62,11 +67,12 @@ async function named($: EngineInterface, agent: AgentInfo) {
 
 export function agentRows(on: Parameters<Register>[0]) {
   on('ui.render', { component: 'AgentRow' }, async ($, e, next) => {
-    const name = await named($, e.props).catch(() => undefined);
-    if (name === undefined || e.props.isHidden || e.props.body !== undefined) {
+    const row = await named($, e.props).catch(() => undefined);
+    if (row === undefined || e.props.isHidden || e.props.body !== undefined) {
       return next(e);
     }
     const right = `${elapsed(Date.now() - e.props.startTime)} · ↓ ${tokens(e.props.tokenCount)} tokens`;
-    return next({ ...e, props: { ...e.props, body: agentRowBody(name, e.props.label, right, e.props.columns) } });
+    const columns = e.props.columns === undefined ? undefined : e.props.columns - NESTED * row.level;
+    return next({ ...e, props: { ...e.props, body: agentRowBody(row.name, e.props.label, right, columns) } });
   });
 }
