@@ -119,6 +119,29 @@ describe('Picking pull requests for a train', () => {
     expect(await picked(page)).toEqual([]);
   });
 
+  /** He can press again at once, and reads only how the last try went: each failure once left a line of its own. */
+  test('a train that could not be asked for says why, once', async () => {
+    const { page } = tab();
+    const ask = page.locator('.ask-train');
+    const button = ask.getByRole('button', { name: 'Start a train now' });
+    const why = (text: string) =>
+      ask.getByText(text, { exact: true }).waitFor({ timeout: timeLeft() });
+    await page.route('**/api/train/start*', route =>
+      route.fulfill({ status: 500, json: { error: 'tf is not running' } }),
+    );
+    await button.click({ timeout: timeLeft() });
+    await why("Couldn't ask: tf is not running");
+    await page.unroute('**/api/train/start*');
+    await page.route('**/api/train/start*', route => route.abort());
+    await button.click({ timeout: timeLeft() });
+    await why("Couldn't ask: the loop answered nothing");
+    await page.unroute('**/api/train/start*');
+    expect(await button.isEnabled()).toBe(true);
+    expect(await ask.locator('.why').allTextContents()).toEqual([
+      "Couldn't ask: the loop answered nothing",
+    ]);
+  });
+
   /** The dropped ones ride a train of their own at once; the one he left out waits (#2872, #2732). */
   test('dropping them starts a train with only them', async () => {
     const { checkout, page } = tab();
