@@ -6,8 +6,8 @@ import type { Page } from 'playwright-core';
 import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { openPage } from '../../../utils/browser.ts';
 import { runLoop } from '../../../utils/loop.ts';
-import { feeder, openPull, trainStore } from '../../../utils/train.ts';
-import { trainsTab } from '../../../utils/trains-tab.ts';
+import { openPull } from '../../../utils/train.ts';
+import { oneTesting, trainsTab } from '../../../utils/trains-tab.ts';
 import { whenDone } from '../../../utils/when-done.ts';
 import { timeLeft, until } from '../../../utils/until.ts';
 
@@ -23,16 +23,12 @@ const asked = (page: Page) =>
       .map(({ name }) => new URL(name).pathname),
   );
 
-/** #12 and #13 wait for a train, and none is open. More pull requests are opened while the tab is. */
+/** #12 and #13 wait while a train tests #11. More pull requests are opened while the tab is. */
 describe('The open trains tab', () => {
   const tab = trainsTab(
     repo,
-    [12, 13, 14, 15],
-    checkout =>
-      trainStore(
-        checkout,
-        [12, 13].map(number => feeder(checkout, number)),
-      ),
+    [11, 12, 13, 14, 15],
+    checkout => oneTesting(checkout, 11, [12, 13]),
     waiting(13),
   );
   const opens = (number: number) =>
@@ -108,12 +104,12 @@ describe('The open trains tab', () => {
   });
 });
 
-/** tf's loop restarts while the tab is open, as it does after each merge, and #13 is opened meanwhile. */
+/** tf's loop restarts while the tab is open, as it does after each merge, and #13 is opened meanwhile. #12 waits for a train. */
 describe('The trains tab after the loop restarts', () => {
   const tab = trainsTab(
     repo,
-    [12, 13],
-    checkout => trainStore(checkout, [feeder(checkout, 12)]),
+    [11, 12, 13],
+    checkout => oneTesting(checkout, 11, [12]),
     waiting(12),
   );
   let page: Page;

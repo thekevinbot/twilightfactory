@@ -6,14 +6,9 @@
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
 import { mainRun } from '../../../utils/store.ts';
-import {
-  feeder,
-  openPull,
-  trainRun,
-  trainStore,
-} from '../../../utils/train.ts';
-import { git, pushTrain } from '../../../utils/train-git.ts';
-import { trainsTab } from '../../../utils/trains-tab.ts';
+import { feeder, openPull, trainStore } from '../../../utils/train.ts';
+import { git } from '../../../utils/train-git.ts';
+import { oneTesting, trainsTab } from '../../../utils/trains-tab.ts';
 import { timeLeft } from '../../../utils/until.ts';
 
 const repo = 'acme/widgets';
@@ -52,28 +47,13 @@ describe('Picking pull requests for a train', () => {
   const tab = trainsTab(
     repo,
     [12, 13, 14, 15, 16],
-    checkout => {
-      const { cwd, heads, main } = checkout;
-      const sha = pushTrain(cwd, main, new Map([[12, heads.get(12) ?? '']]));
-      return {
-        ...trainStore(checkout, [
-          ...[12, 13, 14, 15].map(number => feeder(checkout, number)),
-          { number: 40, head: 'train', sha },
-        ]),
-        'pull-requests/16.json': openPull(
-          repo,
-          16,
-          'issue-16',
-          heads.get(16) ?? '',
-          { mergeable: 'conflicting' },
-        ),
-        'runs/900.json': trainRun(repo, 900, 'train', sha, {
-          status: 'in_progress',
-          conclusion: null,
-          pullRequests: [40],
-        }),
-      };
-    },
+    checkout =>
+      oneTesting(
+        checkout,
+        12,
+        [13, 14, 15],
+        [feeder(checkout, 16, 'CONFLICTING')],
+      ),
     `${circle(15)} .countdown`,
   );
 
@@ -138,20 +118,19 @@ describe('The trains tab when no pull request can ride', () => {
     repo,
     [13, 14, 15],
     checkout => {
-      const pull = (number: number, fields: Record<string, unknown>) => ({
+      const draft = (number: number) => ({
         [`pull-requests/${number}.json`]: openPull(
           repo,
           number,
           `issue-${number}`,
           checkout.heads.get(number) ?? '',
-          fields,
+          { draft: true },
         ),
       });
       return {
-        ...trainStore(checkout, []),
-        ...pull(13, { mergeable: 'conflicting' }),
-        ...pull(14, { draft: true }),
-        ...pull(15, { draft: true }),
+        ...trainStore(checkout, [feeder(checkout, 13, 'CONFLICTING')]),
+        ...draft(14),
+        ...draft(15),
         'runs/1.json': mainRun(1, checkout.main, { conclusion: 'failure' }),
       };
     },
